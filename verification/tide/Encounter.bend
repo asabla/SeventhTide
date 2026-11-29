@@ -236,6 +236,43 @@ def fatal(cold: Nat) -> Bool:
     case _:
       False{}
 
+type Signature is Data:
+  TensionLine{}
+  CaulkSeam{}
+  CallLull{}
+
+def signature_allowed(enabled: Bool, pending: Bool, spent: Bool, action: Signature, water: Bool, damaged: Bool) -> Bool:
+  match enabled pending spent:
+    case True{} True{} False{}:
+      match action water damaged:
+        case TensionLine{} True{} _:
+          True{}
+        case CaulkSeam{} False{} True{}:
+          True{}
+        case CallLull{} False{} _:
+          True{}
+        case _ _ _:
+          False{}
+    case _ _ _:
+      False{}
+
+type SignatureEffect is Data:
+  SignatureEffect{brace: Nat, repair: Nat, cold: Nat, shelter: Bool}
+
+def signature_effect(action: Signature) -> SignatureEffect:
+  match action:
+    case TensionLine{}:
+      SignatureEffect{2n, 0n, 1n, False{}}
+    case CaulkSeam{}:
+      SignatureEffect{0n, 1n, 0n, False{}}
+    case CallLull{}:
+      SignatureEffect{0n, 0n, 0n, True{}}
+
+def shelter(effect: Effects) -> Effects:
+  match effect:
+    case Effects{damage, extra_cold, exposure, rations}:
+      Effects{damage, extra_cold, Nat.sub(exposure, 1n), rations}
+
 def resolve(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last: Bool) -> Resolution:
   match effect:
     case Effects{damage, extra_cold, exposure, rations}:

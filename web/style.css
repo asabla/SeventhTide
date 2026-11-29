@@ -919,6 +919,24 @@ body.voyage {
   color: #792f20;
 }
 
+.signature-note {
+  display: grid;
+  gap: 1px;
+  margin: 1px 0 6px;
+  color: #3d3930;
+  font: 0.77rem/1.18 var(--sans);
+}
+
+.signature-note strong {
+  font:
+    700 0.85rem/1.18 Georgia,
+    serif;
+}
+
+.signature-note[data-used] {
+  color: #654d37;
+}
+
 .crew-seat-controls {
   margin-top: auto;
 }
@@ -1277,6 +1295,11 @@ body.voyage {
   object-fit: cover;
 }
 
+.crew-portrait.deck-tool {
+  margin: 0;
+  background-position: center 36%;
+}
+
 .action-hand .deck-tool {
   border-radius: 2px;
   box-shadow: none;
@@ -1303,6 +1326,11 @@ body.voyage {
   font:
     italic 0.75rem/1.2 Georgia,
     serif;
+}
+
+.crew-tool-copy .signature-limit {
+  color: #e5cf9c;
+  font-style: normal;
 }
 
 .crew-commit:not([hidden]) {

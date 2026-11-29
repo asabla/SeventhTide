@@ -21,6 +21,12 @@ Each sailor starts with two equipment cards. A card can have different effects o
 
 Each player sees their own hand and the crew’s public plays. During card play, open **Signals** to ask for warmth or brace, or offer a ration. Select an active flag again to lower it. The Ship’s log shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves.
 
+From rules version 19, each sailor has a signature action. It uses their turn, keeps their cards, and can be used once per voyage. The boarding portraits show where each action can be used and which actions have already been spent.
+
+- **Mara** can **Tension the line** from the water. The raft gains 2 brace and Mara takes 1 cold.
+- **Ivo** can **Caulk the seam** from the raft when the hull is damaged. Restore 1 hull without taking cold.
+- **Nell** can **Call the lull** from the raft. The swimmer takes 1 less cold from exposure this tide. Cold charged by the chosen route still applies.
+
 Open **Rules** to look up the encounter rules for your voyage. Open **Entries** to read the crew’s previous plays and tide results.
 
 ## Keep the crew together

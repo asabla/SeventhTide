@@ -43,7 +43,7 @@ The simulator defaults to 512 seeds. Crew setups cover solo play, two or three h
 
 Add `--all-decisions` to the route audit to include salvage, swimmer selection, card and crew actions, and equipment choices. Pass a rules version as the third argument to compare identical deals across versions. The landfall audit uses the actual bot policy and checks every legal human play sequence from each sampled entry. It records a replay when the mixed policy missed a rescue.
 
-CI runs the simulation on 384 seeds with `--require-all-endings` so each crew setup must reach all four endings. It runs the route and landfall audits on four deals each.
+CI runs the simulation on 384 consecutive deals plus deal 1048, which reaches a combined hull and cold loss in solo play. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each.
 
 ## Verify the tide outcome laws
 

@@ -440,3 +440,50 @@ law canvas_trades_hull_for_warmth:
 law rations_trade_hull_for_food:
   for since: Nat
   { Opening.salvage(11n+since, Opening.RationLocker{}) == Opening.Supplies{3n, 1n, 1n} : Opening.Supplies }
+
+law archived_crew_has_no_signature:
+  for action: Encounter.Signature
+  for water: Bool
+  for damaged: Bool
+  { Encounter.signature_allowed(False{}, True{}, False{}, action, water, damaged) == False{} : Bool }
+
+law spent_signature_is_unavailable:
+  for action: Encounter.Signature
+  for water: Bool
+  for damaged: Bool
+  { Encounter.signature_allowed(True{}, True{}, True{}, action, water, damaged) == False{} : Bool }
+
+law sailor_who_played_cannot_use_signature:
+  for action: Encounter.Signature
+  for water: Bool
+  for damaged: Bool
+  { Encounter.signature_allowed(True{}, False{}, False{}, action, water, damaged) == False{} : Bool }
+
+law boatswain_tensions_from_water:
+  for damaged: Bool
+  { Encounter.signature_allowed(True{}, True{}, False{}, Encounter.TensionLine{}, True{}, damaged) == True{} : Bool }
+
+law shipwright_needs_damaged_hull:
+  { Encounter.signature_allowed(True{}, True{}, False{}, Encounter.CaulkSeam{}, False{}, False{}) == False{} : Bool }
+
+law lookout_calls_from_raft:
+  for damaged: Bool
+  { Encounter.signature_allowed(True{}, True{}, False{}, Encounter.CallLull{}, False{}, damaged) == True{} : Bool }
+
+law tension_line_costs_one_cold_for_two_brace:
+  { Encounter.signature_effect(Encounter.TensionLine{}) == Encounter.SignatureEffect{2n, 0n, 1n, False{}} : Encounter.SignatureEffect }
+
+law caulk_seam_repairs_one_hull_without_cold:
+  { Encounter.signature_effect(Encounter.CaulkSeam{}) == Encounter.SignatureEffect{0n, 1n, 0n, False{}} : Encounter.SignatureEffect }
+
+law call_lull_shelters_the_swimmer:
+  { Encounter.signature_effect(Encounter.CallLull{}) == Encounter.SignatureEffect{0n, 0n, 0n, True{}} : Encounter.SignatureEffect }
+
+law shelter_reduces_exposure_only:
+  for damage: Nat
+  for extra: Nat
+  for ration: Nat
+  { Encounter.shelter(Encounter.Effects{damage, extra, 2n, ration}) == Encounter.Effects{damage, extra, 1n, ration} : Encounter.Effects }
+
+law lull_combines_with_echo_shelter:
+  { Encounter.shelter(Encounter.Effects{0n, 0n, 1n, 1n}) == Encounter.Effects{0n, 0n, 0n, 1n} : Encounter.Effects }

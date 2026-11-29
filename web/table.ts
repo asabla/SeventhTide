@@ -100,13 +100,21 @@ function tidePlays(
         ...play.changes.map((change) => element("li", changeText(s, change))),
       );
       face.append(changes);
-    } else if (!play.markedChannel) {
+    } else if (!play.markedChannel && !play.swimmerSheltered) {
       face.append(element("small", "No resource change", "resource-changes"));
     }
     if (play.markedChannel)
       face.append(element("small", "Channel marked", "channel-mark"));
     if (play.luredCreature)
       face.append(element("small", "Creature drawn off", "channel-mark"));
+    if (play.swimmerSheltered)
+      face.append(
+        element(
+          "small",
+          "Swimmer takes 1 less exposure cold",
+          "resource-changes",
+        ),
+      );
 
     if (sameTide) {
       slot.classList.add("card-arrival");
@@ -171,6 +179,8 @@ function tideResult(s: TableState, previous?: TableState) {
       `${swimmer} ${signed(result.exposure[result.swimmer] ?? 0)} cold, +${result.ration} ${result.ration === 1 ? "ration" : "rations"}`,
     ),
   );
+  if (result.swimmerSheltered)
+    exposure.append(element("span", "Nell’s call spared 1 exposure cold."));
   result.exposure.forEach((amount, i) => {
     if (i !== result.swimmer && amount)
       exposure.append(
