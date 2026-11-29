@@ -15,6 +15,8 @@ import {
 } from "../../tests/fixtures/towline.ts";
 import {
   crewMember,
+  defaultRoster,
+  type CrewRoster,
   currentEvent,
   maxHull,
   moves,
@@ -595,23 +597,51 @@ export function checkEncounters(call: BendCall) {
 }
 
 function checkSignatures(call: BendCall) {
-  const actions = [
-    ["rig-0", "TensionLine"],
-    ["seam-1", "CaulkSeam"],
-    ["lull-2", "CallLull"],
+  const original = [
+    ["rig", "TensionLine"],
+    ["seam", "CaulkSeam"],
+    ["lull", "CallLull"],
   ] as const;
+  const alternate = [
+    ["double", "DoubleLash"],
+    ["plank", "BringPlank"],
+    ["pour", "PourCup"],
+  ] as const;
+  const cases: {
+    version: number;
+    roster: CrewRoster;
+    actions: readonly (readonly [string, string])[];
+  }[] = [
+    { version: 18, roster: defaultRoster, actions: original },
+    { version: 19, roster: defaultRoster, actions: original },
+    {
+      version: rulesVersion,
+      roster: ["nell", "mara", "ivo"],
+      actions: [original[2], original[0], original[1]],
+    },
+    {
+      version: rulesVersion,
+      roster: ["signe", "ada", "bram"],
+      actions: [alternate[2], alternate[0], alternate[1]],
+    },
+  ];
   let checked = 0;
-  for (const version of [18, 19]) {
-    const board = play(start(undertowSeed, version), "spar");
+  for (const { version, roster, actions } of cases) {
+    const board = play(start(undertowSeed, version, roster), "spar");
     for (const swimmer of [0, 1, 2]) {
       const cards = play(board, "swim-" + swimmer);
-      for (const hull of [0, 4, maxHull]) {
-        for (const [actor, [id, action]] of actions.entries()) {
+      for (const hull of [2, 4, maxHull]) {
+        for (const [actor, [key, action]] of actions.entries()) {
+          const id = key + "-" + actor;
           for (const spent of [false, true]) {
             for (const pending of [false, true]) {
               const state = {
                 ...cards,
                 hull,
+                crew: cards.crew.map((sailor, seat) => ({
+                  ...sailor,
+                  cold: seat,
+                })),
                 acted: pending ? [] : [actor],
                 ...(version >= 19
                   ? { signaturesUsed: spent ? [actor] : [] }
@@ -633,19 +663,32 @@ function checkSignatures(call: BendCall) {
                 assert.equal(choice.actor, actor, context);
                 const next = play(state, id);
                 const effect = call("signature_effect", tag(action));
-                assert.deepEqual(
-                  effect,
-                  {
-                    $: "SignatureEffect",
-                    brace: next.guard - state.guard,
-                    repair: next.hull - state.hull,
-                    cold:
-                      crewMember(next, actor).cold -
-                      crewMember(state, actor).cold,
-                    shelter: Boolean(next.plays.at(-1)?.swimmerSheltered),
-                  },
+                record(effect);
+                assert.equal(effect.$, "SignatureEffect", context);
+                assert.equal(next.guard - state.guard, effect.brace, context);
+                assert.equal(
+                  next.hull,
+                  call("signature_repair", hull, effect.repair),
                   context,
                 );
+                assert.equal(
+                  Boolean(next.plays.at(-1)?.swimmerSheltered),
+                  effect.shelter,
+                  context,
+                );
+                for (const [seat, sailor] of state.crew.entries()) {
+                  assert.equal(
+                    crewMember(next, seat).cold,
+                    call(
+                      "signature_cold",
+                      sailor.cold,
+                      seat === actor ? effect.cold : 0,
+                      seat === swimmer,
+                      effect.raft_warmth,
+                    ),
+                    context,
+                  );
+                }
                 assert.deepEqual(next.acted, [actor], context);
                 assert.deepEqual(next.signaturesUsed, [actor], context);
                 assert.deepEqual(next.deck, state.deck, context);

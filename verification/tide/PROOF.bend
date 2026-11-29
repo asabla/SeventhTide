@@ -421,3 +421,27 @@ def Laws.shelter_reduces_exposure_only(damage, extra, ration):
 
 def Laws.lull_combines_with_echo_shelter():
   {==}
+
+def Laws.rigger_braces_from_raft():
+  {==}
+
+def Laws.diver_needs_water_and_damage():
+  {==}
+
+def Laws.double_lash_costs_one_cold_for_three_brace():
+  {==}
+
+def Laws.plank_repairs_two_hull_for_one_cold():
+  {==}
+
+def Laws.plank_repair_stops_at_full_hull():
+  {==}
+
+def Laws.last_cup_sheds_one_raft_cold():
+  {==}
+
+def Laws.raft_warmth_leaves_the_swimmer_unchanged():
+  {==}
+
+def Laws.raft_warmth_stops_at_zero_cold():
+  {==}

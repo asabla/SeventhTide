@@ -13,6 +13,7 @@ import {
   play,
   rulesVersion,
   start,
+  type CrewRoster,
   type Move,
   type Voyage,
 } from "@seventh-tide/rules";
@@ -89,6 +90,7 @@ interface FinishedVoyage {
 
 interface RunOptions {
   version?: number;
+  roster?: CrewRoster;
   opening?: string;
   decisions?: {
     phases: readonly Voyage["phase"][];
@@ -107,7 +109,7 @@ export function sail(
   policy: Policy,
   options: RunOptions = {},
 ) {
-  const initial = start(seed, options.version ?? rulesVersion);
+  const initial = start(seed, options.version ?? rulesVersion, options.roster);
   return sailFrom(
     seed,
     initial,
@@ -140,6 +142,7 @@ function sailFrom(
     const checkpoint = () =>
       JSON.stringify({
         seed,
+        roster: state.roster,
         name,
         policy,
         history,

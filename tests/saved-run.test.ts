@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { rulesVersion } from "@seventh-tide/rules";
 import { parseSavedRun } from "../web/saved-run.ts";
 
 await test("version-one saves retain their seed and ordered actions", () => {
@@ -17,6 +18,8 @@ await test("invalid save data is rejected before replay", () => {
     { seed: 0x100000000, history: [] },
     { seed: 1, history: [7] },
     { seed: 1, history: "spar" },
+    { seed: 1, history: [], rulesVersion, roster: ["ada", "ada", "nell"] },
+    { seed: 1, history: [], rulesVersion: 19, roster: ["ada", "bram", "nell"] },
   ]) {
     assert.throws(
       () => parseSavedRun(JSON.stringify(value)),
@@ -26,10 +29,24 @@ await test("invalid save data is rejected before replay", () => {
 });
 
 await test("new saves retain their rules version for deck replay", () => {
-  for (const rulesVersion of [
+  for (const version of [
     2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
   ]) {
-    const run = { seed: 111, rulesVersion, history: ["canvas", "swim-1"] };
+    const run = {
+      seed: 111,
+      rulesVersion: version,
+      history: ["canvas", "swim-1"],
+    };
     assert.deepEqual(parseSavedRun(JSON.stringify(run)), run);
   }
+});
+
+await test("a solo save retains its selected sailors and their seat order", () => {
+  const run = {
+    seed: 111,
+    rulesVersion,
+    history: ["canvas", "swim-1"],
+    roster: ["signe", "ada", "bram"],
+  };
+  assert.deepEqual(parseSavedRun(JSON.stringify(run)), run);
 });

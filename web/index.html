@@ -269,7 +269,7 @@
               >
                 Invite one friend
               </button>
-              <p id="pair-crew">Nell plays as a bot</p>
+              <p id="pair-crew">One bot</p>
             </div>
             <div>
               <button
@@ -361,6 +361,22 @@
       </section>
     </main>
     <dialog
+      class="voyage-dialog crew-roster"
+      id="crew-roster"
+      aria-labelledby="roster-heading"
+      aria-describedby="roster-note"
+    >
+      <form method="dialog" class="dialog-heading">
+        <div>
+          <h2 id="roster-heading">Choose a sailor</h2>
+          <p id="roster-note">Each signature can be used once per voyage.</p>
+        </div>
+        <button type="submit" autofocus>Close</button>
+      </form>
+      <p id="roster-status" role="status"></p>
+      <ul id="roster-sailors" class="crew-manifest"></ul>
+    </dialog>
+    <dialog
       class="voyage-dialog"
       id="voyage-entries"
       aria-labelledby="entries-heading"
@@ -445,10 +461,8 @@
       </p>
       <p id="signature-rules" hidden>
         Each sailor can use their signature once per voyage. It uses their turn
-        and keeps their cards. Mara can tension the line as the swimmer, so the
-        raft gains 2 brace and she takes 1 cold. From the raft, Ivo can repair 1
-        hull without taking cold when the hull is damaged. Nell can call a lull
-        from the raft to spare the swimmer 1 cold from exposure this tide.
+        and keeps their cards. Check the sailor’s portrait to see whether the
+        signature is available from the water or from the raft.
       </p>
     </dialog>
     <dialog

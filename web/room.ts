@@ -1,4 +1,9 @@
-import { names } from "@seventh-tide/rules";
+import {
+  defaultRoster,
+  isCrewRoster,
+  type CrewRoster,
+  type CharacterId,
+} from "@seventh-tide/rules";
 import { isCrewSignal, type CrewSignal } from "../shared/crew-signals.ts";
 import type { RoomSnapshot } from "../server/voyages.ts";
 
@@ -43,7 +48,7 @@ function sailor(value: unknown) {
     typeof value === "number" &&
     Number.isInteger(value) &&
     value >= 0 &&
-    value < names.length
+    value < defaultRoster.length
   );
 }
 
@@ -63,7 +68,7 @@ function isRouteForecast(value: unknown) {
     typeof value.hull === "number" &&
     typeof value.ration === "number" &&
     Array.isArray(value.cold) &&
-    value.cold.length === names.length &&
+    value.cold.length === defaultRoster.length &&
     value.cold.every((cold: unknown) => typeof cold === "number") &&
     (value.outcome === "lost" ||
       value.outcome === "won" ||
@@ -106,7 +111,7 @@ function isTideResult(value: unknown) {
     typeof value.ration === "number" &&
     Array.isArray(value.exposure) &&
     (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
-    value.exposure.length === names.length &&
+    value.exposure.length === defaultRoster.length &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
     (value.route.kind === "channel" ||
@@ -146,12 +151,12 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
     sailor(value.helmSeat) &&
     typeof value.helmAway === "boolean" &&
     Array.isArray(value.signals) &&
-    value.signals.length === names.length &&
+    value.signals.length === defaultRoster.length &&
     value.signals.every(
       (signal: unknown) => signal === null || isCrewSignal(signal),
     ) &&
     Array.isArray(value.routeRecommendations) &&
-    value.routeRecommendations.length === names.length &&
+    value.routeRecommendations.length === defaultRoster.length &&
     value.routeRecommendations.every(
       (route: unknown) => route === null || typeof route === "string",
     ) &&
@@ -206,7 +211,8 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
             isRouteForecast(route.forecast),
         ))) &&
     Array.isArray(value.crew) &&
-    value.crew.length === names.length &&
+    value.crew.length === defaultRoster.length &&
+    (value.roster === undefined || isCrewRoster(value.roster)) &&
     value.crew.every(
       (p: unknown) =>
         record(p) &&
@@ -215,7 +221,7 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
         typeof p.food === "number",
     ) &&
     Array.isArray(value.hands) &&
-    value.hands.length === names.length &&
+    value.hands.length === defaultRoster.length &&
     value.hands.every(
       (hand: unknown) => Array.isArray(hand) && hand.every(isEquipmentPreview),
     ) &&
@@ -271,11 +277,11 @@ export function readRoom(id: string): Room {
   return { id, token };
 }
 
-export async function hostRoom(players: number) {
+export async function hostRoom(players: number, roster: CrewRoster) {
   const response = await fetch("/api/voyages", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ players, prepareCrew: true }),
+    body: JSON.stringify({ players, prepareCrew: true, roster }),
   });
   if (response.status === 404)
     throw new Error(
@@ -325,24 +331,28 @@ export async function readTurn(
     | "presence"
     | "helm"
     | (RoomAction & { expectedRevision: number })
+    | { seat: number; character: CharacterId; expectedCrewRevision: number }
     | { tide: number; signal: CrewSignal | null }
     | { expectedRevision: number; routeId: string | null },
 ): Promise<RoomSnapshot> {
   const path = "/api/voyages/" + encodeURIComponent(room.id);
   const move = typeof action === "object" ? action : undefined;
+  const choosing = move && "character" in move;
   const volunteer = move && "offer" in move;
   const signaling = move && "signal" in move;
   const recommending = move && "routeId" in move;
   let endpoint = "";
   if (typeof action === "string") endpoint = action;
   else if (move)
-    endpoint = recommending
-      ? "route-recommendation"
-      : signaling
-        ? "signal"
-        : volunteer
-          ? "volunteers"
-          : "moves";
+    endpoint = choosing
+      ? "character"
+      : recommending
+        ? "route-recommendation"
+        : signaling
+          ? "signal"
+          : volunteer
+            ? "volunteers"
+            : "moves";
   const headers: Record<string, string> = {
     Authorization: "Bearer " + room.token,
   };
@@ -356,11 +366,13 @@ export async function readTurn(
     throw new TurnConflict(
       action === "helm"
         ? "The helm is no longer open."
-        : recommending
-          ? "The route decision changed. Check the latest tide."
-          : signaling
-            ? "The tide changed. Check the crew signals and try again."
-            : "The crew made another choice. Check the latest turn and choose again.",
+        : choosing
+          ? "The crew changed. Choose an available sailor."
+          : recommending
+            ? "The route decision changed. Check the latest tide."
+            : signaling
+              ? "The tide changed. Check the crew signals and try again."
+              : "The crew made another choice. Check the latest turn and choose again.",
     );
   if (response.status === 401 || response.status === 404)
     throw new Error(

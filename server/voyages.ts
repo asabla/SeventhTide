@@ -3,6 +3,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Pool } from "pg";
 import {
   bellBuoy,
+  characters,
+  defaultRoster,
+  isCrewRoster,
+  rosterRulesVersion,
+  type CharacterId,
+  type CrewRoster,
   currentEvent,
   handPreview,
   moves,
@@ -30,6 +36,7 @@ interface Row {
   id: string;
   seed: string; // PostgreSQL bigint
   rules_version: number;
+  roster: CrewRoster;
   moves: string[];
   revision: number;
   volunteer_mask: number;
@@ -49,7 +56,10 @@ interface Row {
 }
 
 function replay(row: Row) {
-  return row.moves.reduce(play, start(Number(row.seed), row.rules_version));
+  return row.moves.reduce(
+    play,
+    start(Number(row.seed), row.rules_version, row.roster),
+  );
 }
 
 function guestToken(owner: string, seat: number) {
@@ -77,6 +87,7 @@ function snapshot(row: Row, state: Voyage, token: string) {
     id: row.id,
     revision: row.revision,
     rulesVersion: row.rules_version,
+    roster: state.roster,
     crewLaunched: row.crew_launched,
     joinedSeats: Array.from({ length: row.guests + 1 }, (_, i) => i).filter(
       (i) => (row.joined_mask & (1 << i)) !== 0,
@@ -168,7 +179,7 @@ const params = {
 const helmExpired = "helm_seen_at + interval '90 seconds' <= now()";
 const crewColumns = `crew_launched, joined_mask, crew_revision, assisted_tides, crew_signals, route_recommendations,
   helm_seat, (${helmExpired}) AS helm_away`;
-const roomColumns = `id, rules_version, seed, moves, revision, volunteer_mask, offer_revision,
+const roomColumns = `id, rules_version, roster, seed, moves, revision, volunteer_mask, offer_revision,
   ${crewColumns}, previous_voyage, cardinality(guest_digests) AS guests,
   (SELECT next.id FROM voyages AS next WHERE next.previous_voyage = voyages.id) AS rematch_id`;
 type CrewState = Pick<
@@ -243,7 +254,9 @@ export async function voyageRoutes(
     return row && { row, token };
   }
 
-  app.post<{ Body: { players?: number; prepareCrew?: boolean } | null }>(
+  app.post<{
+    Body: { players?: number; prepareCrew?: boolean; roster?: unknown } | null;
+  }>(
     "/",
     {
       schema: {
@@ -253,20 +266,32 @@ export async function voyageRoutes(
           properties: {
             players: { type: "integer", enum: [2, 3] },
             prepareCrew: { type: "boolean" },
+            roster: {
+              type: "array",
+              minItems: defaultRoster.length,
+              maxItems: defaultRoster.length,
+              uniqueItems: true,
+              items: { type: "string", enum: Object.keys(characters) },
+            },
           },
           dependencies: { prepareCrew: ["players"] },
         },
       },
     },
     async (request, reply) => {
+      const roster = request.body?.roster ?? defaultRoster;
+      if (!isCrewRoster(roster))
+        return reply
+          .code(400)
+          .send({ error: "Choose three different sailors." });
       const token = randomBytes(32).toString("base64url");
       const guests = Array.from(
         { length: (request.body?.players ?? 1) - 1 },
         (_, i) => digest(guestToken(token, i + 1)),
       );
       const result = await pool.query<Row>(
-        `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched)
-          VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${roomColumns}, 0 AS seat`,
+        `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched, roster)
+          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${roomColumns}, 0 AS seat`,
         [
           randomUUID(),
           digest(token),
@@ -274,6 +299,7 @@ export async function voyageRoutes(
           randomBytes(4).readUInt32BE(),
           guests,
           !request.body?.prepareCrew,
+          roster,
         ],
       );
       const row = result.rows[0];
@@ -316,8 +342,8 @@ export async function voyageRoutes(
       // The first authorized sailor to prepare the next voyage takes its helm.
       const created = await pool.query<{ id: string }>(
         `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched,
-          previous_voyage, helm_seat, joined_mask)
-          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint
+          previous_voyage, helm_seat, joined_mask, roster)
+          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint, roster
           FROM voyages WHERE id = $1
           ON CONFLICT (previous_voyage) DO NOTHING RETURNING id`,
         [
@@ -356,6 +382,68 @@ export async function voyageRoutes(
       );
       const saved = joined.rows[0];
       if (!saved) return reply.code(404).send({ error: "Voyage unavailable." });
+      return snapshot(saved, replay(saved), token);
+    },
+  );
+
+  app.put<{
+    Params: { id: string };
+    Body: {
+      seat: number;
+      character: CharacterId;
+      expectedCrewRevision: number;
+    };
+  }>(
+    "/:id/character",
+    {
+      schema: {
+        params,
+        body: {
+          type: "object",
+          required: ["seat", "character", "expectedCrewRevision"],
+          additionalProperties: false,
+          properties: {
+            seat: {
+              type: "integer",
+              minimum: 0,
+              maximum: defaultRoster.length - 1,
+            },
+            character: { type: "string", enum: Object.keys(characters) },
+            expectedCrewRevision: { type: "integer", minimum: 0 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const session = await load(request, reply);
+      if (!session) return reply;
+      const { row, token } = session;
+      const { seat, character, expectedCrewRevision } = request.body;
+      const canChangeBot = row.seat === 0 && seat > row.guests;
+      if (row.seat !== seat && !canChangeBot)
+        return reply.code(403).send({ error: "You cannot change that seat." });
+      if (
+        row.crew_launched ||
+        row.rules_version < rosterRulesVersion ||
+        expectedCrewRevision !== row.crew_revision ||
+        row.roster.some((id, i) => id === character && i !== seat)
+      )
+        return reply
+          .code(409)
+          .send({ error: "That sailor is no longer available." });
+      if (row.roster[seat] === character)
+        return snapshot(row, replay(row), token);
+
+      const roster = row.roster.map((id, i) => (seat === i ? character : id));
+      const selected = await pool.query<Row>(
+        `UPDATE voyages SET roster = $3, crew_revision = crew_revision + 1
+          WHERE id = $1 AND crew_revision = $2 AND NOT crew_launched
+          RETURNING ${roomColumns}, $4::integer AS seat`,
+        [row.id, expectedCrewRevision, roster, row.seat],
+      );
+      const saved = selected.rows[0];
+      if (!saved)
+        return reply.code(409).send({ error: "The crew has changed." });
       return snapshot(saved, replay(saved), token);
     },
   );

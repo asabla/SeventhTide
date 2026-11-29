@@ -10,9 +10,11 @@ import {
   moves,
   rulesVersion,
   currentEvent,
+  isCrewRoster,
   crewMember,
 } from "@seventh-tide/rules";
 import { playWithBots, seatMoves } from "@seventh-tide/rules/crew";
+import { profiles, sail } from "../../verification/voyage/sail.ts";
 import { unmarked } from "../fixtures/landfall-pursuit.ts";
 import { undertowHistory, undertowSeed } from "../fixtures/undertow.ts";
 
@@ -1817,4 +1819,119 @@ await test("assistance and a returning friend cannot both play the same turn", a
   });
   assert.equal(continued.status, 200);
   assert.equal((await readSnapshot(continued)).phase, "event");
+});
+
+await test("sailor choices are private to seats, conflict-safe, and retained through a rematch", async (t) => {
+  const { address } = await launch(t);
+  const base = address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        players: 2,
+        prepareCrew: true,
+        roster: ["ada", "ivo", "signe"],
+      }),
+    }),
+  );
+  const host = room.token;
+  assert.ok(typeof host === "string" && Array.isArray(room.invites));
+  const guest: unknown = room.invites[0];
+  assert.ok(typeof guest === "string");
+  assert.deepEqual(room.roster, ["ada", "ivo", "signe"]);
+
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query(
+        "DELETE FROM voyages WHERE id = $1 OR previous_voyage = $1",
+        [room.id],
+      );
+    } finally {
+      await pool.end();
+    }
+  });
+  const request = (
+    token: string,
+    endpoint = "",
+    method = "GET",
+    body?: object,
+    id = room.id,
+  ) =>
+    fetch(base + "/" + id + endpoint, {
+      method,
+      headers: {
+        Authorization: "Bearer " + token,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const joined = await readSnapshot(await request(guest, "/seat", "PUT"));
+  const choose = (
+    token: string,
+    seat: number,
+    character: string,
+    revision: unknown = joined.crewRevision,
+  ) =>
+    request(token, "/character", "PUT", {
+      seat,
+      character,
+      expectedCrewRevision: revision,
+    });
+  assert.equal((await choose(guest, 0, "bram")).status, 403);
+  assert.equal((await choose(host, 1, "bram")).status, 403);
+  assert.equal((await choose(guest, 1, "ada")).status, 409);
+  const competing = await Promise.all([
+    choose(guest, 1, "bram"),
+    choose(host, 2, "bram"),
+  ]);
+  assert.deepEqual(
+    competing
+      .map(({ status }) => status)
+      .toSorted((left, right) => left - right),
+    [200, 409],
+  );
+  const picked = await readSnapshot(await request(guest));
+  const roster = picked.roster;
+  assert.ok(isCrewRoster(roster));
+  assert.equal(roster.filter((id) => id === "bram").length, 1);
+  assert.equal((await choose(guest, 1, "nell")).status, 409);
+  const latest = await readSnapshot(
+    await choose(guest, 1, "nell", picked.crewRevision),
+  );
+  assert.ok(isCrewRoster(latest.roster));
+  assert.equal(latest.roster[1], "nell");
+
+  const launched = await readSnapshot(await request(host, "/launch", "PUT"));
+  assert.deepEqual(launched.roster, latest.roster);
+  assert.equal(
+    (await choose(guest, 1, "ivo", launched.crewRevision)).status,
+    409,
+  );
+  assert.deepEqual(
+    (await readSnapshot(await request(guest))).crew,
+    launched.crew,
+  );
+
+  const finished = sail(undertowSeed, profiles[1], "mixed", {
+    roster: latest.roster,
+  });
+  await pool.query("UPDATE voyages SET seed = $1, moves = $2 WHERE id = $3", [
+    undertowSeed,
+    finished.history,
+    room.id,
+  ]);
+  const rejoined = await readSnapshot(await request(guest, "/seat", "PUT"));
+  assert.deepEqual(rejoined.crew, finished.state.crew);
+  const prepared: unknown = await (
+    await request(host, "/rematch", "POST")
+  ).json();
+  assert.ok(isRecord(prepared) && typeof prepared.id === "string");
+  const next = await readSnapshot(
+    await request(guest, "/seat", "PUT", undefined, prepared.id),
+  );
+  assert.deepEqual(next.roster, latest.roster);
+  assert.equal(next.seat, 1);
+  assert.equal(next.crewLaunched, false);
 });
