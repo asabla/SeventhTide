@@ -25,7 +25,7 @@ Open [`/hand.html`](http://127.0.0.1:4173/hand.html) on the local game server. C
 
 `mise exec -- npm run check` checks formatting, TypeScript and lint rules, HTML, CSS, test coverage, and the production build. The shared rules need at least 95% line coverage, 90% branch coverage, and 95% function coverage. Use `mise exec -- npm run format` to apply formatting, or `npm run lint` and `npm run typecheck` in a shell with mise activated for focused checks.
 
-To run the main CI job locally, set `TEST_DATABASE_URL` to a separate PostgreSQL test database and run `mise exec -- npm run check:ci`. It runs `check`, database integration tests, voyage simulation, and the route and landfall audits. The database tests cover persistence, concurrent moves, bot assistance, private seats, and complete voyages.
+To run the main CI job locally, set `TEST_DATABASE_URL` to a separate PostgreSQL test database and run `mise exec -- npm run check:ci`. It runs `check`, database integration tests, voyage simulation, and the route, landfall, and crew audits. The database tests cover persistence, concurrent moves, bot assistance, private seats, and complete voyages.
 
 ## Simulate voyages
 
@@ -37,13 +37,14 @@ Run these commands from the repository root.
 | `mise exec -- npm run balance -- 512 1024 11`        | Plays both salvage choices on the same 512 deals from index 1,024 with rules version 11. Compares the routes offered and the choices that were the only way to survive a tide.                        |
 | `mise exec -- npm run audit:routes -- 128 1024`      | Follows each legal route from the same position, then continues with the same play policy. Reports tide survival, final rescue, and replayable examples when choices led to different endings.        |
 | `mise exec -- npm run audit:landfall -- 16 1024`     | Tries every legal final-tide sequence from the positions reached by mixed play. Checks the forecast and actual ending for each landing route.                                                         |
+| `mise exec -- npm run audit:crew -- 16`              | Runs every ordered crew with all seat setups and play policies. Checks replay and completion, requires a cautious rescue for each lineup, and reports the range of rescues across crews.              |
 | `mise exec -- node verification/landing/simulate.ts` | Compares spending and saving Sounding line across 1,024 deals. Counts landings by crews that never held the card.                                                                                     |
 
 The simulator defaults to 512 seeds. Crew setups cover solo play, two or three human players, a missing friend, and a missing host. The main simulation uses cautious and random choices. Balance runs also use a mixed policy that sometimes chooses a random legal card or crew action.
 
 Add `--all-decisions` to the route audit to include salvage, swimmer selection, card and crew actions, and equipment choices. Pass a rules version as the third argument to compare identical deals across versions. The landfall audit uses the actual bot policy and checks every legal human play sequence from each sampled entry. It records a replay when the mixed policy missed a rescue.
 
-CI runs the simulation on 384 consecutive deals plus deal 1048, which reaches a combined hull and cold loss in solo play. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each.
+CI runs the simulation on 384 consecutive deals plus deal 1048, which reaches a combined hull and cold loss in solo play. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each and the crew audit on eight deals per lineup.
 
 ## Verify the tide outcome laws
 

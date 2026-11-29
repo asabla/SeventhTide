@@ -851,16 +851,28 @@ body.voyage {
   background-size: cover;
 }
 
-.crew-portrait[data-sailor="0"] {
+.crew-portrait[data-sailor="mara"] {
   background-image: url("./assets/mara.webp");
 }
 
-.crew-portrait[data-sailor="1"] {
+.crew-portrait[data-sailor="ivo"] {
   background-image: url("./assets/ivo.webp");
 }
 
-.crew-portrait[data-sailor="2"] {
+.crew-portrait[data-sailor="nell"] {
   background-image: url("./assets/nell.webp");
+}
+
+.crew-portrait[data-sailor="ada"] {
+  background-image: url("./assets/ada.webp");
+}
+
+.crew-portrait[data-sailor="bram"] {
+  background-image: url("./assets/bram.webp");
+}
+
+.crew-portrait[data-sailor="signe"] {
+  background-image: url("./assets/signe.webp");
 }
 
 .crew-seat .crew-portrait {
@@ -870,6 +882,12 @@ body.voyage {
   border-radius: 2px;
   background-position: center 39%;
   box-shadow: none;
+}
+
+.crew-roster .crew-seat {
+  padding: 6px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 11px #70543466;
 }
 
 .crew-seat:has(button:where(:hover, :focus-visible):not([hidden])) {
@@ -958,6 +976,80 @@ body.voyage {
 
 .crew-seat-controls :where(button:hover, button:focus-visible) {
   background: #344d43;
+}
+
+.crew-roster {
+  width: min(46rem, calc(100% - 24px));
+  padding-block: 12px 16px;
+  scrollbar-color: #7b6445 #dfc697;
+}
+
+.crew-roster .dialog-heading {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+}
+
+.crew-roster #roster-note {
+  margin: 2px 0 0;
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+
+.crew-roster #roster-status:empty {
+  display: none;
+}
+
+.crew-roster .crew-portrait {
+  aspect-ratio: 1.85;
+  max-height: 96px;
+}
+
+.crew-roster .crew-seat-role {
+  margin: 0;
+}
+
+.crew-roster .crew-seat[data-current] {
+  border-color: #485a4c;
+  background-color: #e5d6ac;
+}
+
+.roster-signature {
+  flex: 1;
+  margin: 6px 0 3px;
+  padding: 6px 2px 0;
+  border-top: 1px solid #a88e63;
+  font: 0.875rem/1.25 var(--sans);
+}
+
+.roster-signature p {
+  margin: 0;
+}
+
+.roster-signature strong,
+.roster-signature em {
+  display: block;
+  font-family: Georgia, serif;
+}
+
+.roster-signature em {
+  margin: 2px 0 4px;
+  color: #58432c;
+}
+
+.crew-roster :where(button:disabled) {
+  border-color: #a48b64;
+  background: #ccbb94;
+  color: #4a3827;
+}
+
+@media (width <= 37rem) {
+  .crew-roster .crew-manifest {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .crew-roster {
+    padding-inline: 10px;
+  }
 }
 
 /* The portrait, name and footer form one assignment target. */

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  characterIdAt,
   crewMember,
+  isCrewRoster,
+  rulesVersion,
+  signatureCharacter,
   moves,
   play,
   previewRoutes,
@@ -83,4 +87,67 @@ await test("Nell reduces exposure even at zero cold, and the echo can remove the
     assert.equal(crewMember(result, 1).food, crewMember(other, 1).food);
   }
   assert.equal(play(sheltered, "decoy").tideResult?.exposure[1], 0);
+});
+
+await test("signature actions follow the sailor across seats", () => {
+  const roster = ["signe", "ada", "bram"] as const;
+  const board = play(start(undertowSeed, rulesVersion, roster), "spar");
+  const water = play(board, "swim-2");
+  assert.deepEqual(
+    water.crew.map(({ name }) => name),
+    ["Signe", "Ada", "Bram"],
+  );
+  assert.equal(signatureCharacter("plank-2"), "bram");
+  assert.equal(signatureCharacter("lash-1"), undefined);
+  assert.equal(characterIdAt(water.roster, 2), "bram");
+  assert.throws(() => characterIdAt(roster, 3), /Unknown crew seat/);
+
+  const braced = play(water, "double-1");
+  assert.equal(braced.guard, 3);
+  assert.equal(crewMember(braced, 1).cold, crewMember(water, 1).cold + 1);
+  const warmed = play(braced, "pour-0");
+  assert.deepEqual(
+    warmed.crew.map(({ cold }) => cold),
+    [
+      Math.max(0, crewMember(water, 0).cold - 1),
+      crewMember(water, 1).cold,
+      crewMember(water, 2).cold,
+    ],
+  );
+  const repaired = play(warmed, "plank-2");
+  assert.equal(repaired.hull, 5);
+  assert.equal(crewMember(repaired, 2).cold, crewMember(water, 2).cold + 1);
+  assert.equal(repaired.phase, "event");
+  assert.deepEqual(repaired.deck, water.deck);
+  assert.deepEqual(repaired.signaturesUsed, [1, 0, 2]);
+  assert.throws(() => play({ ...water, hull: 5 }, "plank-2"), /unavailable/);
+  assert.throws(() => play(play(board, "swim-0"), "pour-0"), /unavailable/);
+
+  const shuffled = play(
+    play(start(undertowSeed, rulesVersion, ["ivo", "nell", "mara"]), "spar"),
+    "swim-2",
+  );
+  assert.deepEqual(
+    moves(shuffled)
+      .filter(({ id }) => signatureCharacter(id))
+      .map(({ id }) => id),
+    ["seam-0", "lull-1", "rig-2"],
+  );
+});
+
+await test("a voyage rejects duplicate and unknown sailors and keeps archived crews", () => {
+  assert.equal(isCrewRoster(["ada", "ada", "nell"]), false);
+  assert.equal(isCrewRoster(["ada", "bram", "toString"]), false);
+  assert.equal(isCrewRoster(["ada", "bram"]), false);
+  assert.equal(isCrewRoster(["ada", "bram", undefined]), false);
+  assert.equal(isCrewRoster("mara,ivo,nell"), false);
+  assert.throws(
+    () => start(0, rulesVersion, ["ada", "ada", "nell"]),
+    /Invalid voyage crew/,
+  );
+  assert.throws(
+    () => start(0, 19, ["ada", "bram", "signe"]),
+    /Invalid voyage crew/,
+  );
+  assert.equal(start(undertowSeed, 19).roster, undefined);
 });

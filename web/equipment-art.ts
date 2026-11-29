@@ -1,4 +1,8 @@
-import { signatureActions, type Move } from "@seventh-tide/rules";
+import {
+  signatureCharacter,
+  type CharacterId,
+  type Move,
+} from "@seventh-tide/rules";
 import { cardImage } from "./cards.ts";
 import { element } from "./dom.ts";
 import lineRaft from "./assets/line-raft.jpg";
@@ -88,17 +92,17 @@ const toolIllustrations: Record<string, string> = {
   sound,
 };
 
-export function crewPortrait(seat: number) {
+export function crewPortrait(id: CharacterId) {
   const portrait = element("span", "", "crew-portrait");
-  portrait.dataset.sailor = String(seat);
+  portrait.dataset.sailor = id;
   portrait.setAttribute("aria-hidden", "true");
   return portrait;
 }
 
 export function deckTool(id: string) {
-  const signature = signatureActions.find((action) => action.id === id);
+  const signature = signatureCharacter(id);
   if (signature) {
-    const portrait = crewPortrait(signature.actor);
+    const portrait = crewPortrait(signature);
     portrait.classList.add("deck-tool");
     return portrait;
   }

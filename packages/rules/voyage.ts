@@ -1,3 +1,13 @@
+import {
+  characterIdAt,
+  characters,
+  defaultRoster,
+  isCrewRoster,
+  rosterRulesVersion,
+  signatureId,
+  type CrewRoster,
+} from "./characters.ts";
+export * from "./characters.ts";
 import { nextSeed, shuffle } from "./random.ts";
 import {
   cardInfo,
@@ -14,7 +24,7 @@ export { handPreview, equipmentPreview } from "./hands.ts";
 export function salvagePreview(id: string) {
   return cardInfo(salvageCard(id));
 }
-export const rulesVersion = 19;
+export const rulesVersion = rosterRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -34,7 +44,8 @@ export type RulesVersion =
   | 16
   | 17
   | 18
-  | 19;
+  | 19
+  | typeof rosterRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -108,6 +119,7 @@ export interface Voyage {
   channelMarked?: boolean;
   creatureFollowing?: boolean;
   signaturesUsed?: number[];
+  roster?: CrewRoster;
   lockerCard?: CardId;
   deck?: Deck;
   tide: number;
@@ -124,49 +136,10 @@ export interface Voyage {
   log: string[];
 }
 
-export const names = ["Mara", "Ivo", "Nell"];
-export const jobs = ["Boatswain", "Shipwright", "Lookout"];
 export const maxHull = 5;
 export const coldLimit = 5;
 export const swimmerRation = 1;
 export const swimmerCold = 2;
-
-interface SignatureAction extends Move {
-  actor: number;
-  position: "water" | "raft";
-  brace?: number;
-  cold?: number;
-  repair?: number;
-  sheltersSwimmer?: true;
-}
-
-export const signatureActions: readonly SignatureAction[] = [
-  {
-    id: "rig-0",
-    actor: 0,
-    name: "Tension the line",
-    detail: "Gain 2 brace. Take 1 cold.",
-    position: "water",
-    brace: 2,
-    cold: 1,
-  },
-  {
-    id: "seam-1",
-    actor: 1,
-    name: "Caulk the seam",
-    detail: "Repair 1 hull. Take no cold.",
-    position: "raft",
-    repair: 1,
-  },
-  {
-    id: "lull-2",
-    actor: 2,
-    name: "Call the lull",
-    detail: "The swimmer takes 1 less cold from exposure this tide.",
-    position: "raft",
-    sheltersSwimmer: true,
-  },
-];
 
 function sheltersSwimmer(state: Voyage) {
   return (
@@ -529,9 +502,19 @@ export function crewMember(voyage: Voyage, index: number) {
   return member;
 }
 
-export function start(seed: number, version: number = rulesVersion): Voyage {
+export function start(
+  seed: number,
+  version: number = rulesVersion,
+  roster: CrewRoster = defaultRoster,
+): Voyage {
   if (!isRulesVersion(version))
     throw new Error("Unsupported voyage rules version.");
+  if (
+    !isCrewRoster(roster) ||
+    (version < rosterRulesVersion &&
+      roster.some((id, i) => id !== defaultRoster[i]))
+  )
+    throw new Error("Invalid voyage crew.");
   let bits = seed >>> 0;
   const random = () => {
     bits = nextSeed(bits);
@@ -566,6 +549,9 @@ export function start(seed: number, version: number = rulesVersion): Voyage {
     ...(version >= 4 ? { rulesVersion: version } : {}),
     ...(version >= 3 ? { channelMarked: false } : {}),
     ...(version >= 19 ? { signaturesUsed: [] } : {}),
+    ...(version >= rosterRulesVersion
+      ? { roster: [...roster] as CrewRoster }
+      : {}),
     ...(version >= 9
       ? {
           lockerCard:
@@ -592,7 +578,7 @@ export function start(seed: number, version: number = rulesVersion): Voyage {
     plays: [],
     tideResult: null,
     guard: 0,
-    crew: names.map((name) => ({ name, cold: 1, food: 0 })),
+    crew: roster.map((id) => ({ name: characters[id].name, cold: 1, food: 0 })),
     salvage: offeredSalvage,
     events: [...events, version >= 3 ? answeringLight : finalTide],
     log: ["The ship is going down. Two seats remain on the raft."],
@@ -819,16 +805,15 @@ export function moves(s: Voyage): Move[] {
         id: o.id + "-" + i,
         actor: i,
       }));
-      const signature = signatureActions[i];
+      const signature = characters[characterIdAt(s.roster, i)].signature;
       if (
-        signature &&
         s.signaturesUsed &&
         !s.signaturesUsed.includes(i) &&
         signature.position === (i === s.swimmer ? "water" : "raft") &&
         (!signature.repair || s.hull < maxHull)
       ) {
-        const { id, name, detail } = signature;
-        hand.push({ id, name, detail, actor: i });
+        const { key, name, detail } = signature;
+        hand.push({ id: signatureId(key, i), name, detail, actor: i });
       }
       for (const card of new Set(s.deck?.hands[i])) {
         const definition = cardInfo(card);
@@ -1099,13 +1084,19 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.phase = "cards";
   } else if (s.phase === "cards" && s.swimmer !== null) {
     const i = Number(who);
-    const role = signatureActions[i];
-    const signature = role?.id === move.id ? role : undefined;
+    const role = characters[characterIdAt(s.roster, i)].signature;
+    const signature = signatureId(role.key, i) === move.id ? role : undefined;
+    const changeRaftCold = (amount: number) => {
+      s.crew.forEach((_, index) => {
+        if (index !== s.swimmer) cold(index, amount);
+      });
+    };
     if (signature && s.signaturesUsed) {
       s.signaturesUsed.push(i);
       s.guard += signature.brace ?? 0;
       s.hull = Math.min(maxHull, s.hull + (signature.repair ?? 0));
       cold(i, signature.cold ?? 0);
+      if (signature.raftCold) changeRaftCold(signature.raftCold);
     } else if (s.deck && move.card) {
       const effect = equipmentEffect(s, move.card, i);
       s.hull = Math.max(0, Math.min(maxHull, s.hull + (effect.hull ?? 0)));
@@ -1114,12 +1105,7 @@ export function play(state: Voyage, moveId: string): Voyage {
       if (effect.swimmerCold) cold(s.swimmer, effect.swimmerCold);
       if (effect.swimmerFood)
         crewMember(s, s.swimmer).food += effect.swimmerFood;
-      const raftCold = effect.raftCold;
-      if (raftCold) {
-        s.crew.forEach((_, index) => {
-          if (index !== s.swimmer) cold(index, raftCold);
-        });
-      }
+      if (effect.raftCold) changeRaftCold(effect.raftCold);
       if (effect.targetCold) cold(Number(target), effect.targetCold);
       crewMember(s, i).food += effect.food ?? 0;
       replaceCard(s.deck, i, move.card);

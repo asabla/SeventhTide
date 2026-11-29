@@ -20,6 +20,12 @@ import {
   salvageArt,
 } from "./equipment-art.ts";
 import { element, select } from "./dom.ts";
+import {
+  changeSailor,
+  closeRoster,
+  crewSeat,
+  openRoster,
+} from "./crew-roster.ts";
 import { renderTable, type CardOrigin, type TableState } from "./table.ts";
 import { playCue, soundToggle } from "./sound.ts";
 import { cardDrag, cardFace, equipmentCard } from "./cards.ts";
@@ -40,12 +46,17 @@ import {
   play,
   previewRoutes,
   currentEvent,
-  jobs,
+  characterIdAt,
+  characters,
+  defaultRoster,
+  rosterRulesVersion,
+  type CharacterId,
+  type CrewRoster,
   maxHull,
   coldLimit,
   swimmerCold,
   swimmerRation,
-  signatureActions,
+  signatureCharacter,
   type Voyage,
   type Move,
   type TideRoute,
@@ -57,9 +68,10 @@ import {
   seatMoves,
 } from "@seventh-tide/rules/crew";
 const saveKey = "seventh-tide-v1";
-function newRun(): SavedRun {
+function newRun(roster: CrewRoster = defaultRoster): SavedRun {
   return {
     rulesVersion,
+    roster,
     seed: new DataView(
       crypto.getRandomValues(new Uint8Array(4)).buffer,
     ).getUint32(0),
@@ -70,10 +82,13 @@ let run: SavedRun, state: Voyage;
 try {
   const saved = localStorage.getItem(saveKey);
   run = saved ? parseSavedRun(saved) : newRun();
-  state = run.history.reduce(play, start(run.seed, run.rulesVersion ?? 1));
+  state = run.history.reduce(
+    play,
+    start(run.seed, run.rulesVersion ?? 1, run.roster),
+  );
 } catch {
   run = newRun();
-  state = start(run.seed);
+  state = start(run.seed, rulesVersion, run.roster);
 }
 let paintSea: (() => void) | undefined;
 function wakeIn(voyage: Voyage | RoomSnapshot) {
@@ -214,7 +229,8 @@ function playSelection() {
     const seat = (turn ?? state).crew.findIndex(
       (sailor) => sailor.name === name,
     );
-    if (seat >= 0) target.prepend(crewPortrait(seat));
+    if (seat >= 0)
+      target.prepend(crewPortrait(characterIdAt((turn ?? state).roster, seat)));
     target.addEventListener("click", () => act(move.id, button));
     options.append(target);
   }
@@ -267,7 +283,9 @@ function setTurn(next: RoomSnapshot, origin?: CardOrigin) {
   const previous = turn;
   const joined = !previous;
   turn = next;
-  if (joined) renderInvites(next);
+  if (joined || previous.roster?.join() !== next.roster?.join())
+    renderInvites(next);
+  if (next.crewLaunched && !previous?.crewLaunched) closeRoster();
   const finished = next.phase === "won" || next.phase === "lost";
   const canPrepare = next.seat === 0 || next.seat === next.helmSeat;
   rematch.hidden =
@@ -449,9 +467,10 @@ function act(id: string, source?: HTMLElement) {
   }
   const previous = id === "again" ? undefined : state;
   if (id === "again") {
-    run = newRun();
-    state = start(run.seed);
+    run = newRun(run.roster);
+    state = start(run.seed, rulesVersion, run.roster);
     showLobby = true;
+    renderSetupCrew();
     resume.hidden = !savedHostRoom();
   } else {
     const next = playWithBots(state, id, 1);
@@ -623,7 +642,7 @@ function actionChoice(
   crew: Voyage["crew"],
 ) {
   const [effect, cost = ""] = detail.split(/(?<=\.)\s+/);
-  const signature = signatureActions.some(({ id }) => id === options[0]?.id);
+  const signature = signatureCharacter(options[0]?.id ?? "");
   const button = element("button", "", "crew-tool");
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
@@ -660,7 +679,10 @@ function actionChoice(
       action.type = "button";
       if (sailor) {
         action.setAttribute("aria-label", "Give one ration to " + sailor.name);
-        action.append(crewPortrait(target), element("strong", sailor.name));
+        action.append(
+          crewPortrait(characterIdAt((turn ?? state).roster, target)),
+          element("strong", sailor.name),
+        );
       } else action.textContent = name;
       action.addEventListener("click", () => act(move.id, action));
       actions.append(action);
@@ -1011,21 +1033,6 @@ function buoyCadence(buoy: NonNullable<ReturnType<typeof bellBuoy>>) {
   return clue;
 }
 
-function crewSeat(
-  tag: "li" | "section",
-  name: string,
-  role: string,
-  i: number,
-) {
-  const seat = element(tag, "", "crew-seat");
-  seat.append(
-    crewPortrait(i),
-    element(tag === "li" ? "strong" : "h3", name, "crew-seat-name"),
-    element("p", role, "crew-seat-role"),
-  );
-  return seat;
-}
-
 function boarding(s: Voyage | RoomSnapshot) {
   const board = element("section", "", "boarding");
   board.setAttribute("aria-label", "Pass the swimmer’s line");
@@ -1034,10 +1041,12 @@ function boarding(s: Voyage | RoomSnapshot) {
   const mySeat = turn?.seat ?? 0;
   const players = turn?.players ?? 1;
   s.crew.forEach((sailor, i) => {
-    const role = [jobs[i], i === mySeat ? "You" : i >= players ? "Bot" : ""]
-      .filter(Boolean)
-      .join(" · ");
-    const seat = crewSeat("section", sailor.name, role, i);
+    const id = characterIdAt(s.roster, i);
+    const seat = crewSeat(
+      "section",
+      id,
+      i === mySeat ? "You" : i >= players ? "Bot" : "",
+    );
     const offered = element("span", "Volunteered", "volunteer-mark");
     offered.hidden = true;
     const projected = sailor.cold + swimmerCold;
@@ -1061,8 +1070,8 @@ function boarding(s: Voyage | RoomSnapshot) {
       seat.append(element("p", "Needs warmth", "exposure-warning"));
     if (scouts.includes(i))
       seat.append(element("p", "Can mark channel", "channel-mark"));
-    const signature = signatureActions[i];
-    if (signature && s.signaturesUsed) {
+    const signature = characters[id].signature;
+    if (s.signaturesUsed) {
       const used = s.signaturesUsed.includes(i);
       const note = element("p", "", "signature-note");
       note.append(
@@ -1593,7 +1602,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
       phase === "won"
         ? "Ashore"
         : s.swimmer === null
-          ? jobs[i]
+          ? characters[characterIdAt(s.roster, i)].job
           : i === s.swimmer
             ? "In the water"
             : "On the raft";
@@ -1663,6 +1672,78 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   }
 }
 
+function restoreCrewFocus(id: string, seat: number) {
+  select(id)
+    .children[seat]?.querySelector<HTMLButtonElement>(".change-sailor")
+    ?.focus({ preventScroll: true });
+}
+
+function renderSetupCrew() {
+  const list = select("start-crew");
+  const roster = run.roster ?? defaultRoster;
+  list.replaceChildren(
+    ...roster.map((id, seat) => {
+      const row = crewSeat("li", id, seat === 0 ? "You" : "");
+      const controls = element("div", "", "crew-seat-controls");
+      controls.append(
+        changeSailor(characters[id].name, () =>
+          openRoster(
+            roster,
+            seat,
+            true,
+            async (next) => {
+              const lineup: [CharacterId, CharacterId, CharacterId] = [
+                ...roster,
+              ];
+              const occupied = roster.indexOf(next);
+              if (occupied >= 0) lineup[occupied] = id;
+              lineup[seat] = next;
+              run = { ...run, rulesVersion, roster: lineup };
+              state = start(run.seed, rulesVersion, lineup);
+              saveRun();
+              renderSetupCrew();
+            },
+            () => restoreCrewFocus("start-crew", seat),
+          ),
+        ),
+      );
+      row.append(controls);
+      return row;
+    }),
+  );
+  select("pair-crew").textContent =
+    characters[roster[2]].name + " plays as a bot";
+}
+
+function openRoomRoster(seat: number) {
+  if (!room || !turn || turn.crewLaunched) return;
+  const activeRoom = room;
+  openRoster(
+    turn.roster ?? defaultRoster,
+    seat,
+    false,
+    async (character) => {
+      if (!turn || turn.crewLaunched) throw new Error("The voyage has begun.");
+      try {
+        setTurn(
+          await readTurn(activeRoom, {
+            seat,
+            character,
+            expectedCrewRevision: turn.crewRevision,
+          }),
+        );
+      } catch (error) {
+        if (error instanceof TurnConflict) {
+          setTurn(await readTurn(activeRoom));
+          if (!turn.crewLaunched) openRoomRoster(seat);
+        }
+        throw error;
+      }
+    },
+    () => restoreCrewFocus("lobby-seats", seat),
+  );
+}
+
 function renderCrewLobby(snapshot: RoomSnapshot) {
   const heading = select("heading");
   heading.textContent = "Assemble your crew";
@@ -1670,13 +1751,25 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
   const copyStatus = select("lobby-copy-status");
   const host = snapshot.seat === 0;
   const atHelm = snapshot.seat === snapshot.helmSeat;
-  if (!list.childElementCount) {
+  const roster = snapshot.roster ?? defaultRoster;
+  const rosterKey = roster.join();
+  if (list.dataset.roster !== rosterKey) {
+    list.dataset.roster = rosterKey;
+    list.replaceChildren();
     snapshot.crew.forEach((sailor, seat) => {
-      const role = jobs[seat] + (seat === snapshot.seat ? " · You" : "");
-      const row = crewSeat("li", sailor.name, role, seat);
+      const row = crewSeat(
+        "li",
+        characterIdAt(roster, seat),
+        seat === snapshot.seat ? "You" : "",
+      );
       const status = element("span", "", "lobby-seat-status");
       status.setAttribute("aria-live", "polite");
       row.append(status);
+      const controls = element("div", "", "crew-seat-controls");
+      const canChange =
+        seat === snapshot.seat || (host && seat >= snapshot.players);
+      if (canChange && snapshot.rulesVersion >= rosterRulesVersion)
+        controls.append(changeSailor(sailor.name, () => openRoomRoster(seat)));
       const field = inviteFields[seat - 1];
       if (host && field) {
         const copy = element("button", "Copy " + sailor.name + "’s link");
@@ -1689,10 +1782,9 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
             return select("invite-status");
           }),
         );
-        const controls = element("div", "", "crew-seat-controls");
         controls.append(copy);
-        row.append(controls);
       }
+      if (controls.childElementCount) row.append(controls);
       list.append(row);
     });
   }
@@ -1770,6 +1862,8 @@ function copyInvite(
 function renderInvites(snapshot: RoomSnapshot) {
   const links = select("invite-links");
   const status = select("invite-status");
+  links.replaceChildren();
+  inviteFields.length = 0;
   snapshot.invites.forEach((token, i) => {
     const name = snapshot.crew[i + 1]?.name;
     const label = element("label", name + "’s invite link");
@@ -1845,14 +1939,11 @@ if (room) {
     saveRun();
   }
   resume.hidden = !savedHostRoom();
-  select("start-crew").append(
-    ...state.crew.map((sailor, i) =>
-      crewSeat("li", sailor.name, jobs[i] + (i === 0 ? " · You" : ""), i),
-    ),
-  );
+  renderSetupCrew();
   startSolo.addEventListener("click", () => {
     select("room-status").textContent = "";
     showLobby = false;
+    saveRun();
     render();
     select("heading").focus();
   });
@@ -1876,11 +1967,13 @@ if (room) {
     button.addEventListener("click", () => {
       modePanel.inert = true;
       select("room-status").textContent = "Opening a crew room…";
-      void hostRoom(players).catch((error: unknown) => {
-        modePanel.inert = false;
-        showRoomError(error);
-        button.focus();
-      });
+      void hostRoom(players, run.roster ?? defaultRoster).catch(
+        (error: unknown) => {
+          modePanel.inert = false;
+          showRoomError(error);
+          button.focus();
+        },
+      );
     });
   }
   render();

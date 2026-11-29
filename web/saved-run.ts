@@ -1,6 +1,13 @@
-import { isRulesVersion, type RulesVersion } from "@seventh-tide/rules";
+import {
+  isCrewRoster,
+  isRulesVersion,
+  rosterRulesVersion,
+  type CrewRoster,
+  type RulesVersion,
+} from "@seventh-tide/rules";
 export interface SavedRun {
   rulesVersion?: RulesVersion;
+  roster?: CrewRoster;
   seed: number;
   history: string[];
 }
@@ -27,6 +34,14 @@ export function parseSavedRun(saved: string): SavedRun {
     if (!isRulesVersion(value.rulesVersion))
       throw new Error("Invalid saved voyage.");
     run.rulesVersion = value.rulesVersion;
+  }
+  if ("roster" in value) {
+    if (
+      !isCrewRoster(value.roster) ||
+      (run.rulesVersion ?? 1) < rosterRulesVersion
+    )
+      throw new Error("Invalid saved voyage crew.");
+    run.roster = value.roster;
   }
   return run;
 }

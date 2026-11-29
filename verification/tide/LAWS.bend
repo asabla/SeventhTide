@@ -471,13 +471,13 @@ law lookout_calls_from_raft:
   { Encounter.signature_allowed(True{}, True{}, False{}, Encounter.CallLull{}, False{}, damaged) == True{} : Bool }
 
 law tension_line_costs_one_cold_for_two_brace:
-  { Encounter.signature_effect(Encounter.TensionLine{}) == Encounter.SignatureEffect{2n, 0n, 1n, False{}} : Encounter.SignatureEffect }
+  { Encounter.signature_effect(Encounter.TensionLine{}) == Encounter.SignatureEffect{2n, 0n, 1n, False{}, 0n} : Encounter.SignatureEffect }
 
 law caulk_seam_repairs_one_hull_without_cold:
-  { Encounter.signature_effect(Encounter.CaulkSeam{}) == Encounter.SignatureEffect{0n, 1n, 0n, False{}} : Encounter.SignatureEffect }
+  { Encounter.signature_effect(Encounter.CaulkSeam{}) == Encounter.SignatureEffect{0n, 1n, 0n, False{}, 0n} : Encounter.SignatureEffect }
 
 law call_lull_shelters_the_swimmer:
-  { Encounter.signature_effect(Encounter.CallLull{}) == Encounter.SignatureEffect{0n, 0n, 0n, True{}} : Encounter.SignatureEffect }
+  { Encounter.signature_effect(Encounter.CallLull{}) == Encounter.SignatureEffect{0n, 0n, 0n, True{}, 0n} : Encounter.SignatureEffect }
 
 law shelter_reduces_exposure_only:
   for damage: Nat
@@ -487,3 +487,27 @@ law shelter_reduces_exposure_only:
 
 law lull_combines_with_echo_shelter:
   { Encounter.shelter(Encounter.Effects{0n, 0n, 1n, 1n}) == Encounter.Effects{0n, 0n, 0n, 1n} : Encounter.Effects }
+
+law rigger_braces_from_raft:
+  { Encounter.signature_allowed(True{}, True{}, False{}, Encounter.DoubleLash{}, False{}, True{}) == True{} : Bool }
+
+law diver_needs_water_and_damage:
+  { Encounter.signature_allowed(True{}, True{}, False{}, Encounter.BringPlank{}, True{}, False{}) == False{} : Bool }
+
+law double_lash_costs_one_cold_for_three_brace:
+  { Encounter.signature_effect(Encounter.DoubleLash{}) == Encounter.SignatureEffect{3n, 0n, 1n, False{}, 0n} : Encounter.SignatureEffect }
+
+law plank_repairs_two_hull_for_one_cold:
+  { Encounter.signature_effect(Encounter.BringPlank{}) == Encounter.SignatureEffect{0n, 2n, 1n, False{}, 0n} : Encounter.SignatureEffect }
+
+law plank_repair_stops_at_full_hull:
+  { Encounter.signature_repair(4n, 2n) == 5n : Nat }
+
+law last_cup_sheds_one_raft_cold:
+  { Encounter.signature_effect(Encounter.PourCup{}) == Encounter.SignatureEffect{0n, 0n, 0n, False{}, 1n} : Encounter.SignatureEffect }
+
+law raft_warmth_leaves_the_swimmer_unchanged:
+  { Encounter.signature_cold(2n, 0n, True{}, 1n) == 2n : Nat }
+
+law raft_warmth_stops_at_zero_cold:
+  { Encounter.signature_cold(0n, 0n, False{}, 1n) == 0n : Nat }

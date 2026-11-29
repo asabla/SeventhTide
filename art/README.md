@@ -2,6 +2,12 @@
 
 ## Crew portraits and route chart
 
+**Alternate crew portraits** · [Original](alternate-crew.png) · [Ada](../web/assets/ada.webp) · [Bram](../web/assets/bram.webp) · [Signe](../web/assets/signe.webp)
+
+The three equal panels supply the square runtime crops. The image generator used [the original crew portraits](crew-portraits.png) as its reference.
+
+> Create a wide 3:1 triptych game portrait sheet with three independent square, edge-to-edge paintings. Closely match the reference sheet of Seventh Tide for composition and material: front-facing head and shoulders, eye-level, heads framed large, coarse charcoal crosshatching, fine etched aquatint, muted sepia/tar and faded copper, grainy handmade paper. Same low horizon of featureless cold sea and low cloudy sky in each square. Circa 1900 North Atlantic wreck survivors in unadorned heavy working clothes. Left portrait is Ada, a dark-skinned Black woman around 35, steady direct gaze, dark burgundy headwrap over gathered hair, coarse rigging jacket collar, a modest touch of rigging rope below shoulder. Center portrait is Bram, an East Asian man around 29, short wet black hair, clean-shaven angular face, rough water-dark open canvas diving coat over a coarse high-neck sweater, distinct from the bearded middle-aged man in reference. Right portrait is Signe, a woman around 58, weathered face, silver center-parted hair, a dark unadorned canvas scarf over her shoulders, muted warm tweed, the look of a ship's steward after a long watch. Align eyes and portrait scale as closely as possible to the reference, with enough headroom that an additional wide crop keeps eyes and identifying features. Independent clean background in each third suitable for slicing into three files. No margins, panel frames, separators, lettering, gold decoration, cards or typography. Salt-worn illustrative print, quietly resolute people, dark sea behind them.
+
 The boarding surface uses the portraits from [crew-portraits.png](crew-portraits.png). The deck tool rail uses circular crops of the action illustrations. Route choices use the same circular treatment. The Towline uses the raft view of Snatch block and water view of Sounding line. The Wreck Field uses the raft and water views of Hatch cover. [Route chart](route-chart.png) is the original illustration from the earlier chart layout.
 
 **Crew portraits**

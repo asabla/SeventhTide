@@ -6,7 +6,7 @@ import {
   play,
   reefPursuit,
   secondWake,
-  signatureActions,
+  signatureCharacter,
   swimmerExposure,
   underRaft,
   undertowTitle,
@@ -165,7 +165,7 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   for (const move of seatMoves(state, sailor, state.crew.length)) {
     const next = play(state, move.id);
     // Keep a signature for a later tide when an ordinary play suffices.
-    const spent = signatureActions[sailor]?.id === move.id ? 7 - state.tide : 0;
+    const spent = signatureCharacter(move.id) ? 7 - state.tide : 0;
     const benefit =
       next.phase === "event"
         ? routeScore(next)

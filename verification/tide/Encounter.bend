@@ -240,6 +240,9 @@ type Signature is Data:
   TensionLine{}
   CaulkSeam{}
   CallLull{}
+  DoubleLash{}
+  BringPlank{}
+  PourCup{}
 
 def signature_allowed(enabled: Bool, pending: Bool, spent: Bool, action: Signature, water: Bool, damaged: Bool) -> Bool:
   match enabled pending spent:
@@ -251,22 +254,45 @@ def signature_allowed(enabled: Bool, pending: Bool, spent: Bool, action: Signatu
           True{}
         case CallLull{} False{} _:
           True{}
+        case DoubleLash{} False{} _:
+          True{}
+        case BringPlank{} True{} True{}:
+          True{}
+        case PourCup{} False{} _:
+          True{}
         case _ _ _:
           False{}
     case _ _ _:
       False{}
 
 type SignatureEffect is Data:
-  SignatureEffect{brace: Nat, repair: Nat, cold: Nat, shelter: Bool}
+  SignatureEffect{brace: Nat, repair: Nat, cold: Nat, shelter: Bool, raft_warmth: Nat}
 
 def signature_effect(action: Signature) -> SignatureEffect:
   match action:
     case TensionLine{}:
-      SignatureEffect{2n, 0n, 1n, False{}}
+      SignatureEffect{2n, 0n, 1n, False{}, 0n}
     case CaulkSeam{}:
-      SignatureEffect{0n, 1n, 0n, False{}}
+      SignatureEffect{0n, 1n, 0n, False{}, 0n}
     case CallLull{}:
-      SignatureEffect{0n, 0n, 0n, True{}}
+      SignatureEffect{0n, 0n, 0n, True{}, 0n}
+    case DoubleLash{}:
+      SignatureEffect{3n, 0n, 1n, False{}, 0n}
+    case BringPlank{}:
+      SignatureEffect{0n, 2n, 1n, False{}, 0n}
+    case PourCup{}:
+      SignatureEffect{0n, 0n, 0n, False{}, 1n}
+
+def signature_repair(hull: Nat, repair: Nat) -> Nat:
+  +result = Nat.add(hull, repair)
+  Nat.sub(result, Nat.sub(result, 5n))
+
+def signature_cold(cold: Nat, cost: Nat, water: Bool, raft_warmth: Nat) -> Nat:
+  match water:
+    case True{}:
+      Nat.add(cold, cost)
+    case False{}:
+      Nat.sub(Nat.add(cold, cost), raft_warmth)
 
 def shelter(effect: Effects) -> Effects:
   match effect:
