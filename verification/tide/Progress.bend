@@ -9,14 +9,18 @@ type Stage is Data:
   TwoPlays{}
   OnePlay{}
   Resolution{}
+  UndertowResolution{}
   Recovery{}
+  Sacrifice{}
 
 type Action is Data:
   TakeSalvage{}
   TakeLine{}
   CrewAction{}
   TakeHull{}
+  KeepGear{}
   KeepHand{}
+  CutOneCard{}
 
 type Role is Data:
   HelmSeat{}
@@ -60,7 +64,11 @@ def accepts(stage: Stage, action: Action) -> Bool:
       True{}
     case Resolution{} TakeHull{}:
       True{}
+    case UndertowResolution{} KeepGear{}:
+      True{}
     case Recovery{} KeepHand{}:
+      True{}
+    case Sacrifice{} CutOneCard{}:
       True{}
     case _ _:
       False{}
@@ -80,8 +88,12 @@ def fallback(stage: Stage) -> Action:
       CrewAction{}
     case Resolution{}:
       TakeHull{}
+    case UndertowResolution{}:
+      KeepGear{}
     case Recovery{}:
       KeepHand{}
+    case Sacrifice{}:
+      CutOneCard{}
 
 def later_budget(later: Nat) -> Nat:
   match later:
@@ -104,15 +116,15 @@ def remaining(stage: Stage, later: Nat) -> Nat:
       2n+later_budget(later)
     case Resolution{}:
       1n+later_budget(later)
+    case UndertowResolution{}:
+      1n+later_budget(later)
     case Recovery{}:
       1n+later_budget(later)
+    case Sacrifice{}:
+      1n+later_budget(later)
 
-def voyage_remaining(stage: Stage, later: Nat, locker_ahead: Bool) -> Nat:
-  match locker_ahead:
-    case True{}:
-      1n+remaining(stage, later)
-    case False{}:
-      remaining(stage, later)
+def voyage_remaining(stage: Stage, later: Nat, reserved: Nat) -> Nat:
+  Nat.add(reserved, remaining(stage, later))
 
 type Step is Data:
   Continue{stage: Stage, later: Nat}
@@ -124,6 +136,13 @@ def after_tide(later: Nat, verdict: Tide.Outcome) -> Step:
       Continue{Boarding{}, rest}
     case _ _:
       Stop{later_budget(later)}
+
+def last_play(later: Nat, undertow: Bool) -> Step:
+  match undertow:
+    case True{}:
+      Continue{UndertowResolution{}, later}
+    case False{}:
+      Continue{Resolution{}, later}
 
 # Resources determine the tide verdict. Turn order is independent of the
 # selected supplies, swimmer and cards.
@@ -138,18 +157,28 @@ def advance(stage: Stage, later: Nat, verdict: Tide.Outcome) -> Step:
     case TwoPlays{}:
       Continue{OnePlay{}, later}
     case OnePlay{}:
-      Continue{Resolution{}, later}
+      last_play(later, False{})
     case Resolution{}:
+      after_tide(later, verdict)
+    case UndertowResolution{}:
       after_tide(later, verdict)
     case Recovery{}:
       after_tide(later, verdict)
+    case Sacrifice{}:
+      after_tide(later, verdict)
 
-def locker_advance(later: Nat, verdict: Tide.Outcome, haul: Bool) -> Step:
-  match later verdict haul:
+def equipment_advance(later: Nat, verdict: Tide.Outcome, follow_up: Bool, stage: Stage) -> Step:
+  match later verdict follow_up:
     case 1n+rest Tide.VoyageAdrift{} True{}:
-      Continue{Recovery{}, 1n+rest}
+      Continue{stage, 1n+rest}
     case _ _ _:
       after_tide(later, verdict)
+
+def locker_advance(later: Nat, verdict: Tide.Outcome, haul: Bool) -> Step:
+  equipment_advance(later, verdict, haul, Recovery{})
+
+def undertow_advance(later: Nat, verdict: Tide.Outcome, cut: Bool) -> Step:
+  equipment_advance(later, verdict, cut, Sacrifice{})
 
 def budget_after(step: Step) -> Nat:
   match step:

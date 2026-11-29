@@ -19,6 +19,8 @@ Give the tool rail its own space beside the hand. Use crew portraits when the pl
 
 Give each encounter its illustrated route choices at the center of the raft during resolution. Put the choices ahead of the record of played cards. Guests see the choices and their costs while the sailor at the helm decides. Place each guest’s named pennant below the cost of the route they recommend. During boarding, let the sailor at the helm choose a swimmer from the crew portrait cards. Show the player’s equipment below the crew. Keep the latest tide recap in Voyage entries and mark the current phase with a knot on the header rope.
 
+When a route leaves an equipment choice to the swimmer, keep the encounter art in view. Show the available equipment on its usual card faces in the swimmer’s view. The rest of the crew sees who is choosing.
+
 Use the same crew portraits on the launch table, in the room, and when choosing the swimmer. Put solo play and the two invitation options on the launch table. In a room, show which sailors have joined, which seats are open, and which ones are bots. Place the invitation on its sailor’s portrait card.
 
 Keep the final encounter’s illustration visible behind a loss. The final entry explains what happened. After a multiplayer voyage, put the clasp for sailing again on the final entry. The host or current helm can prepare the next voyage and leads it. Other friends can join from the final entry. Keep the result visible until each player chooses to leave or join.

@@ -146,9 +146,13 @@ function tideResult(s: TableState, previous?: TableState) {
     detail.replaceChildren();
     return;
   }
-  const stowed =
-    result.route.kind === "haul-locker" ? result.route.stowed : undefined;
-  const resultKey = [result.tide, stowed].join(":");
+  const equipmentChoice =
+    result.route.kind === "haul-locker"
+      ? result.route.stowed
+      : result.route.kind === "cut-gear"
+        ? result.route.severed
+        : undefined;
+  const resultKey = [result.tide, equipmentChoice].join(":");
   if (target.dataset.result === resultKey && target.childElementCount) return;
   target.dataset.result = resultKey;
   panel.classList.toggle(
@@ -268,6 +272,19 @@ function routeBeats(
     ];
   if (route.kind === "leave-locker")
     return [element("li", "The locker drifted away · No extra cold")];
+  if (route.kind === "keep-gear")
+    return [
+      element("li", `${swimmer} held on to their gear · +${route.cold} cold`),
+    ];
+  if (route.kind === "cut-gear")
+    return [
+      element(
+        "li",
+        route.severed
+          ? `${swimmer} cut one card loose · No extra cold`
+          : "No extra cold from the undertow",
+      ),
+    ];
   if (route.kind === "haul-locker") {
     const beats = [
       element("li", `${swimmer} +${route.cold} cold from the haul`),
@@ -278,7 +295,7 @@ function routeBeats(
           "li",
           route.stowed
             ? `${swimmer} stowed ${route.find}`
-            : `${swimmer} kept both cards`,
+            : `${swimmer} kept their equipment`,
         ),
       );
     return beats;

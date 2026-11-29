@@ -10,6 +10,7 @@ import {
   play,
   rulesVersion,
   start,
+  undertowTitle,
   type Move,
   type Voyage,
 } from "../../packages/rules/voyage.ts";
@@ -95,6 +96,19 @@ const replays = [
       "swim-0 feed-0-0 bell-1 feed-2-1 hull",
     ],
   },
+  {
+    versions: [18],
+    seed: 1126909542,
+    history: [
+      "locker",
+      "swim-0 lash-2 cask-1 feed-0-1 hull",
+      "swim-1 hook-0 feed-2-0 feed-1-2 dive",
+      "swim-2 lash-0 feed-1-1 float-2 haul-locker stow-net",
+      "swim-2 feed-2-2 feed-0-2 patch-1 dive",
+      "swim-1 feed-1-2 bell-2 lash-0 hull",
+      "swim-0 feed-2-1 mitts-0 feed-1-2 cut-gear sever-wrap",
+    ],
+  },
 ];
 
 const seats = [0, 1, 2];
@@ -128,10 +142,16 @@ function stageOf(state: Voyage) {
         seats,
       );
       assert.ok(state.swimmer !== null);
-      return tag("Resolution");
+      return tag(
+        state.events[state.tide - 1]?.[0] === undertowTitle
+          ? "UndertowResolution"
+          : "Resolution",
+      );
     case "recover":
       assert.ok(state.swimmer !== null);
-      return tag("Recovery");
+      return tag(
+        state.tideResult?.route.kind === "cut-gear" ? "Sacrifice" : "Recovery",
+      );
     default:
       throw new Error("The voyage already ended.");
   }
@@ -198,19 +218,33 @@ function checkFallback(
         );
       }
       break;
-    case "event":
-      assert.deepEqual(fallback, tag("TakeHull"), context);
+    case "event": {
+      const undertow = state.events[state.tide - 1]?.[0] === undertowTitle;
+      assert.deepEqual(
+        fallback,
+        tag(undertow ? "KeepGear" : "TakeHull"),
+        context,
+      );
       assert.ok(
-        legal.some(({ id }) => id === "hull"),
+        legal.some(({ id }) => id === (undertow ? "keep-gear" : "hull")),
         context,
       );
       break;
+    }
     case "recover":
-      assert.deepEqual(fallback, tag("KeepHand"), context);
-      assert.ok(
-        legal.some(({ id }) => id === "keep-hand"),
-        context,
-      );
+      if (state.tideResult?.route.kind === "cut-gear") {
+        assert.deepEqual(fallback, tag("CutOneCard"), context);
+        assert.ok(
+          legal.every(({ card, actor }) => card && actor === state.swimmer),
+          context,
+        );
+      } else {
+        assert.deepEqual(fallback, tag("KeepHand"), context);
+        assert.ok(
+          legal.some(({ id }) => id === "keep-hand"),
+          context,
+        );
+      }
       break;
   }
   for (const players of [1, 2, 3]) {
@@ -268,13 +302,13 @@ function checkRecoverySeats(
   assert.deepEqual(result.state, result.history.reduce(play, state), context);
 }
 
-function lockerAhead(state: Voyage) {
-  return (
-    state.phase !== "recover" &&
-    state.events
-      .slice(state.tide - 1)
-      .some(([name]) => name === "The drifting locker")
-  );
+function equipmentDecisionsAhead(state: Voyage) {
+  const next = state.phase === "recover" ? state.tide : state.tide - 1;
+  return state.events
+    .slice(next)
+    .filter(
+      ([name]) => name === "The drifting locker" || name === undertowTitle,
+    ).length;
 }
 
 function checkCrewSeats(
@@ -352,22 +386,32 @@ function checkEdge(
       : after.phase === "won"
         ? tag("VoyageRescued")
         : tag("VoyageAdrift");
-  const lockerDecision =
-    before.phase === "event" &&
-    before.events[before.tide - 1]?.[0] === "The drifting locker";
+  const encounter =
+    before.phase === "event" ? before.events[before.tide - 1]?.[0] : undefined;
+  const lockerDecision = encounter === "The drifting locker";
+  const undertowDecision = encounter === undertowTitle;
+  const lastUndertowPlay =
+    before.phase === "cards" &&
+    before.acted.length === 2 &&
+    before.events[before.tide - 1]?.[0] === undertowTitle;
   const next = lockerDecision
     ? call("locker_advance", later, verdict, move.id === "haul-locker")
-    : call("advance", stage, later, verdict);
-  const reserved = lockerAhead(before);
-  const remainingReserve = reserved && !lockerDecision;
+    : undertowDecision
+      ? call("undertow_advance", later, verdict, move.id === "cut-gear")
+      : lastUndertowPlay
+        ? call("last_play", later, true)
+        : call("advance", stage, later, verdict);
+  const reserved = equipmentDecisionsAhead(before);
+  const equipmentDecision = lockerDecision || undertowDecision;
+  const remainingReserve = reserved - Number(equipmentDecision);
   const budget = call("voyage_remaining", stage, later, reserved);
   assert.ok(typeof budget === "number", context);
-  assert.ok(budget >= 1 && budget <= 37, context);
+  assert.ok(budget >= 1 && budget <= 38, context);
   const remaining = call("budget_after", next);
   assert.ok(typeof remaining === "number", context);
   assert.equal(
-    remaining + Number(remainingReserve),
-    budget - (lockerDecision && after.phase !== "recover" ? 2 : 1),
+    remaining + remainingReserve,
+    budget - (equipmentDecision && after.phase !== "recover" ? 2 : 1),
     context,
   );
   if (after.phase === "won" || after.phase === "lost") {
@@ -376,7 +420,7 @@ function checkEdge(
     assert.deepEqual(next, { $: "Stop", unused: remaining }, context);
     assert.deepEqual(moves(after), [], context);
   } else {
-    assert.equal(lockerAhead(after), remainingReserve, context);
+    assert.equal(equipmentDecisionsAhead(after), remainingReserve, context);
     assert.deepEqual(
       next,
       { $: "Continue", stage: stageOf(after), later: laterTides(after) },

@@ -188,6 +188,7 @@ body.voyage {
     [data-buoy]:not([data-buoy=""]),
     [data-grip],
     [data-locker],
+    [data-undertow],
     [data-landing]:not([data-landing=""])
   ) {
   height: min(60vh, 460px);
@@ -208,6 +209,24 @@ body.voyage {
 
 #locker-art {
   object-position: 64% 53%;
+}
+
+#undertow-art {
+  object-position: 62% 53%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #undertow-art:not([hidden]),
+  .scene[data-undertow] canvas {
+    animation: undertow-arrival 520ms ease-out both;
+  }
+}
+
+@keyframes undertow-arrival {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
 }
 
 #approach-art {
@@ -239,7 +258,9 @@ body.voyage {
   max-width: min(100%, 500px);
 }
 
-.scene:is([data-grip], [data-locker]) + .voyage-board .forecast {
+.scene:is([data-grip], [data-locker], [data-undertow])
+  + .voyage-board
+  .forecast {
   max-width: min(100%, 565px);
 }
 
@@ -1704,10 +1725,24 @@ body.voyage {
   text-align: center;
 }
 
-.locker-stow button.locker-card:is(:hover, :focus-visible) {
+:is(.locker-stow, .undertow-hand)
+  button.locker-card:is(:hover, :focus-visible) {
   transform: translateY(-4px);
   outline: 2px solid #e8be7d;
   outline-offset: 2px;
+}
+
+.undertow-hand {
+  margin-inline: auto;
+}
+
+.undertow-hand > .locker-card.card {
+  width: min(44%, 210px);
+}
+
+.undertow-hand .locker-swap {
+  border-top: 1px solid #705a3b66;
+  color: #713526;
 }
 
 .locker-stow .locker-keep {
@@ -2115,7 +2150,8 @@ body.voyage {
       [data-wake]:not([data-wake=""]),
       [data-buoy]:not([data-buoy=""]),
       [data-grip],
-      [data-locker]
+      [data-locker],
+      [data-undertow]
     ) {
     height: min(70vh, 430px);
   }
@@ -2126,7 +2162,8 @@ body.voyage {
       [data-buoy="chain"],
       [data-buoy="echo"],
       [data-grip],
-      [data-locker]
+      [data-locker],
+      [data-undertow]
     )
     + .voyage-board
     .forecast {

@@ -1,6 +1,7 @@
 import { nextSeed, shuffle } from "./random.ts";
 import {
   cardInfo,
+  cutCard,
   deal,
   equipmentPreview,
   replaceCard,
@@ -13,9 +14,26 @@ export { handPreview, equipmentPreview } from "./hands.ts";
 export function salvagePreview(id: string) {
   return cardInfo(salvageCard(id));
 }
-export const rulesVersion = 17;
+export const rulesVersion = 18;
 export type RulesVersion =
-  1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 13
+  | 14
+  | 15
+  | 16
+  | 17
+  | 18;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -74,6 +92,8 @@ export interface TideResult {
     | { kind: "pry" }
     | { kind: "haul-locker"; cold: number; find: string; stowed?: boolean }
     | { kind: "leave-locker" }
+    | { kind: "keep-gear"; cold: number }
+    | { kind: "cut-gear"; severed?: true }
     | { kind: "echo-crossing"; lost: number }
     | { kind: "channel" };
   exposure: number[];
@@ -204,6 +224,15 @@ const driftingLocker: TideEvent = [
   "The drifting locker",
   "An ironbound locker rides low in the swell.",
   "The lid breaks open against the raft. The swimmer has one chance to take what’s inside.",
+  0,
+  1,
+];
+
+export const undertowTitle = "The undertow";
+const undertow: TideEvent = [
+  undertowTitle,
+  "Something moves against the current below the raft.",
+  "It has the swimmer’s gear strap. The tether still holds.",
   0,
   1,
 ];
@@ -401,7 +430,9 @@ export function currentEvent(voyage: Voyage) {
     const combined = voyage.channelMarked ? "Channel marked." : line;
     return [
       event[0],
-      (voyage.phase !== "board" && (wake || buoy)) || grip
+      (voyage.phase !== "board" && (wake || buoy)) ||
+      grip ||
+      event[0] === undertowTitle
         ? event[1] + " " + combined
         : sighting,
       event[2],
@@ -471,6 +502,15 @@ export function start(seed: number, version: number = rulesVersion): Voyage {
     if (squall !== slot) events[squall] = events[slot] ?? driftingLocker;
     events[slot] = driftingLocker;
   }
+  if (version >= 18) {
+    // Keep the locker and the grip in every deal. Draw four of the five
+    // remaining encounters without moving the survivors or changing the deck.
+    const openWater = events.flatMap((event, index) =>
+      event === raftGrip || event === driftingLocker ? [] : [index],
+    );
+    const cut = openWater[nextSeed((seed ^ 0xd41c11f9) >>> 0) % 5];
+    if (cut !== undefined) events[cut] = undertow;
+  }
   return {
     ...(version >= 4 ? { rulesVersion: version } : {}),
     ...(version >= 3 ? { channelMarked: false } : {}),
@@ -527,7 +567,7 @@ function lockerRoutes(s: Voyage, swimmer: number): Move[] {
     {
       id: "hull",
       name: "Cut it loose",
-      detail: exposure(0) + "\nKeep both cards.",
+      detail: exposure(0) + "\nKeep your equipment.",
     },
   ];
 }
@@ -549,8 +589,43 @@ function recoveryMoves(s: Voyage, swimmer: number): Move[] {
             },
           ],
     ),
-    { id: "keep-hand", name: "Keep both cards", detail: "", actor: swimmer },
+    {
+      id: "keep-hand",
+      name: "Keep your equipment",
+      detail: "",
+      actor: swimmer,
+    },
   ];
+}
+
+function undertowRoutes(s: Voyage, swimmer: number): Move[] {
+  return [
+    {
+      id: "keep-gear",
+      name: "Hold on to the gear",
+      detail: `Take ${undertow[4]} extra cold. Keep your equipment.`,
+    },
+    ...((s.deck?.hands[swimmer]?.length ?? 0) > 1
+      ? [
+          {
+            id: "cut-gear",
+            name: "Cut the strap",
+            detail:
+              "Avoid the extra cold. The swimmer gives up one card for the rest of the voyage.",
+          },
+        ]
+      : []),
+  ];
+}
+
+function sacrificeMoves(s: Voyage, swimmer: number): Move[] {
+  return Array.from(new Set(s.deck?.hands[swimmer]), (card) => ({
+    id: "sever-" + card,
+    name: "Cut loose " + cardInfo(card).name,
+    detail: "Lose this card for the rest of the voyage.",
+    actor: swimmer,
+    card,
+  }));
 }
 
 function landingMoves(s: Voyage, swimmer: number): Move[] {
@@ -648,7 +723,9 @@ export function moves(s: Voyage): Move[] {
       detail: "Take the line. Recover a ration when the tide ends.",
     }));
   if (s.phase === "recover" && s.swimmer !== null)
-    return recoveryMoves(s, s.swimmer);
+    return s.tideResult?.route.kind === "cut-gear"
+      ? sacrificeMoves(s, s.swimmer)
+      : recoveryMoves(s, s.swimmer);
   const grip = underRaft(s);
   if (s.phase === "cards")
     return s.crew.flatMap((p, i) => {
@@ -736,6 +813,8 @@ export function moves(s: Voyage): Move[] {
       return hand;
     });
   if (s.phase === "event" && s.swimmer !== null) {
+    if (s.events[s.tide - 1]?.[0] === undertowTitle)
+      return undertowRoutes(s, s.swimmer);
     if (lockerFind(s)) return lockerRoutes(s, s.swimmer);
     if (s.tide === 7 && s.channelMarked !== undefined)
       return landingMoves(s, s.swimmer);
@@ -824,7 +903,12 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   let swimmerColdCost = 0;
   const find = lockerFind(state);
   const grip = underRaft(state);
-  if (find && move.id === "haul-locker") {
+  if (move.id === "keep-gear") {
+    swimmerColdCost = extraCold;
+    route = { kind: "keep-gear", cold: extraCold };
+  } else if (move.id === "cut-gear") {
+    route = { kind: "cut-gear" };
+  } else if (find && move.id === "haul-locker") {
     swimmerColdCost = extraCold;
     route = { kind: "haul-locker", cold: extraCold, find: find.name };
   } else if (find) {
@@ -871,7 +955,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
       ? "lost"
       : state.tide === 7
         ? "won"
-        : route.kind === "haul-locker"
+        : route.kind === "haul-locker" || route.kind === "cut-gear"
           ? "recover"
           : "board";
   const result: TideResult = {
@@ -1061,21 +1145,21 @@ export function play(state: Voyage, moveId: string): Voyage {
       s.tide++;
       s.swimmer = null;
     }
-  } else if (
-    s.phase === "recover" &&
-    s.swimmer !== null &&
-    s.deck &&
-    s.lockerCard &&
-    s.tideResult?.route.kind === "haul-locker"
-  ) {
+  } else if (s.phase === "recover" && s.swimmer !== null && s.deck) {
     const sailor = crewMember(s, s.swimmer).name;
-    const find = s.tideResult.route.find;
-    s.tideResult.route.stowed = Boolean(move.card);
-    if (move.card) {
-      replaceCard(s.deck, s.swimmer, move.card, s.lockerCard);
-      s.log.push(`${sailor} stowed ${find}.`);
-    } else {
-      s.log.push(`${sailor} left ${find} in the locker.`);
+    const route = s.tideResult?.route;
+    if (route?.kind === "cut-gear" && move.card) {
+      cutCard(s.deck, s.swimmer, move.card);
+      route.severed = true;
+      s.log.push(`${sailor} cut one card loose.`);
+    } else if (route?.kind === "haul-locker" && s.lockerCard) {
+      route.stowed = Boolean(move.card);
+      if (move.card) {
+        replaceCard(s.deck, s.swimmer, move.card, s.lockerCard);
+        s.log.push(`${sailor} stowed ${route.find}.`);
+      } else {
+        s.log.push(`${sailor} left ${route.find} in the locker.`);
+      }
     }
     s.tide++;
     s.phase = "board";

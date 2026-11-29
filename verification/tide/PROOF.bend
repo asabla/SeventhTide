@@ -119,6 +119,10 @@ def Laws.each_stage_has_a_move(stage):
       {==}
     case Progress.Recovery{}:
       {==}
+    case Progress.Sacrifice{}:
+      {==}
+    case Progress.UndertowResolution{}:
+      {==}
 
 def Laws.helm_can_play(ready):
   {==}
@@ -161,6 +165,26 @@ def Laws.accepted_move_spends_one(stage, later, verdict):
         case _ Tide.VoyageRescued{}:
           {==}
     case Progress.Recovery{}:
+      match later verdict:
+        case 0n Tide.VoyageAdrift{}:
+          {==}
+        case 1n+rest Tide.VoyageAdrift{}:
+          {==}
+        case _ Tide.VoyageLost{}:
+          {==}
+        case _ Tide.VoyageRescued{}:
+          {==}
+    case Progress.Sacrifice{}:
+      match later verdict:
+        case 0n Tide.VoyageAdrift{}:
+          {==}
+        case 1n+rest Tide.VoyageAdrift{}:
+          {==}
+        case _ Tide.VoyageLost{}:
+          {==}
+        case _ Tide.VoyageRescued{}:
+          {==}
+    case Progress.UndertowResolution{}:
       match later verdict:
         case 0n Tide.VoyageAdrift{}:
           {==}
@@ -324,4 +348,43 @@ def Laws.canvas_trades_hull_for_warmth(since):
   {==}
 
 def Laws.rations_trade_hull_for_food(since):
+  {==}
+
+def Laws.undertow_always_allows_keeping_gear(held):
+  {==}
+
+def Laws.undertow_requires_spare_gear_to_cut(other):
+  {==}
+
+def Laws.undertow_cannot_take_the_last_card():
+  {==}
+
+def Laws.undertow_cannot_take_from_an_empty_hand():
+  {==}
+
+def Laws.cutting_gear_spends_one_slot(other):
+  {==}
+
+def Laws.undertow_costs_cold_only_when_keeping_gear(version, brace):
+  {==}
+
+def Laws.cutting_gear_causes_normal_exposure(version, brace):
+  {==}
+
+def Laws.surviving_the_cut_requires_a_sacrifice(later):
+  {==}
+
+def Laws.last_play_opens_undertow_routes(later):
+  {==}
+
+def Laws.fatal_exposure_skips_the_sacrifice(later):
+  {==}
+
+def Laws.keeping_gear_skips_the_sacrifice(later):
+  {==}
+
+def Laws.reserve_covers_sacrifice(later):
+  {==}
+
+def Laws.voyage_budget_with_both_equipment_decisions():
   {==}

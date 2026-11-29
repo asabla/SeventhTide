@@ -18,6 +18,7 @@ import { element, select } from "./dom.ts";
 import { renderTable, type CardOrigin, type TableState } from "./table.ts";
 import { playCue, soundToggle } from "./sound.ts";
 import { cardDrag, cardFace, equipmentCard } from "./cards.ts";
+import strapArt from "./assets/undertow-strap.webp";
 import {
   start,
   rulesVersion,
@@ -26,6 +27,7 @@ import {
   secondWake,
   reefPursuit,
   underRaft,
+  undertowTitle,
   gripCutDamage,
   lockerFind,
   handPreview,
@@ -103,6 +105,8 @@ function lostEncounter({
       return version >= 8 ? "grip" : undefined;
     case "The drifting locker":
       return version >= 9 ? "locker" : undefined;
+    case undertowTitle:
+      return "undertow";
     default:
       return undefined;
   }
@@ -592,7 +596,7 @@ function crewActions(options: Move[], crew: Voyage["crew"]) {
     );
   rail.append(
     element("h2", "Crew actions"),
-    element("p", "Use your turn. Keep both cards."),
+    element("p", "Use your turn. Keep your equipment."),
     tools,
     commit,
   );
@@ -747,7 +751,13 @@ function routeOption(
         `+${forecast.ration} ${forecast.ration === 1 ? "ration" : "rations"} for ${sailor.name}.`,
       ),
     );
-  if (forecast.outcome === "recover")
+  if (id === "keep-gear" && sailor)
+    cost.append(element("span", `${sailor.name} keeps their equipment.`));
+  if (id === "cut-gear" && forecast.outcome === "recover")
+    cost.append(
+      element("span", `${sailor?.name} carries one card for the voyage.`),
+    );
+  if (id === "haul-locker" && forecast.outcome === "recover")
     cost.append(element("span", `${sailor?.name} may swap one card.`));
   const hazards = routeHazards(position, route).filter(
     (reason) => !commonHazards.includes(reason),
@@ -829,6 +839,7 @@ const encounterLabels = {
   reef: "Choose the landing route",
   grip: "Break the grip on the raft",
   locker: "Decide what to do with the locker",
+  undertow: "Free the swimmer from the undertow",
   towline: "Pass the towline",
   wreck: "Cross the wreck field",
   passage: "Choose the passage",
@@ -843,6 +854,13 @@ function encounterRouteArt(encounter: Encounter, id: string) {
   if (encounter === "wreck") return equipmentArt("hatch", dive);
   if (encounter === "locker")
     return deckTool(id === "haul-locker" ? "haul" : "float");
+  if (encounter === "undertow") {
+    if (id !== "cut-gear") return deckTool("haul");
+    const icon = element("img");
+    icon.src = strapArt;
+    icon.alt = "";
+    return icon;
+  }
   if (id === "channel") return equipmentArt("lantern", false);
   if (id === "pry") return equipmentArt("hook", false);
   if (id === "chain" || id === "decoy" || id === "echo-crossing")
@@ -879,9 +897,13 @@ function encounterDecision(
 
 type LockerGear = NonNullable<ReturnType<typeof lockerFind>>;
 
-function lockerCard(gear: LockerGear, swap?: Move) {
+function equipmentChoiceCard(
+  gear: LockerGear,
+  choice?: Move,
+  label = "Swap this card",
+) {
   const face = cardFace(
-    swap ? "button" : "div",
+    choice ? "button" : "div",
     gear.name,
     equipmentArt(gear.id, false),
   );
@@ -894,44 +916,51 @@ function lockerCard(gear: LockerGear, swap?: Move) {
     line.append(element("small", role), element("span", text));
     face.append(line);
   }
-  if (swap && face instanceof HTMLButtonElement) {
+  if (choice && face instanceof HTMLButtonElement) {
     face.type = "button";
-    face.setAttribute("aria-label", swap.name);
+    face.setAttribute("aria-label", choice.name);
     face.setAttribute(
       "aria-description",
       `On the raft. ${gear.raft} In the water. ${gear.water}`,
     );
-    face.append(element("small", "Swap this card", "locker-swap"));
-    face.addEventListener("click", () => act(swap.id));
+    face.append(element("small", label, "locker-swap"));
+    face.addEventListener("click", () => act(choice.id));
   }
   return face;
 }
 
 function lockerPrize(find: LockerGear) {
   const prize = element("figure", "", "locker-prize");
-  prize.append(element("figcaption", "In the locker"), lockerCard(find));
+  prize.append(
+    element("figcaption", "In the locker"),
+    equipmentChoiceCard(find),
+  );
   return prize;
+}
+
+function equipmentChoices(seat: number, options: Move[], label?: string) {
+  const hand = element("div", "", "locker-hand");
+  const cards = turn?.hands[seat] ?? handPreview(state.deck, seat);
+  for (const option of options) {
+    const card = cards.find(({ id }) => id === option.card);
+    if (card) hand.append(equipmentChoiceCard(card, option, label));
+  }
+  return hand;
 }
 
 function recoverEquipment(seat: number, find: LockerGear, options: Move[]) {
   const recovery = element("section", "", "locker-stow");
   recovery.setAttribute("aria-label", "Stow recovered equipment");
-  const prize = lockerPrize(find);
-  recovery.append(prize);
-  if (!options.length) {
-    return recovery;
-  }
-  const hand = element("div", "", "locker-hand");
-  const cards = turn?.hands[seat] ?? handPreview(state.deck, seat);
-  for (const option of options) {
-    const card = cards.find(({ id }) => id === option.card);
-    if (card) hand.append(lockerCard(card, option));
-  }
+  recovery.append(lockerPrize(find));
+  const hand = equipmentChoices(seat, options);
   if (hand.childElementCount) recovery.append(hand);
-  const keep = element("button", "Keep both cards", "locker-keep");
-  keep.type = "button";
-  keep.addEventListener("click", () => act("keep-hand"));
-  recovery.append(keep);
+  const keepChoice = options.find(({ id }) => id === "keep-hand");
+  if (keepChoice) {
+    const keep = element("button", keepChoice.name, "locker-keep");
+    keep.type = "button";
+    keep.addEventListener("click", () => act(keepChoice.id));
+    recovery.append(keep);
+  }
   return recovery;
 }
 
@@ -1118,6 +1147,7 @@ function renderAssists(
   status: string,
 ) {
   const recovering = s.phase === "recover";
+  const cutting = recovering && s.tideResult?.route.kind === "cut-gear";
   const helmOffer =
     turn?.helmAway && turn.seat !== turn.helmSeat ? turn : undefined;
   const sailors =
@@ -1148,7 +1178,9 @@ function renderAssists(
       helmOffer
         ? "Take the helm?"
         : recovering
-          ? "Let a bot choose what to stow?"
+          ? cutting
+            ? "Let a bot cut the gear loose?"
+            : "Let a bot choose what to stow?"
           : "Let a bot take a turn?",
     );
     reopen.type = "button";
@@ -1165,7 +1197,9 @@ function renderAssists(
       ? `${helmOffer.crew[helmOffer.helmSeat]?.name} is away. Take the helm?`
       : sailor
         ? recovering
-          ? `Let a bot stow the find for ${sailor}?`
+          ? cutting
+            ? `Let a bot cut the gear loose for ${sailor}?`
+            : `Let a bot stow the find for ${sailor}?`
           : `Let a bot play for ${sailor} this tide?`
         : waiting.length
           ? "Should a bot cover a crewmate this tide?"
@@ -1282,9 +1316,16 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   } else if (deckSide.hidden && played.previousElementSibling !== assist)
     assist.after(played);
   const finalEncounter = lostEncounter(s);
+  const localEvent = room ? null : currentEvent(state);
+  const eventTitle = turn?.event?.title ?? localEvent?.[0] ?? "";
+  const cutting =
+    phase === "recover" && s.tideResult?.route.kind === "cut-gear";
+  const undertow = phase === "event" && eventTitle === undertowTitle;
+  const seaUndertow = undertow || cutting || finalEncounter === "undertow";
   const seeLights =
     landing &&
     !finalEncounter &&
+    !seaUndertow &&
     !(phase === "event" && (wake || buoy || grip));
   const seaWake = seeLights
     ? undefined
@@ -1298,29 +1339,36 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const seaLocker = Boolean(find || finalEncounter === "locker");
   const showReef = Boolean(seeLights && landing === "reef");
   const seaPursuit = showReef && pursuit === "following" && phase !== "won";
-  const localEvent = room ? null : currentEvent(state);
-  const eventTitle = turn?.event?.title ?? localEvent?.[0] ?? "";
-  const encounter = find
-    ? "locker"
-    : landing === "reef"
-      ? "reef"
-      : grip
-        ? "grip"
-        : buoy
-          ? "buoy"
-          : wake
-            ? "wake"
-            : eventTitle === "The towline"
-              ? "towline"
-              : eventTitle === "The wreck field"
-                ? "wreck"
-                : "passage";
+  const encounter = undertow
+    ? "undertow"
+    : find
+      ? "locker"
+      : landing === "reef"
+        ? "reef"
+        : grip
+          ? "grip"
+          : buoy
+            ? "buoy"
+            : wake
+              ? "wake"
+              : eventTitle === "The towline"
+                ? "towline"
+                : eventTitle === "The wreck field"
+                  ? "wreck"
+                  : "passage";
   const scene = select("scene");
-  scene.hidden = !seeLights && !seaWake && !seaBuoy && !seaGrip && !seaLocker;
+  scene.hidden =
+    !seeLights &&
+    !seaWake &&
+    !seaBuoy &&
+    !seaGrip &&
+    !seaLocker &&
+    !seaUndertow;
   scene.dataset.wake = seaWake ?? "";
   scene.dataset.buoy = seaBuoy ?? "";
   scene.toggleAttribute("data-grip", seaGrip);
   scene.toggleAttribute("data-locker", seaLocker);
+  scene.toggleAttribute("data-undertow", seaUndertow);
   scene.dataset.landing = seeLights ? landing : "";
   scene.toggleAttribute("data-reef-pursuit", seaPursuit);
   scene.dataset.landfall = phase === "won" || phase === "lost" ? phase : "";
@@ -1336,6 +1384,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("buoy-art").hidden = !seaBuoy;
   select("grip-art").hidden = !seaGrip;
   select("locker-art").hidden = !seaLocker;
+  select("undertow-art").hidden = !seaUndertow;
   renderGrip(grip, phase === "cards");
   table.toggleAttribute("data-routes", phase === "event");
   select("landing-rules").hidden = s.channelMarked === undefined;
@@ -1348,6 +1397,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("grip-cut-damage").textContent = String(gripCutDamage(s.rulesVersion));
   select("pursuit-rules").hidden = (s.rulesVersion ?? 1) < 10;
   select("locker-rules").hidden = (s.rulesVersion ?? 1) < 9;
+  select("undertow-rules").hidden = (s.rulesVersion ?? 1) < 18;
   const eventDescription = turn?.event?.description ?? localEvent?.[2] ?? "";
   const choosingRoute = phase === "event";
   const forecast = choosingRoute
@@ -1367,7 +1417,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     board: "Who will swim?",
     cards: turn?.forecastTitle ?? localEvent?.[0] ?? "Play the crew’s hand",
     event: eventTitle,
-    recover: "Stow the find",
+    recover: cutting ? "What goes overboard?" : "Stow the find",
     won: "Three souls ashore",
     lost: "Lost at sea",
   };
@@ -1377,11 +1427,15 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     board: "",
     cards: "",
     event: "",
-    recover: options.some(({ card }) => card)
-      ? "Choose a card to swap."
-      : options.length
-        ? "You already carry this equipment."
-        : `${s.crew[s.swimmer ?? -1]?.name} is choosing what to stow.`,
+    recover: cutting
+      ? options.length
+        ? "Choose one card to lose for the rest of the voyage."
+        : `${s.crew[s.swimmer ?? -1]?.name} is cutting one card loose.`
+      : options.some(({ card }) => card)
+        ? "Choose a card to swap."
+        : options.length
+          ? "You already carry this equipment."
+          : `${s.crew[s.swimmer ?? -1]?.name} is choosing what to stow.`,
     won:
       landing === "reef" ? "" : "All three sailors survived the seventh tide.",
     lost: s.log.at(-1) ?? "",
@@ -1484,6 +1538,14 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
       locker.append(lockerPrize(find), decision);
       choiceArea.append(locker);
     } else choiceArea.append(decision);
+  } else if (cutting && options.length) {
+    if (!keepRecovery) {
+      const gear = equipmentChoices(seat, options, "Cut this card loose");
+      gear.setAttribute("role", "group");
+      gear.setAttribute("aria-label", "Equipment to cut loose");
+      gear.classList.add("undertow-hand");
+      choiceArea.append(gear);
+    }
   } else if (phase === "recover" && find) {
     if (!keepRecovery) choiceArea.append(recoverEquipment(seat, find, options));
   } else if (phase === "salvage" && options.length)
@@ -1543,7 +1605,8 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   if (previous) {
     const result =
       s.tideResult?.tide !== previous.tideResult?.tide ? s.tideResult : null;
-    if (buoy && phase === "event" && previous.phase !== "event")
+    if (undertow && previous.phase !== "event") playCue("undertow");
+    else if (buoy && phase === "event" && previous.phase !== "event")
       playCue(buoy === "chain" ? "buoy-chain" : "buoy-echo");
     else if (wake === "drawn-off" && wakeIn(previous) !== "drawn-off")
       playCue("wake-bell");
@@ -1710,6 +1773,11 @@ for (const [button, id] of [
 
 soundToggle(select("sound-toggle"), select("sound-state"), () => {
   const s = turn ?? state;
+  if (
+    s.phase === "event" &&
+    ("events" in s ? currentEvent(s)[0] : s.event?.title) === undertowTitle
+  )
+    return "undertow";
   const buoy = buoyIn(s);
   if (s.phase === "event" && buoy)
     return buoy === "chain" ? "buoy-chain" : "buoy-echo";

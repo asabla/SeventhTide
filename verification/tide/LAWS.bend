@@ -316,10 +316,61 @@ law leaving_skips_recovery:
 
 law reserve_covers_haul:
   for later: Nat
-  { Progress.voyage_remaining(Progress.Resolution{}, 1n+later, True{}) == 1n+Progress.budget_after(Progress.locker_advance(1n+later, Tide.VoyageAdrift{}, True{})) : Nat }
+  { Progress.voyage_remaining(Progress.Resolution{}, 1n+later, 1n) == 1n+Progress.budget_after(Progress.locker_advance(1n+later, Tide.VoyageAdrift{}, True{})) : Nat }
 
 law recovery_voyage_budget:
-  { Progress.voyage_remaining(Progress.Salvage{}, 6n, True{}) == 37n : Nat }
+  { Progress.voyage_remaining(Progress.Salvage{}, 6n, 1n) == 37n : Nat }
+
+law undertow_always_allows_keeping_gear:
+  for held: Nat
+  { Encounter.undertow_allowed(Encounter.KeepGear{}, held) == True{} : Bool }
+
+law undertow_requires_spare_gear_to_cut:
+  for other: Nat
+  { Encounter.undertow_allowed(Encounter.CutGear{}, 2n+other) == True{} : Bool }
+
+law undertow_cannot_take_the_last_card:
+  { Encounter.undertow_allowed(Encounter.CutGear{}, 1n) == False{} : Bool }
+
+law undertow_cannot_take_from_an_empty_hand:
+  { Encounter.undertow_allowed(Encounter.CutGear{}, 0n) == False{} : Bool }
+
+law cutting_gear_spends_one_slot:
+  for other: Nat
+  { Encounter.cut_held(2n+other) == 1n+other : Nat }
+
+law undertow_costs_cold_only_when_keeping_gear:
+  for version: Nat
+  for brace: Nat
+  { Encounter.effects(Encounter.KeepGear{}, brace, version, 0n, 1n) == Encounter.Effects{0n, 1n, 2n, 1n} : Encounter.Effects }
+
+law cutting_gear_causes_normal_exposure:
+  for version: Nat
+  for brace: Nat
+  { Encounter.effects(Encounter.CutGear{}, brace, version, 0n, 1n) == Encounter.Effects{0n, 0n, 2n, 1n} : Encounter.Effects }
+
+law surviving_the_cut_requires_a_sacrifice:
+  for later: Nat
+  { Progress.undertow_advance(1n+later, Tide.VoyageAdrift{}, True{}) == Progress.Continue{Progress.Sacrifice{}, 1n+later} : Progress.Step }
+
+law last_play_opens_undertow_routes:
+  for later: Nat
+  { Progress.last_play(later, True{}) == Progress.Continue{Progress.UndertowResolution{}, later} : Progress.Step }
+
+law fatal_exposure_skips_the_sacrifice:
+  for later: Nat
+  { Progress.undertow_advance(1n+later, Tide.VoyageLost{}, True{}) == Progress.Stop{Progress.later_budget(1n+later)} : Progress.Step }
+
+law keeping_gear_skips_the_sacrifice:
+  for later: Nat
+  { Progress.undertow_advance(1n+later, Tide.VoyageAdrift{}, False{}) == Progress.Continue{Progress.Boarding{}, later} : Progress.Step }
+
+law reserve_covers_sacrifice:
+  for later: Nat
+  { Progress.voyage_remaining(Progress.Resolution{}, 1n+later, 1n) == 1n+Progress.budget_after(Progress.undertow_advance(1n+later, Tide.VoyageAdrift{}, True{})) : Nat }
+
+law voyage_budget_with_both_equipment_decisions:
+  { Progress.voyage_remaining(Progress.Salvage{}, 6n, 2n) == 38n : Nat }
 
 law cutting_the_timber_leaves_the_creature_following:
   for since: Nat

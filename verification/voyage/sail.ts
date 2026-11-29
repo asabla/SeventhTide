@@ -27,7 +27,7 @@ export const profiles = [
 ] as const;
 
 export type Profile = (typeof profiles)[number];
-export const maxMoves = 1 + 7 * 5 + 1;
+export const maxMoves = 1 + 7 * 5 + 2;
 
 export function voyageEnding(state: Voyage) {
   if (state.phase === "won") return "rescue";
@@ -63,10 +63,10 @@ function bestChoice(state: Voyage, choices: Move[]) {
   }
   const ranked = choices.map((choice) => {
     const next = play(state, choice.id);
-    const gain = Math.max(
-      0,
-      ...moves(next).map((move) => recoveryGain(next, move)),
-    );
+    const gain =
+      next.phase === "recover"
+        ? Math.max(...moves(next).map((move) => recoveryGain(next, move)))
+        : 0;
     return { choice, score: positionScore(next) + gain };
   });
   return ranked.toSorted((left, right) => right.score - left.score)[0]?.choice;
