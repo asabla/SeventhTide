@@ -17,7 +17,7 @@ export function crewSeat(
   const { name, job } = characters[id];
   const seat = element(tag, "", "crew-seat");
   seat.append(
-    crewPortrait(id),
+    crewPortrait(id, "scene"),
     element(tag === "li" ? "strong" : "h3", name, "crew-seat-name"),
     element("p", job + (seatLabel ? " · " + seatLabel : ""), "crew-seat-role"),
   );

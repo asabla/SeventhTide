@@ -42,32 +42,44 @@ import ration from "./assets/share-a-ration.webp";
 import float from "./assets/float-on-the-line.webp";
 
 import mara from "./assets/mara.webp";
+import maraBadge from "./assets/mara-badge.webp";
 import ivo from "./assets/ivo.webp";
+import ivoBadge from "./assets/ivo-badge.webp";
 import nell from "./assets/nell.webp";
+import nellBadge from "./assets/nell-badge.webp";
 import ada from "./assets/ada.webp";
+import adaBadge from "./assets/ada-badge.webp";
 import bram from "./assets/bram.webp";
+import bramBadge from "./assets/bram-badge.webp";
 import signe from "./assets/signe.webp";
+import signeBadge from "./assets/signe-badge.webp";
 import ruth from "./assets/ruth.webp";
+import ruthBadge from "./assets/ruth-badge.webp";
 import yara from "./assets/yara.webp";
+import yaraBadge from "./assets/yara-badge.webp";
 import tomas from "./assets/tomas.webp";
+import tomasBadge from "./assets/tomas-badge.webp";
 import leif from "./assets/leif.webp";
+import leifBadge from "./assets/leif-badge.webp";
 import ewan from "./assets/ewan.webp";
+import ewanBadge from "./assets/ewan-badge.webp";
 import farah from "./assets/farah.webp";
+import farahBadge from "./assets/farah-badge.webp";
 
-const crewPhotos: Record<CharacterId, string> = {
-  mara,
-  ivo,
-  nell,
-  ada,
-  bram,
-  signe,
-  ruth,
-  yara,
-  tomas,
-  leif,
-  ewan,
-  farah,
-};
+const crewPhotos = {
+  mara: { scene: mara, badge: maraBadge },
+  ivo: { scene: ivo, badge: ivoBadge },
+  nell: { scene: nell, badge: nellBadge },
+  ada: { scene: ada, badge: adaBadge },
+  bram: { scene: bram, badge: bramBadge },
+  signe: { scene: signe, badge: signeBadge },
+  ruth: { scene: ruth, badge: ruthBadge },
+  yara: { scene: yara, badge: yaraBadge },
+  tomas: { scene: tomas, badge: tomasBadge },
+  leif: { scene: leif, badge: leifBadge },
+  ewan: { scene: ewan, badge: ewanBadge },
+  farah: { scene: farah, badge: farahBadge },
+} satisfies Record<CharacterId, { scene: string; badge: string }>;
 
 const artwork: Partial<
   Record<NonNullable<Move["card"]>, { raft: string; water: string }>
@@ -120,9 +132,12 @@ const toolIllustrations: Record<string, string> = {
   sound,
 };
 
-export function crewPortrait(id: CharacterId) {
+export function crewPortrait(
+  id: CharacterId,
+  crop: "scene" | "badge" = "badge",
+) {
   const portrait = element("span", "", "crew-portrait");
-  portrait.style.setProperty("--portrait", `url("${crewPhotos[id]}")`);
+  portrait.style.setProperty("--portrait", `url("${crewPhotos[id][crop]}")`);
   portrait.setAttribute("aria-hidden", "true");
   return portrait;
 }
