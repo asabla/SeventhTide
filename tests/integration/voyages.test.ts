@@ -698,6 +698,81 @@ async function launch(t: TestContext) {
   throw new Error("Server exited before it accepted connections.");
 }
 
+await test("crew signatures belong to their seats and a guest lull is public through replay", async (t) => {
+  const { address } = await launch(t);
+  const base = address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  const host = room.token;
+  assert.ok(typeof host === "string" && Array.isArray(room.invites));
+  const ivo: unknown = room.invites[0];
+  const nell: unknown = room.invites[1];
+  assert.ok(typeof ivo === "string" && typeof nell === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  const history = ["locker", "swim-0"];
+  await pool.query(
+    "UPDATE voyages SET seed=256, moves=$1, rules_version=19 WHERE id=$2",
+    [history, room.id],
+  );
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const act = (token: string, expectedRevision: number, moveId: string) =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expectedRevision, moveId }),
+    });
+  const startRevision = history.length;
+  assert.equal((await act(host, startRevision, "lull-2")).status, 422);
+  for (const [seat, token, id] of [
+    [0, host, "rig-0"],
+    [1, ivo, "seam-1"],
+    [2, nell, "lull-2"],
+  ] as const) {
+    const before = await read(token);
+    assert.ok(before.choices.some((choice) => choice.id === id));
+    const response = await act(token, before.revision, id);
+    assert.equal(response.status, 200);
+    const after = await readSnapshot(response);
+    assert.deepEqual(
+      after.signaturesUsed,
+      Array.from({ length: seat + 1 }, (_, i) => i),
+    );
+    assert.deepEqual(after.hands, before.hands);
+  }
+  const decision = await read(host);
+  assert.deepEqual(decision.signaturesUsed, [0, 1, 2]);
+  assert.equal(decision.phase, "event");
+  assert.deepEqual((await read(nell)).event, decision.event);
+  const projected = [...history, "rig-0", "seam-1", "lull-2", "chain"].reduce(
+    play,
+    start(256, 19),
+  );
+  const after = await readSnapshot(await act(host, decision.revision, "chain"));
+  assert.equal(after.phase, "board");
+  assert.deepEqual(after.tideResult, projected.tideResult);
+  assert.equal(projected.tideResult?.exposure[0], 1);
+  assert.deepEqual((await read(nell)).signaturesUsed, [0, 1, 2]);
+});
+
 await test("only the guest swimmer sees which gear can be cut and a bot can cover the choice once", async (t) => {
   const { address } = await launch(t);
   const base = address + "/api/voyages";

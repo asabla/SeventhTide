@@ -111,6 +111,7 @@ function snapshot(row: Row, state: Voyage, token: string) {
     phase: state.phase,
     tide: state.tide,
     channelMarked: state.channelMarked,
+    signaturesUsed: state.signaturesUsed,
     wake: secondWake(state),
     reefPursuit: reefPursuit(state),
     buoy: bellBuoy(state),

@@ -13,7 +13,12 @@ import type { RoomSnapshot } from "../server/voyages.ts";
 import type { CrewSignal } from "../shared/crew-signals.ts";
 import { crewSignalStation } from "./crew-signals.ts";
 import { parseSavedRun, type SavedRun } from "./saved-run.ts";
-import { deckTool, equipmentArt, salvageArt } from "./equipment-art.ts";
+import {
+  crewPortrait,
+  deckTool,
+  equipmentArt,
+  salvageArt,
+} from "./equipment-art.ts";
 import { element, select } from "./dom.ts";
 import { renderTable, type CardOrigin, type TableState } from "./table.ts";
 import { playCue, soundToggle } from "./sound.ts";
@@ -40,6 +45,7 @@ import {
   coldLimit,
   swimmerCold,
   swimmerRation,
+  signatureActions,
   type Voyage,
   type Move,
   type TideRoute,
@@ -617,20 +623,23 @@ function actionChoice(
   crew: Voyage["crew"],
 ) {
   const [effect, cost = ""] = detail.split(/(?<=\.)\s+/);
+  const signature = signatureActions.some(({ id }) => id === options[0]?.id);
   const button = element("button", "", "crew-tool");
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
   const art = deckTool(options[0]?.id ?? "");
   if (art) button.append(art);
   const copy = element("span", "", "crew-tool-copy");
-  copy.append(
-    element("strong", name),
-    element("span", effect),
-    element(
-      "small",
-      cost.replace(/^The trailing line strains the raft for /, "Lose "),
-    ),
-  );
+  copy.append(element("strong", name), element("span", effect));
+  if (cost)
+    copy.append(
+      element(
+        "small",
+        cost.replace(/^The trailing line strains the raft for /, "Lose "),
+      ),
+    );
+  if (signature)
+    copy.append(element("small", "Once per voyage", "signature-limit"));
   button.append(copy);
   button.addEventListener("click", (event) => {
     const alreadySelected = selectedTool?.button === button;
@@ -657,7 +666,14 @@ function actionChoice(
       actions.append(action);
     }
     commit.append(
-      element("p", sharing ? "Who gets the ration?" : "Use your turn?"),
+      element(
+        "p",
+        sharing
+          ? "Who gets the ration?"
+          : signature
+            ? "Use your signature this tide?"
+            : "Use your turn?",
+      ),
       actions,
     );
     commit.hidden = false;
@@ -995,13 +1011,6 @@ function buoyCadence(buoy: NonNullable<ReturnType<typeof bellBuoy>>) {
   return clue;
 }
 
-function crewPortrait(seat: number) {
-  const portrait = element("span", "", "crew-portrait");
-  portrait.dataset.sailor = String(seat);
-  portrait.setAttribute("aria-hidden", "true");
-  return portrait;
-}
-
 function crewSeat(
   tag: "li" | "section",
   name: string,
@@ -1017,7 +1026,7 @@ function crewSeat(
   return seat;
 }
 
-function boarding(s: Pick<Voyage, "crew">) {
+function boarding(s: Voyage | RoomSnapshot) {
   const board = element("section", "", "boarding");
   board.setAttribute("aria-label", "Pass the swimmer’s line");
   const crew = element("div", "", "boarding-crew");
@@ -1052,6 +1061,24 @@ function boarding(s: Pick<Voyage, "crew">) {
       seat.append(element("p", "Needs warmth", "exposure-warning"));
     if (scouts.includes(i))
       seat.append(element("p", "Can mark channel", "channel-mark"));
+    const signature = signatureActions[i];
+    if (signature && s.signaturesUsed) {
+      const used = s.signaturesUsed.includes(i);
+      const note = element("p", "", "signature-note");
+      note.append(
+        element("strong", signature.name),
+        element(
+          "span",
+          used
+            ? "Used this voyage"
+            : signature.position === "water"
+              ? "From the water"
+              : "From the raft",
+        ),
+      );
+      note.toggleAttribute("data-used", used);
+      seat.append(note);
+    }
 
     const controls = element("div", "", "crew-seat-controls");
     if (mySeat === (turn?.helmSeat ?? 0)) {
@@ -1398,6 +1425,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("pursuit-rules").hidden = (s.rulesVersion ?? 1) < 10;
   select("locker-rules").hidden = (s.rulesVersion ?? 1) < 9;
   select("undertow-rules").hidden = (s.rulesVersion ?? 1) < 18;
+  select("signature-rules").hidden = !s.signaturesUsed;
   const eventDescription = turn?.event?.description ?? localEvent?.[2] ?? "";
   const choosingRoute = phase === "event";
   const forecast = choosingRoute

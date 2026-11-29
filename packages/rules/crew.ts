@@ -6,7 +6,8 @@ import {
   play,
   reefPursuit,
   secondWake,
-  swimmerCold,
+  signatureActions,
+  swimmerExposure,
   underRaft,
   undertowTitle,
   type Move,
@@ -108,8 +109,10 @@ function conditionScore(
 ) {
   if (state.phase === "won" && !compareRescues) return 1_000;
   if (state.phase === "lost") return -1_000;
-  const swimmerExposure =
-    swimmerCold - Number(secondWake(state) === "drawn-off");
+  const exposureCost = swimmerExposure(
+    state,
+    secondWake(state) === "drawn-off",
+  );
   return (
     (state.phase === "won" ? 1_000 : 0) +
     state.hull * 7 +
@@ -117,10 +120,7 @@ function conditionScore(
     (state.channelMarked ? 7 : 0) +
     state.crew.reduce((score, sailor, i) => {
       const cold = exposure
-        ? Math.max(
-            0,
-            sailor.cold + (i === state.swimmer ? swimmerExposure : -1),
-          )
+        ? Math.max(0, sailor.cold + (i === state.swimmer ? exposureCost : -1))
         : sailor.cold;
       return (
         score +
@@ -164,12 +164,15 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   let bestScore = -Infinity;
   for (const move of seatMoves(state, sailor, state.crew.length)) {
     const next = play(state, move.id);
-    const score =
+    // Keep a signature for a later tide when an ordinary play suffices.
+    const spent = signatureActions[sailor]?.id === move.id ? 7 - state.tide : 0;
+    const benefit =
       next.phase === "event"
         ? routeScore(next)
         : checkLastPlay && next.acted.length === next.crew.length - 1
           ? Math.max(...moves(next).map(({ id }) => routeScore(play(next, id))))
           : conditionScore(next, true) + Math.min(incoming, next.guard) * 4;
+    const score = benefit - spent;
     if (score > bestScore) {
       best = move;
       bestScore = score;

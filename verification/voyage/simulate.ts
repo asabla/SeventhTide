@@ -5,7 +5,10 @@ import { maxMoves, profiles, sail, voyageEnding } from "./sail.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { "require-all-endings": { type: "boolean" } },
+  options: {
+    "require-all-endings": { type: "boolean" },
+    "include-deal": { type: "string", multiple: true },
+  },
 });
 const [countArg = "512", startArg = "0"] = positionals;
 const count = Number(countArg);
@@ -18,6 +21,21 @@ assert.ok(
     first + count <= 0x100000000,
   "Use a positive seed count and an optional nonnegative starting index in the 32-bit range.",
 );
+const requestedDeals = (values["include-deal"] ?? []).map(Number);
+assert.ok(
+  requestedDeals.every(
+    (index) => Number.isSafeInteger(index) && index >= 0 && index < 0x100000000,
+  ),
+  "Extra deal indices must be in the 32-bit range.",
+);
+const extraDeals = [...new Set(requestedDeals)].filter(
+  (index) => index < first || index >= first + count,
+);
+function* deals() {
+  for (let index = first; index < first + count; index++) yield index;
+  yield* extraDeals;
+}
+
 const profilesReport = profiles.map((profile) => {
   const counts = {
     marked: 0,
@@ -31,6 +49,7 @@ const profilesReport = profiles.map((profile) => {
     lockerSwaps: 0,
     heldGear: 0,
     cutGear: 0,
+    signaturesUsed: [0, 0, 0],
     assisted: 0,
     longest: 0,
   };
@@ -39,8 +58,8 @@ const profilesReport = profiles.map((profile) => {
     ReturnType<typeof voyageEnding>,
     { seed: number; cautious: boolean; moves: string[] }
   >();
-  for (let n = first; n < first + count; n++) {
-    const seed = Math.imul(n, 2654435761) >>> 0;
+  for (const index of deals()) {
+    const seed = Math.imul(index, 2654435761) >>> 0;
     for (const cautious of [true, false]) {
       const { state, history, assisted } = sail(
         seed,
@@ -60,6 +79,9 @@ const profilesReport = profiles.map((profile) => {
       if (history.some((id) => id.startsWith("stow-"))) counts.lockerSwaps++;
       if (history.includes("keep-gear")) counts.heldGear++;
       if (history.some((id) => id.startsWith("sever-"))) counts.cutGear++;
+      for (const seat of state.signaturesUsed ?? []) {
+        counts.signaturesUsed[seat] = (counts.signaturesUsed[seat] ?? 0) + 1;
+      }
       const ending = voyageEnding(state);
       endings[ending]++;
       if (!examples.has(ending))
@@ -87,8 +109,9 @@ console.log(
     {
       rulesVersion,
       first,
-      seeds: count,
-      voyages: count * profiles.length * 2,
+      seeds: count + extraDeals.length,
+      ...(extraDeals.length ? { extraDeals } : {}),
+      voyages: (count + extraDeals.length) * profiles.length * 2,
       maxMoves,
       profiles: profilesReport,
     },

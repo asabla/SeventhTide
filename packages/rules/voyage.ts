@@ -14,7 +14,7 @@ export { handPreview, equipmentPreview } from "./hands.ts";
 export function salvagePreview(id: string) {
   return cardInfo(salvageCard(id));
 }
-export const rulesVersion = 18;
+export const rulesVersion = 19;
 export type RulesVersion =
   | 1
   | 2
@@ -33,7 +33,8 @@ export type RulesVersion =
   | 15
   | 16
   | 17
-  | 18;
+  | 18
+  | 19;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -76,6 +77,7 @@ export interface CrewPlay {
   changes: ResourceChange[];
   markedChannel: boolean;
   luredCreature?: boolean;
+  swimmerSheltered?: true;
 }
 
 export interface TideResult {
@@ -97,6 +99,7 @@ export interface TideResult {
     | { kind: "echo-crossing"; lost: number }
     | { kind: "channel" };
   exposure: number[];
+  swimmerSheltered?: true;
   ration: number;
 }
 
@@ -104,6 +107,7 @@ export interface Voyage {
   rulesVersion?: number;
   channelMarked?: boolean;
   creatureFollowing?: boolean;
+  signaturesUsed?: number[];
   lockerCard?: CardId;
   deck?: Deck;
   tide: number;
@@ -126,7 +130,54 @@ export const maxHull = 5;
 export const coldLimit = 5;
 export const swimmerRation = 1;
 export const swimmerCold = 2;
-const shelteredCold = swimmerCold - 1;
+
+interface SignatureAction extends Move {
+  actor: number;
+  position: "water" | "raft";
+  brace?: number;
+  cold?: number;
+  repair?: number;
+  sheltersSwimmer?: true;
+}
+
+export const signatureActions: readonly SignatureAction[] = [
+  {
+    id: "rig-0",
+    actor: 0,
+    name: "Tension the line",
+    detail: "Gain 2 brace. Take 1 cold.",
+    position: "water",
+    brace: 2,
+    cold: 1,
+  },
+  {
+    id: "seam-1",
+    actor: 1,
+    name: "Caulk the seam",
+    detail: "Repair 1 hull. Take no cold.",
+    position: "raft",
+    repair: 1,
+  },
+  {
+    id: "lull-2",
+    actor: 2,
+    name: "Call the lull",
+    detail: "The swimmer takes 1 less cold from exposure this tide.",
+    position: "raft",
+    sheltersSwimmer: true,
+  },
+];
+
+function sheltersSwimmer(state: Voyage) {
+  return (
+    (state.phase === "cards" || state.phase === "event") &&
+    state.plays.some(({ swimmerSheltered }) => swimmerSheltered)
+  );
+}
+
+export function swimmerExposure(state: Voyage, echo = false) {
+  return swimmerCold - Number(echo) - Number(sheltersSwimmer(state));
+}
 const echoCrossingDamage = 1;
 const secondWakeTitle = "The second wake";
 const bellBuoyTitle = "The bell buoy";
@@ -514,6 +565,7 @@ export function start(seed: number, version: number = rulesVersion): Voyage {
   return {
     ...(version >= 4 ? { rulesVersion: version } : {}),
     ...(version >= 3 ? { channelMarked: false } : {}),
+    ...(version >= 19 ? { signaturesUsed: [] } : {}),
     ...(version >= 9
       ? {
           lockerCard:
@@ -551,7 +603,7 @@ function lockerRoutes(s: Voyage, swimmer: number): Move[] {
   const sailor = crewMember(s, swimmer);
   const extra = driftingLocker[4];
   const exposure = (cost: number) => {
-    const cold = sailor.cold + swimmerCold + cost;
+    const cold = sailor.cold + swimmerExposure(s) + cost;
     return `${sailor.name} ${sailor.cold} → ${cold}/${coldLimit} cold${cold >= coldLimit ? " (fatal)" : ""}.`;
   };
   return [
@@ -560,7 +612,7 @@ function lockerRoutes(s: Voyage, swimmer: number): Move[] {
       name: "Haul it aboard",
       detail:
         exposure(extra) +
-        (sailor.cold + swimmerCold + extra < coldLimit
+        (sailor.cold + swimmerExposure(s) + extra < coldLimit
           ? "\nMay swap one card."
           : ""),
     },
@@ -634,7 +686,7 @@ function landingMoves(s: Voyage, swimmer: number): Move[] {
   const lost = Math.min(s.hull, Math.max(0, incoming - s.guard));
   const hullHolds = s.hull > 0 ? "Hull holds.\n" : "Hull at 0.\n";
   const exposure = (extra = 0, warn = false) => {
-    const cold = sailor.cold + swimmerCold + extra;
+    const cold = sailor.cold + swimmerExposure(s) + extra;
     return `${sailor.name} ${sailor.cold} → ${cold}/${coldLimit} cold${warn && cold >= coldLimit ? " (fatal)" : ""}.`;
   };
   return [
@@ -681,7 +733,7 @@ function gripMoves(
   const [, , , timber, extraCold] = currentEvent(s);
   const sailor = crewMember(s, swimmer);
   const exposure = (extra = 0) => {
-    const cold = sailor.cold + swimmerCold + extra;
+    const cold = sailor.cold + swimmerExposure(s) + extra;
     return `${sailor.name} ${sailor.cold} → ${cold}/${coldLimit} cold${cold >= coldLimit ? " (fatal)" : ""}.`;
   };
   const holds = "No hull damage.\n";
@@ -767,6 +819,17 @@ export function moves(s: Voyage): Move[] {
         id: o.id + "-" + i,
         actor: i,
       }));
+      const signature = signatureActions[i];
+      if (
+        signature &&
+        s.signaturesUsed &&
+        !s.signaturesUsed.includes(i) &&
+        signature.position === (i === s.swimmer ? "water" : "raft") &&
+        (!signature.repair || s.hull < maxHull)
+      ) {
+        const { id, name, detail } = signature;
+        hand.push({ id, name, detail, actor: i });
+      }
       for (const card of new Set(s.deck?.hands[i])) {
         const definition = cardInfo(card);
         const effect = equipmentEffect(s, card, i);
@@ -829,12 +892,12 @@ export function moves(s: Voyage): Move[] {
         {
           id: "hull",
           name: "Break away",
-          detail: `${hullCost} ${swimmer} takes ${swimmerCold} cold and recovers ${swimmerRation} ration.`,
+          detail: `${hullCost} ${swimmer} takes ${swimmerExposure(s)} cold and recovers ${swimmerRation} ration.`,
         },
         {
           id: "chain",
           name: "Follow the chain",
-          detail: `${swimmer} takes ${swimmerCold + cold} cold and recovers ${ration} ${ration === 1 ? "ration" : "rations"}.`,
+          detail: `${swimmer} takes ${swimmerExposure(s) + cold} cold and recovers ${ration} ${ration === 1 ? "ration" : "rations"}.`,
         },
       ];
     }
@@ -847,7 +910,7 @@ export function moves(s: Voyage): Move[] {
             {
               id: "decoy",
               name: "Haul in on the echo",
-              detail: `Lose 0 hull. ${crewMember(s, s.swimmer).name} takes only ${shelteredCold} cold from exposure.`,
+              detail: `Lose 0 hull. ${crewMember(s, s.swimmer).name} takes only ${swimmerExposure(s, true)} cold from exposure.`,
             },
           ]
         : []),
@@ -940,7 +1003,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   } else {
     throw new Error("Unknown tide route: " + move.id);
   }
-  const exposureCost = route.kind === "decoy" ? shelteredCold : swimmerCold;
+  const exposureCost = swimmerExposure(state, route.kind === "decoy");
   const exposure: number[] = [];
   const crew = state.crew.map((sailor, i) => {
     const inWater = i === swimmer;
@@ -965,6 +1028,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     swimmer,
     route,
     exposure,
+    ...(sheltersSwimmer(state) ? { swimmerSheltered: true } : {}),
     ration,
   };
   return { hull, crew, lost, outcome, result };
@@ -1035,7 +1099,14 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.phase = "cards";
   } else if (s.phase === "cards" && s.swimmer !== null) {
     const i = Number(who);
-    if (s.deck && move.card) {
+    const role = signatureActions[i];
+    const signature = role?.id === move.id ? role : undefined;
+    if (signature && s.signaturesUsed) {
+      s.signaturesUsed.push(i);
+      s.guard += signature.brace ?? 0;
+      s.hull = Math.min(maxHull, s.hull + (signature.repair ?? 0));
+      cold(i, signature.cold ?? 0);
+    } else if (s.deck && move.card) {
       const effect = equipmentEffect(s, move.card, i);
       s.hull = Math.max(0, Math.min(maxHull, s.hull + (effect.hull ?? 0)));
       s.guard += effect.brace ?? 0;
@@ -1098,6 +1169,7 @@ export function play(state: Voyage, moveId: string): Voyage {
       id: move.id,
       name: move.name,
       ...(move.card ? { card: move.card } : {}),
+      ...(signature?.sheltersSwimmer ? { swimmerSheltered: true } : {}),
       changes: resourceChanges(state, s),
       markedChannel: s.channelMarked === true && state.channelMarked === false,
       ...(canLureReefCreature(state, move.card, i)

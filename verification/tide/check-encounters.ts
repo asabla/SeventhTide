@@ -16,6 +16,7 @@ import {
 import {
   crewMember,
   currentEvent,
+  maxHull,
   moves,
   play,
   previewRoutes,
@@ -184,7 +185,7 @@ function checkResolution(
         ? "Cut"
         : routeTags[id],
   );
-  const effect = call(
+  const baseEffect = call(
     "effects",
     modelRoute,
     state.guard,
@@ -192,6 +193,10 @@ function checkResolution(
     incoming,
     diveCold,
   );
+  const sheltered = state.plays.some(
+    ({ swimmerSheltered }) => swimmerSheltered,
+  );
+  const effect = sheltered ? call("shelter", baseEffect) : baseEffect;
   record(effect);
   const resolution = call(
     "resolve",
@@ -206,6 +211,7 @@ function checkResolution(
   const after = play(state, id);
   const result = after.tideResult;
   assert.ok(result && result.route.kind === kind, context);
+  assert.equal(Boolean(result.swimmerSheltered), sheltered, context);
   assert.ok(
     after.phase === "lost" ||
       after.phase === "won" ||
@@ -376,6 +382,7 @@ function checkResolution(
 
 export function checkEncounters(call: BendCall) {
   checkChannelMarking(call);
+  checkSignatures(call);
   const quietWake = replay(
     456,
     rulesVersion,
@@ -471,6 +478,21 @@ export function checkEncounters(call: BendCall) {
       water: "Undertow",
     });
   }
+  const sheltered = replay(undertowSeed, 19, "spar swim-0 rig-0 seam-1 lull-2");
+  for (const [index, [name]] of sheltered.events.entries()) {
+    const state = { ...sheltered, tide: index + 1 };
+    fixtures.push({
+      name: `${name} / lookout called a lull`,
+      state,
+      water: waterAt(state),
+    });
+  }
+  const echo = replay(456, 19, "locker swim-1 bell-0 float-1 lull-2");
+  fixtures.push({
+    name: "wake / raft bell and lookout",
+    state: echo,
+    water: "SecondWake",
+  });
   for (const version of [13, 14, 15, rulesVersion])
     fixtures.push({
       name: `towline / version ${version}`,
@@ -569,6 +591,79 @@ export function checkEncounters(call: BendCall) {
   }
   console.log(
     `${checked} tide resolutions across ${fixtures.length} cases agree with Bend on route availability, resources, and the next phase.`,
+  );
+}
+
+function checkSignatures(call: BendCall) {
+  const actions = [
+    ["rig-0", "TensionLine"],
+    ["seam-1", "CaulkSeam"],
+    ["lull-2", "CallLull"],
+  ] as const;
+  let checked = 0;
+  for (const version of [18, 19]) {
+    const board = play(start(undertowSeed, version), "spar");
+    for (const swimmer of [0, 1, 2]) {
+      const cards = play(board, "swim-" + swimmer);
+      for (const hull of [0, 4, maxHull]) {
+        for (const [actor, [id, action]] of actions.entries()) {
+          for (const spent of [false, true]) {
+            for (const pending of [false, true]) {
+              const state = {
+                ...cards,
+                hull,
+                acted: pending ? [] : [actor],
+                ...(version >= 19
+                  ? { signaturesUsed: spent ? [actor] : [] }
+                  : {}),
+              };
+              const context = `signature ${id}, version ${version}, swimmer ${swimmer}, hull ${hull}, pending ${pending}, spent ${spent}`;
+              const allowed = call(
+                "signature_allowed",
+                version >= 19,
+                pending,
+                spent,
+                tag(action),
+                swimmer === actor,
+                hull < maxHull,
+              );
+              const choice = moves(state).find((move) => move.id === id);
+              assert.equal(Boolean(choice), allowed, context);
+              if (choice) {
+                assert.equal(choice.actor, actor, context);
+                const next = play(state, id);
+                const effect = call("signature_effect", tag(action));
+                assert.deepEqual(
+                  effect,
+                  {
+                    $: "SignatureEffect",
+                    brace: next.guard - state.guard,
+                    repair: next.hull - state.hull,
+                    cold:
+                      crewMember(next, actor).cold -
+                      crewMember(state, actor).cold,
+                    shelter: Boolean(next.plays.at(-1)?.swimmerSheltered),
+                  },
+                  context,
+                );
+                assert.deepEqual(next.acted, [actor], context);
+                assert.deepEqual(next.signaturesUsed, [actor], context);
+                assert.deepEqual(next.deck, state.deck, context);
+                assert.equal(
+                  moves(next).some((move) => move.id === id),
+                  false,
+                  context,
+                );
+              }
+              checked++;
+            }
+          }
+        }
+      }
+    }
+  }
+  console.log(
+    `${checked} signature decisions agree with Bend on availability, costs, and effects.`,
   );
 }
 

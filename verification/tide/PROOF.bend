@@ -388,3 +388,36 @@ def Laws.reserve_covers_sacrifice(later):
 
 def Laws.voyage_budget_with_both_equipment_decisions():
   {==}
+
+def Laws.archived_crew_has_no_signature(action, water, damaged):
+  {==}
+
+def Laws.spent_signature_is_unavailable(action, water, damaged):
+  {==}
+
+def Laws.sailor_who_played_cannot_use_signature(action, water, damaged):
+  {==}
+
+def Laws.boatswain_tensions_from_water(damaged):
+  {==}
+
+def Laws.shipwright_needs_damaged_hull():
+  {==}
+
+def Laws.lookout_calls_from_raft(damaged):
+  {==}
+
+def Laws.tension_line_costs_one_cold_for_two_brace():
+  {==}
+
+def Laws.caulk_seam_repairs_one_hull_without_cold():
+  {==}
+
+def Laws.call_lull_shelters_the_swimmer():
+  {==}
+
+def Laws.shelter_reduces_exposure_only(damage, extra, ration):
+  {==}
+
+def Laws.lull_combines_with_echo_shelter():
+  {==}

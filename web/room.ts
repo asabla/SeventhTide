@@ -80,6 +80,7 @@ function isCrewPlay(value: unknown) {
     typeof value.name === "string" &&
     (value.card === undefined || typeof value.card === "string") &&
     typeof value.markedChannel === "boolean" &&
+    (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     (value.luredCreature === undefined ||
       typeof value.luredCreature === "boolean") &&
     Array.isArray(value.changes) &&
@@ -104,6 +105,7 @@ function isTideResult(value: unknown) {
     sailor(value.swimmer) &&
     typeof value.ration === "number" &&
     Array.isArray(value.exposure) &&
+    (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     value.exposure.length === names.length &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
@@ -163,6 +165,9 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
       value.phase,
     ) &&
     typeof value.tide === "number" &&
+    (value.signaturesUsed === undefined ||
+      (Array.isArray(value.signaturesUsed) &&
+        value.signaturesUsed.every(sailor))) &&
     (value.channelMarked === undefined ||
       typeof value.channelMarked === "boolean") &&
     (value.wake === undefined ||
