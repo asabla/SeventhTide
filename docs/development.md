@@ -33,7 +33,7 @@ Run these commands from the repository root.
 
 | Command                                              | What it checks                                                                                                                                                                                        |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 37 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
+| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 38 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
 | `mise exec -- npm run balance -- 512 1024 11`        | Plays both salvage choices on the same 512 deals from index 1,024 with rules version 11. Compares the routes offered and the choices that were the only way to survive a tide.                        |
 | `mise exec -- npm run audit:routes -- 128 1024`      | Follows each legal route from the same position, then continues with the same play policy. Reports tide survival, final rescue, and replayable examples when choices led to different endings.        |
 | `mise exec -- npm run audit:landfall -- 16 1024`     | Tries every legal final-tide sequence from the positions reached by mixed play. Checks the forecast and actual ending for each landing route.                                                         |
@@ -41,7 +41,7 @@ Run these commands from the repository root.
 
 The simulator defaults to 512 seeds. Crew setups cover solo play, two or three human players, a missing friend, and a missing host. The main simulation uses cautious and random choices. Balance runs also use a mixed policy that sometimes chooses a random legal card or crew action.
 
-Add `--all-decisions` to the route audit to include salvage, swimmer selection, card and crew actions, and equipment swaps. Pass a rules version as the third argument to compare identical deals across versions. The landfall audit uses the actual bot policy and checks every legal human play sequence from each sampled entry. It records a replay when the mixed policy missed a rescue.
+Add `--all-decisions` to the route audit to include salvage, swimmer selection, card and crew actions, and equipment choices. Pass a rules version as the third argument to compare identical deals across versions. The landfall audit uses the actual bot policy and checks every legal human play sequence from each sampled entry. It records a replay when the mixed policy missed a rescue.
 
 CI runs the simulation on 384 seeds with `--require-all-endings` so each crew setup must reach all four endings. It runs the route and landfall audits on four deals each.
 
@@ -54,6 +54,6 @@ mise trust verification/tide/mise.toml
 mise -C verification/tide run verify
 ```
 
-The GitHub Actions job `tide-laws` runs the same verification. The [Bend laws](../verification/tide/LAWS.bend) cover route availability, tide outcomes, and turn progress. The progress model assigns a budget of 36 moves plus one possible equipment swap. A legal move spends one from that budget. This bound assumes that the sailor with permission to act takes the move.
+The GitHub Actions job `tide-laws` runs the same verification. The [Bend laws](../verification/tide/LAWS.bend) cover route availability, tide outcomes, and turn progress. The progress model assigns a budget of 36 moves plus one possible swap at the locker and one possible sacrifice at the undertow. A legal move spends at least one from that budget. This bound assumes that the sailor with permission to act takes the move.
 
 The verification compares the Bend model with the TypeScript rules at hull and cold boundaries and in replayed states from every rules version. It checks legal moves, resources, results, crew turn order, and seat permissions. The simulations exercise full voyages separately.

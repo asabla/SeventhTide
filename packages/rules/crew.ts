@@ -8,6 +8,7 @@ import {
   secondWake,
   swimmerCold,
   underRaft,
+  undertowTitle,
   type Move,
   type Voyage,
 } from "./voyage.ts";
@@ -77,14 +78,18 @@ function equipmentValue(state: Voyage, card: CardId) {
 }
 
 export function recoveryGain(state: Voyage, move: Move) {
-  const find = lockerFind(state);
-  if (
-    state.phase !== "recover" ||
-    !move.card ||
-    !find ||
-    state.swimmer === null
-  )
+  if (state.phase !== "recover" || !move.card || state.swimmer === null)
     return 0;
+  if (state.tideResult?.route.kind === "cut-gear") {
+    const remainingTides = 7 - state.tide;
+    return (
+      -3 -
+      remainingTides * 2 -
+      Math.max(0, equipmentValue(state, move.card)) / 2
+    );
+  }
+  const find = lockerFind(state);
+  if (!find) return 0;
   const hand = state.deck?.hands[state.swimmer] ?? [];
   const duplicate =
     Number(hand.includes(find.id)) -
@@ -151,8 +156,10 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
     )[0];
   if (state.phase !== "cards") return undefined;
   const grip = underRaft(state);
-  const checkLastPlay = grip || reefPursuit(state) === "following";
-  const incoming = grip ? 0 : currentEvent(state)[3];
+  const [event, , , damage] = currentEvent(state);
+  const checkLastPlay =
+    grip || event === undertowTitle || reefPursuit(state) === "following";
+  const incoming = grip ? 0 : damage;
   let best: Move | undefined;
   let bestScore = -Infinity;
   for (const move of seatMoves(state, sailor, state.crew.length)) {

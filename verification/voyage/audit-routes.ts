@@ -80,7 +80,9 @@ function decisionName(position: Voyage, chosen: Move) {
     case "cards":
       return `${chosen.actor === position.swimmer ? "Swimmer" : "Raft"} play · ${encounter}`;
     case "recover":
-      return `Stow equipment · ${encounter}`;
+      return position.tideResult?.route.kind === "cut-gear"
+        ? `Cut equipment · ${encounter}`
+        : `Stow equipment · ${encounter}`;
     default:
       return encounter;
   }

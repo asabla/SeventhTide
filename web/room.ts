@@ -110,6 +110,10 @@ function isTideResult(value: unknown) {
     (value.route.kind === "channel" ||
       value.route.kind === "pry" ||
       value.route.kind === "leave-locker" ||
+      (value.route.kind === "keep-gear" &&
+        typeof value.route.cold === "number") ||
+      (value.route.kind === "cut-gear" &&
+        (value.route.severed === undefined || value.route.severed === true)) ||
       (value.route.kind === "echo-crossing" &&
         typeof value.route.lost === "number") ||
       (value.route.kind === "haul-locker" &&

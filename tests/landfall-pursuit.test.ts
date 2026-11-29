@@ -22,7 +22,7 @@ const routeIds = (state: ReturnType<typeof start>) =>
 
 await test("the earlier fallbacks carry the creature to tide seven and prying sheds it", () => {
   for (const { seed, history } of [unmarked, hauled, pried]) {
-    let state = start(seed);
+    let state = start(seed, 17);
     for (const id of history) {
       assert.equal(reefPursuit(state), undefined);
       state = play(state, id);
@@ -33,7 +33,7 @@ await test("the earlier fallbacks carry the creature to tide seven and prying sh
     assert.equal(state.creatureFollowing, follows);
   }
 
-  const safe = pried.history.reduce(play, start(pried.seed));
+  const safe = pried.history.reduce(play, start(pried.seed, 17));
   const decision = ["swim-0", "feed-0-0", "feed-1-0", "lash-2"].reduce(
     play,
     safe,
@@ -45,7 +45,7 @@ await test("the earlier fallbacks carry the creature to tide seven and prying sh
 
 await test("a raft bell opens the echo crossing without removing the marked channel or the fallbacks", () => {
   for (const { seed, history, plays } of [unmarked, marked]) {
-    const board = history.reduce(play, start(seed));
+    const board = history.reduce(play, start(seed, 17));
     const cards = play(board, "swim-0");
     assert.match(currentEvent(cards)[1], /Ring the Wreck bell from the raft/);
     assert.ok(
@@ -82,7 +82,7 @@ await test("a raft bell opens the echo crossing without removing the marked chan
 });
 
 await test("silence or an underwater bell leaves the creature and the original routes", () => {
-  const board = unmarked.history.reduce(play, start(unmarked.seed));
+  const board = unmarked.history.reduce(play, start(unmarked.seed, 17));
   const underwater = play(board, "swim-1");
   assert.ok(
     !moves(underwater)
@@ -113,7 +113,7 @@ await test("silence or an underwater bell leaves the creature and the original r
 await test("a solo bot uses the bell when the echo crossing saves hull", () => {
   const cards = [...unmarked.history, "swim-0"].reduce(
     play,
-    start(unmarked.seed),
+    start(unmarked.seed, 17),
   );
   const { state, history } = playWithBots(cards, "feed-0-2", 1);
   assert.deepEqual(history, ["feed-0-2", "bell-1", "lash-2"]);

@@ -340,15 +340,25 @@ export function deal(deck: Deck, salvage: string, version: number) {
   deck.hands = Array.from({ length: 3 }, () => [draw(deck), draw(deck)]);
 }
 
+function heldCard(deck: Deck, actor: number, card: CardId) {
+  const hand = deck.hands[actor];
+  const slot = hand?.indexOf(card) ?? -1;
+  if (!hand || slot < 0) throw new Error("Sailor does not hold this card.");
+  return { hand, slot };
+}
+
+export function cutCard(deck: Deck, actor: number, card: CardId) {
+  const { hand, slot } = heldCard(deck, actor, card);
+  hand.splice(slot, 1);
+}
+
 export function replaceCard(
   deck: Deck,
   actor: number,
   card: CardId,
   replacement?: CardId,
 ) {
-  const hand = deck.hands[actor];
-  const slot = hand?.indexOf(card) ?? -1;
-  if (!hand || slot < 0) throw new Error("Sailor does not hold this card.");
+  const { hand, slot } = heldCard(deck, actor, card);
   deck.discard.push(card);
   hand[slot] = replacement ?? draw(deck);
 }

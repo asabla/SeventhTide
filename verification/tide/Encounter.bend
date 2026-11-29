@@ -25,6 +25,25 @@ type Route is Data:
   HaulLocker{}
   LeaveLocker{}
   EchoCrossing{}
+  KeepGear{}
+  CutGear{}
+
+def undertow_allowed(route: Route, held: Nat) -> Bool:
+  match route held:
+    case KeepGear{} _:
+      True{}
+    case CutGear{} 2n+_:
+      True{}
+    case _ _:
+      False{}
+
+# Keep at least one card so the swimmer can continue to use equipment.
+def cut_held(held: Nat) -> Nat:
+  match held:
+    case 2n+rest:
+      1n+rest
+    case _:
+      held
 
 def marks_channel(tide: Nat, line: Bool, swimmer: Bool, marked: Bool) -> Bool:
   match tide line swimmer marked:
@@ -160,6 +179,10 @@ def allowed(route: Route, plan: Routes) -> Bool:
       haul
     case EchoCrossing{} Routes{_, _, _, _, _, _, echo}:
       echo
+    case KeepGear{} _:
+      False{}
+    case CutGear{} _:
+      False{}
 
 type Effects is Data:
   Effects{damage: Nat, extra_cold: Nat, exposure: Nat, rations: Nat}
@@ -198,6 +221,10 @@ def effects(route: Route, brace: Nat, version: Nat, incoming: Nat, dive_cold: Na
       Effects{0n, 0n, 2n, 1n}
     case EchoCrossing{}:
       Effects{1n, 0n, 2n, 1n}
+    case KeepGear{}:
+      Effects{0n, 1n, 2n, 1n}
+    case CutGear{}:
+      Effects{0n, 0n, 2n, 1n}
 
 type Resolution is Data:
   Resolution{hull: Nat, swim_cold: Nat, first_cold: Nat, second_cold: Nat, rations: Nat, outcome: Tide.Outcome}

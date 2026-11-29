@@ -6,6 +6,7 @@ type Cue =
   | "reef"
   | "wake"
   | "wake-bell"
+  | "undertow"
   | "buoy-chain"
   | "buoy-echo";
 
@@ -104,6 +105,18 @@ export function playCue(cue: Cue) {
     ] as const)
       tone(ctx, now, pitch, duration, volume);
     tone(ctx, now + 0.54, 311, 0.7, 0.018);
+    return;
+  }
+  if (cue === "undertow") {
+    noise(ctx, now, {
+      duration: 0.92,
+      attack: 0.2,
+      volume: 0.31,
+      pitch: [270, 83],
+      resonance: 1.9,
+    });
+    creak(ctx, now + 0.31);
+    tone(ctx, now + 0.17, 59, 0.66, 0.09);
     return;
   }
   if (cue === "rope") {

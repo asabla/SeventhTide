@@ -3,9 +3,12 @@ import {
   currentEvent,
   moves,
   play,
+  previewRoutes,
   start,
+  undertowTitle,
   type Voyage,
 } from "../../packages/rules/voyage.ts";
+import { maxMoves } from "../voyage/sail.ts";
 
 // Only the sailor holding the first line is asked to reserve their last copy.
 // Both crews rotate swimmers, volunteer a line holder on six, and prefer to
@@ -21,7 +24,7 @@ function sail(
   let keeper = -1;
   let sawLine = false;
   while (state.phase !== "won" && state.phase !== "lost") {
-    assert.ok(history.length < 36, JSON.stringify({ seed, history }));
+    assert.ok(history.length < maxMoves, JSON.stringify({ seed, history }));
     const hands = state.deck?.hands;
     assert.ok(hands);
     const firstLine = hands.findIndex((hand) => hand.includes("line"));
@@ -50,12 +53,30 @@ function decide(s: Voyage, keeper: number, basicOnly: boolean) {
     return "swim-" + (s.tide === 6 ? (scouts[0]?.i ?? rotating) : rotating);
   }
   if (s.phase === "event") {
+    if (currentEvent(s)[0] === undertowTitle) {
+      const [keep, cut] = previewRoutes(s);
+      assert.ok(keep);
+      return cut &&
+        keep.forecast.outcome === "lost" &&
+        cut.forecast.outcome !== "lost"
+        ? cut.id
+        : keep.id;
+    }
     if (s.tide === 7 && s.channelMarked) return "channel";
     const hullDamage = Math.max(0, currentEvent(s)[3] - s.guard);
     if (s.hull > hullDamage) return "hull";
     const alternative = moves(s).find(({ id }) => id !== "hull");
     assert.ok(alternative);
     return alternative.id;
+  }
+  if (s.phase === "recover") {
+    const choices = moves(s);
+    const available =
+      choices.find(({ id }) => id === "keep-hand") ??
+      choices.find(({ card, actor }) => actor !== keeper || card !== "line") ??
+      choices[0];
+    assert.ok(available);
+    return available.id;
   }
   assert.ok(s.phase === "cards" && s.swimmer !== null);
   const options = moves(s).filter((m) => {

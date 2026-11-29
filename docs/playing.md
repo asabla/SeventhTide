@@ -17,7 +17,7 @@ Use the [local quick start](../README.md#run-locally) for solo play or [start th
 
 At the start of the voyage, the helm chooses one salvage option. The ration locker adds Pass the Tin, spare timber adds Emergency Patch, and dry canvas adds Canvas Sling. Two copies of that card join the shared deck of 23 cards.
 
-Each sailor holds two equipment cards. A card can have different effects on the raft and in the water. During boarding, open a card to compare both effects. To play it, drag it to the tray or select the card and activate the tray. A sailor must have a ration to play a face that spends one. Playing equipment discards it and draws a replacement. Crew actions such as **Lash the timbers** and **Share a ration** use your turn and keep both cards. The crew reshuffles the discard pile when the draw pile runs out.
+Each sailor starts with two equipment cards. A card can have different effects on the raft and in the water. During boarding, open a card to compare both effects. To play it, drag it to the tray or select the card and activate the tray. A sailor must have a ration to play a face that spends one. Playing equipment discards it and draws a replacement. Crew actions such as **Lash the timbers** and **Share a ration** use your turn and keep your equipment. The crew reshuffles the discard pile when the draw pile runs out.
 
 Each player sees their own hand and the crew’s public plays. During card play, open **Signals** to ask for warmth or brace, or offer a ration. Select an active flag again to lower it. The Ship’s log shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves.
 
@@ -57,5 +57,9 @@ In versions 8 through 15, cutting costs one hull. In versions 8 through 12, haul
 ### The towline
 
 Let the rope drag and let brace absorb up to two hull damage, or slip the line to spare the hull and add one cold on the swimmer. In versions through 13, the swimmer’s route adds two cold.
+
+### The undertow
+
+Hold on to the gear to keep the swimmer’s cards and take one extra cold. Cut the strap to take normal exposure. If the crew survives, the swimmer privately chooses which card to cut loose and carries one card for the rest of the voyage. A bot can make this choice for an absent swimmer. The encounter can appear in tides one through six from rules version 18.
 
 </details>

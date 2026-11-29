@@ -6,7 +6,6 @@ import {
   moves,
   currentEvent,
   crewMember,
-  rulesVersion,
 } from "@seventh-tide/rules";
 
 function board(seed = 17) {
@@ -99,7 +98,7 @@ await test("the final entry includes every cause when a voyage is lost", () => {
     "canvas swim-2 line-0 net-2 lash-1 hull swim-2 anchor-1 belt-0 feed-2-1".split(
       " ",
     );
-  for (const version of [16, rulesVersion]) {
+  for (const version of [16, 17]) {
     const ready = history.reduce(play, start(4112119562, version));
     const hullOnly = play(ready, "hull");
     assert.equal(hullOnly.phase, "lost");

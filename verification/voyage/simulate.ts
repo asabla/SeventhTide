@@ -29,6 +29,8 @@ const profilesReport = profiles.map((profile) => {
     echoCrossings: 0,
     lockerHauls: 0,
     lockerSwaps: 0,
+    heldGear: 0,
+    cutGear: 0,
     assisted: 0,
     longest: 0,
   };
@@ -56,6 +58,8 @@ const profilesReport = profiles.map((profile) => {
       if (history.includes("echo-crossing")) counts.echoCrossings++;
       if (history.includes("haul-locker")) counts.lockerHauls++;
       if (history.some((id) => id.startsWith("stow-"))) counts.lockerSwaps++;
+      if (history.includes("keep-gear")) counts.heldGear++;
+      if (history.some((id) => id.startsWith("sever-"))) counts.cutGear++;
       const ending = voyageEnding(state);
       endings[ending]++;
       if (!examples.has(ending))

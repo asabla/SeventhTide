@@ -24,7 +24,7 @@ const carried = ["kettle", "patch"];
 await test("version nine has one locker on tide three through five and preserves prior encounters", () => {
   for (let seed = 0; seed < 24; seed++) {
     const previous = start(seed, 8).events.map(([name]) => name);
-    const current = start(seed).events.map(([name]) => name);
+    const current = start(seed, 9).events.map(([name]) => name);
     assert.equal(current.length, 7);
     assert.equal(
       current.filter((name) => name === "The drifting locker").length,

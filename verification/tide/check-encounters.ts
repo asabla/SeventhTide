@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import {
+  undertowHistory,
+  undertowSeed,
+} from "../../tests/fixtures/undertow.ts";
+import {
   marked,
   pried,
   unmarked,
@@ -17,6 +21,7 @@ import {
   previewRoutes,
   rulesVersion,
   start,
+  undertowTitle,
   type TideResult,
   type Voyage,
 } from "../../packages/rules/voyage.ts";
@@ -31,6 +36,8 @@ const routeTags = {
   pry: "Pry",
   "haul-locker": "HaulLocker",
   "echo-crossing": "EchoCrossing",
+  "keep-gear": "KeepGear",
+  "cut-gear": "CutGear",
 } as const;
 type Route = keyof typeof routeTags;
 const routeIds: Route[] = [
@@ -42,6 +49,8 @@ const routeIds: Route[] = [
   "pry",
   "haul-locker",
   "echo-crossing",
+  "keep-gear",
+  "cut-gear",
 ];
 
 const outcomes = {
@@ -67,6 +76,8 @@ function waterAt(state: Voyage) {
       return "RaftGrip";
     case "The drifting locker":
       return "DriftingLocker";
+    case undertowTitle:
+      return "Undertow";
     case "The answering light":
       return "Landing";
     default:
@@ -75,7 +86,20 @@ function waterAt(state: Voyage) {
 }
 
 function checkRoutes(call: BendCall, state: Voyage, context: string) {
-  assert.notEqual(state.swimmer, null, context);
+  const swimmer = state.swimmer;
+  assert.ok(swimmer !== null, context);
+  if (waterAt(state) === "Undertow") {
+    const held = state.deck?.hands[swimmer]?.length ?? 0;
+    const routes = routeIds.filter(
+      (id) => call("undertow_allowed", tag(routeTags[id]), held) === true,
+    );
+    assert.deepEqual(
+      moves(state).map(({ id }) => id),
+      routes,
+      context,
+    );
+    return routes;
+  }
   const bellPlays = state.plays.filter(({ card }) => card === "bell");
   const swimmerBells = bellPlays.filter(({ actor }) => actor === state.swimmer);
   const ring =
@@ -270,13 +294,45 @@ function checkResolution(
       context,
     );
   }
+  if (kind === "cut-gear") {
+    assert.equal(after.phase === "recover", after.phase !== "lost", context);
+    if (after.phase === "recover") {
+      const hand = after.deck?.hands[swimmer] ?? [];
+      const cut = moves(after);
+      assert.deepEqual(
+        cut.map(({ card }) => card),
+        [...new Set(hand)],
+        context,
+      );
+      for (const { id: cutId, card } of cut) {
+        const settled = play(after, cutId);
+        assert.ok(card, context);
+        const index = hand.indexOf(card);
+        assert.equal(
+          settled.deck?.hands[swimmer]?.length,
+          call("cut_held", hand.length),
+          context,
+        );
+        assert.deepEqual(
+          settled.deck?.hands[swimmer],
+          hand.toSpliced(index, 1),
+          context,
+        );
+        assert.deepEqual(settled.deck?.draw, after.deck?.draw, context);
+        assert.deepEqual(settled.deck?.discard, after.deck?.discard, context);
+        assert.equal(settled.tide, after.tide + 1, context);
+        assert.deepEqual(settled.crew, after.crew, context);
+      }
+    }
+  }
   assert.equal(result.swimmer, swimmer, context);
   assert.equal(result.tide, state.tide, context);
   assert.equal(result.exposure[swimmer], effect.exposure, context);
   const extra =
     result.route.kind === "chain" ||
     result.route.kind === "dive" ||
-    result.route.kind === "haul-locker"
+    result.route.kind === "haul-locker" ||
+    result.route.kind === "keep-gear"
       ? result.route.cold
       : 0;
   assert.equal(extra, effect.extra_cold, context);
@@ -402,6 +458,19 @@ export function checkEncounters(call: BendCall) {
       water: "RaftGrip",
     },
   );
+  const undertow = replay(undertowSeed, 18, undertowHistory.join(" "));
+  for (const held of [0, 1, 2]) {
+    const state = structuredClone(undertow);
+    assert.ok(state.swimmer !== null);
+    const hand = state.deck?.hands[state.swimmer];
+    assert.ok(hand);
+    hand.length = held;
+    fixtures.push({
+      name: `undertow / ${held} held cards`,
+      state,
+      water: "Undertow",
+    });
+  }
   for (const version of [13, 14, 15, rulesVersion])
     fixtures.push({
       name: `towline / version ${version}`,
@@ -434,7 +503,7 @@ export function checkEncounters(call: BendCall) {
       });
     }
   }
-  const approach = unmarked.history.reduce(play, start(unmarked.seed));
+  const approach = unmarked.history.reduce(play, start(unmarked.seed, 17));
   fixtures.push(
     {
       name: "landing / creature with underwater bell",
@@ -450,7 +519,7 @@ export function checkEncounters(call: BendCall) {
       name: "landing / grip pried loose",
       state: ["swim-0", "feed-0-0", "feed-1-0", "lash-2"].reduce(
         play,
-        pried.history.reduce(play, start(pried.seed)),
+        pried.history.reduce(play, start(pried.seed, 17)),
       ),
       water: "Landing",
     },
@@ -512,7 +581,7 @@ function checkChannelMarking(call: BendCall) {
     "swim-0 block-0 feed-1-0 net-2 dive",
     "swim-0 feed-0-0 patch-1 feed-2-0 hull",
   ];
-  const approach = history.join(" ").split(" ").reduce(play, start(20));
+  const approach = history.join(" ").split(" ").reduce(play, start(20, 17));
   assert.equal(approach.phase, "board");
   assert.equal(approach.tide, 6);
   assert.ok(approach.deck?.hands[1]?.includes("line"));
