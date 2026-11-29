@@ -212,7 +212,6 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
         ))) &&
     Array.isArray(value.crew) &&
     value.crew.length === defaultRoster.length &&
-    (value.roster === undefined || isCrewRoster(value.roster)) &&
     value.crew.every(
       (p: unknown) =>
         record(p) &&
@@ -250,6 +249,8 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
     Array.isArray(value.invites) &&
     value.invites.every((token: unknown) => typeof token === "string") &&
     typeof value.rulesVersion === "number" &&
+    (value.roster === undefined ||
+      isCrewRoster(value.roster, value.rulesVersion)) &&
     Array.isArray(value.acted) &&
     value.acted.every((i: unknown) => typeof i === "number")
   );

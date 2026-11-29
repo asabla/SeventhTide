@@ -16,6 +16,7 @@ import {
 import {
   crewMember,
   defaultRoster,
+  rosterRulesVersion,
   type CrewRoster,
   currentEvent,
   maxHull,
@@ -624,13 +625,42 @@ function checkSignatures(call: BendCall) {
       roster: ["signe", "ada", "bram"],
       actions: [alternate[2], alternate[0], alternate[1]],
     },
+    {
+      version: rosterRulesVersion,
+      roster: ["ada", "bram", "signe"],
+      actions: alternate,
+    },
+    {
+      version: rulesVersion,
+      roster: ["yara", "tomas", "ruth"],
+      actions: [
+        ["oilskin", "StretchOilskin"],
+        ["strain", "TakeStrain"],
+        ["stores", "BreakStores"],
+      ],
+    },
+    {
+      version: rulesVersion,
+      roster: ["farah", "ewan", "leif"],
+      actions: [
+        ["jettison", "CutDrag"],
+        ["reset", "ResetLashings"],
+        ["stave", "FitStave"],
+      ],
+    },
   ];
   let checked = 0;
   for (const { version, roster, actions } of cases) {
     const board = play(start(undertowSeed, version, roster), "spar");
     for (const swimmer of [0, 1, 2]) {
       const cards = play(board, "swim-" + swimmer);
-      for (const hull of [2, 4, maxHull]) {
+      // Include the exact cost boundaries as well as full hull and room to repair.
+      const supplies = [0, 1, 2].flatMap((guard) =>
+        [0, 1].flatMap((food) =>
+          [1, 2, 4, maxHull].map((hull) => ({ guard, food, hull })),
+        ),
+      );
+      for (const { hull, food, guard } of supplies) {
         for (const [actor, [key, action]] of actions.entries()) {
           const id = key + "-" + actor;
           for (const spent of [false, true]) {
@@ -638,16 +668,18 @@ function checkSignatures(call: BendCall) {
               const state = {
                 ...cards,
                 hull,
+                guard,
                 crew: cards.crew.map((sailor, seat) => ({
                   ...sailor,
                   cold: seat,
+                  food,
                 })),
                 acted: pending ? [] : [actor],
                 ...(version >= 19
                   ? { signaturesUsed: spent ? [actor] : [] }
                   : {}),
               };
-              const context = `signature ${id}, version ${version}, swimmer ${swimmer}, hull ${hull}, pending ${pending}, spent ${spent}`;
+              const context = `signature ${id}, version ${version}, swimmer ${swimmer}, hull ${hull}, brace ${guard}, rations ${food}, pending ${pending}, spent ${spent}`;
               const allowed = call(
                 "signature_allowed",
                 version >= 19,
@@ -657,18 +689,42 @@ function checkSignatures(call: BendCall) {
                 swimmer === actor,
                 hull < maxHull,
               );
+              const canPay = call(
+                "signature_resources_allowed",
+                tag(action),
+                hull,
+                guard,
+                food,
+              );
               const choice = moves(state).find((move) => move.id === id);
-              assert.equal(Boolean(choice), allowed, context);
+              assert.equal(Boolean(choice), allowed && canPay, context);
               if (choice) {
                 assert.equal(choice.actor, actor, context);
                 const next = play(state, id);
                 const effect = call("signature_effect", tag(action));
                 record(effect);
                 assert.equal(effect.$, "SignatureEffect", context);
-                assert.equal(next.guard - state.guard, effect.brace, context);
+                const resources = call("signature_resources", tag(action));
+                record(resources);
+                assert.equal(resources.$, "SignatureResources", context);
+                assert.equal(
+                  next.guard,
+                  call(
+                    "signature_resource",
+                    guard,
+                    effect.brace,
+                    resources.brace_cost,
+                  ),
+                  context,
+                );
                 assert.equal(
                   next.hull,
-                  call("signature_repair", hull, effect.repair),
+                  call(
+                    "signature_resource",
+                    call("signature_repair", hull, effect.repair),
+                    0,
+                    resources.hull_cost,
+                  ),
                   context,
                 );
                 assert.equal(
@@ -677,14 +733,31 @@ function checkSignatures(call: BendCall) {
                   context,
                 );
                 for (const [seat, sailor] of state.crew.entries()) {
+                  const cold = call(
+                    "signature_cold",
+                    sailor.cold,
+                    seat === actor ? effect.cold : 0,
+                    seat === swimmer,
+                    effect.raft_warmth,
+                  );
+                  const warmth: unknown =
+                    seat === actor
+                      ? resources.self_warmth
+                      : seat === swimmer
+                        ? resources.swimmer_warmth
+                        : 0;
                   assert.equal(
                     crewMember(next, seat).cold,
+                    call("signature_resource", cold, 0, warmth),
+                    context,
+                  );
+                  assert.equal(
+                    crewMember(next, seat).food,
                     call(
-                      "signature_cold",
-                      sailor.cold,
-                      seat === actor ? effect.cold : 0,
-                      seat === swimmer,
-                      effect.raft_warmth,
+                      "signature_resource",
+                      sailor.food,
+                      seat === swimmer ? resources.swimmer_ration : 0,
+                      seat === actor ? resources.ration_cost : 0,
                     ),
                     context,
                   );

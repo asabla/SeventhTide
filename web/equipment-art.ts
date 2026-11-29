@@ -41,6 +41,34 @@ import lash from "./assets/lash-the-timbers.webp";
 import ration from "./assets/share-a-ration.webp";
 import float from "./assets/float-on-the-line.webp";
 
+import mara from "./assets/mara.webp";
+import ivo from "./assets/ivo.webp";
+import nell from "./assets/nell.webp";
+import ada from "./assets/ada.webp";
+import bram from "./assets/bram.webp";
+import signe from "./assets/signe.webp";
+import ruth from "./assets/ruth.webp";
+import yara from "./assets/yara.webp";
+import tomas from "./assets/tomas.webp";
+import leif from "./assets/leif.webp";
+import ewan from "./assets/ewan.webp";
+import farah from "./assets/farah.webp";
+
+const crewPhotos: Record<CharacterId, string> = {
+  mara,
+  ivo,
+  nell,
+  ada,
+  bram,
+  signe,
+  ruth,
+  yara,
+  tomas,
+  leif,
+  ewan,
+  farah,
+};
+
 const artwork: Partial<
   Record<NonNullable<Move["card"]>, { raft: string; water: string }>
 > = {
@@ -94,7 +122,7 @@ const toolIllustrations: Record<string, string> = {
 
 export function crewPortrait(id: CharacterId) {
   const portrait = element("span", "", "crew-portrait");
-  portrait.dataset.sailor = id;
+  portrait.style.setProperty("--portrait", `url("${crewPhotos[id]}")`);
   portrait.setAttribute("aria-hidden", "true");
   return portrait;
 }

@@ -18,6 +18,12 @@ await test("invalid save data is rejected before replay", () => {
     { seed: 0x100000000, history: [] },
     { seed: 1, history: [7] },
     { seed: 1, history: "spar" },
+    {
+      seed: 1,
+      history: [],
+      rulesVersion: 20,
+      roster: ["ruth", "bram", "nell"],
+    },
     { seed: 1, history: [], rulesVersion, roster: ["ada", "ada", "nell"] },
     { seed: 1, history: [], rulesVersion: 19, roster: ["ada", "bram", "nell"] },
   ]) {
@@ -46,7 +52,7 @@ await test("a solo save retains its selected sailors and their seat order", () =
     seed: 111,
     rulesVersion,
     history: ["canvas", "swim-1"],
-    roster: ["signe", "ada", "bram"],
+    roster: ["tomas", "ewan", "farah"],
   };
   assert.deepEqual(parseSavedRun(JSON.stringify(run)), run);
 });

@@ -366,14 +366,38 @@
       aria-labelledby="roster-heading"
       aria-describedby="roster-note"
     >
-      <form method="dialog" class="dialog-heading">
-        <div>
-          <h2 id="roster-heading">Choose a sailor</h2>
-          <p id="roster-note">Each signature can be used once per voyage.</p>
-        </div>
-        <button type="submit" autofocus>Close</button>
-      </form>
-      <p id="roster-status" role="status"></p>
+      <div class="roster-heading">
+        <form method="dialog" class="dialog-heading">
+          <div>
+            <h2 id="roster-heading">Choose a sailor</h2>
+            <p id="roster-note">Each signature can be used once per voyage.</p>
+          </div>
+          <div
+            id="roster-positions"
+            role="group"
+            aria-label="Signature position"
+          >
+            <button
+              type="button"
+              data-position="raft"
+              aria-controls="roster-sailors"
+              aria-pressed="false"
+            >
+              From the raft
+            </button>
+            <button
+              type="button"
+              data-position="water"
+              aria-controls="roster-sailors"
+              aria-pressed="false"
+            >
+              From the water
+            </button>
+          </div>
+          <button type="submit" autofocus>Close</button>
+        </form>
+        <p id="roster-status" role="status"></p>
+      </div>
       <ul id="roster-sailors" class="crew-manifest"></ul>
     </dialog>
     <dialog

@@ -151,3 +151,77 @@ await test("a voyage rejects duplicate and unknown sailors and keeps archived cr
   );
   assert.equal(start(undertowSeed, 19).roster, undefined);
 });
+
+await test("Ruth can supply Tomas before he takes the strain, and Yara warms the swimmer", () => {
+  const roster = ["ruth", "yara", "tomas"] as const;
+  assert.throws(() => start(undertowSeed, 20, roster), /Invalid voyage crew/);
+  const opening = ["spar", "swim-2"];
+  const initial = start(undertowSeed, rulesVersion, roster);
+  const before = opening.reduce(play, initial);
+  assert.throws(() => play(before, "strain-2"), /unavailable/);
+
+  const supplied = play(before, "stores-0");
+  assert.equal(crewMember(supplied, 2).food, 1);
+  assert.equal(crewMember(supplied, 0).cold, 0);
+  assert.deepEqual(supplied.deck, before.deck);
+  assert.equal(crewMember(supplied, 2).cold, 1);
+
+  const sheltered = play(supplied, "oilskin-1");
+  assert.equal(crewMember(sheltered, 2).cold, 0);
+  assert.equal(crewMember(sheltered, 1).cold, 2);
+  assert.equal(swimmerExposure(sheltered), 2);
+
+  const after = play(sheltered, "strain-2");
+  assert.equal(after.guard, 3);
+  assert.equal(crewMember(after, 2).food, 0);
+  assert.deepEqual(after.signaturesUsed, [0, 1, 2]);
+  assert.deepEqual(after.deck, before.deck);
+  assert.equal(after.phase, "event");
+  assert.deepEqual(
+    [...opening, "stores-0", "oilskin-1", "strain-2"].reduce(play, initial),
+    after,
+  );
+});
+
+await test("Leif and Ewan pay different costs to repair a damaged hull", () => {
+  const roster = ["leif", "ewan", "tomas"] as const;
+  const before = ["locker", "swim-2"].reduce(
+    play,
+    start(456, rulesVersion, roster),
+  );
+  assert.throws(() => play({ ...before, hull: 5 }, "stave-0"), /unavailable/);
+  assert.throws(() => play(before, "reset-1"), /unavailable/);
+  const raised = play(before, "stave-0");
+  assert.equal(raised.guard, 1);
+  assert.equal(raised.hull, 4);
+  assert.equal(crewMember(raised, 0).food, 0);
+  assert.throws(() => play(raised, "reset-1"), /unavailable/);
+
+  const braced = play(raised, "strain-2");
+  const repaired = play(braced, "reset-1");
+  assert.equal(repaired.hull, 5);
+  assert.equal(repaired.guard, 2);
+  assert.equal(repaired.phase, "event");
+  assert.deepEqual(repaired.deck, before.deck);
+});
+
+await test("Farah warms the whole crew while preserving the last hull", () => {
+  const water = ["spar", "swim-1"].reduce(
+    play,
+    start(undertowSeed, rulesVersion, ["ruth", "farah", "ewan"]),
+  );
+  assert.throws(() => play({ ...water, hull: 1 }, "jettison-1"), /unavailable/);
+  const before = { ...water, hull: 2 };
+  const after = play(before, "jettison-1");
+  assert.equal(after.hull, 1);
+  assert.deepEqual(
+    after.crew.map(({ cold }) => cold),
+    [0, 0, 0],
+  );
+  assert.deepEqual(after.plays.at(-1)?.changes, [
+    { sailor: null, resource: "hull", amount: -1 },
+    { sailor: 0, resource: "cold", amount: -1 },
+    { sailor: 1, resource: "cold", amount: -1 },
+    { sailor: 2, resource: "cold", amount: -1 },
+  ]);
+});

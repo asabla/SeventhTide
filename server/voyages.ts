@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Pool } from "pg";
 import {
   bellBuoy,
+  canChooseCharacter,
   characters,
   defaultRoster,
   isCrewRoster,
@@ -425,6 +426,7 @@ export async function voyageRoutes(
       if (
         row.crew_launched ||
         row.rules_version < rosterRulesVersion ||
+        !canChooseCharacter(character, row.rules_version) ||
         expectedCrewRevision !== row.crew_revision ||
         row.roster.some((id, i) => id === character && i !== seat)
       )

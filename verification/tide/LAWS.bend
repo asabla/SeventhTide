@@ -511,3 +511,36 @@ law raft_warmth_leaves_the_swimmer_unchanged:
 
 law raft_warmth_stops_at_zero_cold:
   { Encounter.signature_cold(0n, 0n, False{}, 1n) == 0n : Nat }
+
+law galley_cook_warms_self_and_gives_the_swimmer_one_ration:
+  { Encounter.signature_resources(Encounter.BreakStores{}) == Encounter.SignatureResources{0n, 0n, 0n, 1n, 0n, 1n} : Encounter.SignatureResources }
+
+law oilskin_takes_one_cold:
+  { Encounter.signature_effect(Encounter.StretchOilskin{}) == Encounter.SignatureEffect{0n, 0n, 1n, False{}, 0n} : Encounter.SignatureEffect }
+
+law oilskin_sheds_two_swimmer_cold:
+  { Encounter.signature_resources(Encounter.StretchOilskin{}) == Encounter.SignatureResources{0n, 0n, 0n, 0n, 2n, 0n} : Encounter.SignatureResources }
+
+law linesman_needs_one_ration:
+  { Encounter.signature_resources_allowed(Encounter.TakeStrain{}, 3n, 0n, 0n) == False{} : Bool }
+
+law linesman_gains_three_brace:
+  { Encounter.signature_effect(Encounter.TakeStrain{}) == Encounter.SignatureEffect{3n, 0n, 0n, False{}, 0n} : Encounter.SignatureEffect }
+
+law stave_without_rations_is_unavailable:
+  { Encounter.signature_resources_allowed(Encounter.FitStave{}, 3n, 0n, 0n) == False{} : Bool }
+
+law stave_repairs_and_braces:
+  { Encounter.signature_effect(Encounter.FitStave{}) == Encounter.SignatureEffect{1n, 1n, 0n, False{}, 0n} : Encounter.SignatureEffect }
+
+law reset_lashings_needs_two_brace:
+  { Encounter.signature_resources_allowed(Encounter.ResetLashings{}, 3n, 1n, 0n) == False{} : Bool }
+
+law reset_lashings_repairs_two_hull:
+  { Encounter.signature_effect(Encounter.ResetLashings{}) == Encounter.SignatureEffect{0n, 2n, 0n, False{}, 0n} : Encounter.SignatureEffect }
+
+law cut_drag_preserves_the_last_hull:
+  { Encounter.signature_resources_allowed(Encounter.CutDrag{}, 1n, 0n, 0n) == False{} : Bool }
+
+law cut_drag_at_two_hull_is_available:
+  { Encounter.signature_resources_allowed(Encounter.CutDrag{}, 2n, 0n, 0n) == True{} : Bool }

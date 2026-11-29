@@ -1,4 +1,5 @@
 import {
+  canChooseCharacter,
   characterIdAt,
   characterIds,
   characters,
@@ -33,6 +34,9 @@ export function changeSailor(name: string, pick: () => void) {
 }
 
 const dialog = document.querySelector<HTMLDialogElement>("#crew-roster");
+const tabs = Array.from(
+  dialog?.querySelectorAll<HTMLButtonElement>("#roster-positions button") ?? [],
+);
 let restoreFocus: (() => void) | undefined;
 let saving = false;
 
@@ -48,9 +52,25 @@ export function closeRoster() {
   dialog?.close();
 }
 
+function showRosterPosition(position: string | undefined) {
+  for (const tab of tabs) {
+    tab.setAttribute("aria-pressed", String(tab.dataset.position === position));
+  }
+  for (const card of dialog?.querySelectorAll<HTMLLIElement>(
+    "#roster-sailors li",
+  ) ?? []) {
+    card.hidden = card.dataset.position !== position;
+  }
+}
+
+for (const tab of tabs) {
+  tab.addEventListener("click", () => showRosterPosition(tab.dataset.position));
+}
+
 export function openRoster(
   roster: CrewRoster,
   seat: number,
+  version: number,
   canSwap: boolean,
   choose: (id: CharacterId) => Promise<void>,
   focusSeat: () => void,
@@ -60,25 +80,32 @@ export function openRoster(
     'button[type="submit"]',
   );
   const list = select("roster-sailors");
+  const positions = select("roster-positions");
+  const assigned = characters[characterIdAt(roster, seat)];
+  const active = dialog.open
+    ? tabs.find((tab) => tab.getAttribute("aria-pressed") === "true")?.dataset
+        .position
+    : assigned.signature.position;
   const status = select("roster-status");
   status.textContent = "";
   list.inert = false;
   list.replaceChildren();
   restoreFocus = focusSeat;
   for (const id of characterIds) {
+    if (!canChooseCharacter(id, version)) continue;
     const { name, signature } = characters[id];
     const current = roster[seat] === id;
     const occupied = !current && roster.includes(id);
     const option = crewSeat("li", id);
     option.toggleAttribute("data-current", current);
+    option.dataset.position = signature.position;
     const note = element("div", "", "roster-signature");
     note.append(
       element("strong", signature.name),
-      element(
-        "em",
-        signature.position === "water" ? "From the water" : "From the raft",
-      ),
       element("p", signature.detail),
+      ...((signature.hull ?? 0) > 0
+        ? [element("em", "Requires damaged hull")]
+        : []),
     );
     const control = element("div", "", "crew-seat-controls");
     const label = current
@@ -96,6 +123,7 @@ export function openRoster(
       status.textContent = "";
       saving = true;
       list.inert = true;
+      positions.inert = true;
       if (close) close.disabled = true;
       void choose(id)
         .then(closeRoster)
@@ -109,6 +137,7 @@ export function openRoster(
         })
         .finally(() => {
           saving = false;
+          positions.inert = false;
           if (close) close.disabled = false;
         });
     });
@@ -116,8 +145,8 @@ export function openRoster(
     option.append(note, control);
     list.append(option);
   }
+  showRosterPosition(active ?? assigned.signature.position);
   select("roster-heading").textContent =
-    "Choose a sailor to replace " +
-    characters[characterIdAt(roster, seat)].name;
+    "Choose a sailor to replace " + assigned.name;
   if (!dialog.open) dialog.showModal();
 }
