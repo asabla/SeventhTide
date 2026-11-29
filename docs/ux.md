@@ -25,6 +25,8 @@ When a route leaves an equipment choice to the swimmer, keep the encounter art i
 
 Use the same crew portraits on the launch table, in the room, and when choosing the swimmer. Put solo play and the two invitation options on the launch table. In a room, show which sailors have joined, which seats are open, and which ones are bots. Place the invitation on its sailor’s portrait card. The sailor picker uses the same portrait cards. Put raft and water signatures on separate sheets. Show each signature’s effect and cost and whether the sailor is already aboard. The launch table can swap any of the three seats. In a room, friends can change their own sailor before launch.
 
+Print crew actions on the card below a ruled line. Let players select the portrait or its action label when assigning or changing a sailor. Outline the card for keyboard focus. Mark the active roster sheet with an ink rule.
+
 Keep the final encounter’s illustration visible behind a loss. The final entry explains what happened. After a multiplayer voyage, put the clasp for sailing again on the final entry. The host or current helm can prepare the next voyage and leads it. Other friends can join from the final entry. Keep the result visible until each player chooses to leave or join.
 
 If the sailor at the helm is away, ask the remaining crew whether to take the helm or keep waiting. Use the same prompt surface as bot cover. After a handoff, indicate who has the helm in the Ship’s log.

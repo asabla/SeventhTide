@@ -490,6 +490,45 @@ body.voyage {
     serif;
 }
 
+.dialog-heading > :where(button),
+#invite-links :where(button) {
+  min-height: 44px;
+  padding: 4px 9px;
+  border: 0;
+  background: transparent;
+  color: #513925;
+  font:
+    700 0.95rem/1.2 Georgia,
+    serif;
+}
+
+.dialog-heading > :where(button[type="submit"])::after {
+  content: "";
+  display: inline-block;
+  width: 0.68em;
+  height: 0.68em;
+  margin-inline-start: 0.5em;
+  background:
+    linear-gradient(
+      45deg,
+      transparent 43%,
+      currentcolor 43% 57%,
+      transparent 57%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 43%,
+      currentcolor 43% 57%,
+      transparent 57%
+    );
+}
+
+.dialog-heading > :where(button:enabled:is(:hover, :focus-visible)),
+#invite-links :where(button:enabled:is(:hover, :focus-visible)) {
+  background: #81583d1c;
+  color: #302315;
+}
+
 :where(.voyage-dialog > p) + p {
   margin-top: 0.75em;
 }
@@ -864,7 +903,7 @@ body.voyage {
   box-shadow: inset 0 0 11px #70543466;
 }
 
-.crew-seat:has(button:where(:hover, :focus-visible):not([hidden])) {
+.crew-seat:has(button:where(:enabled:hover, :focus-visible):not([hidden])) {
   outline: 2px solid #f4ce86;
   outline-offset: 1px;
 }
@@ -938,18 +977,38 @@ body.voyage {
   min-height: 44px;
   margin-top: 4px;
   padding: 4px;
-  border: 1px solid #735d39;
-  border-radius: 2px;
-  background: #273d37;
-  color: #fff1cd;
+  border: 0;
+  border-top: 1px solid #927443;
+  border-radius: 0;
+  background: linear-gradient(180deg, #83633d19, transparent);
+  color: #4a3120;
   font:
     bold clamp(0.85rem, 1.6vw, 1rem)/1.2 Georgia,
     serif;
   text-align: center;
 }
 
-.crew-seat-controls :where(button:hover, button:focus-visible) {
-  background: #344d43;
+.crew-seat-controls :where(button:enabled)::before {
+  content: "";
+  display: inline-block;
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0 0.42em 0.13em 0;
+  border-top: 0.12em solid #865840;
+  border-right: 0.12em solid #865840;
+  rotate: 45deg;
+}
+
+.crew-seat-controls :where(button:enabled:hover, button:focus-visible) {
+  background: linear-gradient(180deg, #7954343d, #79543413);
+  color: #291c12;
+}
+
+.crew-seat-controls :where(button:disabled) {
+  background: transparent;
+  color: #61533d;
+  font-style: italic;
+  font-weight: 500;
 }
 
 .crew-roster {
@@ -974,24 +1033,30 @@ body.voyage {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 6px 14px;
 }
 
 :where(#roster-positions) button {
   min-height: 44px;
-  padding: 4px 14px;
-  border: 1px solid #8b7251;
-  border-radius: 2px;
-  background: #e2cb9c;
-  color: var(--ink);
+  padding: 4px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #513925;
   font:
     700 1rem/1.15 Georgia,
     serif;
 }
 
+:where(#roster-positions) button:is(:hover, :focus-visible) {
+  background: #81583d1c;
+}
+
 :where(#roster-positions) button[aria-pressed="true"] {
-  background: #273d37;
-  color: #fff1cd;
+  border-bottom-color: #7a3e29;
+  background: linear-gradient(0deg, #81583d28, transparent);
+  color: #452418;
 }
 
 :where(.crew-roster) .crew-manifest {
@@ -1058,12 +1123,6 @@ body.voyage {
   color: #58432c;
 }
 
-.crew-roster :where(button:disabled) {
-  border-color: #a48b64;
-  background: #ccbb94;
-  color: #4a3827;
-}
-
 @media (width <= 47rem) {
   .crew-roster .dialog-heading {
     grid-template-columns: 1fr auto;
@@ -1085,11 +1144,16 @@ body.voyage {
   }
 }
 
-/* The portrait, name and footer form one assignment target. */
-.assign-swimmer::after {
+/* The card and its action label share the same button target. */
+:is(.assign-swimmer, .change-sailor, .pick-sailor):enabled::after {
   content: "";
   position: absolute;
   inset: 0;
+}
+
+.crew-seat-controls
+  :is(.assign-swimmer, .change-sailor, .pick-sailor):focus-visible {
+  outline: none;
 }
 
 .volunteer-swim {
