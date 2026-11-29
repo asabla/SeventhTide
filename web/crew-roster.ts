@@ -115,7 +115,7 @@ export function openRoster(
         : occupied
           ? "Already aboard"
           : "Assign sailor";
-    const button = element("button", label);
+    const button = element("button", label, "pick-sailor");
     button.type = "button";
     button.disabled = current || (occupied && !canSwap);
     button.setAttribute("aria-label", label + " · " + name);
