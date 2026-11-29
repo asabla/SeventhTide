@@ -855,7 +855,6 @@ body.voyage {
   aspect-ratio: 1.4;
   border: 1px solid #836943;
   border-radius: 2px;
-  background-position: center 39%;
   box-shadow: none;
 }
 
@@ -956,7 +955,7 @@ body.voyage {
 .crew-roster {
   width: min(57rem, calc(100% - 24px));
   margin-block: max(16px, calc((100dvh - 45rem) / 2)) auto;
-  padding-block: 0 16px;
+  padding-block: 0 12px;
   scrollbar-color: #7b6445 #dfc697;
   scroll-padding-top: 9rem;
 }
@@ -965,7 +964,7 @@ body.voyage {
   position: sticky;
   z-index: 1;
   top: 0;
-  padding: 12px 0 10px;
+  padding: 12px 0 8px;
   background:
     var(--grain) top center repeat,
     var(--paper);
@@ -997,7 +996,7 @@ body.voyage {
 
 :where(.crew-roster) .crew-manifest {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px 10px;
 }
 
 .crew-roster .crew-seat[hidden] {
@@ -1023,8 +1022,8 @@ body.voyage {
 }
 
 .crew-roster .crew-portrait {
-  aspect-ratio: 1.85;
-  max-height: 96px;
+  aspect-ratio: 1.7;
+  max-height: 110px;
 }
 
 .crew-roster .crew-seat-role {
@@ -1038,8 +1037,8 @@ body.voyage {
 
 .roster-signature {
   flex: 1;
-  margin: 6px 0 3px;
-  padding: 6px 2px 0;
+  margin: 4px 0 1px;
+  padding: 4px 2px 0;
   border-top: 1px solid #a88e63;
   font: 0.875rem/1.25 var(--sans);
 }
@@ -1423,7 +1422,6 @@ body.voyage {
 
 .crew-portrait.deck-tool {
   margin: 0;
-  background-position: center 36%;
 }
 
 .action-hand .deck-tool {

@@ -17,7 +17,7 @@ Start from the latest design the user approved. Open the matching state in the r
 
 Give the tool rail its own space beside the hand. Use crew portraits when the player chooses who receives a ration. Carry the same tool marker into the public play. When the sailor at the helm has played and a friend is still waiting to act, ask whether to wait or let a bot cover that turn.
 
-Use the sailor’s portrait as the marker for their signature action in the tool rail and in the public play. Show its required position and spent state on the boarding portrait.
+Keep each sailor’s pose, tools, and setting visible in their portrait card. Use a close crop of the same artwork for the ration and signature markers. Show the signature’s required position and spent state on the boarding portrait.
 
 Give each encounter its illustrated route choices at the center of the raft during resolution. Put the choices ahead of the record of played cards. Guests see the choices and their costs while the sailor at the helm decides. Place each guest’s named pennant below the cost of the route they recommend. During boarding, let the sailor at the helm choose a swimmer from the crew portrait cards. Show the player’s equipment below the crew. Keep the latest tide recap in Voyage entries and mark the current phase with a knot on the header rope.
 
