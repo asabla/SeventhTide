@@ -97,7 +97,7 @@ const replays = [
     ],
   },
   {
-    versions: [18, 19, 20],
+    versions: [18, 19, 20, 21],
     seed: 1126909542,
     history: [
       "locker",

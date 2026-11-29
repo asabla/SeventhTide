@@ -2,6 +2,7 @@ import {
   characterIdAt,
   characters,
   defaultRoster,
+  expandedCrewVersion,
   isCrewRoster,
   rosterRulesVersion,
   signatureId,
@@ -24,7 +25,7 @@ export { handPreview, equipmentPreview } from "./hands.ts";
 export function salvagePreview(id: string) {
   return cardInfo(salvageCard(id));
 }
-export const rulesVersion = rosterRulesVersion;
+export const rulesVersion = expandedCrewVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -45,7 +46,8 @@ export type RulesVersion =
   | 17
   | 18
   | 19
-  | typeof rosterRulesVersion;
+  | typeof rosterRulesVersion
+  | typeof expandedCrewVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -510,7 +512,7 @@ export function start(
   if (!isRulesVersion(version))
     throw new Error("Unsupported voyage rules version.");
   if (
-    !isCrewRoster(roster) ||
+    !isCrewRoster(roster, version) ||
     (version < rosterRulesVersion &&
       roster.some((id, i) => id !== defaultRoster[i]))
   )
@@ -806,11 +808,15 @@ export function moves(s: Voyage): Move[] {
         actor: i,
       }));
       const signature = characters[characterIdAt(s.roster, i)].signature;
+      const hullChange = signature.hull ?? 0;
       if (
         s.signaturesUsed &&
         !s.signaturesUsed.includes(i) &&
         signature.position === (i === s.swimmer ? "water" : "raft") &&
-        (!signature.repair || s.hull < maxHull)
+        p.food + (signature.food ?? 0) >= 0 &&
+        s.guard + (signature.brace ?? 0) >= 0 &&
+        (hullChange <= 0 || s.hull < maxHull) &&
+        (hullChange >= 0 || s.hull + hullChange > 0)
       ) {
         const { key, name, detail } = signature;
         hand.push({ id: signatureId(key, i), name, detail, actor: i });
@@ -1094,9 +1100,13 @@ export function play(state: Voyage, moveId: string): Voyage {
     if (signature && s.signaturesUsed) {
       s.signaturesUsed.push(i);
       s.guard += signature.brace ?? 0;
-      s.hull = Math.min(maxHull, s.hull + (signature.repair ?? 0));
+      s.hull = Math.min(maxHull, s.hull + (signature.hull ?? 0));
       cold(i, signature.cold ?? 0);
       if (signature.raftCold) changeRaftCold(signature.raftCold);
+      if (signature.swimmerCold) cold(s.swimmer, signature.swimmerCold);
+      if (signature.swimmerFood)
+        crewMember(s, s.swimmer).food += signature.swimmerFood;
+      crewMember(s, i).food += signature.food ?? 0;
     } else if (s.deck && move.card) {
       const effect = equipmentEffect(s, move.card, i);
       s.hull = Math.max(0, Math.min(maxHull, s.hull + (effect.hull ?? 0)));

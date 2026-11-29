@@ -243,6 +243,12 @@ type Signature is Data:
   DoubleLash{}
   BringPlank{}
   PourCup{}
+  BreakStores{}
+  StretchOilskin{}
+  TakeStrain{}
+  FitStave{}
+  ResetLashings{}
+  CutDrag{}
 
 def signature_allowed(enabled: Bool, pending: Bool, spent: Bool, action: Signature, water: Bool, damaged: Bool) -> Bool:
   match enabled pending spent:
@@ -259,6 +265,18 @@ def signature_allowed(enabled: Bool, pending: Bool, spent: Bool, action: Signatu
         case BringPlank{} True{} True{}:
           True{}
         case PourCup{} False{} _:
+          True{}
+        case BreakStores{} False{} _:
+          True{}
+        case StretchOilskin{} False{} _:
+          True{}
+        case TakeStrain{} True{} _:
+          True{}
+        case FitStave{} False{} True{}:
+          True{}
+        case ResetLashings{} False{} True{}:
+          True{}
+        case CutDrag{} True{} _:
           True{}
         case _ _ _:
           False{}
@@ -282,6 +300,56 @@ def signature_effect(action: Signature) -> SignatureEffect:
       SignatureEffect{0n, 2n, 1n, False{}, 0n}
     case PourCup{}:
       SignatureEffect{0n, 0n, 0n, False{}, 1n}
+    case BreakStores{}:
+      SignatureEffect{0n, 0n, 0n, False{}, 0n}
+    case StretchOilskin{}:
+      SignatureEffect{0n, 0n, 1n, False{}, 0n}
+    case TakeStrain{}:
+      SignatureEffect{3n, 0n, 0n, False{}, 0n}
+    case FitStave{}:
+      SignatureEffect{1n, 1n, 0n, False{}, 0n}
+    case ResetLashings{}:
+      SignatureEffect{0n, 2n, 0n, False{}, 0n}
+    case CutDrag{}:
+      SignatureEffect{0n, 0n, 0n, False{}, 1n}
+
+type SignatureResources is Data:
+  SignatureResources{brace_cost: Nat, ration_cost: Nat, hull_cost: Nat, self_warmth: Nat, swimmer_warmth: Nat, swimmer_ration: Nat}
+
+def signature_resources(action: Signature) -> SignatureResources:
+  match action:
+    case BreakStores{}:
+      SignatureResources{0n, 0n, 0n, 1n, 0n, 1n}
+    case StretchOilskin{}:
+      SignatureResources{0n, 0n, 0n, 0n, 2n, 0n}
+    case TakeStrain{}:
+      SignatureResources{0n, 1n, 0n, 0n, 0n, 0n}
+    case FitStave{}:
+      SignatureResources{0n, 1n, 0n, 0n, 0n, 0n}
+    case ResetLashings{}:
+      SignatureResources{2n, 0n, 0n, 0n, 0n, 0n}
+    case CutDrag{}:
+      SignatureResources{0n, 0n, 1n, 1n, 0n, 0n}
+    case _:
+      SignatureResources{0n, 0n, 0n, 0n, 0n, 0n}
+
+def no_unpaid_cost(brace: Nat, ration: Nat, hull: Nat) -> Bool:
+  match brace ration hull:
+    case 0n 0n 0n:
+      True{}
+    case _ _ _:
+      False{}
+
+def signature_can_pay(cost: SignatureResources, spendable_hull: Nat, brace: Nat, rations: Nat) -> Bool:
+  match cost:
+    case SignatureResources{brace_cost, ration_cost, hull_cost, _, _, _}:
+      no_unpaid_cost(Nat.sub(brace_cost, brace), Nat.sub(ration_cost, rations), Nat.sub(hull_cost, spendable_hull))
+
+def signature_resources_allowed(action: Signature, hull: Nat, brace: Nat, rations: Nat) -> Bool:
+  signature_can_pay(signature_resources(action), Nat.sub(hull, 1n), brace, rations)
+
+def signature_resource(stock: Nat, gain: Nat, cost: Nat) -> Nat:
+  Nat.sub(Nat.add(stock, gain), cost)
 
 def signature_repair(hull: Nat, repair: Nat) -> Nat:
   +result = Nat.add(hull, repair)

@@ -847,32 +847,7 @@ body.voyage {
 .crew-portrait {
   width: clamp(58px, 9vw, 94px);
   margin-bottom: 6px;
-  background-position: center;
-  background-size: cover;
-}
-
-.crew-portrait[data-sailor="mara"] {
-  background-image: url("./assets/mara.webp");
-}
-
-.crew-portrait[data-sailor="ivo"] {
-  background-image: url("./assets/ivo.webp");
-}
-
-.crew-portrait[data-sailor="nell"] {
-  background-image: url("./assets/nell.webp");
-}
-
-.crew-portrait[data-sailor="ada"] {
-  background-image: url("./assets/ada.webp");
-}
-
-.crew-portrait[data-sailor="bram"] {
-  background-image: url("./assets/bram.webp");
-}
-
-.crew-portrait[data-sailor="signe"] {
-  background-image: url("./assets/signe.webp");
+  background: var(--portrait) center / cover no-repeat #4b4633;
 }
 
 .crew-seat .crew-portrait {
@@ -979,14 +954,62 @@ body.voyage {
 }
 
 .crew-roster {
-  width: min(46rem, calc(100% - 24px));
-  padding-block: 12px 16px;
+  width: min(57rem, calc(100% - 24px));
+  margin-block: max(16px, calc((100dvh - 45rem) / 2)) auto;
+  padding-block: 0 16px;
   scrollbar-color: #7b6445 #dfc697;
+  scroll-padding-top: 9rem;
+}
+
+.roster-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 12px 0 10px;
+  background:
+    var(--grain) top center repeat,
+    var(--paper);
+}
+
+#roster-positions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+:where(#roster-positions) button {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid #8b7251;
+  border-radius: 2px;
+  background: #e2cb9c;
+  color: var(--ink);
+  font:
+    700 1rem/1.15 Georgia,
+    serif;
+}
+
+:where(#roster-positions) button[aria-pressed="true"] {
+  background: #273d37;
+  color: #fff1cd;
+}
+
+:where(.crew-roster) .crew-manifest {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.crew-roster .crew-seat[hidden] {
+  display: none;
 }
 
 .crew-roster .dialog-heading {
-  margin-bottom: 8px;
-  padding-bottom: 6px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px 14px;
+  margin-bottom: 0;
+  padding-bottom: 8px;
 }
 
 .crew-roster #roster-note {
@@ -1022,7 +1045,7 @@ body.voyage {
 }
 
 .roster-signature p {
-  margin: 0;
+  margin: 2px 0 0;
 }
 
 .roster-signature strong,
@@ -1032,7 +1055,7 @@ body.voyage {
 }
 
 .roster-signature em {
-  margin: 2px 0 4px;
+  margin: 2px 0 0;
   color: #58432c;
 }
 
@@ -1042,8 +1065,19 @@ body.voyage {
   color: #4a3827;
 }
 
-@media (width <= 37rem) {
-  .crew-roster .crew-manifest {
+@media (width <= 47rem) {
+  .crew-roster .dialog-heading {
+    grid-template-columns: 1fr auto;
+  }
+
+  #roster-positions {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (width <= 43rem) {
+  :where(.crew-roster) .crew-manifest {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

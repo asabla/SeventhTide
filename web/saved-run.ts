@@ -37,7 +37,7 @@ export function parseSavedRun(saved: string): SavedRun {
   }
   if ("roster" in value) {
     if (
-      !isCrewRoster(value.roster) ||
+      !isCrewRoster(value.roster, run.rulesVersion ?? 1) ||
       (run.rulesVersion ?? 1) < rosterRulesVersion
     )
       throw new Error("Invalid saved voyage crew.");

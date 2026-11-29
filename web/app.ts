@@ -1690,6 +1690,7 @@ function renderSetupCrew() {
           openRoster(
             roster,
             seat,
+            rulesVersion,
             true,
             async (next) => {
               const lineup: [CharacterId, CharacterId, CharacterId] = [
@@ -1721,6 +1722,7 @@ function openRoomRoster(seat: number) {
   openRoster(
     turn.roster ?? defaultRoster,
     seat,
+    turn.rulesVersion,
     false,
     async (character) => {
       if (!turn || turn.crewLaunched) throw new Error("The voyage has begun.");

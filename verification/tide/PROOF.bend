@@ -445,3 +445,36 @@ def Laws.raft_warmth_leaves_the_swimmer_unchanged():
 
 def Laws.raft_warmth_stops_at_zero_cold():
   {==}
+
+def Laws.galley_cook_warms_self_and_gives_the_swimmer_one_ration():
+  {==}
+
+def Laws.oilskin_takes_one_cold():
+  {==}
+
+def Laws.oilskin_sheds_two_swimmer_cold():
+  {==}
+
+def Laws.linesman_needs_one_ration():
+  {==}
+
+def Laws.linesman_gains_three_brace():
+  {==}
+
+def Laws.stave_without_rations_is_unavailable():
+  {==}
+
+def Laws.stave_repairs_and_braces():
+  {==}
+
+def Laws.reset_lashings_needs_two_brace():
+  {==}
+
+def Laws.reset_lashings_repairs_two_hull():
+  {==}
+
+def Laws.cut_drag_preserves_the_last_hull():
+  {==}
+
+def Laws.cut_drag_at_two_hull_is_available():
+  {==}

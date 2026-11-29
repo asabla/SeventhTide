@@ -1882,9 +1882,19 @@ await test("sailor choices are private to seats, conflict-safe, and retained thr
   assert.equal((await choose(guest, 0, "bram")).status, 403);
   assert.equal((await choose(host, 1, "bram")).status, 403);
   assert.equal((await choose(guest, 1, "ada")).status, 409);
+  // An older lobby keeps its original catalog until its next voyage.
+  await pool.query("UPDATE voyages SET rules_version = 20 WHERE id = $1", [
+    room.id,
+  ]);
+  assert.equal((await choose(guest, 1, "ruth")).status, 409);
+  await pool.query("UPDATE voyages SET rules_version = $1 WHERE id = $2", [
+    rulesVersion,
+    room.id,
+  ]);
+
   const competing = await Promise.all([
-    choose(guest, 1, "bram"),
-    choose(host, 2, "bram"),
+    choose(guest, 1, "ruth"),
+    choose(host, 2, "ruth"),
   ]);
   assert.deepEqual(
     competing
@@ -1895,13 +1905,13 @@ await test("sailor choices are private to seats, conflict-safe, and retained thr
   const picked = await readSnapshot(await request(guest));
   const roster = picked.roster;
   assert.ok(isCrewRoster(roster));
-  assert.equal(roster.filter((id) => id === "bram").length, 1);
-  assert.equal((await choose(guest, 1, "nell")).status, 409);
+  assert.equal(roster.filter((id) => id === "ruth").length, 1);
+  assert.equal((await choose(guest, 1, "yara")).status, 409);
   const latest = await readSnapshot(
-    await choose(guest, 1, "nell", picked.crewRevision),
+    await choose(guest, 1, "yara", picked.crewRevision),
   );
   assert.ok(isCrewRoster(latest.roster));
-  assert.equal(latest.roster[1], "nell");
+  assert.equal(latest.roster[1], "yara");
 
   const launched = await readSnapshot(await request(host, "/launch", "PUT"));
   assert.deepEqual(launched.roster, latest.roster);
