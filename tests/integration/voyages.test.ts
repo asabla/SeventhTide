@@ -898,7 +898,10 @@ await test(
   },
 );
 
-for (const players of [2, 3]) {
+for (const { players, seed, encounter } of [
+  { players: 2, seed: 318, encounter: "The wreck field" },
+  { players: 3, seed: undertowSeed, encounter: "The undertow" },
+]) {
   await test(
     players + " players share a tide with separate crew seats",
     async (t) => {
@@ -911,14 +914,18 @@ for (const players of [2, 3]) {
       });
       assert.equal(create.status, 201);
       const room = await readSnapshot(create);
+      const pool = new Pool({ connectionString: databaseUrl });
       t.after(async () => {
-        const pool = new Pool({ connectionString: databaseUrl });
         try {
           await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
         } finally {
           await pool.end();
         }
       });
+      await pool.query("UPDATE voyages SET seed=$1 WHERE id=$2", [
+        seed,
+        room.id,
+      ]);
       assert.equal(room.players, players);
       const host = room.token;
       assert.ok(typeof host === "string");
@@ -971,7 +978,7 @@ for (const players of [2, 3]) {
       assert.equal(guest.seat, 1);
       assert.deepEqual(guest.invites, []);
       assert.deepEqual(guest.choices, []);
-      const salvage = room.choices[0];
+      const salvage = (await read(host)).choices[0];
       assert.ok(salvage);
       assert.equal((await playCard(ivo, salvage.id, 0)).status, 422);
       assert.equal((await playCard(host, salvage.id, 0)).status, 200);
@@ -1059,6 +1066,7 @@ for (const players of [2, 3]) {
       const event = await read(ivo);
       assert.equal(event.phase, "event");
       assert.ok(isRecord(event.event) && Array.isArray(event.event.routes));
+      assert.equal(event.event.title, encounter);
       const hostEvent = await read(host);
       assert.deepEqual(event.event, hostEvent.event);
       assert.deepEqual(event.choices, []);
@@ -1078,8 +1086,10 @@ for (const players of [2, 3]) {
         ),
       );
       assert.equal(event.tideResult, null);
-      assert.equal((await playCard(ivo, "hull", 5)).status, 422);
-      assert.equal((await playCard(host, "hull", 5)).status, 200);
+      const [route] = hostEvent.choices;
+      assert.ok(route);
+      assert.equal((await playCard(ivo, route.id, 5)).status, 422);
+      assert.equal((await playCard(host, route.id, 5)).status, 200);
       const after = await read(ivo);
       assert.equal(after.revision, 6);
       const hostAfter = await read(host);
