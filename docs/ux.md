@@ -48,3 +48,5 @@ Record browser viewport checks as such. Test results and simulation runs verify 
 A pursuing creature has a distinct painted cut-in, resource warning, and audio cue. The event forecast and last-watch receipt identify hull damage, held-ration theft, or cold as applicable. The counter appears on the equipment card and its confirmed public receipt.
 
 Keep raft fittings separate from equipment cards. Show the original material on an engraved plate with the complete effect and the single held-ration cost. Place the installed fitting on the raft instruments and include triggered effects and the installation cost in confirmed receipts. Compact dual-position equipment faces must preserve both printed roles.
+
+For the two-stage finale, show the preparation condition on the chart, distinguish the approach and crossing with original art and separate audio cues, and preserve the optional route alongside the ordinary alternatives. With four or more route plates, use compact single-line resource and danger labels while the card preview marks the full names and resources on the instruments. The final entry names the committed crossing, not a secondary effect.

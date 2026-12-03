@@ -138,6 +138,7 @@ function snapshot(row: Row, state: Voyage, token: string) {
     phase: state.phase,
     course: state.course,
     rig: state.rig,
+    finalePrepared: state.finalePrepared,
     tide: state.tide,
     channelMarked: state.channelMarked,
     signaturesUsed: state.signaturesUsed,

@@ -115,3 +115,7 @@ Select **Sound off** or **Sound on** in the desktop header to open the sound con
 ### Permanent raft fittings
 
 From rules version 29, a swimmer who hauls and survives the drifting locker can spend one held ration to use the recovered material for one permanent raft fitting instead of swapping equipment. Copper ribs absorb one ordinary hull damage each watch, not a cut or creature attack. A lee screen prevents late storm exposure on the raft but does not give warmth without spare brace. A salvage cradle adds one ration to a route that already recovers supplies. The fitting persists for the rest of the voyage, and only its actual benefit appears in the settlement forecast.
+
+### Prepared final crossings
+
+From version 30, your bearing determines both watches of Tide VII. At the iron breakwater, choose the hull route with at least two brace to secure the tow cable; ride it in the final crossing for one hull and one less swimmer exposure cold. At the false light, choose the swimmer route with at least one brace to find the cutter’s true signal; answering it costs one held swimmer ration and reduces exposure by two. In the long swell choose the swimmer route to time the current. Riding it in the final crossing spends two brace and reduces swimmer exposure by one; only spare brace shelters the raft. The approach gives no rations. The preparations survive only a successful approach, and the ordinary final routes remain available.

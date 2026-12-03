@@ -111,9 +111,26 @@ Rules version 29. Haul the locker, then use the find and one held ration to fit 
 - All 113 unit tests and 29 database tests passed. Bend and Lean verified 168 fitting decisions, 85,258 legal progress edges, and 1,856 salvage decisions.
 - Desktop browser: the recovering Ivo guest fitted the lee screen, paid their last ration and retained both Sounding line cards. The next watch displays the fitting on the instrument rail and its exposure condition. The final visual check includes its later event forecast and settlement. No phone-width or independent listening claim is made.
 
+## 7. Bearing-specific two-stage finales
+
+Rules version 30. The bearing changes both final watches. The approach can unlock a prepared crossing without making the ordinary landing options unavailable. The final crossing can trade hull, held ration or brace for reduced exposure.
+
+| Pass                      | Finding                                                                                                                                                                                          | Correction                                                                                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Rules and consequence  | Each bearing converged on the same last two events.                                                                                                                                              | Define a separate approach and crossing for each bearing. Preparation depends on the approach choice and available brace; it persists only after survival. Retain the ordinary channel, creature and landing alternatives.        |
+| 2. Presentation and audio | The old reef art and cue did not distinguish the three final approaches.                                                                                                                         | Create six original illustrations and three separate procedural cues. Show preparation conditions in the chart, the unlocked crossing in the event, and the resource costs in the forecast.                                       |
+| 3. Laws and integration   | The final crossing must spend current stock rather than future recovery. The landfall audit omitted rig and other separate forecast fields, causing remote CI failures.                          | Model preparation, availability and crossing costs in Bend. Correct the exhaustive landfall audit to compare actual effects including separately accounted stock, rig and brace. Add an authenticated concurrent resolution test. |
+| 4. Balance                | In 320 trials per bearing, only two current crossings used the new prepared route; the three-brace cable was rarely prepared.                                                                    | Lower the cable preparation to two brace, reduce the open-water approach's extra cold from two to one, and give the cautious policy a value for preparation while preferring better rescued conditions. Repeat the matched audit. |
+| 5. Visual review          | Four and five route-card forecasts wrapped into adjacent rows. The approach receipt repeated its preparation label, and the ending heading could display a rig name instead of the chosen route. | Compact the forecast labels and fatal notices, retain the full confirm dialog and rail previews, distinguish alternative art, correct the receipt and recap ordering, and remove stale pursuit clues at the ending.               |
+
+### Verification
+
+- Desktop browser (1180 by 757): inspected chart requirements, secured the tow cable, confirmed its receipt and next watch, and exercised all three prepared crossings. The signal crossed when both ordinary alternatives were fatal, spending one held ration. The current spent two of three brace and retained shelter from the remaining brace. The cable traded one hull for less cold. All three reached the rescue scene. Inspected five simultaneous route cards and corrected label overlaps. Phone-width and independent listening checks remain outstanding.
+- Two matched audits of 1,920 voyages each. In the final audit, the wreck, shoal and open bearings prepared 50, 171 and 227 crossings, respectively; players committed the prepared route 42, 90 and 86 times. Cautious solo rescue counts were 51, 48 and 48 of 64; three-friend counts were 40, 43 and 47. The former audit committed the open route only twice.
+- 116 unit and 30 database tests passed. Bend and Lean verified 123 finale comparisons, 86,070 progress edges and 1,920 salvage decisions. The 3,860-voyage simulation completed with all four endings in each seat profile. The four-deal exhaustive landfall audit completed after correcting the separate forecast fields.
+
 ## Remaining features
 
-7. Variable multi-stage finales.
 8. Interactive onboarding.
 9. Voyage journal, challenges and detailed conclusions.
 10. Comprehensive balance calibration, simulation and playtesting.

@@ -72,6 +72,9 @@ function isRouteForecast(value: unknown) {
     (value.pursuitHull === undefined || value.pursuitHull === 1) &&
     (value.pursuitRation === undefined || value.pursuitRation === 1) &&
     (value.rigUsed === undefined || isRig(value.rigUsed)) &&
+    (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.rationSpent === undefined || value.rationSpent === 1) &&
+    (value.braceUsed === undefined || value.braceUsed === 2) &&
     (value.leeShelter === undefined || value.leeShelter === true) &&
     (value.raftCold === undefined ||
       value.raftCold === -1 ||
@@ -135,9 +138,17 @@ function isTideResult(value: unknown) {
     (value.pursuitHull === undefined || value.pursuitHull === 1) &&
     (value.pursuitRation === undefined || value.pursuitRation === 1) &&
     (value.rigUsed === undefined || isRig(value.rigUsed)) &&
+    (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.rationSpent === undefined || value.rationSpent === 1) &&
+    (value.braceUsed === undefined || value.braceUsed === 2) &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
     (value.route.kind === "channel" ||
+      (value.route.kind === "finale" &&
+        typeof value.route.lost === "number" &&
+        typeof value.route.rationSpent === "number" &&
+        typeof value.route.braceUsed === "number" &&
+        typeof value.route.relief === "number") ||
       value.route.kind === "pry" ||
       value.route.kind === "leave-locker" ||
       (value.route.kind === "keep-gear" &&
@@ -205,6 +216,7 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
       courses.some(({ id }) => id === value.course)) &&
     typeof value.tide === "number" &&
     (value.rig === undefined || isRig(value.rig)) &&
+    (value.finalePrepared === undefined || value.finalePrepared === true) &&
     (value.professionUsed === undefined ||
       (Array.isArray(value.professionUsed) &&
         value.professionUsed.length === 3 &&

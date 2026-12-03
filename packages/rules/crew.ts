@@ -8,6 +8,7 @@ import {
   reefPursuit,
   pursuitDamage,
   creatureIn,
+  finaleIn,
   isRig,
   responsibilityRulesVersion,
   professionCharacter,
@@ -182,7 +183,8 @@ function conditionScore(
     (state.phase === "won" ? 1_000 : 0) +
     state.hull * 7 +
     (state.hull === 0 ? -35 : 0) +
-    (state.channelMarked ? 7 : 0) -
+    (state.channelMarked ? 7 : 0) +
+    (state.finalePrepared ? 5 : 0) -
     threat +
     state.crew.reduce((score, sailor, i) => {
       const cold = exposure
@@ -203,7 +205,8 @@ function conditionScore(
 }
 
 function routeScore(event: Voyage) {
-  const compareRescues = reefPursuit(event) !== undefined;
+  const compareRescues =
+    reefPursuit(event) !== undefined || Boolean(finaleIn(event));
   return Math.max(
     ...moves(event).map(({ id }) => {
       const next = play(event, id);

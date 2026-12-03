@@ -92,3 +92,5 @@ Run `mise exec -- npm run audit:professions -- 64` to compare versions 26 and 27
 Run `mise exec -- npm run audit:creatures -- 64` for matched deals across the three bearings, five seat profiles and rules versions 27 and 28. It reports the actual creature penalties, diversions and endings. The crew audit uses 32 deals because an ordered lineup can need more than eight deals to find a cautious rescue; the requirement to find a rescue in every seat setup remains unchanged.
 
 Run `mise exec -- npm run audit:rigs -- 64` for a matched comparison of versions 28 and 29. It counts installed fittings and actual benefits and verifies that installation spends exactly one ration and keeps both equipment cards.
+
+Run `mise exec -- npm run audit:finales -- 64` for matched versions 29 and 30 across all three bearings and five seat profiles. The report counts approach survivors, preparations, available and chosen crossings, and rescues. The exhaustive landfall audit checks the exact final resource forecast, including separately spent rations and brace.

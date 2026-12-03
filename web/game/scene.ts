@@ -3,6 +3,9 @@ import {
   characterIds,
   rigs,
   rigRulesVersion,
+  finaleRulesVersion,
+  finaleIn,
+  finales,
   isRig,
   courses,
   courseInfo,
@@ -1005,6 +1008,7 @@ export class VoyageScene extends VoyageSurface {
     };
     if (route.forecast.hull !== v.hull)
       mark(47, 166, 224, 138, route.forecast.hull < v.hull);
+    if (route.forecast.braceUsed) mark(47, 318, 222, 65, true);
     v.crew.forEach((s, i) => {
       const next = route.forecast.cold[i];
       if (next !== undefined && next !== s.cold) {
@@ -1026,7 +1030,9 @@ export class VoyageScene extends VoyageSurface {
         }
       }
       const rationDelta =
-        route.forecast.ration - (route.forecast.pursuitRation ?? 0);
+        route.forecast.ration -
+        (route.forecast.pursuitRation ?? 0) -
+        (route.forecast.rationSpent ?? 0);
       if (s.seat === v.swimmer && rationDelta)
         mark(170, 451 + i * 149 + 70, 100, 34, rationDelta < 0);
     });
@@ -1889,12 +1895,22 @@ export class VoyageScene extends VoyageSurface {
             : threat?.id === "choir"
               ? "Early channel · Choir threatens the swimmer"
               : course.description;
-      this.label(layer, summary, point.x, y + 64, 308, {
-        center: true,
-        size: threat ? 18 : 20,
-        color: ink,
-        maxHeight: 51,
-      });
+      this.label(
+        layer,
+        summary +
+          (v.rulesVersion >= finaleRulesVersion
+            ? "\nFinale: " + finales[course.id].condition
+            : ""),
+        point.x,
+        y + 64,
+        308,
+        {
+          center: true,
+          size: v.rulesVersion >= finaleRulesVersion ? 17 : threat ? 18 : 20,
+          color: ink,
+          maxHeight: 51,
+        },
+      );
       if (v.course) {
         this.tag(
           layer,
@@ -3228,6 +3244,7 @@ export class VoyageScene extends VoyageSurface {
           8,
           0xc77557,
         );
+      const compactRows = place.w < 300;
       const hasShelter = r.forecast.raftCold !== undefined;
       const artHeight = hasShelter ? 103 : 121;
       this.image(
@@ -3260,21 +3277,29 @@ export class VoyageScene extends VoyageSurface {
       const rows = [
         {
           label: r.forecast.pursuitHull
-            ? "HULL · MAW −1"
+            ? compactRows
+              ? "MAW −1"
+              : "HULL · MAW −1"
             : r.forecast.rigUsed === "ribs"
-              ? "HULL · RIBS +1"
+              ? compactRows
+                ? "RIBS +1"
+                : "HULL · RIBS +1"
               : "HULL",
           marker: "hull",
           value:
             r.forecast.hull === v.hull
-              ? `${v.hull} / ${maxHull} · holds`
+              ? compactRows
+                ? `${v.hull}/${maxHull}`
+                : `${v.hull} / ${maxHull} · holds`
               : `${v.hull} → ${r.forecast.hull}/${maxHull}`,
           color: r.forecast.hull < v.hull ? red : ivory,
         },
         ...(swimmer
           ? [
               {
-                label: `${swimmer.name.toUpperCase()} · COLD`,
+                label: compactRows
+                  ? "COLD"
+                  : `${swimmer.name.toUpperCase()} · COLD`,
                 marker: "cold",
                 value: `${swimmer.cold} → ${r.forecast.cold[swimmer.seat]}/${coldLimit}`,
                 color:
@@ -3285,10 +3310,22 @@ export class VoyageScene extends VoyageSurface {
               ...(raft
                 ? [
                     {
-                      label: raft.label,
+                      label: compactRows
+                        ? r.forecast.rigUsed === "screen"
+                          ? "SCREEN"
+                          : r.forecast.raftCold === 1
+                            ? "RAFT +1"
+                            : r.forecast.raftCold === -1
+                              ? "RAFT −1"
+                              : "RAFT HOLDS"
+                        : raft.label,
                       marker: raft.marker,
                       value: raft.sailors
-                        .map((s) => `${s.name} ${s.after}`)
+                        .map((s) =>
+                          compactRows
+                            ? `${s.name.slice(0, 2)} ${s.after}`
+                            : `${s.name} ${s.after}`,
+                        )
                         .join(" · "),
                       color:
                         r.forecast.raftCold === 1
@@ -3300,22 +3337,36 @@ export class VoyageScene extends VoyageSurface {
                   ]
                 : []),
               {
-                label: r.forecast.pursuitRation
-                  ? "RATION · MIMIC −1"
-                  : r.forecast.rigUsed === "basket"
-                    ? "RATION · CRADLE +1"
-                    : `${swimmer.name.toUpperCase()} · RATION`,
+                label: r.forecast.rationSpent
+                  ? compactRows
+                    ? "SPEND 1"
+                    : "RATION · SPEND 1"
+                  : r.forecast.pursuitRation
+                    ? compactRows
+                      ? "MIMIC −1"
+                      : "RATION · MIMIC −1"
+                    : r.forecast.rigUsed === "basket"
+                      ? compactRows
+                        ? "CRADLE +1"
+                        : "RATION · CRADLE +1"
+                      : compactRows
+                        ? "RATION"
+                        : `${swimmer.name.toUpperCase()} · RATION`,
                 marker: "ration",
-                value: r.forecast.pursuitRation
-                  ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration - 1}`
-                  : r.forecast.ration
-                    ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration}`
-                    : "No gain",
-                color: r.forecast.pursuitRation
+                value: r.forecast.rationSpent
+                  ? `${swimmer.ration} → ${swimmer.ration - r.forecast.rationSpent}`
+                  : r.forecast.pursuitRation
+                    ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration - 1}`
+                    : r.forecast.ration
+                      ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration}`
+                      : "No gain",
+                color: r.forecast.rationSpent
                   ? red
-                  : r.forecast.ration
-                    ? teal
-                    : muted,
+                  : r.forecast.pursuitRation
+                    ? red
+                    : r.forecast.ration
+                      ? teal
+                      : muted,
               },
             ]
           : []),
@@ -3341,29 +3392,67 @@ export class VoyageScene extends VoyageSurface {
           21,
           false,
         );
-        this.tag(c, row.label, x + 44, ry + 2, place.w * 0.41, muted);
+        this.label(
+          c,
+          row.label,
+          x + (compactRows ? 37 : 44),
+          ry + 2,
+          place.w * (compactRows ? 0.39 : 0.41),
+          {
+            color: muted,
+            size: compactRows ? 15 : 18,
+            bold: true,
+            sans: true,
+            maxHeight: 24,
+          },
+        );
         const value = this.label(
           c,
           row.value,
           x + place.w - 22,
           ry,
           place.w * 0.48,
-          { size: 22, bold: true, color: row.color, maxHeight: 29 },
+          {
+            size: compactRows ? 18 : 22,
+            bold: true,
+            color: row.color,
+            maxHeight: 25,
+          },
         );
         value.setOrigin(1, 0);
       });
       const recommended =
         v.me !== v.courseSeat && v.recommendations[v.me] === r.id;
+      const lostCount = v.crew.filter(
+        (s) => (r.forecast.cold[s.seat] ?? 0) >= coldLimit,
+      ).length;
+      const shortDanger =
+        r.forecast.hull === 0
+          ? lostCount
+            ? "Raft & crew lost"
+            : "Raft lost"
+          : lostCount === 1
+            ? (v.crew.find((s) => (r.forecast.cold[s.seat] ?? 0) >= coldLimit)
+                ?.name ?? "Sailor") + " lost"
+            : lostCount + " sailors lost";
       const note =
-        danger ||
+        (danger ? (compactRows ? shortDanger : danger) : "") ||
         (r.forecast.outcome === "recover"
           ? r.id === "cut-gear"
             ? "Lose one card for the voyage"
             : "Equipment swap follows"
           : r.forecast.outcome === "won"
-            ? "Reach the rescue vessel"
+            ? r.forecast.braceUsed
+              ? compactRows
+                ? "2 brace · Rescue"
+                : "Spend 2 brace · Rescue"
+              : compactRows
+                ? "Reach cutter"
+                : "Reach the rescue vessel"
             : v.tide === 7 && survivalRules(v) && r.forecast.outcome === "board"
-              ? "Final crossing follows"
+              ? r.forecast.finalePrepared
+                ? (finaleIn(v)?.ready ?? "Crossing prepared")
+                : "Final crossing follows"
               : "");
       if (note) {
         this.rect(
@@ -4302,6 +4391,10 @@ export class VoyageScene extends VoyageSurface {
     if (!entries && v.rulesVersion >= rigRulesVersion)
       notes.push(
         "After hauling the drifting locker, the swimmer can use the find and spend one held ration to fit one permanent raft modification instead of swapping a card. Copper ribs reduce ordinary hull damage by one, the lee screen prevents late raft exposure, and the cradle adds a ration to routes which recover supplies.",
+      );
+    if (!entries && v.rulesVersion >= finaleRulesVersion)
+      notes.push(
+        "The bearing changes both final watches. Read the approach to secure a tow cable, find the true signal, or time the swell. A prepared crossing has its own cost and exposure effect. The ordinary landing routes remain available.",
       );
     const perLeaf = entries ? 6 : 2;
     const limit = perLeaf * 2;

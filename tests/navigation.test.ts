@@ -20,8 +20,8 @@ const protectedEncounters = [
   "The undertow",
 ];
 
-function chart(seed: number) {
-  const initial = start(seed);
+function chart(seed: number, version = rulesVersion) {
+  const initial = start(seed, version);
   const first = initial.salvage[0];
   assert.ok(first);
   return play(initial, first.id);
@@ -29,7 +29,7 @@ function chart(seed: number) {
 
 await test("every chart bearing changes two encounters without changing the sealed hand or adding another recovery", () => {
   for (let seed = 0; seed < 64; seed++) {
-    const state = chart(seed);
+    const state = chart(seed, 29);
     assert.equal(state.phase, "chart");
     assert.deepEqual(
       moves(state).map((m) => m.id),

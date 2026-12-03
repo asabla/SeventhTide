@@ -45,7 +45,25 @@ function exploreLandfall(entry: Voyage, { players, absent, helm }: Profile) {
           hull: next.hull,
           cold,
           ration:
-            crewMember(next, swimmer).food - crewMember(state, swimmer).food,
+            crewMember(next, swimmer).food -
+            crewMember(state, swimmer).food +
+            (next.tideResult?.rationSpent ?? 0) +
+            (next.tideResult?.pursuitRation ?? 0),
+          ...(next.tideResult?.rationSpent
+            ? { rationSpent: next.tideResult.rationSpent }
+            : {}),
+          ...(next.tideResult?.braceUsed
+            ? { braceUsed: next.tideResult.braceUsed }
+            : {}),
+          ...(next.tideResult?.rigUsed
+            ? { rigUsed: next.tideResult.rigUsed }
+            : {}),
+          ...(next.tideResult?.pursuitRation
+            ? { pursuitRation: next.tideResult.pursuitRation }
+            : {}),
+          ...(next.tideResult?.pursuitHull
+            ? { pursuitHull: next.tideResult.pursuitHull }
+            : {}),
           ...(next.tideResult?.raftCold !== undefined
             ? { raftCold: next.tideResult.raftCold }
             : {}),
