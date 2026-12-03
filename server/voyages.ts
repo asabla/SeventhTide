@@ -15,6 +15,7 @@ import {
   moves,
   play,
   previewRoutes,
+  previewActions,
   secondWake,
   reefPursuit,
   seaPursuit,
@@ -86,6 +87,7 @@ function crewChoices(row: Row, state: Voyage) {
 function snapshot(row: Row, state: Voyage, token: string) {
   const event = currentEvent(state);
   const routes = previewRoutes(state);
+  const choices = crewChoices(row, state);
   return {
     id: row.id,
     revision: row.revision,
@@ -161,7 +163,8 @@ function snapshot(row: Row, state: Voyage, token: string) {
                 : [],
           }
         : null,
-    choices: crewChoices(row, state),
+    choices,
+    actionPreviews: previewActions(state, choices),
     assistSeats: assistSeats(state, row.seat, row.guests + 1, row.helm_seat),
     channelScouts: state.phase === "board" ? channelScouts(state) : [],
     offerRevision: row.offer_revision,

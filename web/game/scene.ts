@@ -4,6 +4,7 @@ import {
   courses,
   courseInfo,
   navigationRulesVersion,
+  equipmentRulesVersion,
   characters,
   maxHull,
   coldLimit,
@@ -2927,6 +2928,10 @@ export class VoyageScene extends VoyageSurface {
         ...(played.markedChannel ? ["Channel marked"] : []),
         ...(played.luredCreature ? ["Creature drawn off"] : []),
         ...(played.swimmerSheltered ? ["Swimmer sheltered"] : []),
+        ...(played.retained ? ["Tool retained"] : []),
+        ...(played.pair
+          ? [played.pair === "guided-line" ? "Guided line" : "Salvage rig"]
+          : []),
       ].join("\n") || "No resource change";
     const card: Card = {
       ...blankCard,
@@ -3030,6 +3035,15 @@ export class VoyageScene extends VoyageSurface {
           ease: "Back.easeOut",
         });
         this.effects.burst(x, y - h / 4, 0xd0ab69, "stamp", delay + 190);
+      }
+      if (played.pair) {
+        this.effects.burst(
+          x,
+          y - h / 3,
+          0xe4bd77,
+          "stamp",
+          localFlight ? 80 : delay + 280,
+        );
       }
       for (const change of played.changes) {
         const impact = resourceImpact(change);
@@ -4054,6 +4068,10 @@ export class VoyageScene extends VoyageSurface {
       notes.push(
         "After salvage, mark a bearing on the chart. The hulk offers extra rations at a structural risk, the shoal offers shelter, and the open Atlantic offers an early chance to sound the channel. A committed bearing stays with the crew for the voyage.",
       );
+    if (!entries && v.rulesVersion >= equipmentRulesVersion)
+      notes.push(
+        "A tool can be refitted for one extra ration instead of drawing a replacement. The guided line links a swimmer's Sounding line with a raft Storm lantern for one additional brace. A swimmer's Boathook and a raft Snatch block form the salvage rig for one additional hull. The order of the two plays does not matter.",
+      );
     const perLeaf = entries ? 6 : 2;
     const limit = perLeaf * 2;
     const pages = pageCount(notes.length, limit);
@@ -4403,7 +4421,11 @@ export class VoyageScene extends VoyageSurface {
       this.close();
       return;
     }
-    this.sheet(p, 350, 260, 900, 472, card.name.toUpperCase());
+    if (card.moves.some((move) => move.retain)) {
+      this.refitDialog(p, v, card);
+      return;
+    }
+    this.sheet(p, 350, 260, 900, 512, card.name.toUpperCase());
     this.label(
       p,
       card.key === "ration" ? "Who needs warmth?" : "Choose a sailor",
@@ -4423,7 +4445,7 @@ export class VoyageScene extends VoyageSurface {
         x - 119,
         426,
         238,
-        245,
+        279,
         0x101d1c,
         0.55,
         7,
@@ -4441,28 +4463,51 @@ export class VoyageScene extends VoyageSurface {
         size: 31,
         bold: true,
       });
-      if (sailor && card.key === "ration")
+      const projected = v.actionPreviews[move.id] ?? [];
+      const delta =
+        projected.find(
+          (change) => change.sailor === seat && change.resource === "cold",
+        )?.amount ?? 0;
+      if (sailor)
         this.image(cardLayer, "marker-cold.webp", x - 102, 609, 24, 24, false);
       if (sailor)
         this.label(
           cardLayer,
-          card.key === "ration"
-            ? `Cold ${sailor.cold} → ${Math.max(0, sailor.cold - 2)}/${coldLimit}`
-            : `Cold ${sailor.cold}/${coldLimit} · ${sailor.ration} ration`,
+          `Cold ${sailor.cold} → ${sailor.cold + delta}/${coldLimit}`,
           x,
           607,
           215,
-          { center: true, size: 21, color: sailor.cold >= 4 ? red : teal },
+          {
+            center: true,
+            size: 21,
+            color: delta < 0 ? teal : muted,
+          },
         );
+      const sideEffects = projected
+        .filter(
+          (change) => !(change.sailor === seat && change.resource === "cold"),
+        )
+        .map((change) => changeText(v, change));
+      this.label(
+        cardLayer,
+        sideEffects.join(" · ") || "No other resource change",
+        x,
+        638,
+        216,
+        {
+          center: true,
+          size: 17,
+          maxHeight: 32,
+          color: sideEffects.length ? bronze : muted,
+        },
+      );
       this.tag(
         cardLayer,
-        card.key === "ration" && sailor?.cold === 0
-          ? "CHOOSE · NO COLD"
-          : "CHOOSE  ›",
+        delta === 0 ? "CHOOSE · NO NET WARMTH" : "CHOOSE  ›",
         x,
-        643,
+        675,
         215,
-        card.key === "ration" && sailor?.cold === 0 ? muted : bronze,
+        delta === 0 ? muted : bronze,
         true,
       );
       if (!v.busy)
@@ -4471,10 +4516,73 @@ export class VoyageScene extends VoyageSurface {
           x - 119,
           426,
           238,
-          245,
+          279,
           sailor?.name ?? move.name,
           () => this.playMove(move, card),
           (on) => frame.setAlpha(on ? 1 : 0.75),
+        );
+    });
+  }
+  private refitDialog(p: Layer, v: GameView, card: Card) {
+    this.sheet(p, 330, 215, 940, 560, "KEEP THE TOOL?");
+    this.card(p, card, { x: 537, y: 526, w: 268, h: 346, angle: -3 });
+    const variants = card.moves;
+    variants.forEach((move, i) => {
+      const x = 750,
+        y = 360 + i * 166;
+      const layer = this.add.container(0, 0);
+      p.add(layer);
+      this.metal(layer, x, y, 470, 145);
+      this.image(
+        layer,
+        move.retain ? "marker-ration.webp" : "marker-card.webp",
+        x + 18,
+        y + 18,
+        46,
+        46,
+        false,
+      );
+      this.label(
+        layer,
+        move.retain ? "Refit and retain" : "Use and replace",
+        x + 82,
+        y + 16,
+        370,
+        { bold: true, size: 30, color: ivory },
+      );
+      this.label(
+        layer,
+        move.retain
+          ? "Spend 1 extra ration. Keep this tool in your hand for future watches."
+          : "Resolve the printed effect. Discard this tool and draw equipment.",
+        x + 81,
+        y + 57,
+        360,
+        { size: 22, maxHeight: 65 },
+      );
+      const food = v.crew[v.me]?.ration ?? 0;
+      const delta =
+        v.actionPreviews[move.id]?.find(
+          (change) => change.sailor === v.me && change.resource === "ration",
+        )?.amount ?? 0;
+      this.tag(
+        layer,
+        `${move.retain ? "KEEP TOOL" : "DRAW EQUIPMENT"} · RATION ${food} → ${food + delta}  ›`,
+        x + 230,
+        y + 116,
+        420,
+        bronze,
+        true,
+      );
+      if (!v.busy)
+        this.zone(
+          layer,
+          x,
+          y,
+          470,
+          145,
+          move.retain ? "Refit and retain" : "Use and replace",
+          () => this.playMove(move, card),
         );
     });
   }

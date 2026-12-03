@@ -1,4 +1,11 @@
 import {
+  equipmentRulesVersion,
+  isTool,
+  pairing,
+  type EquipmentPair,
+} from "./equipment.ts";
+export { equipmentRulesVersion, isTool, pairing } from "./equipment.ts";
+import {
   chartEvents,
   courses,
   courseInfo,
@@ -36,7 +43,7 @@ export function salvagePreview(id: string) {
 export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
-export const rulesVersion = navigationRulesVersion;
+export const rulesVersion = equipmentRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -61,7 +68,8 @@ export type RulesVersion =
   | typeof expandedCrewVersion
   | typeof pursuitRulesVersion
   | typeof survivalRulesVersion
-  | typeof navigationRulesVersion;
+  | typeof navigationRulesVersion
+  | typeof equipmentRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -87,6 +95,8 @@ export interface Move {
   detail: string;
   actor?: number;
   card?: CardId;
+  retain?: true;
+  pair?: EquipmentPair["id"];
 }
 
 export interface ResourceChange {
@@ -102,6 +112,8 @@ export interface CrewPlay {
   card?: CardId;
   changes: ResourceChange[];
   markedChannel: boolean;
+  retained?: true;
+  pair?: EquipmentPair["id"];
   luredCreature?: boolean;
   swimmerSheltered?: true;
 }
@@ -429,6 +441,25 @@ function canLureCreature(s: Voyage, card: CardId | undefined, sailor: number) {
       pursuit === "following" ||
       pursuit === "closing")
   );
+}
+
+export function equipmentRules(s: Pick<Voyage, "rulesVersion">) {
+  return (s.rulesVersion ?? 1) >= equipmentRulesVersion;
+}
+
+function matchedPair(s: Voyage, card: CardId, sailor: number) {
+  if (!equipmentRules(s)) return undefined;
+  const water = sailor === s.swimmer;
+  const pair = pairing(card, water);
+  if (!pair || s.plays.some((played) => played.pair === pair.id))
+    return undefined;
+  const partner = water ? pair.raft : pair.water;
+  return s.plays.some(
+    ({ card: held, actor }) =>
+      held === partner && (actor === s.swimmer) !== water,
+  )
+    ? pair
+    : undefined;
 }
 
 function equipmentEffect(s: Voyage, card: CardId, sailor: number) {
@@ -1010,7 +1041,31 @@ export function moves(s: Voyage): Move[] {
               name: option.name + " · " + target.name,
             }),
           );
-        } else hand.push(option);
+        } else {
+          const pair = matchedPair(s, card, i);
+          const paired = pair
+            ? {
+                ...option,
+                pair: pair.id,
+                detail: option.detail + " " + pair.name + ": " + pair.detail,
+              }
+            : option;
+          hand.push(paired);
+          if (
+            equipmentRules(s) &&
+            isTool(card) &&
+            p.food >= 1 + Math.max(0, -(effect.food ?? 0))
+          )
+            hand.push({
+              ...paired,
+              id: paired.id + "-keep",
+              retain: true,
+              name: definition.name,
+              detail:
+                paired.detail +
+                " Spend 1 additional ration to retain this tool instead of drawing.",
+            });
+        }
       }
       if (p.food > 0)
         s.crew.forEach((target, j) => {
@@ -1123,6 +1178,18 @@ function resourceChanges(before: Voyage, after: Voyage) {
     );
   });
   return changes.filter(({ amount }) => amount !== 0);
+}
+
+// Preview only immediate public resource changes. No drawn card or private
+// hand is returned. The caller supplies the moves authorised for that seat.
+export function previewActions(state: Voyage, choices: readonly Move[]) {
+  if (state.phase !== "cards") return {};
+  return Object.fromEntries(
+    choices.map((move) => [
+      move.id,
+      resourceChanges(state, play(state, move.id)),
+    ]),
+  );
 }
 
 function projectTide(state: Voyage, swimmer: number, move: Move) {
@@ -1323,7 +1390,14 @@ export function play(state: Voyage, moveId: string): Voyage {
       if (effect.raftCold) changeRaftCold(effect.raftCold);
       if (effect.targetCold) cold(Number(target), effect.targetCold);
       crewMember(s, i).food += effect.food ?? 0;
-      replaceCard(s.deck, i, move.card);
+      if (move.retain) crewMember(s, i).food--;
+      else replaceCard(s.deck, i, move.card);
+      const pair = matchedPair(state, move.card, i);
+      if (pair) {
+        s.guard += pair.brace ?? 0;
+        s.hull = Math.min(maxHull, s.hull + (pair.hull ?? 0));
+        s.log.push(pair.name + " · " + pair.detail);
+      }
       if (canMarkChannel(s, move.card, i)) {
         s.channelMarked = true;
         s.log.push(
@@ -1370,6 +1444,8 @@ export function play(state: Voyage, moveId: string): Voyage {
       id: move.id,
       name: move.name,
       ...(move.card ? { card: move.card } : {}),
+      ...(move.retain ? { retained: true } : {}),
+      ...(move.pair ? { pair: move.pair } : {}),
       ...(signature?.sheltersSwimmer ? { swimmerSheltered: true } : {}),
       changes: resourceChanges(state, s),
       markedChannel: s.channelMarked === true && state.channelMarked === false,

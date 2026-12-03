@@ -80,3 +80,7 @@ Run `mise exec -- npm run audit:courses -- 128` to force each of the three beari
 ### Compare survival balance
 
 Run `mise exec -- node verification/voyage/compare-survival.ts 128` to compare the same dealt seeds under versions 22 and 23, with cautious, mixed and random policies for solo, two-player and three-player crews. The report separates completed voyages from aggregate win totals and reports the remaining hull, rations and moves on rescue. These policies are diagnostic, not human playtest coverage.
+
+### Compare equipment retention
+
+Run `mise exec -- npm run audit:equipment -- 128` to compare versions 24 and 25 with the same deals and five seat profiles. The report counts retention, combinations, rescue and early losses and checks replay.

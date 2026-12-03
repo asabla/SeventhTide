@@ -49,6 +49,7 @@ import {
   salvagePreview,
   play,
   previewRoutes,
+  previewActions,
   currentEvent,
   characterIdAt,
   characters,
@@ -228,8 +229,20 @@ function playSelection() {
     act(first.id, button);
     return;
   }
+  const retaining = variants.some((move) => move.retain);
+  const projections = turn?.actionPreviews ?? previewActions(state, variants);
   const options = element("div", "", "ration-crew");
   for (const move of variants) {
+    if (retaining) {
+      const choice = element(
+        "button",
+        move.retain ? "Refit · spend 1 extra ration" : "Use · draw replacement",
+      );
+      choice.type = "button";
+      choice.addEventListener("click", () => act(move.id, button));
+      options.append(choice);
+      continue;
+    }
     const name = move.name
       .split(" · ")
       .at(-1)
@@ -239,14 +252,30 @@ function playSelection() {
     const seat = (turn ?? state).crew.findIndex(
       (sailor) => sailor.name === name,
     );
-    if (seat >= 0)
+    if (seat >= 0) {
+      const sailor = (turn ?? state).crew[seat];
+      const delta =
+        projections[move.id]?.find(
+          (change) => change.sailor === seat && change.resource === "cold",
+        )?.amount ?? 0;
+      if (sailor)
+        target.append(
+          element(
+            "span",
+            `Cold ${sailor.cold} → ${sailor.cold + delta}/${coldLimit}`,
+          ),
+        );
       target.prepend(crewPortrait(characterIdAt((turn ?? state).roster, seat)));
+    }
     target.addEventListener("click", () => act(move.id, button));
     options.append(target);
   }
   placeCard.disabled = true;
   tray.classList.remove("ready");
-  targets.replaceChildren(element("h3", "Choose a sailor"), options);
+  targets.replaceChildren(
+    element("h3", retaining ? "Keep the tool?" : "Choose a sailor"),
+    options,
+  );
   options.querySelector("button")?.focus();
 }
 

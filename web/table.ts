@@ -104,6 +104,16 @@ function tidePlays(
     } else if (!play.markedChannel && !play.swimmerSheltered) {
       face.append(element("small", "No resource change", "resource-changes"));
     }
+    if (play.retained)
+      face.append(element("small", "Tool retained", "channel-mark"));
+    if (play.pair)
+      face.append(
+        element(
+          "small",
+          play.pair === "guided-line" ? "Guided line" : "Salvage rig",
+          "channel-mark",
+        ),
+      );
     if (play.markedChannel)
       face.append(element("small", "Channel marked", "channel-mark"));
     if (play.luredCreature)

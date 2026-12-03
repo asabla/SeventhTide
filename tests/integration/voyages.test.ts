@@ -2129,6 +2129,66 @@ await test("a charted course is a single public helm decision and survives rejoi
   assert.deepEqual(expected.crew, board.crew);
 });
 
+await test("a tool refit exposes only the active seat's public forecasts and retains the tool across rejoin", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 2 }),
+    }),
+  );
+  const host = room.token;
+  assert.ok(typeof host === "string" && Array.isArray(room.invites));
+  const guest: unknown = room.invites[0];
+  assert.ok(typeof guest === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  await pool.query("UPDATE voyages SET seed=318 WHERE id=$1", [room.id]);
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const act = (token: string, moveId: string, expectedRevision: number) =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({ moveId, expectedRevision }),
+    });
+  await readSnapshot(await act(host, "locker", 0));
+  await readSnapshot(await act(host, "course-wreck", 1));
+  const before = await readSnapshot(await act(host, "swim-0", 2));
+  assert.ok(isSnapshot(before));
+  const friend = await read(guest);
+  assert.ok(isSnapshot(friend));
+  assert.ok(before.choices.some(({ id }) => id === "line-0-keep"));
+  assert.ok(Object.hasOwn(before.actionPreviews, "line-0-keep"));
+  assert.equal(Object.hasOwn(friend.actionPreviews, "line-0-keep"), false);
+  assert.deepEqual(friend.hands[0], []);
+  assert.equal((await act(guest, "line-0-keep", 3)).status, 422);
+  const after = await readSnapshot(await act(host, "line-0-keep", 3));
+  assert.ok(isSnapshot(after));
+  assert.deepEqual(after.hands[0], before.hands[0]);
+  assert.equal(after.crew[0]?.food, (before.crew[0]?.food ?? 0) - 1);
+  assert.equal(after.plays[0]?.retained, true);
+  const returned = await read(guest);
+  assert.ok(isSnapshot(returned));
+  assert.equal(returned.plays[0]?.retained, true);
+  assert.deepEqual(returned.hands[0], []);
+  assert.deepEqual(await read(host), after);
+});
+
 await test("the outer breakers lead to a distinct final crossing shared by all three seats", async (t) => {
   const server = await launch(t);
   const base = server.address + "/api/voyages";

@@ -529,25 +529,31 @@ export function checkProgress(call: BendCall) {
   }
   // Each chart course has a real deterministic full replay. Verify the
   // introduced public phase, its seat permissions and every subsequent edge.
-  for (const course of courses) {
-    let seed = 0;
-    let voyage = sail(seed, profiles[0], "cautious", {
-      version: rulesVersion,
-      course: course.id,
-    });
-    while (voyage.state.phase !== "won" && seed < 32) {
-      voyage = sail(++seed, profiles[0], "cautious", {
-        version: rulesVersion,
+  for (
+    let version = navigationRulesVersion;
+    version <= rulesVersion;
+    version++
+  ) {
+    for (const course of courses) {
+      let seed = 0;
+      let voyage = sail(seed, profiles[0], "cautious", {
+        version,
         course: course.id,
       });
+      while (voyage.state.phase !== "won" && seed < 32) {
+        voyage = sail(++seed, profiles[0], "cautious", {
+          version,
+          course: course.id,
+        });
+      }
+      assert.equal(voyage.state.phase, "won", course.id);
+      let state = start(seed, version);
+      for (const id of voyage.history) {
+        checkState(state, version);
+        state = play(state, id);
+      }
+      assert.deepEqual(state, voyage.state);
     }
-    assert.equal(voyage.state.phase, "won", course.id);
-    let state = start(seed, rulesVersion);
-    for (const id of voyage.history) {
-      checkState(state, rulesVersion);
-      state = play(state, id);
-    }
-    assert.deepEqual(state, voyage.state);
   }
   console.log(
     `${edges} legal moves agree with Bend on progress across all rules versions, tides, swimmers, and crew turn orders.`,
