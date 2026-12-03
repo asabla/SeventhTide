@@ -1,4 +1,5 @@
 type Cue =
+  | "card"
   | "rope"
   | "brace"
   | "channel"
@@ -166,6 +167,16 @@ export function playCue(cue: Cue) {
     });
     creak(ctx, now + 0.31);
     tone(ctx, now + 0.17, 59, 0.66, 0.09);
+    return;
+  }
+  if (cue === "card") {
+    noise(ctx, now, {
+      duration: 0.095,
+      attack: 0.006,
+      volume: 0.12,
+      pitch: [1450, 490],
+      resonance: 0.9,
+    });
     return;
   }
   if (cue === "rope") {

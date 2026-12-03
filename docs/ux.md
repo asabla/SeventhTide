@@ -2,7 +2,11 @@
 
 Seventh Tide is a game for friends playing from separate screens and for one player with bots. Each player sees their own hand, the crew’s public condition, and the cards played this tide. Review from the seat affected by the change. Use a guest seat as well as the host when a change affects what friends see or do.
 
-Design the table for a desktop monitor. Use narrow browser checks to catch regressions in the supported layout.
+Design the Phaser table for a desktop monitor. Use a fixed world scaled to the window. The separate semantic ledger is the narrow-screen and accessible alternative. Review both whenever the shared interaction changes.
+
+## Engine presentation
+
+Use sprites, textures, canvas text, pointer hit areas and tweens inside the game scene. Do not position HTML over the game surface. Retain the semantic ledger as the alternate view, wired to the same action callbacks. Use a single world-coordinate layout for the table and keep the log, hand, tray, crew tools and played cards separate. Move and turn over the cards when dealing, raise them when selected, and return invalid drops to the hand. Use restrained wave and rain movement and follow the reduced-motion preference.
 
 ## Design from the raft
 

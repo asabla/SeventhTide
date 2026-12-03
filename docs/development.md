@@ -8,7 +8,7 @@ If npm reports an unreviewed dependency install script, review it before you rec
 
 Run `mise exec -- npm run dev` for Vite’s development server with live updates. `mise exec -- npm start` serves the production build on port 4173. The browser keeps a separate solo save for each origin, including each port. See [Hosting](hosting.md) for server and PostgreSQL configuration.
 
-- [`web/`](../web/) contains the client. Phaser draws the sea scene. HTML supplies the game controls, text, and keyboard focus.
+- [`web/`](../web/) contains the client. Phaser draws the desktop game. The semantic ledger supplies the alternative presentation and the existing action callbacks.
 - [`packages/rules/`](../packages/rules/) contains the shared TypeScript rules for solo play and the voyage API.
 - [`server/`](../server/) contains the Fastify service, voyage routes, and database migrations.
 - [`tests/`](../tests/) covers shared rules, browser saves, and the voyage API with PostgreSQL.
@@ -16,6 +16,16 @@ Run `mise exec -- npm run dev` for Vite’s development server with live updates
 - [`art/`](../art/) contains original illustrations and generation notes. The browser uses optimized assets from [`web/assets/`](../web/assets/).
 
 Follow [the repository conventions](../AGENTS.md) and review player-facing changes in the running game with the [UX guide](ux.md). For a rule change, follow the [replay compatibility steps](../.agents/skills/seventh-tide-voyage-rules/SKILL.md).
+
+### Desktop game engine
+
+The browser entry point starts Phaser 4 in WebGL mode when supported and uses its Canvas renderer otherwise. The main game is a fixed 1600 × 1000 world scaled to fit the viewport. Phaser owns the sprites, text, pointer hit areas, drag and drop, animation, weather, and focus outlines.
+
+The [engine view adapter](../web/engine/view.ts) projects the semantic controls and their current public and local presentation data. It registers the same action callbacks used by the ledger. The [table scene](../web/engine/table-scene.ts) renders this view without querying game rules or duplicating move validation. The [surface primitives](../web/engine/surface.ts) produce the material and type treatment, and [layout functions](../web/engine/layout.ts) keep card and route hit areas inside the world. The shared rules and server still validate each move.
+
+Press F2 or select **Ledger view** to use the semantic presentation. It also starts at narrow browser widths. Choose **Game view** to return to Phaser. The two presentations share the same saved voyage and crew room. Tab and Shift+Tab move focus between the game controls, Enter activates the control, and Escape dismisses a prompt.
+
+The production build is suitable for embedding in a desktop webview such as Tauri or Electron. Serve `web/dist/` from the application's local origin (not directly from a file URL). Solo play uses browser storage. Multiplayer still requires the voyage API and PostgreSQL at the same origin, or a native wrapper that forwards the API requests. The repository does not yet ship a native installer.
 
 ### Preview the illustrated hand
 

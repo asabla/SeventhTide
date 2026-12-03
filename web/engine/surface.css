@@ -1,0 +1,44 @@
+#game-root {
+  display: none;
+}
+
+body.engine-active {
+  display: block;
+  overflow: hidden;
+  background: #08110e;
+}
+
+.engine-active #game-root,
+.engine-loading #game-root {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+}
+
+.engine-active > :not(#game-root) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(100%);
+}
+
+#game-view-link:not([hidden]) {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  padding: 0.6rem 1rem;
+  background: #15201a;
+  color: #e5cda2;
+  border: 1px solid #9d8054;
+  font:
+    1rem Georgia,
+    serif;
+}

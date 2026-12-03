@@ -7,7 +7,7 @@ Use direct, formal language. Use ASD-STE100 Simplified Technical English for tec
 Follow the [local quick start](README.md#run-locally) in a fresh checkout. Use `mise exec --` for npm commands in shells without mise activation.
 
 - Implement voyage rules in `packages/rules/`. Solo play and the voyage API use the same rules. The API filters legal moves by crew seat and boarding volunteers. The client displays the available choices and their costs. Follow the [voyage rules skill](.agents/skills/seventh-tide-voyage-rules/SKILL.md) when a change affects game rules or replay.
-- Keep card text and controls in HTML. Use Phaser for the sea scene. Follow the [game art skill](.agents/skills/seventh-tide-game-art/SKILL.md) when adding or replacing illustrations.
+- Draw the desktop game in Phaser, including the board, cards, controls, sea, and dialogs. Keep the semantic ledger presentation and shared action callbacks as the keyboard and narrow-screen alternative. Keep game rules out of the presentation. Follow the [game art skill](.agents/skills/seventh-tide-game-art/SKILL.md) when adding or replacing illustrations.
 - Follow the [UX skill](.agents/skills/seventh-tide-ux/SKILL.md) and [UX guide](docs/ux.md) for changes to player-facing design, assets, or behavior. Visually inspect and exercise each changed interaction in the running game before calling it complete.
 - For browser interaction and verification, use the built-in Browser. Use Playwright only when the user explicitly requests it.
 

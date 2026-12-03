@@ -85,6 +85,7 @@ export function crewSignalStation(
   document.addEventListener("pointerdown", (event) => {
     if (
       station.open &&
+      !document.body.classList.contains("engine-active") &&
       event.target instanceof Node &&
       !station.contains(event.target)
     )
