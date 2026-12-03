@@ -9,6 +9,7 @@ import {
   equipmentCard,
 } from "../web/game/model.ts";
 import { voyageCues } from "../web/game/audio-plan.ts";
+import { newPublicPlay, resourceImpact } from "../web/game/motion-plan.ts";
 import {
   handPlaces,
   routePlaces,
@@ -213,4 +214,45 @@ await test("sound reacts once to a confirmed public change, not polling or reloa
   const lost = { ...boarded, mode: "lost" as const, hull: 0 };
   assert.ok(voyageCues(boarded, lost).some((p) => p.cue === "defeat"));
   assert.deepEqual(voyageCues(lost, lost), []);
+});
+
+await test("motion feedback reveals only new public plays and uses confirmed resource destinations", () => {
+  const first = start(0);
+  const board = playWithBots(first, "spar", 1).state;
+  const cards = playWithBots(board, "swim-2", 1).state;
+  const action = botMove(cards, 0);
+  assert.ok(action);
+  const next = playWithBots(cards, action.id, 1).state;
+  const prior = view(cards);
+  const current = view(next);
+  assert.ok(current.plays.length > 0);
+  for (const play of current.plays) {
+    assert.equal(newPublicPlay(prior, current, play), true);
+    assert.equal(newPublicPlay(current, current, play), false);
+    assert.equal(newPublicPlay(undefined, current, play), false);
+    assert.equal(
+      newPublicPlay({ ...prior, tide: prior.tide - 1 }, current, play),
+      false,
+    );
+    assert.equal(
+      newPublicPlay({ ...prior, mode: "join" }, current, play),
+      false,
+    );
+  }
+  assert.deepEqual(
+    resourceImpact({ sailor: null, resource: "hull", amount: -1 }),
+    { destination: { x: 159, y: 239 }, favorable: false },
+  );
+  assert.deepEqual(
+    resourceImpact({ sailor: 2, resource: "cold", amount: -2 }),
+    { destination: { x: 100, y: 833 }, favorable: true },
+  );
+  assert.equal(
+    resourceImpact({ sailor: 1, resource: "ration", amount: 0 }),
+    undefined,
+  );
+  assert.equal(
+    resourceImpact({ sailor: null, resource: "brace", amount: 2 })?.favorable,
+    true,
+  );
 });

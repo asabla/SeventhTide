@@ -18,6 +18,8 @@ import {
   setSeaAtmosphere,
   toggleAudio,
 } from "../sound.ts";
+import { SeaWeather, TableEffects } from "./effects.ts";
+import { newPublicPlay, resourceImpact } from "./motion-plan.ts";
 import { voyageCues } from "./audio-plan.ts";
 import { VoyageSession } from "./session.ts";
 import {
@@ -99,7 +101,10 @@ export class VoyageScene extends VoyageSurface {
   private world!: Layer;
   private stage: Layer | undefined;
   private dialogLayer: Layer | undefined;
-  private weather!: GameObjects.Graphics;
+  private weather!: SeaWeather;
+  private effects!: TableEffects;
+  private dropHovered = false;
+  private drawnModal: Panel | undefined;
   private view: GameView | undefined;
   private selected = "";
   private selectedTool = false;
@@ -111,7 +116,6 @@ export class VoyageScene extends VoyageSurface {
   private dirty = true;
   private dragging = false;
   private cancelDrag: (() => void) | undefined;
-  private drift = 0;
   private audioOn = audioSettings().enabled;
   private waitingKey = "";
   private assistKey = "";
@@ -134,7 +138,8 @@ export class VoyageScene extends VoyageSurface {
     document.getElementById("loading")?.remove();
     this.world = this.add.container(0, 0);
     this.image(this.world, "abyss-chart.webp", 0, 0, WIDTH, HEIGHT, false);
-    this.weather = this.add.graphics();
+    this.weather = new SeaWeather(this);
+    this.effects = new TableEffects(this);
     this.session = new VoyageSession();
     this.session.subscribe(() => {
       this.dirty = true;
@@ -190,30 +195,18 @@ export class VoyageScene extends VoyageSurface {
     });
     this.draw();
   }
-  override update(_t: number, dt: number) {
+  override update(t: number, dt: number) {
     if (this.dirty && !this.dragging && !this.locked) this.draw();
-    this.weather.clear();
-    if (!motion()) return;
-    this.drift += Math.min(dt, 50) / 1000;
-    const closing = this.view?.pursuit === "closing";
-    for (let i = 0; i < (closing ? 54 : 32); i++) {
-      const x =
-        (((i * 137.9 - this.drift * 15 + 6400) % WIDTH) + WIDTH) % WIDTH;
-      const y = (i * 89.7 + this.drift * (closing ? 95 : 47)) % HEIGHT;
-      this.weather
-        .lineStyle(1, 0xb1dac8, 0.055 + (i % 3) * 0.025)
-        .lineBetween(x, y, x - 9, y + 19);
-    }
-    // Spray stays at the perimeter so the etched chart remains still and legible.
-    const spray = this.weather;
-    for (let i = 0; i < 20; i++) {
-      const phase = (this.drift * 0.18 + i * 0.143) % 1;
-      const x = i % 2 ? 30 + phase * 126 : WIDTH - 30 - phase * 126;
-      const y = (i * 83.1 + this.drift * 28) % HEIGHT;
-      spray
-        .fillStyle(0xaadad0, Math.sin(phase * Math.PI) * 0.12)
-        .fillCircle(x, y, 1.5 + phase * 1.9);
-    }
+    this.weather.update(dt, this.view, motion());
+    this.effects.update(dt, motion() && !this.modal);
+    if (
+      motion() &&
+      this.selected &&
+      !this.dragging &&
+      !this.locked &&
+      !this.dropHovered
+    )
+      this.dropGlow?.setAlpha(0.65 + 0.25 * Math.sin(t / 280));
   }
   private ledger() {
     const url = new URL("ledger.html", location.href);
@@ -257,6 +250,8 @@ export class VoyageScene extends VoyageSurface {
     const phase = `${v.mode}:${v.tide}`;
     const changed = phase !== this.lastPhase;
     this.lastPhase = phase;
+    if (v.error || (changed && v.mode !== "event" && v.mode !== "cards"))
+      this.playOrigin = undefined;
     if (changed) {
       if (v.mode !== "won" && v.mode !== "lost") this.lastEnding = "";
       this.selected = "";
@@ -307,23 +302,26 @@ export class VoyageScene extends VoyageSurface {
     this.focus = -1;
     this.cardSprites.clear();
     this.dropGlow = undefined;
+    this.dropHovered = false;
     this.playHeading = undefined;
     const p = this.add.container(0, 0);
     this.stage = p;
-    this.header(p, v);
+    this.header(p, v, prior);
     const content = this.add.container(0, 0);
     p.add(content);
     if (v.mode === "join") this.join(content, v);
     else if (v.mode === "setup" || v.mode === "lobby") this.muster(content, v);
     else {
       this.instruments(p, v, prior);
-      this.encounter(p, v);
+      this.encounter(p, v, prior);
+      if (prior && prior.tide !== v.tide && v.mode === "board")
+        this.tideArrival(p, v.tide);
       switch (v.mode) {
         case "salvage":
           this.salvage(content, v, changed);
           break;
         case "board":
-          this.boarding(content, v);
+          this.boarding(content, v, changed, prior);
           break;
         case "cards":
           this.playing(content, v, changed, prior);
@@ -366,7 +364,17 @@ export class VoyageScene extends VoyageSurface {
       this.dialogLayer = this.add.container(0, 0);
       p.add(this.dialogLayer);
       this.dialog(this.dialogLayer, v);
+      if (motion() && this.drawnModal !== this.modal) {
+        this.dialogLayer.setAlpha(0.45);
+        this.tweens.add({
+          targets: this.dialogLayer,
+          alpha: 1,
+          duration: 210,
+          ease: "Sine.easeOut",
+        });
+      }
     }
+    this.drawnModal = this.modal;
     this.focus = this.controls.findIndex((c) => c.name === this.focusedName);
     this.drawFocus();
     this.drawnSelection = this.selected;
@@ -403,7 +411,7 @@ export class VoyageScene extends VoyageSurface {
     }
     for (const { cue, delay } of voyageCues(prior, v)) playCue(cue, delay);
   }
-  private header(p: Layer, v: GameView) {
+  private header(p: Layer, v: GameView, prior?: GameView) {
     this.rect(p, 0, 0, WIDTH, 82, 0x061719, 0.95, 0);
     this.rule(p, 0, 80, WIDTH, 0x9c845a, 0.8);
     if (v.mode === "setup") {
@@ -442,6 +450,30 @@ export class VoyageScene extends VoyageSurface {
           current ? 0xf4d293 : 0x88734e,
           0.9,
         ).strokeCircle(x, 31, current ? 18 : 14);
+        if (current) {
+          const halo = this.add.graphics();
+          p.add(halo);
+          halo
+            .setPosition(x, 31)
+            .lineStyle(1, 0xf2cc84, 0.56)
+            .strokeCircle(0, 0, 22);
+          if (motion() && prior && prior.tide !== v.tide) {
+            const pulse = this.add.graphics();
+            p.add(pulse);
+            pulse
+              .setPosition(x, 31)
+              .lineStyle(2, 0xf5d9a1, 1)
+              .strokeCircle(0, 0, 19);
+            this.tweens.add({
+              targets: pulse,
+              scale: 1.7,
+              alpha: 0,
+              duration: 650,
+              ease: "Cubic.easeOut",
+              onComplete: () => pulse.destroy(),
+            });
+          }
+        }
         if (done) this.image(p, "marker-check.webp", x - 9, 22, 18, 18, false);
         else
           this.label(
@@ -478,7 +510,7 @@ export class VoyageScene extends VoyageSurface {
                   : v.mode === "lost"
                     ? "VOYAGE LOST"
                     : "SALVAGE";
-      this.tag(
+      const phaseText = this.tag(
         p,
         `${tide ? `TIDE ${tide} / VII` : "PROLOGUE"} · ${phaseLabel}`,
         541,
@@ -487,6 +519,19 @@ export class VoyageScene extends VoyageSurface {
         ivory,
         true,
       );
+      if (
+        motion() &&
+        prior &&
+        (prior.mode !== v.mode || prior.tide !== v.tide)
+      ) {
+        phaseText.setAlpha(0.35);
+        this.tweens.add({
+          targets: phaseText,
+          alpha: 1,
+          duration: 350,
+          ease: "Sine.easeOut",
+        });
+      }
     }
     const tools = [
       {
@@ -579,6 +624,7 @@ export class VoyageScene extends VoyageSurface {
       v.hull,
       maxHull,
       v.hull <= 1 ? 0xcd6e50 : 0xc3a976,
+      prior?.hull,
     );
     this.image(p, "marker-hull.webp", 145, 182, 28, 28, false);
     const hull = this.label(p, String(v.hull), 159, 208, 170, {
@@ -671,8 +717,31 @@ export class VoyageScene extends VoyageSurface {
               ? teal
               : muted,
       );
+      const before = prior?.crew[i];
       this.image(p, "marker-cold.webp", 46, y + 73, 22, 22, false);
-      this.image(p, "marker-ration.webp", 171, y + 73, 22, 22, false);
+      const rationIcon = this.image(
+        p,
+        "marker-ration.webp",
+        171,
+        y + 73,
+        22,
+        22,
+        false,
+      );
+      if (before && before.ration !== s.ration && motion()) {
+        const x = rationIcon.x,
+          ry = rationIcon.y;
+        rationIcon.setPosition(x - 4, ry - 4).setDisplaySize(30, 30);
+        this.tweens.add({
+          targets: rationIcon,
+          x,
+          y: ry,
+          displayWidth: 22,
+          displayHeight: 22,
+          duration: 420,
+          ease: "Back.easeOut",
+        });
+      }
       const cold = this.label(
         p,
         `Cold ${s.cold}/${coldLimit}`,
@@ -698,8 +767,8 @@ export class VoyageScene extends VoyageSurface {
         s.cold,
         coldLimit,
         s.cold >= 4 ? 0xd56a50 : s.cold === 3 ? 0xbba16d : 0x6e9a9e,
+        before?.cold,
       );
-      const before = prior?.crew[i];
       if (before && motion()) {
         if (before.cold !== s.cold) this.pulse(cold, before.cold - s.cold);
         if (before.ration !== s.ration)
@@ -727,8 +796,16 @@ export class VoyageScene extends VoyageSurface {
         { small: true },
       );
     if (prior && motion()) {
-      if (prior.hull !== v.hull) this.pulse(hull, v.hull - prior.hull);
-      if (prior.brace !== v.brace) this.pulse(brace, v.brace - prior.brace);
+      if (prior.hull !== v.hull) {
+        const d = v.hull - prior.hull;
+        this.pulse(hull, d);
+        this.resourceDelta(p, 159, 282, d, d > 0, 25);
+      }
+      if (prior.brace !== v.brace) {
+        const d = v.brace - prior.brace;
+        this.pulse(brace, d);
+        this.resourceDelta(p, 175, 337, d, d > 0, 20);
+      }
     }
   }
   private meter(
@@ -739,6 +816,7 @@ export class VoyageScene extends VoyageSurface {
     num: number,
     max: number,
     color: number,
+    previous?: number,
   ) {
     const gap = 5,
       bw = (w - (max - 1) * gap) / max;
@@ -747,6 +825,26 @@ export class VoyageScene extends VoyageSurface {
       const left = x + i * (bw + gap);
       this.rect(p, left, y, bw, 13, i < num ? color : 0x173135, 1, 2, 0x536c65);
       if (i < num) this.rule(p, left + 2, y + 2, bw - 4, 0xf4e7b5, 0.27);
+      if (previous !== undefined && i < num !== i < previous && motion()) {
+        const flash = this.rect(
+          p,
+          left,
+          y,
+          bw,
+          13,
+          num > previous ? 0xeab08b : 0xb5ded2,
+          0.92,
+          2,
+        );
+        this.tweens.add({
+          targets: flash,
+          alpha: 0,
+          delay: Math.abs(i - previous) * 55,
+          duration: 650,
+          ease: "Cubic.easeOut",
+          onComplete: () => flash.destroy(),
+        });
+      }
     }
   }
   private dial(
@@ -757,6 +855,7 @@ export class VoyageScene extends VoyageSurface {
     value: number,
     max: number,
     color: number,
+    previous?: number,
   ) {
     const g = this.add.graphics();
     p.add(g);
@@ -781,6 +880,22 @@ export class VoyageScene extends VoyageSurface {
       g.beginPath();
       g.arc(x, y, radius - 2, from, to);
       g.strokePath();
+      if (previous !== undefined && motion() && i < value !== i < previous) {
+        const change = this.add.graphics();
+        p.add(change);
+        change.lineStyle(12, value > previous ? 0xb5e3b8 : 0xe48a63, 0.98);
+        change.beginPath();
+        change.arc(x, y, radius - 2, from, to);
+        change.strokePath();
+        this.tweens.add({
+          targets: change,
+          alpha: 0,
+          duration: 760,
+          delay: Math.abs(i - previous) * 60,
+          ease: "Sine.easeOut",
+          onComplete: () => change.destroy(),
+        });
+      }
       if (i < value) {
         g.lineStyle(2, 0xf3d5a0, 0.58);
         g.beginPath();
@@ -788,6 +903,38 @@ export class VoyageScene extends VoyageSurface {
         g.strokePath();
       }
     }
+  }
+  private resourceDelta(
+    p: Layer,
+    x: number,
+    y: number,
+    amount: number,
+    favorable: boolean,
+    size = 22,
+  ) {
+    if (!motion() || !amount) return;
+    const text = this.label(
+      p,
+      `${amount > 0 ? "+" : "−"}${Math.abs(amount)}`,
+      x,
+      y,
+      64,
+      {
+        center: true,
+        size,
+        bold: true,
+        color: favorable ? teal : red,
+      },
+    ).setAlpha(0.98);
+    this.tweens.add({
+      targets: text,
+      y: y - 9,
+      alpha: 0,
+      delay: 440,
+      duration: 460,
+      ease: "Sine.easeIn",
+      onComplete: () => text.destroy(),
+    });
   }
   private pulse(label: GameObjects.Text, delta: number) {
     const color = label.style.color;
@@ -802,13 +949,43 @@ export class VoyageScene extends VoyageSurface {
       },
     });
   }
-  private encounter(p: Layer, v: GameView) {
+  private encounter(p: Layer, v: GameView, prior?: GameView) {
     // One encounter stage. The scene is a painted cut-in, not a web page header.
     const x = 320,
       y = 103,
       w = 1235,
       h = 194;
-    this.fadedArt(p, v.art, x + 470, y - 7, 785, h + 20, true);
+    const artChanged = prior && prior.art !== v.art && prior.mode !== "join";
+    if (artChanged && motion()) {
+      const previousArt = this.fadedArt(
+        p,
+        prior.art,
+        x + 470,
+        y - 7,
+        785,
+        h + 20,
+        true,
+      );
+      this.tweens.add({
+        targets: previousArt,
+        alpha: 0,
+        x: previousArt.x - 14,
+        duration: 480,
+        ease: "Sine.easeInOut",
+        onComplete: () => previousArt.destroy(),
+      });
+    }
+    const art = this.fadedArt(p, v.art, x + 470, y - 7, 785, h + 20, true);
+    if (artChanged && motion()) {
+      art.setX(art.x + 17).setAlpha(0);
+      this.tweens.add({
+        targets: art,
+        x: art.x - 17,
+        alpha: 1,
+        duration: 520,
+        ease: "Sine.easeOut",
+      });
+    }
     this.rule(p, x + 4, y + h, w - 8, 0x8e8261, 0.53);
     this.tag(
       p,
@@ -833,21 +1010,109 @@ export class VoyageScene extends VoyageSurface {
       bold: true,
       maxHeight: 58,
     });
+    if (prior && prior.title !== v.title && motion()) {
+      const homeY = title.y;
+      title.setY(homeY + 7).setAlpha(0.48);
+      this.tweens.add({
+        targets: title,
+        y: homeY,
+        alpha: 1,
+        duration: 320,
+        ease: "Cubic.easeOut",
+      });
+    }
     this.label(p, v.forecast, x + 26, y + 49 + title.height, 720, {
       size: 21,
       italic: true,
       color: ivory,
       maxHeight: 68,
     });
-    if (v.clue)
-      this.tag(
+    if (v.clue) {
+      const icon =
+        v.pursuit === "closing"
+          ? "warning"
+          : v.pursuit === "following"
+            ? "water"
+            : v.clue === "Safe channel marked"
+              ? "check"
+              : "anchor";
+      const stamp = this.image(
+        p,
+        `marker-${icon}.webp`,
+        x + 23,
+        y + h - 33,
+        24,
+        24,
+        false,
+      );
+      const clue = this.tag(
         p,
         v.clue,
-        x + 25,
+        x + 55,
         y + h - 29,
-        900,
+        870,
         v.pursuit === "closing" ? red : teal,
       );
+      if (prior && prior.clue !== v.clue && motion()) {
+        stamp.setAlpha(0.25);
+        clue.setAlpha(0.4);
+        this.tweens.add({
+          targets: [stamp, clue],
+          alpha: 1,
+          duration: 440,
+          ease: "Sine.easeOut",
+        });
+      }
+    }
+  }
+  private tideArrival(p: Layer, tide: number) {
+    if (!motion()) return;
+    const c = this.add.container(1430, 171).setAlpha(0).setScale(0.8);
+    p.add(c);
+    const engraving = this.add.graphics();
+    c.add(engraving);
+    engraving.fillStyle(0x07191a, 0.91).fillCircle(0, 0, 56);
+    engraving.lineStyle(2, 0xe6c282, 0.85).strokeCircle(0, 0, 55);
+    engraving.lineStyle(1, 0x917956, 0.95).strokeCircle(0, 0, 48);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      engraving
+        .lineStyle(1.5, 0xc4a16a, 0.75)
+        .lineBetween(
+          Math.cos(a) * 50,
+          Math.sin(a) * 50,
+          Math.cos(a) * 56,
+          Math.sin(a) * 56,
+        );
+    }
+    this.tag(c, "TIDE", 0, -35, 80, bronze, true);
+    this.label(
+      c,
+      ["I", "II", "III", "IV", "V", "VI", "VII"][tide - 1] ?? "",
+      0,
+      -9,
+      86,
+      { center: true, size: 45, bold: true },
+    );
+    this.tweens.add({
+      targets: c,
+      alpha: 1,
+      scale: 1,
+      duration: 340,
+      ease: "Back.easeOut",
+      onComplete: () => {
+        if (c.active)
+          this.tweens.add({
+            targets: c,
+            alpha: 0,
+            scale: 1.12,
+            delay: 840,
+            duration: 420,
+            ease: "Sine.easeIn",
+            onComplete: () => c.destroy(true),
+          });
+      },
+    });
   }
   private join(p: Layer, v: GameView) {
     this.image(p, "first-water.jpg", 400, 180, 800, 340);
@@ -1123,7 +1388,7 @@ export class VoyageScene extends VoyageSurface {
         { center: true, size: 32, color: muted },
       );
   }
-  private boarding(p: Layer, v: GameView) {
+  private boarding(p: Layer, v: GameView, changed: boolean, prior?: GameView) {
     this.label(
       p,
       `Swimmer: +${swimmerCold} cold, +${swimmerRation} ration. Other sailors recover warmth.`,
@@ -1187,8 +1452,30 @@ export class VoyageScene extends VoyageSurface {
         this.rect(tile, x - 132, 369, 264, 30, 0x0b1a1b, 0.92, 4, 0x7e8e71);
         this.tag(tile, what, x, 373, 250, teal, true);
       }
+      if (motion() && changed) {
+        tile.setAlpha(0).setY(18);
+        this.tweens.add({
+          targets: tile,
+          alpha: 1,
+          y: 0,
+          delay: i * 65,
+          duration: 260,
+          ease: "Cubic.easeOut",
+        });
+      }
+      if (
+        motion() &&
+        prior?.mode === "board" &&
+        what === "VOLUNTEERED" &&
+        !prior.volunteers.includes(i)
+      )
+        this.effects.burst(x, 383, 0x9dc6a6, "water");
+      const send = () => {
+        if (move) this.session.act(move.id);
+        this.effects.burst(x, 730, 0x9dc6b5, "water");
+      };
       const action = move
-        ? () => this.session.act(move.id)
+        ? send
         : canOffer
           ? () => void this.session.volunteer(i)
           : undefined;
@@ -1239,16 +1526,10 @@ export class VoyageScene extends VoyageSurface {
             });
         });
       } else if (move && canOffer) {
-        this.button(
-          tile,
-          title,
-          x - 138,
-          741,
-          135,
-          54,
-          () => this.session.act(move.id),
-          { primary: true, disabled: v.busy },
-        );
+        this.button(tile, title, x - 138, 741, 135, 54, send, {
+          primary: true,
+          disabled: v.busy,
+        });
         this.button(
           tile,
           v.volunteers.includes(i) ? "Withdraw offer" : "Volunteer",
@@ -1327,7 +1608,39 @@ export class VoyageScene extends VoyageSurface {
         place.w,
         place.h,
         c.name,
-        fn,
+        () => {
+          const cut =
+            this.view?.mode === "recover" &&
+            this.view.title !== "Stow the find";
+          if (!motion()) {
+            fn();
+            return;
+          }
+          this.locked = true;
+          this.tweens.killTweensOf(layer);
+          p.bringToTop(layer);
+          const finish = this.onceAfter(380, () => {
+            this.locked = false;
+            fn();
+            this.effects.burst(
+              place.x,
+              place.y + place.h / 2 - 12,
+              cut ? 0xa5c5b5 : 0xc4a16a,
+              cut ? "water" : "dust",
+            );
+          });
+          this.tweens.add({
+            targets: layer,
+            x: cut ? place.x + 65 : 387,
+            y: cut ? place.y + 175 : 861,
+            angle: cut ? 16 : -9,
+            scale: cut ? 0.84 : 0.32,
+            alpha: 0,
+            duration: 285,
+            ease: "Cubic.easeIn",
+            onComplete: finish,
+          });
+        },
         (on) => {
           if (motion())
             this.tweens.add({
@@ -1472,6 +1785,8 @@ export class VoyageScene extends VoyageSurface {
     g.lineStyle(1, 0x342b1b, 1).strokeCircle(cx, cy, 29);
     plate.add(g);
     this.portrait(plate, tool.art, cx - 29, cy - 29, 58);
+    if (active && motion() && this.drawnSelection !== this.selected)
+      this.effects.burst(cx, cy, 0xd8b77b);
     if (active || tool.art.endsWith("-badge.webp")) {
       this.rect(plate, cx + 14, cy + 14, 25, 25, 0x122f2c, 1, 5, 0xb69b63);
       this.image(
@@ -1558,6 +1873,24 @@ export class VoyageScene extends VoyageSurface {
       8,
       0xe6c58a,
     ).setVisible(active);
+    const glint = this.add.graphics().setAlpha(0);
+    c.add(glint);
+    glint
+      .lineStyle(2, 0xffdfa0, 0.72)
+      .lineBetween(
+        -place.w / 2 + 12,
+        -place.h / 2 + 8,
+        place.w / 2 - 12,
+        -place.h / 2 + 8,
+      );
+    glint
+      .lineStyle(1, 0xffdfa0, 0.42)
+      .lineBetween(
+        -place.w / 2 + 8,
+        -place.h / 2 + 15,
+        -place.w / 2 + 8,
+        -place.h / 2 + 85,
+      );
     if (active) {
       this.rect(
         c,
@@ -1643,6 +1976,7 @@ export class VoyageScene extends VoyageSurface {
       (on) => {
         if (this.dragging || this.locked) return;
         rim.setVisible(on || active);
+        glint.setAlpha(on ? 1 : 0);
         if (!motion()) return;
         this.tweens.killTweensOf(c);
         this.tweens.add({
@@ -1657,6 +1991,7 @@ export class VoyageScene extends VoyageSurface {
     );
     this.input.setDraggable(z, true);
     let cancelled = false;
+    let lastTrail = { x: c.x, y: c.y };
     z.on("dragstart", () => {
       if (this.locked) return;
       playCue("lift");
@@ -1665,6 +2000,7 @@ export class VoyageScene extends VoyageSurface {
       this.tweens.killTweensOf(c);
       p.bringToTop(c);
       c.setScale(1.05).setAngle(0);
+      lastTrail = { x: c.x, y: c.y };
       this.dropGlow?.setVisible(true).setAlpha(0.38);
       this.playHeading?.setText("DRAG TO THE CENTER").setColor(bronze);
       this.cancelDrag = () => {
@@ -1677,6 +2013,16 @@ export class VoyageScene extends VoyageSurface {
     });
     z.on("drag", (pointer: Phaser.Input.Pointer) => {
       if (!cancelled && this.dragging) {
+        if (
+          motion() &&
+          Math.hypot(
+            pointer.worldX - lastTrail.x,
+            pointer.worldY - lastTrail.y,
+          ) > 66
+        ) {
+          this.effects.burst(lastTrail.x, lastTrail.y + 100, 0xc8aa72, "dust");
+          lastTrail = { x: pointer.worldX, y: pointer.worldY };
+        }
         c.setPosition(pointer.worldX, pointer.worldY);
         const over = insidePlayArea(pointer.worldX, pointer.worldY);
         this.dropGlow?.setAlpha(over ? 1 : 0.38);
@@ -1778,6 +2124,12 @@ export class VoyageScene extends VoyageSurface {
           });
     this.stage.bringToTop(flying);
     playCue("drop");
+    const finish = this.onceAfter(420, () => {
+      this.locked = false;
+      this.session.act(move.id);
+      this.effects.burst(x, TIDE_ROW, 0xd2b47b, index >= 0 ? "stamp" : "dust");
+      this.dirty = true;
+    });
     this.tweens.add({
       targets: flying,
       x,
@@ -1786,12 +2138,19 @@ export class VoyageScene extends VoyageSurface {
       scale: index >= 0 ? 0.78 : TABLEAU_HEIGHT / HAND_HEIGHT,
       duration: 275,
       ease: "Cubic.easeInOut",
-      onComplete: () => {
-        this.locked = false;
-        this.session.act(move.id);
-        this.dirty = true;
-      },
+      onComplete: finish,
     });
+  }
+  /** A presentation tween cannot own the only path to a legal move. */
+  private onceAfter(timeout: number, fn: () => void) {
+    let committed = false;
+    const finish = () => {
+      if (committed) return;
+      committed = true;
+      fn();
+    };
+    this.time.delayedCall(timeout, finish);
+    return finish;
   }
   private tableau(
     p: Layer,
@@ -1909,7 +2268,10 @@ export class VoyageScene extends VoyageSurface {
               h,
               "Commit selected play",
               () => this.commit(selected),
-              (on) => this.dropGlow?.setAlpha(on ? 1 : 0.65),
+              (on) => {
+                this.dropHovered = on;
+                this.dropGlow?.setAlpha(on ? 1 : 0.65);
+              },
             );
         }
       } else this.publicPlay(p, v, played, x, y, w, h, prior, compact);
@@ -2034,33 +2396,72 @@ export class VoyageScene extends VoyageSurface {
         false,
       );
     } else c = this.actionToken(p, card, x, y, w, h);
-    if (
-      motion() &&
-      !prior?.plays.some(
-        (a) =>
-          a.id === played.id &&
-          a.actor === played.actor &&
-          prior.tide === v.tide,
-      )
-    ) {
-      const origin =
-        this.playOrigin?.key === played.id ? this.playOrigin : undefined;
-      c.setPosition(
-        origin?.x ?? x + (played.actor === v.me ? 0 : 40),
-        origin?.y ?? (compact ? y + 75 : y - 75),
-      )
-        .setScale(0.68)
-        .setAlpha(0);
-      this.tweens.add({
-        targets: c,
-        x,
-        y,
-        scale: 1,
-        alpha: 1,
-        duration: 260,
-        delay: played.actor * 125,
-        ease: "Back.easeOut",
-      });
+    if (motion() && newPublicPlay(prior, v, played)) {
+      const localFlight =
+        this.playOrigin?.key === played.id && played.actor === v.me;
+      if (localFlight) this.playOrigin = undefined;
+      if (!localFlight && played.card) {
+        const back = this.image(
+          c,
+          "abyss-back.webp",
+          -w / 2,
+          -h / 2,
+          w,
+          h,
+          false,
+        );
+        c.setY(y - 55)
+          .setScale(0.86)
+          .setAlpha(0.25);
+        this.tweens.add({
+          targets: c,
+          y,
+          scale: 1,
+          alpha: 1,
+          duration: 210,
+          ease: "Cubic.easeOut",
+          onComplete: () => {
+            if (!c.active) return;
+            this.tweens.add({
+              targets: c,
+              scaleX: 0.04,
+              duration: 85,
+              onComplete: () => {
+                if (!c.active) return;
+                back.destroy();
+                this.tweens.add({
+                  targets: c,
+                  scaleX: 1,
+                  duration: 145,
+                  ease: "Back.easeOut",
+                });
+              },
+            });
+          },
+        });
+      } else if (!localFlight) {
+        c.setY(y - 22)
+          .setScale(1.13)
+          .setAlpha(0.25);
+        this.tweens.add({
+          targets: c,
+          y,
+          scale: 1,
+          alpha: 1,
+          duration: 210,
+          ease: "Back.easeOut",
+        });
+        this.effects.burst(x, y - h / 4, 0xd0ab69);
+      }
+      for (const change of played.changes) {
+        const impact = resourceImpact(change);
+        if (impact)
+          this.effects.flow(
+            { x, y },
+            impact.destination,
+            impact.favorable ? 0xb5d9b7 : 0xd28c69,
+          );
+      }
       if (effect && !compact) {
         const tip = this.label(
           p,
@@ -2165,6 +2566,16 @@ export class VoyageScene extends VoyageSurface {
             ]
           : []),
       ];
+      const forecastGlow = this.rect(
+        c,
+        x + 12,
+        lineY + 5,
+        place.w - 24,
+        rows.length * 29 + 5,
+        0xc3aa72,
+        0.095,
+        4,
+      ).setVisible(false);
       rows.forEach((row, j) => {
         const ry = lineY + 10 + j * 29;
         this.image(
@@ -2223,6 +2634,16 @@ export class VoyageScene extends VoyageSurface {
           true,
         );
       if (supporters.length) {
+        if (
+          motion() &&
+          prior?.mode === "event" &&
+          prior.tide === v.tide &&
+          v.recommendations.some(
+            (recommendation, seat) =>
+              recommendation === r.id && prior.recommendations[seat] !== r.id,
+          )
+        )
+          this.effects.burst(x + 32, y + 24, 0xd1b47c);
         this.rect(
           c,
           x + 15,
@@ -2266,11 +2687,18 @@ export class VoyageScene extends VoyageSurface {
           r.name,
           () => {
             playCue("rope");
+            this.effects.burst(
+              place.x,
+              place.y + 105,
+              danger ? 0xcb825e : 0xc7ab73,
+              "water",
+            );
             if (v.me === v.helm) this.session.act(r.id);
             else void this.session.recommend(r.id);
           },
           (on) => {
             courseGlow.setVisible(on);
+            forecastGlow.setVisible(on);
             this.tweens.killTweensOf(c);
             if (motion())
               this.tweens.add({
@@ -2345,6 +2773,13 @@ export class VoyageScene extends VoyageSurface {
     this.rule(p, 530, 384, 820, won ? 0x98ae84 : 0x9d5e46, 0.65);
     const seal = this.add.graphics();
     p.add(seal);
+    if (motion() && this.lastEnding !== v.mode)
+      this.effects.burst(
+        BOARD_CENTER - 265,
+        346,
+        won ? 0xd9c78a : 0x9daeb0,
+        won ? "stamp" : "water",
+      );
     seal
       .fillStyle(won ? 0x315046 : 0x4f251c, 0.92)
       .fillCircle(BOARD_CENTER - 265, 346, 29);
@@ -2406,11 +2841,14 @@ export class VoyageScene extends VoyageSurface {
         bold: true,
       });
       if (motion() && this.lastEnding !== v.mode) {
-        c.setAlpha(0).setY(534);
+        c.setAlpha(0)
+          .setY(won ? 542 : 504)
+          .setScale(won ? 0.94 : 1.02);
         this.tweens.add({
           targets: c,
           y: 518,
           alpha: 1,
+          scale: 1,
           delay: i * 120,
           duration: 330,
           ease: "Cubic.easeOut",
@@ -2777,6 +3215,20 @@ export class VoyageScene extends VoyageSurface {
     }
     if (this.bookTurn && motion()) {
       leaves.setAlpha(0.52).setX(this.bookTurn * 12);
+      const fold = this.add.graphics();
+      p.add(fold);
+      for (let i = 0; i < 12; i++)
+        fold
+          .fillStyle(0x3e291b, (12 - i) * 0.014)
+          .fillRect(800 + this.bookTurn * i * 7, 124, 7, 750);
+      this.tweens.add({
+        targets: fold,
+        alpha: 0,
+        x: this.bookTurn * 45,
+        duration: 280,
+        ease: "Sine.easeOut",
+        onComplete: () => fold.destroy(),
+      });
       this.tweens.add({
         targets: leaves,
         x: 0,
