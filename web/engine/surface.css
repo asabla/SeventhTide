@@ -42,3 +42,8 @@ body.engine-active {
     1rem Georgia,
     serif;
 }
+
+/* The scene draws its own per-control keyboard focus outline. */
+#game-root canvas:focus-visible {
+  outline: none;
+}

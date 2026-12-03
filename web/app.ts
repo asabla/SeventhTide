@@ -1899,8 +1899,17 @@ function copyInvite(
 ) {
   const selectLink = () => {
     const fallbackStatus = fallback();
-    field.select();
-    (fallbackStatus ?? status).textContent = "Copy the selected invite link.";
+    const manual = fallbackStatus ?? status;
+    if (document.body.classList.contains("engine-active")) {
+      manual.textContent =
+        "Clipboard unavailable. Use Ledger view to copy the private link manually.";
+      document
+        .querySelector<HTMLCanvasElement>("#game-root canvas")
+        ?.focus({ preventScroll: true });
+    } else {
+      field.select();
+      manual.textContent = "Copy the selected invite link.";
+    }
   };
   if (!navigator.clipboard) {
     selectLink();

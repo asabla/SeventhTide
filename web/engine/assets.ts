@@ -10,6 +10,7 @@ export const textures = Object.entries(files).map(([path, url]) => ({
   key: new URL(url, document.baseURI).pathname.split("/").at(-1) ?? url,
   url,
 }));
+const keys = new Map(textures.map(({ name, key }) => [name, key]));
 export function textureKey(name: string) {
-  return textures.find((asset) => asset.name === name)?.key ?? name;
+  return keys.get(name) ?? name;
 }

@@ -1,3 +1,5 @@
+import { commandKeys, type Command } from "./commands.ts";
+
 // The browser controls form the accessible presentation and own the existing
 // action callbacks. Project them onto a renderer-neutral view. No layout,
 // computed styles, game rules or network credentials cross this boundary.
@@ -12,6 +14,8 @@ export interface Face {
   name: string;
   art: string;
   lines: string[];
+  flavor: string;
+  warnings: string[];
   cost: string;
   control?: Choice;
   owner: string;
@@ -73,6 +77,7 @@ export interface GameView {
   played: Face[];
   assist: Choice[];
   assistMessage: string;
+  assistDeferred: boolean;
   ending: string[];
   misc: Choice[];
   signalChoices: Choice[];
@@ -158,10 +163,10 @@ function face(el: HTMLElement, register: Register, prefix: string): Face {
     text(":scope > strong, .crew-tool-copy > strong", el) || content(el);
   let details = lines(
     el,
-    ":scope > .action, :scope > .effect, :scope > .salvage-detail, :scope > .locker-effect, :scope > .locker-swap, :scope > dl > div, :scope > .channel-mark, :scope > .resource-changes > li, :scope > small.resource-changes, :scope > .card-lock, .crew-tool-copy > span, .crew-tool-copy > small, .route-cost > span, .route-cost > strong, .route-pennants > span",
+    ":scope > .effect, :scope > .salvage-detail, :scope > .locker-effect, :scope > .locker-swap, :scope > dl > div, :scope > .channel-mark, :scope > .resource-changes > li, :scope > small.resource-changes, .crew-tool-copy > span, .crew-tool-copy > small, .route-cost > span, .route-cost > strong, .route-pennants > span",
   );
   if (el.classList.contains("encounter-response"))
-    details = lines(el, ".route-cost > *");
+    details = lines(el, ".route-cost > :not(.route-warning)");
   // Salvage effects are visible in the engine without requiring a disclosure.
   if (el.classList.contains("salvage-card")) {
     const preview =
@@ -172,6 +177,8 @@ function face(el: HTMLElement, register: Register, prefix: string): Face {
     name,
     art: image(el),
     lines: details,
+    flavor: text(":scope > .action", el),
+    warnings: lines(el, ".card-lock, .route-warning"),
     cost: text(":scope > .cost", el),
     ...(el.matches("button") ? { control: register(el, prefix) } : {}),
     owner: text(".played-by", el.parentElement ?? el),
@@ -202,18 +209,14 @@ function closeDetailsIfOutside(target: HTMLElement) {
     station.open = false;
 }
 export function readGameView() {
-  const actions = new Map<string, () => void>();
+  const actions = new Map<string, Command>();
+  const keyFor = commandKeys();
   const register: Register = (el, prefix) => {
     const label =
       el.id === "place-card"
         ? "Make your play"
         : firstOwnText(el) || text(":scope > strong", el) || content(el);
-    const key =
-      prefix +
-      ":" +
-      (el.id || el.getAttribute("aria-label") || label) +
-      ":" +
-      actions.size;
+    const key = keyFor(prefix, el.id || el.getAttribute("aria-label") || label);
     const disabled =
       el.hasAttribute("disabled") || Boolean(el.closest("[inert]"));
     actions.set(key, () => {
@@ -222,9 +225,10 @@ export function readGameView() {
         el.hasAttribute("disabled") ||
         el.closest("[inert]")
       )
-        return;
+        return false;
       closeDetailsIfOutside(el);
       el.click();
+      return true;
     });
     return {
       key,
@@ -301,7 +305,7 @@ export function readGameView() {
               ]
             : modalEl.id === "crew-invites"
               ? [
-                  ...visibleText(":scope > p, #invite-links label", modalEl),
+                  ...visibleText(":scope > p:not(#invite-status)", modalEl),
                   ...visibleText("#invite-status", modalEl),
                 ]
               : visibleText(":scope > p", modalEl),
@@ -358,6 +362,7 @@ export function readGameView() {
     played,
     assist: selectControls("#crew-assist button", "assist"),
     assistMessage: visibleText("#crew-assist h2, #crew-assist p").join(" "),
+    assistDeferred: Boolean(query("#crew-assist[data-waiting]")),
     ending: visibleText(
       "#tide-result-detail > :not(ol):not(ul), #tide-result-detail li",
     ),

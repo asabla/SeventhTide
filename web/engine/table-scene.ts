@@ -1,9 +1,12 @@
 import { GameObjects, Geom } from "phaser";
 import { textures } from "./assets.ts";
+import { selectedDrop, type Command } from "./commands.ts";
 import {
   TABLE_WIDTH,
   TABLE_HEIGHT,
   handLayout,
+  assistLayout,
+  bookPages,
   routeLayout,
   modalRows,
   type Box,
@@ -24,17 +27,19 @@ import {
   type Choice,
   type Face,
   type GameView,
+  type Modal,
   type Sailor,
 } from "./view.ts";
 
-const motion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const motion = () => !reducedMotion.matches;
 
 export class TableScene extends TableSurface {
   private world?: Layer;
   private board?: Layer;
   private weather?: GameObjects.Graphics;
   private model?: GameView;
-  private commands = new Map<string, () => void>();
+  private commands = new Map<string, Command>();
   private fingerprint = "";
   private dirty = true;
   private modalPage = 0;
@@ -46,10 +51,13 @@ export class TableScene extends TableSurface {
   private dragActive = false;
   private cancelDrag: (() => void) | undefined;
   private trayBox: Box | undefined;
+  private trayOutline: GameObjects.Graphics | undefined;
   private observer?: MutationObserver;
   private focusables: { control: Choice; outline: GameObjects.Graphics }[] = [];
   private focusIndex = -1;
   private focusKey = "";
+  private focusScope = "table";
+  private focusMemory = new Map<string, string>();
 
   constructor() {
     super("raft-table");
@@ -128,9 +136,23 @@ export class TableScene extends TableSurface {
         "style",
       ],
     });
-    this.events.once("shutdown", () => this.observer?.disconnect());
+    const cancelPointer = () => this.cancelDrag?.();
+    window.addEventListener("blur", cancelPointer);
+    this.game.canvas.addEventListener("pointercancel", cancelPointer);
+    this.events.once("shutdown", () => {
+      this.observer?.disconnect();
+      window.removeEventListener("blur", cancelPointer);
+      this.game.canvas.removeEventListener("pointercancel", cancelPointer);
+    });
+    this.game.canvas.tabIndex = 0;
+    this.game.canvas.setAttribute(
+      "aria-label",
+      "Seventh Tide game table. Press F2 for the semantic ledger.",
+    );
+    this.game.canvas.focus({ preventScroll: true });
     this.input.keyboard?.on("keydown-TAB", (event: KeyboardEvent) => {
       event.preventDefault();
+      event.stopPropagation();
       if (!this.focusables.length) return;
       const length = this.focusables.length;
       this.focusIndex =
@@ -142,12 +164,18 @@ export class TableScene extends TableSurface {
       this.focusKey = this.focusables[this.focusIndex]?.control.key ?? "";
       this.updateFocus();
     });
-    this.input.keyboard?.on("keydown-ENTER", (event: KeyboardEvent) => {
-      if (this.focusIndex < 0) return;
+    const activateFocused = (event: KeyboardEvent) => {
       event.preventDefault();
-      this.activate(this.focusables[this.focusIndex]?.control);
-    });
-    this.input.keyboard?.on("keydown-ESC", () => {
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (this.focusIndex >= 0)
+        this.activate(this.focusables[this.focusIndex]?.control);
+    };
+    this.input.keyboard?.on("keydown-ENTER", activateFocused);
+    this.input.keyboard?.on("keydown-SPACE", activateFocused);
+    this.input.keyboard?.on("keydown-ESC", (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
       if (this.cancelDrag) this.cancelDrag();
       else if (this.model?.modal)
         this.activate(
@@ -156,13 +184,20 @@ export class TableScene extends TableSurface {
           ),
         );
       else if (this.model?.targets.length)
-        window.dispatchEvent(new Event("clear-card-selection"));
+        this.commands.get("cancel-target")?.();
+      else if (this.model?.assist.length && !this.model.assistDeferred)
+        this.activate(
+          this.model.assist.find((control) => control.label === "Keep waiting"),
+        );
       else if (this.model?.signalChoices.length)
         this.activate(
           this.model.tools.find((control) =>
             control.key.includes("signal-flag"),
           ),
         );
+      else if (this.model?.faces.some(({ control }) => control?.selected))
+        window.dispatchEvent(new Event("clear-card-selection"));
+      this.dirty = true;
     });
     document.body.classList.add("engine-active");
     document.body.classList.remove("engine-loading");
@@ -171,7 +206,12 @@ export class TableScene extends TableSurface {
 
   override update(_time: number, delta: number) {
     if (this.dirty && !this.dragActive) this.refresh();
-    if (!this.weather || !motion()) return;
+    if (!this.weather) return;
+    if (!motion()) {
+      if (this.wave) this.weather.clear();
+      this.wave = 0;
+      return;
+    }
     this.wave += Math.min(delta, 50) / 1000;
     const closing = this.model?.pursuit === "closing";
     const pursuing = closing || this.model?.pursuit === "following";
@@ -197,15 +237,18 @@ export class TableScene extends TableSurface {
   }
 
   private activate(control?: Choice) {
-    if (!control || control.disabled) return;
+    if (!control || control.disabled) return false;
+    const command = this.commands.get(control.key);
+    if (!command || command() === false) return false;
     if (
       control.key.startsWith("card:") ||
       control.key.startsWith("tray:") ||
       control.key.startsWith("route:")
     )
       playCue("card");
-    this.commands.get(control.key)?.();
+    this.game.canvas.focus({ preventScroll: true });
     this.dirty = true;
+    return true;
   }
 
   private refresh(force = false) {
@@ -225,11 +268,17 @@ export class TableScene extends TableSurface {
     if (this.modalKey !== modalKey) this.modalPage = 0;
     this.modalKey = modalKey;
     this.drawSea(view.scene);
-    this.board?.destroy(true);
+    if (this.board) {
+      // A network update can replace a scene mid-tween. Stop tweens before
+      // disposing their targets so callbacks never address destroyed sprites.
+      this.stopLayerTweens(this.board);
+      this.board.destroy(true);
+    }
     this.focusables = [];
     this.focusIndex = -1;
     this.board = this.add.container(0, 0);
     this.trayBox = undefined;
+    this.trayOutline = undefined;
     const board = this.board;
     this.header(board, view);
     this.forecast(board, view);
@@ -250,7 +299,7 @@ export class TableScene extends TableSurface {
         );
         break;
       case "salvage":
-        this.salvage(board, view);
+        this.salvage(board, view, prior);
         break;
       case "board":
         this.boarding(board, view);
@@ -262,7 +311,7 @@ export class TableScene extends TableSurface {
         this.event(board, view, prior);
         break;
       case "recover":
-        this.recovery(board, view);
+        this.recovery(board, view, prior);
         break;
       case "end":
         this.ending(board, view);
@@ -272,11 +321,37 @@ export class TableScene extends TableSurface {
       .map(({ name, owner }) => name + owner)
       .join("|");
     if (view.signalChoices.length && !view.modal) this.signals(board, view);
+    this.assist(board, view);
+    this.targets(board, view);
     if (view.modal) this.dialog(board, view);
+    const scope = view.modal
+      ? `modal:${view.modal.id}`
+      : view.targets.length
+        ? "targets"
+        : view.assist.length && !view.assistDeferred
+          ? "assist"
+          : "table";
+    if (scope !== this.focusScope) {
+      const hadFocus = Boolean(this.focusKey);
+      this.focusMemory.set(this.focusScope, this.focusKey);
+      this.focusScope = scope;
+      this.focusKey = this.focusMemory.get(scope) ?? "";
+      if (!this.focusKey && hadFocus)
+        this.focusKey = this.focusables[0]?.control.key ?? "";
+    }
     this.focusIndex = this.focusables.findIndex(
       ({ control }) => control.key === this.focusKey,
     );
+    if (this.focusIndex < 0) this.focusKey = "";
     this.updateFocus();
+  }
+
+  private stopLayerTweens(layer: Layer) {
+    this.tweens.killTweensOf(layer);
+    for (const child of layer.list) {
+      if (child instanceof GameObjects.Container) this.stopLayerTweens(child);
+      else this.tweens.killTweensOf(child);
+    }
   }
 
   private drawSea(name: string) {
@@ -309,9 +384,9 @@ export class TableScene extends TableSurface {
     box: Box,
     choice: Choice,
     hover?: (active: boolean) => void,
-    draggable?: Layer,
+    dragCard?: { layer: Layer; x: number; y: number; angle: number },
   ) {
-    if (choice.disabled) return;
+    if (choice.disabled) return undefined;
     const area = this.add
       .zone(box.x, box.y, box.w, box.h)
       .setOrigin(0)
@@ -329,75 +404,114 @@ export class TableScene extends TableSurface {
       0xffdf91,
     ).setVisible(false);
     this.focusables.push({ control: choice, outline });
+    let pressed: number | undefined;
     let moved = false;
-    let fromX = 0,
-      fromY = 0;
-    area.on("pointerdown", () => {
+    area.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (pointer.button !== 0) return;
+      pressed = pointer.id;
       moved = false;
     });
     area.on("pointerover", () => hover?.(true));
     area.on("pointerout", () => hover?.(false));
-    area.on("pointerup", () => {
-      if (!moved) this.activate(choice);
-      moved = false;
+    area.on("pointerupoutside", () => {
+      pressed = undefined;
     });
-    if (draggable) {
+    area.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+      if (pressed === pointer.id && !moved && !this.dragActive)
+        this.activate(choice);
+      pressed = undefined;
+    });
+    if (dragCard) {
+      const draggable = dragCard.layer;
       this.input.setDraggable(area, true);
       let cancelled = false;
+      let original = { x: 0, y: 0, angle: 0, scale: 1, index: 0 };
       const restore = () => {
+        this.trayOutline?.setVisible(
+          Boolean(this.model?.tray && !this.model.tray.disabled),
+        );
+        if (!draggable.active) return;
         this.tweens.killTweensOf(draggable);
+        const finish = () => {
+          if (draggable.active) this.board?.moveTo(draggable, original.index);
+        };
+        const { x, y, angle, scale } = original;
         if (motion())
           this.tweens.add({
             targets: draggable,
-            x: fromX,
-            y: fromY,
-            scale: 1,
+            x,
+            y,
+            angle,
+            scale,
             duration: 200,
             ease: "Cubic.easeOut",
+            onComplete: finish,
           });
-        else draggable.setPosition(fromX, fromY).setScale(1);
+        else {
+          draggable.setPosition(x, y).setAngle(angle).setScale(scale);
+          finish();
+        }
       };
-      area.on("dragstart", () => {
+      area.on("dragstart", (pointer: Phaser.Input.Pointer) => {
+        if (pressed !== pointer.id || this.dragActive) return;
         this.dragActive = true;
         moved = true;
         cancelled = false;
-        fromX = draggable.x;
-        fromY = draggable.y;
-        draggable.setDepth(50);
+        original = {
+          x: dragCard.x,
+          y: dragCard.y,
+          angle: dragCard.angle,
+          scale: 1,
+          index: this.board?.getIndex(draggable) ?? 0,
+        };
         this.board?.bringToTop(draggable);
         this.tweens.killTweensOf(draggable);
-        draggable.setScale(1.05);
+        draggable.setScale(1.05).setAngle(0);
+        this.trayOutline?.setVisible(true);
         this.cancelDrag = () => {
           cancelled = true;
+          pressed = undefined;
+          this.dragActive = false;
+          this.cancelDrag = undefined;
           restore();
         };
       });
       area.on("drag", (pointer: Phaser.Input.Pointer) => {
-        if (cancelled) return;
+        if (cancelled || !moved || !this.dragActive) return;
         draggable.setPosition(
           pointer.worldX - box.w / 2,
           pointer.worldY - box.h / 2,
         );
       });
       area.on("dragend", (pointer: Phaser.Input.Pointer) => {
+        if (cancelled || !moved || !this.dragActive) return;
         this.dragActive = false;
         this.cancelDrag = undefined;
+        this.trayOutline?.setVisible(false);
         const target = this.trayBox;
         if (
-          !cancelled &&
           target &&
           Geom.Rectangle.Contains(
             new Geom.Rectangle(target.x, target.y, target.w, target.h),
             pointer.worldX,
             pointer.worldY,
-          )
+          ) &&
+          this.activate(choice)
         ) {
-          this.activate(choice);
-          this.commands.get(this.model?.tray?.key ?? "")?.();
-          this.dirty = true;
-        } else restore();
+          // Re-read after selecting. Never commit a different selected card or
+          // a tray which disappeared while a friend acted.
+          const { view, actions } = readGameView();
+          const commit = selectedDrop(view, choice.key);
+          const command = commit ? actions.get(commit) : undefined;
+          if (command && command() !== false) {
+            this.dirty = true;
+            return;
+          }
+        }
+        restore();
       });
     }
+    return area;
   }
 
   private clasp(
@@ -436,7 +550,7 @@ export class TableScene extends TableSurface {
       (left + w) / 2,
       12,
       w - left - 8,
-      h - 19,
+      h - 10,
       { center: true, bold: true, color: paper ? ink : gold, size: 22 },
     );
     label.setY((h - label.height) / 2);
@@ -473,39 +587,82 @@ export class TableScene extends TableSurface {
     const layer = this.add.container(x, y);
     parent.add(layer);
     this.paper(layer, 0, 0, w, h, face.control?.selected);
-    const titleSize = opt.compact ? Math.min(21, w / 7) : Math.min(31, w / 7);
-    const title = this.fittingText(layer, face.name, 12, 10, w - 24, 64, {
-      color: ink,
-      bold: true,
-      size: titleSize,
-    });
-    const artY = Math.max(44, title.height + 15);
+    const inset = opt.compact ? 15 : 23;
+    const contentW = w - inset * 2;
+    const titleSize = opt.compact ? Math.min(21, w / 7) : Math.min(30, w / 7);
+    const title = this.fittingText(
+      layer,
+      face.name,
+      inset,
+      inset - 3,
+      contentW,
+      63,
+      {
+        color: ink,
+        bold: true,
+        size: titleSize,
+      },
+    );
+    const artY = Math.max(inset + 31, inset + title.height + 4);
     const hasArt = Boolean(face.art);
-    const artH = hasArt ? Math.min(h * 0.46, w * 0.73) : 0;
+    const artH = hasArt
+      ? Math.min(h * (opt.compact ? 0.38 : 0.43), contentW * 0.82)
+      : 0;
     if (hasArt) {
-      this.box(layer, 10, artY - 1, w - 20, artH + 2, 0x554c38);
-      this.art(layer, face.art, 12, artY, w - 24, artH, true);
+      this.box(layer, inset - 1, artY - 1, contentW + 2, artH + 2, 0x554c38);
+      this.art(layer, face.art, inset, artY, contentW, artH, true);
     }
-    const bottom = face.cost ? h - 45 : h - 12;
-    const bodyY = artY + artH + 9;
-    const body = face.lines.join("\n");
+    const costY = h - (opt.compact ? 36 : 53);
+    const warningH = face.warnings.length ? (opt.compact ? 25 : 30) : 0;
+    const bottom = (face.cost ? costY - 4 : h - inset) - warningH;
+    let bodyY = artY + artH + 9;
+    if (face.flavor) {
+      const flavor = this.fittingText(
+        layer,
+        face.flavor,
+        inset,
+        bodyY,
+        contentW,
+        Math.min(60, Math.max(25, (bottom - bodyY) * 0.38)),
+        { color: "#534232", italic: true, size: opt.compact ? 15 : 21 },
+      );
+      bodyY += flavor.height + 5;
+    }
     this.fittingText(
       layer,
-      body,
-      14,
+      face.lines.join("\n"),
+      inset,
       bodyY,
-      w - 28,
-      Math.max(26, bottom - bodyY),
-      { color: ink, size: opt.compact ? 17 : 23, family: serif },
+      contentW,
+      Math.max(20, bottom - bodyY),
+      {
+        color: ink,
+        size: opt.compact ? 17 : 23,
+        bold: Boolean(face.flavor),
+        family: face.flavor ? sans : serif,
+      },
     );
+    if (face.warnings.length)
+      this.fittingText(
+        layer,
+        face.warnings.join(" · "),
+        inset,
+        bottom,
+        contentW,
+        warningH,
+        { color: "#8f3829", bold: true, size: opt.compact ? 15 : 18 },
+      );
     if (face.cost) {
-      this.line(layer, 14, h - 47, w - 28, 0x786541);
-      this.fittingText(layer, face.cost.toUpperCase(), 14, h - 39, w - 28, 34, {
-        color: "#683e2e",
-        size: 16,
-        bold: true,
-        family: sans,
-      });
+      this.line(layer, inset, costY, contentW, 0x786541);
+      this.fittingText(
+        layer,
+        face.cost.toUpperCase(),
+        inset,
+        costY + 6,
+        contentW,
+        h - inset - costY - 3,
+        { color: "#683e2e", size: 16, bold: true, family: sans },
+      );
     }
     if (face.owner)
       this.fittingText(layer, face.owner, w / 2, h + 13, w + 16, 35, {
@@ -521,6 +678,7 @@ export class TableScene extends TableSurface {
     if (selected) layer.y -= 13;
     const homeY = layer.y;
     let entering = false;
+    let hit: GameObjects.Zone | undefined;
     if (opt.animate && motion()) {
       entering = true;
       const delay = opt.delay ?? 0;
@@ -551,6 +709,7 @@ export class TableScene extends TableSurface {
               ease: "Back.easeOut",
               onComplete: () => {
                 entering = false;
+                hit?.setInteractive();
               },
             });
           },
@@ -566,11 +725,12 @@ export class TableScene extends TableSurface {
           ease: "Cubic.easeOut",
           onComplete: () => {
             entering = false;
+            hit?.setInteractive();
           },
         });
     }
     if (face.control)
-      this.zone(
+      hit = this.zone(
         layer,
         { x: 0, y: 0, w, h },
         face.control,
@@ -586,8 +746,9 @@ export class TableScene extends TableSurface {
             ease: "Cubic.easeOut",
           });
         },
-        opt.drag ? layer : undefined,
+        opt.drag ? { layer, x, y: homeY, angle } : undefined,
       );
+    if (entering) hit?.disableInteractive();
     return layer;
   }
 
@@ -938,7 +1099,7 @@ export class TableScene extends TableSurface {
       this.clasp(parent, control, 600, 905 + i * 48, 400, 43);
   }
 
-  private salvage(parent: Layer, view: GameView) {
+  private salvage(parent: Layer, view: GameView, prior?: GameView) {
     this.centerNote(parent, view.messages.join(" "), 965, 295, 1150);
     const count = view.faces.length;
     const w = 346,
@@ -948,7 +1109,7 @@ export class TableScene extends TableSurface {
     for (const [i, face] of view.faces.entries())
       this.card(parent, face, 965 - total / 2 + i * (w + gap), 380, w, h, {
         angle: i % 2 ? -2 : 2,
-        animate: true,
+        animate: prior?.mode !== "salvage",
         delay: i * 90,
       });
   }
@@ -1004,6 +1165,10 @@ export class TableScene extends TableSurface {
     delay: number,
   ) {
     if (face.tool) {
+      // The token is a crew action, not an equipment card. Give its ink and
+      // costs a dark physical surface so they remain readable on wet wood.
+      this.art(parent, "wet-tray.webp", x, y, w, h);
+      this.box(parent, x + 7, y + 7, w - 14, h - 14, 0x06110c, 0.58, 3);
       const icon = Math.min(80, h * 0.32);
       if (face.art)
         this.badge(parent, face.art, x + w / 2 - icon / 2, y + 8, icon);
@@ -1012,17 +1177,17 @@ export class TableScene extends TableSurface {
         face.name,
         x + w / 2,
         y + icon + 17,
-        w,
+        w - 20,
         48,
         { size: 19, bold: true, center: true, color: gold },
       );
       this.fittingText(
         parent,
-        face.lines.join("\n"),
+        [face.flavor, ...face.lines].filter(Boolean).join("\n"),
         x + w / 2,
         y + icon + title.height + 22,
-        w,
-        Math.max(35, h - icon - title.height - 38),
+        w - 20,
+        Math.max(35, h - icon - title.height - 43),
         { center: true, size: 17 },
       );
       this.text(parent, face.owner, x + w / 2, y + h + 12, w, {
@@ -1153,7 +1318,7 @@ export class TableScene extends TableSurface {
         .setInteractive(),
     );
     // A prompt is a physical sheet laid over the table, never a row of web controls.
-    this.paper(parent, x, y, width, 232);
+    this.paper(parent, x, y, width, 295);
     this.text(parent, view.targetPrompt, x + width / 2, y + 21, width - 30, {
       center: true,
       color: ink,
@@ -1161,8 +1326,31 @@ export class TableScene extends TableSurface {
       size: 29,
     });
     const cw = (width - 48) / view.targets.length;
-    for (const [i, control] of view.targets.entries())
-      this.clasp(parent, control, x + 24 + i * cw, y + 92, cw - 12, 95, true);
+    for (const [i, control] of view.targets.entries()) {
+      const left = x + 24 + i * cw;
+      if (!control.art) {
+        this.clasp(parent, control, left, y + 92, cw - 12, 95, true);
+        continue;
+      }
+      const center = left + (cw - 12) / 2;
+      this.line(parent, left + 9, y + 76, cw - 30, 0x715835);
+      this.badge(parent, control.art, center - 44, y + 90, 88);
+      const name = this.fittingText(
+        parent,
+        control.label,
+        center,
+        y + 184,
+        cw - 22,
+        35,
+        { center: true, bold: true, color: ink, size: 25 },
+      );
+      this.zone(
+        parent,
+        { x: left, y: y + 78, w: cw - 12, h: 140 },
+        control,
+        (on) => name.setColor(on ? "#995731" : ink),
+      );
+    }
     const close: Choice = {
       key: "cancel-target",
       label: "Cancel",
@@ -1178,24 +1366,53 @@ export class TableScene extends TableSurface {
       else window.dispatchEvent(new Event("clear-card-selection"));
       this.dirty = true;
     });
-    this.clasp(parent, close, x + width / 2 - 65, y + 192, 130, 31, true);
+    this.clasp(parent, close, x + width / 2 - 85, y + 229, 170, 46, true);
   }
 
   private assist(parent: Layer, view: GameView) {
     if (!view.assist.length) return;
-    this.centerNote(parent, view.assistMessage, 963, 298, 760, 20);
-    const w = Math.min(235, 740 / view.assist.length),
-      left = 963 - (view.assist.length * w) / 2;
-    view.assist.forEach((control, i) =>
-      this.clasp(parent, control, left + i * w + 4, 340, w - 8, 47),
+    if (view.assistDeferred) {
+      // An explicit decision to wait leaves the table playable. The helm or
+      // cover prompt can be reopened beside the log in every tide phase.
+      view.assist.forEach((control, i) =>
+        this.clasp(parent, control, 38, 930 + i * 44, 305, 42),
+      );
+      return;
+    }
+    this.focusables = [];
+    this.box(parent, 0, 78, TABLE_WIDTH, TABLE_HEIGHT - 78, 0x030c08, 0.68, 0);
+    parent.add(
+      this.add
+        .zone(0, 78, TABLE_WIDTH, TABLE_HEIGHT - 78)
+        .setOrigin(0)
+        .setInteractive(),
     );
+    const {
+      sheet: { x, y, w, h },
+      controls,
+    } = assistLayout(view.assist.length);
+    this.paper(parent, x, y, w, h);
+    this.art(parent, "mast-pennant.webp", x + 24, y + 23, 67, 67);
+    this.fittingText(
+      parent,
+      view.assistMessage,
+      x + w / 2 + 22,
+      y + 29,
+      w - 165,
+      75,
+      { center: true, bold: true, color: ink, size: 30 },
+    );
+    this.line(parent, x + 30, y + 110, w - 60, 0x80683e);
+    controls.forEach((box, i) => {
+      const choice = view.assist[i];
+      if (choice) this.clasp(parent, choice, box.x, box.y, box.w, box.h, true);
+    });
   }
 
   private hand(parent: Layer, view: GameView, prior?: GameView) {
-    this.assist(parent, view);
-    if (view.tray && !view.assist.length && view.messages.length)
+    if (view.tray && view.messages.length)
       this.centerNote(parent, view.messages.join(" "), 960, 275, 850, 18);
-    const trayY = view.assist.length ? 397 : 306;
+    const trayY = 306;
     if (view.tray) {
       const x = 608,
         y = trayY,
@@ -1213,12 +1430,20 @@ export class TableScene extends TableSurface {
         size: 22,
       });
       this.trayBox = { x, y, w, h };
+      this.trayOutline = this.box(
+        parent,
+        x + 5,
+        y + 5,
+        w - 10,
+        h - 10,
+        0xdeb478,
+        0.1,
+        8,
+        0xffda88,
+      ).setVisible(!view.tray.disabled);
       this.zone(parent, this.trayBox, view.tray);
     } else this.centerNote(parent, view.messages.join(" "), 965, 324, 880);
-    for (const [i, box] of handLayout(
-      view.faces.length,
-      Boolean(view.assist.length),
-    ).entries()) {
+    for (const [i, box] of handLayout(view.faces.length).entries()) {
       const face = view.faces[i];
       if (face)
         this.card(parent, face, box.x, box.y, box.w, box.h, {
@@ -1234,7 +1459,6 @@ export class TableScene extends TableSurface {
       if (view.faces.length) this.playedColumn(parent, view);
       else this.played(parent, view, 380, 420, 850, 440);
     }
-    this.targets(parent, view);
   }
 
   private event(parent: Layer, view: GameView, prior?: GameView) {
@@ -1266,36 +1490,49 @@ export class TableScene extends TableSurface {
       if (!box) continue;
       const { x, y, w } = box;
       if (route.art) {
-        this.badge(parent, route.art, x + w / 2 - 63, y - 3, 126);
+        this.badge(parent, route.art, x + w / 2 - 56, y - 3, 112);
       }
       const title = this.fittingText(
         parent,
         route.name,
         x + w / 2,
-        y + 140,
+        y + 121,
         w - 12,
-        67,
+        60,
         { center: true, bold: true, color: gold, size: 29 },
       );
+      const forecastTop = y + title.height + 137;
+      const forecastBottom = y + (route.supporters.length ? 290 : 315);
       this.box(
         parent,
         x + 5,
-        y + title.height + 148,
+        forecastTop - 7,
         w - 10,
-        route.supporters.length ? 82 : 100,
+        forecastBottom - forecastTop + 10,
         0x081711,
-        0.52,
+        0.66,
         2,
       );
+      const warningH = route.warnings.length ? 42 : 0;
       this.fittingText(
         parent,
         route.lines.join("\n"),
         x + w / 2,
-        y + title.height + 156,
+        forecastTop,
         w - 24,
-        route.supporters.length ? 81 : 109,
+        Math.max(26, forecastBottom - forecastTop - warningH),
         { center: true, size: 21 },
       );
+      if (warningH)
+        this.fittingText(
+          parent,
+          route.warnings.join(" "),
+          x + w / 2,
+          forecastBottom - warningH,
+          w - 24,
+          warningH,
+          { center: true, color: "#ffd5ae", bold: true, size: 19 },
+        );
       if (route.control)
         this.zone(parent, { x, y, w, h: 320 }, route.control, (on) =>
           title.setColor(on ? "#fff2c9" : gold),
@@ -1325,16 +1562,15 @@ export class TableScene extends TableSurface {
     }
   }
 
-  private recovery(parent: Layer, view: GameView) {
+  private recovery(parent: Layer, view: GameView, prior?: GameView) {
     this.centerNote(parent, view.messages.join(" "), 965, 291, 1100);
-    this.assist(parent, view);
     const count = view.faces.length,
       w = Math.min(310, 1120 / Math.max(1, count) - 28),
       gap = 25,
       total = count * w + (count - 1) * gap;
     for (const [i, face] of view.faces.entries()) {
       const x = 965 - total / 2 + i * (w + gap),
-        y = view.assist.length ? 425 : 350;
+        y = 350;
       if (!face.control)
         this.text(parent, "In the locker", x + w / 2, y - 26, w, {
           center: true,
@@ -1342,8 +1578,8 @@ export class TableScene extends TableSurface {
           color: gold,
           size: 19,
         });
-      this.card(parent, face, x, y, w, view.assist.length ? 445 : 500, {
-        animate: true,
+      this.card(parent, face, x, y, w, 500, {
+        animate: prior?.mode !== "recover",
         delay: i * 80,
       });
     }
@@ -1363,13 +1599,13 @@ export class TableScene extends TableSurface {
       color: ink,
       bold: true,
     });
-    this.line(parent, x + 32, y + 135, w - 64, 0x675237);
+    this.line(parent, x + 65, y + 135, w - 130, 0x675237);
     const outcome = this.fittingText(
       parent,
       view.messages.join(" "),
-      x + 35,
+      x + 65,
       y + 153,
-      w - 70,
+      w - 130,
       61,
       { color: ink, size: 31, bold: true },
     );
@@ -1377,9 +1613,9 @@ export class TableScene extends TableSurface {
     this.fittingText(
       parent,
       view.ending.join("\n"),
-      x + 35,
+      x + 65,
       detailTop,
-      w - 70,
+      w - 130,
       y + h - 111 - detailTop,
       { color: ink, size: 25 },
     );
@@ -1406,6 +1642,67 @@ export class TableScene extends TableSurface {
     );
   }
 
+  private inviteSheet(parent: Layer, modal: Modal) {
+    const copies = modal.controls.filter(
+      (control) => control.label !== "Close",
+    );
+    const w = 850,
+      h = 270 + copies.length * 78;
+    const x = (TABLE_WIDTH - w) / 2,
+      y = (TABLE_HEIGHT - h) / 2;
+    this.paper(parent, x, y, w, h);
+    this.art(parent, "mast-invites.webp", x + 45, y + 24, 78, 78);
+    this.text(parent, modal.title, x + 143, y + 39, w - 300, {
+      color: ink,
+      size: 35,
+      bold: true,
+    });
+    const close = modal.controls.find((control) => control.label === "Close");
+    if (close) this.clasp(parent, close, x + w - 152, y + 31, 110, 50, true);
+    this.line(parent, x + 45, y + 105, w - 90, 0x77613e);
+    this.fittingText(
+      parent,
+      modal.notes[0] ?? "Send a private link to each friend.",
+      x + 45,
+      y + 120,
+      w - 90,
+      59,
+      { size: 23, color: ink },
+    );
+    copies.forEach((control, i) =>
+      this.clasp(
+        parent,
+        { ...control, art: "mast-invites.webp" },
+        x + 65,
+        y + 183 + 78 * i,
+        w - 130,
+        58,
+        true,
+      ),
+    );
+    const manualCopy: Choice = {
+      key: "manual-copy",
+      label: "Copy manually in Ledger view",
+      disabled: false,
+      selected: false,
+      art: "",
+    };
+    this.commands.set(manualCopy.key, () =>
+      window.dispatchEvent(new Event("ledger-view")),
+    );
+    this.clasp(parent, manualCopy, x + w / 2 - 185, y + h - 58, 370, 45, true);
+    if (modal.notes.length > 1)
+      this.fittingText(
+        parent,
+        modal.notes.slice(1).join(" "),
+        x + w / 2,
+        y + h - 96,
+        w - 100,
+        36,
+        { center: true, size: 18, color: "#655031", italic: true },
+      );
+  }
+
   private dialog(parent: Layer, view: GameView) {
     const modal = view.modal;
     if (!modal) return;
@@ -1418,12 +1715,16 @@ export class TableScene extends TableSurface {
       .setOrigin(0)
       .setInteractive();
     parent.add(blocker);
+    if (modal.id === "crew-invites") {
+      this.inviteSheet(parent, modal);
+      return;
+    }
     const x = 135,
       y = 83,
       w = 1330,
       h = 850;
     this.paper(parent, x, y, w, h);
-    this.text(parent, modal.title, x + 35, y + 31, w - 190, {
+    this.text(parent, modal.title, x + 61, y + 31, w - 220, {
       color: ink,
       size: 39,
       bold: true,
@@ -1442,6 +1743,7 @@ export class TableScene extends TableSurface {
         size: 19,
       });
       const page = modalRows(modal.crew.length, this.modalPage);
+      this.modalPage = page.current;
       const visible = modal.crew.slice(page.start, page.end);
       const columns = Math.min(3, visible.length),
         cw = 385,
@@ -1461,40 +1763,41 @@ export class TableScene extends TableSurface {
         this.pager(parent, x + w / 2, y + h - 53, page.pages);
       return;
     }
-    const notes = modal.notes;
-    // Paragraphs and log entries are paginated by measured canvas height.
-    const pages: string[][] = [[]];
-    let used = 0;
-    for (const note of notes) {
+    // Render each paragraph at one consistent reading size, with measured
+    // line wraps and explicit paragraph spacing. A long log gains pages.
+    const textWidth = w - 150;
+    const pageHeight = 595;
+    const margin = 12;
+    const notes = modal.notes.map((note) => {
+      const value = modal.id === "voyage-entries" ? "•  " + note : note;
       const measure = this.add
-        .text(0, 0, note, {
+        .text(0, 0, value, {
           fontFamily: serif,
           fontSize: "25px",
-          wordWrap: { width: w - 112, useAdvancedWrap: true },
-          lineSpacing: 5,
+          wordWrap: { width: textWidth, useAdvancedWrap: true },
+          lineSpacing: 3,
         })
         .setVisible(false);
-      const height = measure.height + 17;
+      const height = Math.min(measure.height, pageHeight - margin);
       measure.destroy();
-      if (used + height > 590 && pages.at(-1)?.length) {
-        pages.push([]);
-        used = 0;
-      }
-      pages.at(-1)?.push(note);
-      used += height;
-    }
+      return { value, height };
+    });
+    const pages = bookPages(notes, (note) => note.height + margin, pageHeight);
     const page = Math.min(this.modalPage, pages.length - 1);
-    this.fittingText(
-      parent,
-      (pages[page] ?? [])
-        .map((note) => (modal.id === "voyage-entries" ? "•  " + note : note))
-        .join("\n\n"),
-      x + 55,
-      y + 130,
-      w - 110,
-      605,
-      { color: ink, size: 25 },
-    );
+    this.modalPage = page;
+    let top = y + 130;
+    for (const note of pages[page] ?? []) {
+      const label = this.fittingText(
+        parent,
+        note.value,
+        x + 75,
+        top,
+        textWidth,
+        note.height,
+        { color: ink, size: 25 },
+      );
+      top += label.height + margin;
+    }
     const controls = modal.controls.filter(
       (c) => c.label !== "Close" && !c.key.includes("Tide "),
     );

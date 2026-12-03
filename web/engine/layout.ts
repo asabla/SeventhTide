@@ -16,10 +16,10 @@ export function spread(
     (_, i) => center - total / 2 + i * (width + gap),
   );
 }
-export function handLayout(count: number, assist: boolean) {
+export function handLayout(count: number) {
   const width = Math.min(270, 790 / Math.max(1, count));
-  const y = assist ? 539 : 448;
-  const h = assist ? 380 : 426;
+  const y = 448;
+  const h = 426;
   return spread(count, 935, width, 28).map((x) => ({ x, y, w: width, h }));
 }
 export function routeLayout(count: number, locker: boolean) {
@@ -42,4 +42,45 @@ export function modalRows(count: number, page: number, pageSize = 6) {
     start: current * pageSize,
     end: Math.min(count, (current + 1) * pageSize),
   };
+}
+
+// Assist prompts use the same centered sheet in every active voyage phase.
+export function assistLayout(count: number) {
+  const columns = Math.max(1, Math.min(3, count));
+  const rows = Math.ceil(count / columns);
+  const w = Math.min(990, Math.max(650, count * 250 + 50));
+  const h = 145 + rows * 69;
+  const x = (TABLE_WIDTH - w) / 2;
+  const y = (TABLE_HEIGHT - h) / 2;
+  const cw = (w - 52) / columns;
+  return {
+    sheet: { x, y, w, h },
+    controls: Array.from({ length: count }, (_, i) => ({
+      x: x + 26 + (i % columns) * cw + 5,
+      y: y + 125 + Math.floor(i / columns) * 69,
+      w: cw - 10,
+      h: 59,
+    })),
+  };
+}
+
+// Notes stay at the same reading size; long books gain pages instead of
+// shrinking all the text to fit the sheet.
+export function bookPages<T>(
+  notes: readonly T[],
+  height: (note: T) => number,
+  limit: number,
+) {
+  const pages: T[][] = [[]];
+  let used = 0;
+  for (const note of notes) {
+    const size = height(note);
+    if (used + size > limit && pages.at(-1)?.length) {
+      pages.push([]);
+      used = 0;
+    }
+    pages.at(-1)?.push(note);
+    used += size;
+  }
+  return pages;
 }
