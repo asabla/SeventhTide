@@ -664,3 +664,22 @@ def Laws.mimic_takes_only_one_held_ration(stock):
 
 def Laws.each_counter_works_only_from_the_raft(creature, card):
   {==}
+
+def Laws.no_rig_without_held_ration(version, rig):
+  {==}
+
+def Laws.a_fitted_rig_cannot_be_replaced(version, stock):
+  match stock:
+    case 0n:
+      {==}
+    case 1n+_:
+      {==}
+
+def Laws.ribs_only_absorb_ordinary_damage(exposed, ration):
+  {==}
+
+def Laws.a_cradle_cannot_create_rations_without_recovery(exposed, damage):
+  {==}
+
+def Laws.a_lee_screen_does_not_create_warmth(damage, ration):
+  {==}

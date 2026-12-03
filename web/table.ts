@@ -1,5 +1,6 @@
 import {
   coldLimit,
+  rigs,
   tideName,
   maxHull,
   type ResourceChange,
@@ -192,6 +193,13 @@ function tideResult(s: TableState, previous?: TableState) {
   );
   if (result.swimmerSheltered)
     exposure.append(element("span", "Nell’s call spared 1 exposure cold."));
+  if (result.rigUsed)
+    exposure.append(
+      element(
+        "span",
+        rigs[result.rigUsed].name + ": " + rigs[result.rigUsed].short,
+      ),
+    );
   if (result.pursuitHull)
     exposure.append(element("span", "Iron Maw tore away 1 hull."));
   if (result.pursuitRation)
@@ -322,9 +330,11 @@ function routeBeats(
       beats.push(
         element(
           "li",
-          route.stowed
-            ? `${swimmer} stowed ${route.find}`
-            : `${swimmer} kept their equipment`,
+          route.rigFitted
+            ? swimmer + " fitted " + rigs[route.rigFitted].name
+            : route.stowed
+              ? `${swimmer} stowed ${route.find}`
+              : `${swimmer} kept their equipment`,
         ),
       );
     return beats;

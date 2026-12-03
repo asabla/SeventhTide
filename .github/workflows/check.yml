@@ -45,6 +45,8 @@ jobs:
         run: npm run audit:professions -- 8
       - name: Matched creatures
         run: npm run audit:creatures -- 8
+      - name: Persistent raft modifications
+        run: npm run audit:rigs -- 8
   tide-laws:
     runs-on: ubuntu-latest
     steps:

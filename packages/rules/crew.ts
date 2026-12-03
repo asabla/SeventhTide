@@ -8,6 +8,7 @@ import {
   reefPursuit,
   pursuitDamage,
   creatureIn,
+  isRig,
   responsibilityRulesVersion,
   professionCharacter,
   raftRecovery,
@@ -110,8 +111,23 @@ function equipmentValue(state: Voyage, card: CardId) {
 }
 
 export function recoveryGain(state: Voyage, move: Move) {
-  if (state.phase !== "recover" || !move.card || state.swimmer === null)
-    return 0;
+  if (state.phase !== "recover" || state.swimmer === null) return 0;
+  const id = move.id.slice(4);
+  if (move.id.startsWith("rig-") && isRig(id)) {
+    const remaining = lastWatch(state) - state.tide;
+    const stock = state.crew.reduce((total, p) => total + p.food, 0);
+    const chills = state.crew.reduce((total, p) => total + p.cold, 0);
+    const value =
+      id === "ribs"
+        ? 1.2 +
+          (5 - state.hull) * 0.65 +
+          Number(state.course === "course-wreck") * 0.3
+        : id === "screen"
+          ? 1.25 + chills * 0.15
+          : 1.2 + Math.max(0, 5 - stock) * 0.45;
+    return remaining * value - 3;
+  }
+  if (!move.card) return 0;
   if (state.tideResult?.route.kind === "cut-gear") {
     const remainingTides = lastWatch(state) - state.tide;
     return (

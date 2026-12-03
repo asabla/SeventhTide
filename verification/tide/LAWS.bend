@@ -755,3 +755,28 @@ law each_counter_works_only_from_the_raft:
   for creature: Encounter.Creature
   for card: Encounter.Counter
   { Encounter.creature_counter(creature, card, True{}) == False{} : Bool }
+
+law no_rig_without_held_ration:
+  for version: Nat
+  for rig: Encounter.Rig
+  { Encounter.rig_available(version, rig, 0n) == False{} : Bool }
+
+law a_fitted_rig_cannot_be_replaced:
+  for version: Nat
+  for stock: Nat
+  { Encounter.rig_available(version, Encounter.CopperRibs{}, stock) == False{} : Bool }
+
+law ribs_only_absorb_ordinary_damage:
+  for exposed: Bool
+  for ration: Nat
+  { Encounter.rig_benefit(Encounter.CopperRibs{}, 0n, exposed, ration) == Encounter.RigBenefit{0n, 0n, 0n} : Encounter.RigBenefit }
+
+law a_cradle_cannot_create_rations_without_recovery:
+  for exposed: Bool
+  for damage: Nat
+  { Encounter.rig_benefit(Encounter.SalvageCradle{}, damage, exposed, 0n) == Encounter.RigBenefit{0n, 0n, 0n} : Encounter.RigBenefit }
+
+law a_lee_screen_does_not_create_warmth:
+  for damage: Nat
+  for ration: Nat
+  { Encounter.rig_benefit(Encounter.LeeScreen{}, damage, False{}, ration) == Encounter.RigBenefit{0n, 0n, 0n} : Encounter.RigBenefit }

@@ -97,6 +97,15 @@ export function voyageCues(
   )
     cues.push("ration-spent");
   const settled = newTideResult(previous, now);
+  if (now.rig && now.rig !== previous.rig) cues.push("repair", "stow");
+  if (settled?.rigUsed)
+    cues.push(
+      settled.rigUsed === "ribs"
+        ? "blocked"
+        : settled.rigUsed === "screen"
+          ? "shelter"
+          : "ration-gain",
+    );
   if (settled?.route.kind === "hull" && settled.route.blocked > 0)
     cues.push("blocked");
   if (settled?.raftCold === -1) cues.push("shelter");

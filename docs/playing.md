@@ -111,3 +111,7 @@ Hold on to the gear to keep the swimmer’s cards and take one extra cold. Cut t
 ### Sound
 
 Select **Sound off** or **Sound on** in the desktop header to open the sound console. Enable or mute sound, and adjust effects and atmosphere independently. The game saves your settings on this device; after a reload the first interaction enables the browser audio. The narrow ledger uses a single sound toggle.
+
+### Permanent raft fittings
+
+From rules version 29, a swimmer who hauls and survives the drifting locker can spend one held ration to use the recovered material for one permanent raft fitting instead of swapping equipment. Copper ribs absorb one ordinary hull damage each watch, not a cut or creature attack. A lee screen prevents late storm exposure on the raft but does not give warmth without spare brace. A salvage cradle adds one ration to a route that already recovers supplies. The fitting persists for the rest of the voyage, and only its actual benefit appears in the settlement forecast.

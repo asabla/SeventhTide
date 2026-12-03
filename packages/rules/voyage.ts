@@ -1,4 +1,15 @@
 import {
+  rigRulesVersion,
+  rigs,
+  rigIds,
+  isRig,
+  installedRig,
+  rigBenefit,
+  rigAvailable,
+  type RigId,
+} from "./rigs.ts";
+export * from "./rigs.ts";
+import {
   creatureRulesVersion,
   creatureIn,
   creaturePressure,
@@ -58,7 +69,7 @@ export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
-export const rulesVersion = creatureRulesVersion;
+export const rulesVersion = rigRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -87,7 +98,8 @@ export type RulesVersion =
   | typeof equipmentRulesVersion
   | typeof responsibilityRulesVersion
   | typeof professionRulesVersion
-  | typeof creatureRulesVersion;
+  | typeof creatureRulesVersion
+  | typeof rigRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -148,7 +160,13 @@ export interface TideResult {
     | { kind: "decoy" }
     | { kind: "chain"; cold: number }
     | { kind: "pry" }
-    | { kind: "haul-locker"; cold: number; find: string; stowed?: boolean }
+    | {
+        kind: "haul-locker";
+        cold: number;
+        find: string;
+        stowed?: boolean;
+        rigFitted?: RigId;
+      }
     | { kind: "leave-locker" }
     | { kind: "keep-gear"; cold: number }
     | { kind: "cut-gear"; severed?: true }
@@ -159,6 +177,7 @@ export interface TideResult {
   pursuitCold?: 1;
   pursuitHull?: 1;
   pursuitRation?: 1;
+  rigUsed?: RigId;
   ration: number;
   /** Coast exposure on the raft before clamping each sailor at zero. */
   raftCold?: -1 | 0 | 1;
@@ -169,6 +188,7 @@ export interface Voyage {
   rulesVersion?: number;
   channelMarked?: boolean;
   course?: CourseId;
+  rig?: RigId | undefined;
   creatureFollowing?: boolean;
   creatureClosing?: true;
   signaturesUsed?: number[];
@@ -230,7 +250,7 @@ export function routeRations(
     return 1;
   return 0;
 }
-export function raftRecovery(
+function ordinaryRaftRecovery(
   state: Pick<Voyage, "rulesVersion" | "guard" | "tide">,
   blocked = 0,
 ) {
@@ -241,6 +261,14 @@ export function raftRecovery(
         ? -1
         : 0
     : 1;
+}
+
+export function raftRecovery(
+  state: Pick<Voyage, "rulesVersion" | "guard" | "tide" | "rig">,
+  blocked = 0,
+) {
+  const rest = ordinaryRaftRecovery(state, blocked);
+  return installedRig(state) === "screen" && rest < 0 ? 0 : rest;
 }
 
 function sheltersSwimmer(state: Voyage) {
@@ -892,6 +920,16 @@ function recoveryMoves(s: Voyage, swimmer: number): Move[] {
   const find = lockerFind(s);
   if (!find) return [];
   return [
+    ...(rigAvailable(s.rulesVersion ?? 1, s.rig, crewMember(s, swimmer).food)
+      ? rigIds.map((id) => ({
+          id: "rig-" + id,
+          name: rigs[id].name,
+          detail:
+            rigs[id].detail +
+            " Spend 1 held ration; use the find instead of swapping equipment.",
+          actor: swimmer,
+        }))
+      : []),
     ...Array.from(new Set(s.deck?.hands[swimmer])).flatMap((card) =>
       card === find.id
         ? []
@@ -1373,9 +1411,27 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   }
   ration = routeRations(state, route.kind, ration);
   const leeShelter = event === "The sheltered shoal" && route.kind === "hull";
-  const rest = leeShelter
+  let rest = leeShelter
     ? 1
-    : raftRecovery(state, route.kind === "hull" ? route.blocked : 0);
+    : ordinaryRaftRecovery(state, route.kind === "hull" ? route.blocked : 0);
+  const rig = installedRig(state);
+  const benefit = rigBenefit(
+    rig,
+    route.kind === "hull" ? route.incoming - route.blocked : 0,
+    rest,
+    ration,
+  );
+  if (benefit.hull && route.kind === "hull") {
+    hull = Math.max(
+      0,
+      state.hull - (route.incoming - route.blocked - benefit.hull),
+    );
+    route.lost = state.hull - hull;
+  }
+  rest += benefit.shelter;
+  ration += benefit.ration;
+  const rigUsed =
+    benefit.hull || benefit.shelter || benefit.ration ? rig : undefined;
   const raftCold = rest === 1 ? -1 : rest === -1 ? 1 : 0;
   const pressure =
     route.kind === "cut-gear"
@@ -1423,6 +1479,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     ...(pressure.ration ? { pursuitRation: 1 as const } : {}),
     ...(survivalRules(state) ? { raftCold } : {}),
     ...(leeShelter ? { leeShelter: true } : {}),
+    ...(rigUsed ? { rigUsed } : {}),
     ration,
   };
   return { hull, crew, lost, outcome, result };
@@ -1434,6 +1491,7 @@ export interface RouteForecast {
   ration: number;
   pursuitHull?: 1;
   pursuitRation?: 1;
+  rigUsed?: RigId;
   raftCold?: -1 | 0 | 1;
   leeShelter?: true;
   outcome: "lost" | "won" | "recover" | "board";
@@ -1462,6 +1520,7 @@ export function previewRoutes(state: Voyage): TideRoute[] {
           : {}),
         ...(result.raftCold !== undefined ? { raftCold: result.raftCold } : {}),
         ...(result.leeShelter ? { leeShelter: true } : {}),
+        ...(result.rigUsed ? { rigUsed: result.rigUsed } : {}),
         outcome,
       },
     };
@@ -1634,6 +1693,13 @@ export function play(state: Voyage, moveId: string): Voyage {
             ? "The exposed raft crew took 1 cold each."
             : "No spare brace. The raft crew could not recover warmth.",
       );
+    if (result.rigUsed)
+      s.log.push(
+        rigs[result.rigUsed].name +
+          " helped: " +
+          rigs[result.rigUsed].short +
+          ".",
+      );
     if (result.pursuitHull) s.log.push("The Iron Maw tears away 1 hull.");
     if (result.pursuitRation)
       s.log.push("The Lantern Mimic steals 1 held ration.");
@@ -1703,7 +1769,17 @@ export function play(state: Voyage, moveId: string): Voyage {
       s.log.push(`${sailor} cut one card loose.`);
     } else if (route?.kind === "haul-locker" && s.lockerCard) {
       route.stowed = Boolean(move.card);
-      if (move.card) {
+      if (action === "rig" && isRig(who)) {
+        s.rig = who;
+        route.rigFitted = who;
+        crewMember(s, s.swimmer).food--;
+        s.log.push(
+          sailor +
+            " fitted " +
+            rigs[who].name +
+            " from the locker. Spent 1 ration.",
+        );
+      } else if (move.card) {
         replaceCard(s.deck, s.swimmer, move.card, s.lockerCard);
         s.log.push(`${sailor} stowed ${route.find}.`);
       } else {

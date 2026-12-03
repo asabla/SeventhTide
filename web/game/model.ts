@@ -1,5 +1,7 @@
 import {
   baseExposure,
+  rigs,
+  type RigId,
   creatureIn,
   creaturePressure,
   type CreatureId,
@@ -87,6 +89,7 @@ export interface GameView {
   mode: Phase | "setup" | "lobby" | "join";
   tide: number;
   course?: CourseId;
+  rig?: RigId;
   rulesVersion: number;
   title: string;
   forecast: string;
@@ -107,6 +110,7 @@ export interface GameView {
   hand: Card[];
   tools: Card[];
   decisions: Card[];
+  rigMoves: Move[];
   moves: Move[];
   actionPreviews: Record<string, ResourceChange[]>;
   acted: number[];
@@ -261,6 +265,13 @@ export function routeLines(
           ...(route.forecast.pursuitHull ? ["Iron Maw tears away 1 hull"] : []),
         ]
       : []),
+    ...(route.forecast.rigUsed
+      ? [
+          rigs[route.forecast.rigUsed].name +
+            ": " +
+            rigs[route.forecast.rigUsed].short,
+        ]
+      : []),
     ...(route.forecast.raftCold !== undefined
       ? [raftColdText(route.forecast.raftCold, route.forecast.leeShelter)]
       : []),
@@ -328,12 +339,17 @@ export function recap(
       : route.kind === "cut" || route.kind === "echo-crossing"
         ? [`${route.lost} hull lost`]
         : route.kind === "haul-locker"
-          ? [`Recovered ${route.find}${route.stowed ? " · stowed" : ""}`]
+          ? [
+              `Recovered ${route.find}${route.rigFitted ? " · fitted " + rigs[route.rigFitted].name : route.stowed ? " · stowed" : ""}`,
+            ]
           : route.kind === "cut-gear"
             ? [route.severed ? "Gear cut loose" : "Cut the gear loose"]
             : [];
   return [
     `${tideName(result.tide)} · ${result.event}`,
+    ...(result.rigUsed
+      ? [rigs[result.rigUsed].name + " · " + rigs[result.rigUsed].short]
+      : []),
     result.choice,
     ...details,
     ...result.exposure.flatMap((cold, seat) =>
@@ -586,6 +602,7 @@ export function projectGame(input: Projection): GameView {
     mode,
     tide: s.tide,
     ...(s.course ? { course: s.course } : {}),
+    ...(s.rig ? { rig: s.rig } : {}),
     rulesVersion: s.rulesVersion ?? 1,
     title,
     forecast:
@@ -615,6 +632,8 @@ export function projectGame(input: Projection): GameView {
     hand,
     tools,
     decisions,
+    rigMoves:
+      mode === "recover" ? moves.filter((m) => m.id.startsWith("rig-")) : [],
     moves,
     actionPreviews:
       shared?.actionPreviews ??

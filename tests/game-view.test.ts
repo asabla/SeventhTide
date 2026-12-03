@@ -71,6 +71,7 @@ await test("the canvas view exposes every legal move at every phase without usin
           assert.deepEqual(
             sorted([
               ...projection.decisions.flatMap((c) => c.moves.map((m) => m.id)),
+              ...projection.rigMoves.map((m) => m.id),
               ...choices.filter((m) => m.id === "keep-hand").map((m) => m.id),
             ]),
             sorted(choices.map((m) => m.id)),
