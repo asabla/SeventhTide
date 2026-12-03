@@ -32,6 +32,8 @@ import {
   BOARD_CENTER,
   PLAY_CENTERS,
   TIDE_ROW,
+  HAND_WIDTH,
+  HAND_HEIGHT,
   playSeatX,
   handPlaces,
   spread,
@@ -101,6 +103,7 @@ export class VoyageScene extends VoyageSurface {
   private focusedName = "";
   private drawnSelection = "";
   private cardSprites = new Map<string, Layer>();
+  private dropGlow: GameObjects.Graphics | undefined;
 
   constructor() {
     super("seventh-tide");
@@ -282,6 +285,7 @@ export class VoyageScene extends VoyageSurface {
     this.controls = [];
     this.focus = -1;
     this.cardSprites.clear();
+    this.dropGlow = undefined;
     const p = this.add.container(0, 0);
     this.stage = p;
     this.header(p, v);
@@ -1018,7 +1022,10 @@ export class VoyageScene extends VoyageSurface {
         color: bronze,
         bold: true,
       });
-      if (what) this.tag(p, what, x, 661, 300, teal, true);
+      if (what) {
+        this.rect(p, x - 132, 369, 264, 30, 0x0b1a1b, 0.92, 4, 0x7e8e71);
+        this.tag(p, what, x, 373, 250, teal, true);
+      }
       if (move)
         this.button(
           p,
@@ -1164,39 +1171,6 @@ export class VoyageScene extends VoyageSurface {
     });
     this.deckStack(p, 387, 861);
     this.tag(p, "DECK", 387, 925, 110, muted, true);
-    const selected = (this.selectedTool ? v.tools : v.hand).find(
-      (c) => c.key === this.selected,
-    );
-    this.button(
-      p,
-      selected ? "COMMIT PLAY" : "PLAY SELECTED",
-      1060,
-      788,
-      190,
-      62,
-      () => {
-        if (selected) this.commit(selected);
-      },
-      { primary: true, disabled: !selected || v.busy },
-    );
-    this.label(
-      p,
-      selected
-        ? selected.name
-        : v.hand.length
-          ? "Select or drag a card"
-          : "Select a crew action",
-      1155,
-      863,
-      210,
-      {
-        center: true,
-        color: selected ? bronze : muted,
-        size: 17,
-        bold: Boolean(selected),
-        maxHeight: 48,
-      },
-    );
     if (v.tools.length) {
       this.tag(p, "CREW ACTIONS", 1282, 634, 270, bronze);
       v.tools.forEach((tool, i) =>
@@ -1258,7 +1232,7 @@ export class VoyageScene extends VoyageSurface {
     index: number,
   ) {
     const active = !this.selectedTool && this.selected === card.key;
-    const home = { ...place, y: place.y - (active ? 22 : 0) };
+    const home = { ...place, y: place.y - (active ? 14 : 0) };
     const c = this.card(p, card, home, {
       selected: active,
       disabled: !card.moves.length,
@@ -1326,20 +1300,27 @@ export class VoyageScene extends VoyageSurface {
       this.tweens.killTweensOf(c);
       p.bringToTop(c);
       c.setScale(1.05).setAngle(0);
+      this.dropGlow?.setVisible(true).setAlpha(0.38);
       this.cancelDrag = () => {
         cancelled = true;
         this.dragging = false;
         this.cancelDrag = undefined;
+        this.dropGlow?.setVisible(false);
         this.returnCard(c, home);
       };
     });
     z.on("drag", (pointer: Phaser.Input.Pointer) => {
-      if (!cancelled && this.dragging)
+      if (!cancelled && this.dragging) {
         c.setPosition(pointer.worldX, pointer.worldY);
+        this.dropGlow?.setAlpha(
+          insidePlayArea(pointer.worldX, pointer.worldY) ? 1 : 0.38,
+        );
+      }
     });
     z.on("dragend", (pointer: Phaser.Input.Pointer) => {
       if (cancelled || !this.dragging) return;
       this.dragging = false;
+      this.dropGlow?.setVisible(false);
       this.cancelDrag = undefined;
       if (insidePlayArea(pointer.worldX, pointer.worldY)) {
         this.selected = card.key;
@@ -1356,6 +1337,7 @@ export class VoyageScene extends VoyageSurface {
     }
   }
   private returnCard(c: Layer, home: Place) {
+    this.dropGlow?.setVisible(Boolean(this.selected)).setAlpha(1);
     this.tweens.killTweensOf(c);
     if (motion())
       this.tweens.add({
@@ -1419,8 +1401,8 @@ export class VoyageScene extends VoyageSurface {
         : this.card(this.stage, card, {
             x: src.x,
             y: src.y,
-            w: 245,
-            h: 315,
+            w: HAND_WIDTH,
+            h: HAND_HEIGHT,
             angle: 0,
           });
     this.stage.bringToTop(flying);
@@ -1453,18 +1435,23 @@ export class VoyageScene extends VoyageSurface {
       const h = compact ? 205 : 229,
         w = compact ? 168 : 191;
       if (!played) {
+        const local = i === v.me;
+        const selected = (this.selectedTool ? v.tools : v.hand).find(
+          (c) => c.key === this.selected,
+        );
+        this.rect(p, x - w / 2 + 3, y - h / 2 + 8, w, h, 0x01090a, 0.53, 9);
         this.rect(
           p,
           x - w / 2,
           y - h / 2,
           w,
           h,
-          0x102b2c,
-          0.73,
+          0x091c1d,
+          0.78,
           9,
-          i === v.me ? 0xd3ad69 : 0x56736a,
+          local ? 0xab8c5d : 0x485e57,
         );
-        if (i !== v.me) {
+        if (!local) {
           this.image(
             p,
             "abyss-back.webp",
@@ -1473,32 +1460,76 @@ export class VoyageScene extends VoyageSurface {
             w - 16,
             h - 16,
             false,
-          ).setAlpha(0.57);
+          ).setAlpha(0.64);
+          this.rect(
+            p,
+            x - w / 2 + 12,
+            y + h / 2 - 37,
+            w - 24,
+            27,
+            0x071617,
+            0.9,
+            3,
+          );
           this.tag(
             p,
             s.role === "BOT" ? "BOT READY" : "WAITING",
             x,
-            y + h / 2 - 27,
-            w,
+            y + h / 2 - 33,
+            w - 24,
             ivory,
             true,
           );
         } else {
-          this.label(p, "YOUR PLAY", x, y - 17, w - 15, {
-            center: true,
-            size: 22,
-            color: bronze,
-            bold: true,
-          });
-          this.label(p, "Drag a card here", x, y + 20, w - 20, {
-            center: true,
-            size: 16,
-            color: muted,
-          });
-          const selected = (this.selectedTool ? v.tools : v.hand).find(
-            (c) => c.key === this.selected,
+          const engraving = this.add.graphics();
+          p.add(engraving);
+          engraving.lineStyle(1.5, 0x786945, 0.65).strokeCircle(x, y - 45, 24);
+          engraving
+            .lineStyle(1, 0xb19763, 0.65)
+            .lineBetween(x, y - 76, x, y - 14)
+            .lineBetween(x - 31, y - 45, x + 31, y - 45);
+          engraving
+            .fillStyle(0xb19763, 0.8)
+            .fillTriangle(x, y - 67, x - 7, y - 44, x + 7, y - 44);
+          const active = Boolean(selected) && !v.busy;
+          this.dropGlow = this.rect(
+            p,
+            x - w / 2 - 4,
+            y - h / 2 - 4,
+            w + 8,
+            h + 8,
+            0xdab566,
+            0.16,
+            10,
+            0xf6d58f,
+          ).setVisible(active);
+          this.label(
+            p,
+            active ? "COMMIT PLAY" : "YOUR PLAY",
+            x,
+            y - 5,
+            w - 12,
+            {
+              center: true,
+              size: 24,
+              color: active ? "#ffdf97" : bronze,
+              bold: true,
+            },
           );
-          if (selected)
+          this.label(
+            p,
+            selected?.name ?? "Drag a card here",
+            x,
+            y + 33,
+            w - 24,
+            {
+              center: true,
+              size: 19,
+              color: active ? ivory : muted,
+              maxHeight: 64,
+            },
+          );
+          if (selected && !v.busy)
             this.zone(
               p,
               x - w / 2,
@@ -1507,6 +1538,7 @@ export class VoyageScene extends VoyageSurface {
               h,
               "Commit selected play",
               () => this.commit(selected),
+              (on) => this.dropGlow?.setAlpha(on ? 1 : 0.65),
             );
         }
       } else this.publicPlay(p, v, played, x, y, w, h, prior, compact);

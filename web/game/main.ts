@@ -1,3 +1,8 @@
+import "@fontsource/alegreya/latin-400.css";
+import "@fontsource/alegreya/latin-400-italic.css";
+import "@fontsource/alegreya/latin-700.css";
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource/barlow-condensed/latin-700.css";
 import { AUTO, Game, Scale } from "phaser";
 import { WIDTH, HEIGHT } from "./layout.ts";
 import { VoyageScene } from "./scene.ts";
@@ -12,6 +17,14 @@ if (
   ledger.hash = location.hash;
   location.replace(ledger);
 } else {
+  // Canvas text must measure the actual typeface before creating card layouts.
+  await Promise.allSettled([
+    document.fonts.load("400 24px Alegreya"),
+    document.fonts.load("italic 400 24px Alegreya"),
+    document.fonts.load("700 24px Alegreya"),
+    document.fonts.load('600 24px "Barlow Condensed"'),
+    document.fonts.load('700 24px "Barlow Condensed"'),
+  ]);
   const game = new Game({
     type: AUTO,
     parent: "game",
