@@ -66,3 +66,9 @@ mise -C verification/tide run verify
 The GitHub Actions job `tide-laws` runs the same verification. The [Bend laws](../verification/tide/LAWS.bend) cover route availability, tide outcomes, and turn progress. The progress model assigns a budget of 36 moves plus one possible swap at the locker and one possible sacrifice at the undertow. A legal move spends at least one from that budget. This bound assumes that the sailor with permission to act takes the move.
 
 The verification compares the Bend model with the TypeScript rules at hull and cold boundaries and in replayed states from every rules version. It checks legal moves, resources, results, crew turn order, and seat permissions. The simulations exercise full voyages separately.
+
+### Verify sound
+
+The desktop game uses Web Audio for original procedural foley and a separate evolving sea atmosphere. The sound settings are local to the device. The cue planner in `web/game/audio-plan.ts` responds to confirmed public state changes. It does not play cues when a room poll returns the same state.
+
+To render each cue offline and check sample energy and peak amplitude, run `mise exec -- npm exec -- vite --port 4174` from the repository root. Open [the audio review](http://127.0.0.1:4174/verification/audio/). This is a development diagnostic, not part of the game build. It does not replace listening to the game with the sound console enabled.
