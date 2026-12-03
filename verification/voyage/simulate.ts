@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
-import { reefPursuit, rulesVersion } from "@seventh-tide/rules";
+import {
+  reefPursuit,
+  rulesVersion,
+  seaPursuit,
+  pursuitExposure,
+} from "@seventh-tide/rules";
 import { maxMoves, profiles, sail, voyageEnding } from "./sail.ts";
 
 const { positionals, values } = parseArgs({
@@ -42,6 +47,11 @@ const profilesReport = profiles.map((profile) => {
     wakeDecoys: 0,
     buoyChains: 0,
     raftPries: 0,
+    pursuingTides: 0,
+    closingTides: 0,
+    seaLures: 0,
+    gearDiversions: 0,
+    pursuitExposureTides: 0,
     pursuedLandfalls: 0,
     reefLures: 0,
     echoCrossings: 0,
@@ -65,6 +75,22 @@ const profilesReport = profiles.map((profile) => {
         seed,
         profile,
         cautious ? "cautious" : "random",
+        {
+          decisions: {
+            phases: ["event"],
+            observe(position, choice) {
+              const pursuit = seaPursuit(position);
+              if (!pursuit) return;
+              counts.pursuingTides++;
+              if (pursuit === "drawn-off") counts.seaLures++;
+              if (pursuit === "closing") counts.closingTides++;
+              if (pursuit !== "drawn-off" && choice.id === "cut-gear")
+                counts.gearDiversions++;
+              if (pursuitExposure(position) && choice.id !== "cut-gear")
+                counts.pursuitExposureTides++;
+            },
+          },
+        },
       );
       counts.longest = Math.max(counts.longest, history.length);
       counts.assisted += assisted;

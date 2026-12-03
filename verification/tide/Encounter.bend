@@ -140,6 +140,54 @@ def follows(version: Nat, grip: Route) -> Bool:
     case _ _:
       False{}
 
+# Pursuit is tracked between the grip encounter and the reef.
+type Pursuit is Data:
+  Quiet{}
+  Following{}
+  Closing{}
+  DrawnOff{}
+
+def pursuit_state(version: Nat, tide: Nat, following: Bool, closing: Bool, ring: Ring) -> Pursuit:
+  match version tide:
+    case 22n+_ 7n+_:
+      Quiet{}
+    case 22n+_ _:
+      match following closing ring:
+        case True{} _ RaftBell{}:
+          DrawnOff{}
+        case True{} True{} _:
+          Closing{}
+        case True{} False{} _:
+          Following{}
+        case False{} _ _:
+          Quiet{}
+    case _ _:
+      Quiet{}
+
+def pursuit_cold(pursuit: Pursuit, brace: Nat, route: Route) -> Nat:
+  match pursuit brace route:
+    case Closing{} 0n CutGear{}:
+      0n
+    case Closing{} 0n _:
+      1n
+    case _ _ _:
+      0n
+
+def next_pursuit(pursuit: Pursuit, brace: Nat, route: Route) -> Pursuit:
+  match pursuit:
+    case Quiet{}:
+      Quiet{}
+    case DrawnOff{}:
+      Quiet{}
+    case _:
+      match brace route:
+        case _ CutGear{}:
+          Quiet{}
+        case 0n _:
+          Closing{}
+        case 1n+_ _:
+          Following{}
+
 def reef_echo(pursuing: Bool, ring: Ring, version: Nat) -> Bool:
   match pursuing ring version:
     case True{} RaftBell{} 10n+_:
@@ -366,6 +414,11 @@ def shelter(effect: Effects) -> Effects:
   match effect:
     case Effects{damage, extra_cold, exposure, rations}:
       Effects{damage, extra_cold, Nat.sub(exposure, 1n), rations}
+
+def pursue(effect: Effects, pursuit: Pursuit, brace: Nat, route: Route) -> Effects:
+  match effect:
+    case Effects{damage, extra_cold, exposure, rations}:
+      Effects{damage, extra_cold, Nat.add(exposure, pursuit_cold(pursuit, brace, route)), rations}
 
 def resolve(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last: Bool) -> Resolution:
   match effect:

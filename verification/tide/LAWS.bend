@@ -544,3 +544,40 @@ law cut_drag_preserves_the_last_hull:
 
 law cut_drag_at_two_hull_is_available:
   { Encounter.signature_resources_allowed(Encounter.CutDrag{}, 2n, 0n, 0n) == True{} : Bool }
+
+law pursuing_creature_closes_without_brace:
+  { Encounter.next_pursuit(Encounter.Following{}, 0n, Encounter.Hull{}) == Encounter.Closing{} : Encounter.Pursuit }
+
+law close_creature_costs_exposure:
+  { Encounter.pursuit_cold(Encounter.Closing{}, 0n, Encounter.Hull{}) == 1n : Nat }
+
+law bracing_keeps_the_creature_back:
+  for brace: Nat
+  { Encounter.next_pursuit(Encounter.Closing{}, 1n+brace, Encounter.Dive{}) == Encounter.Following{} : Encounter.Pursuit }
+
+law bracing_prevents_extra_exposure:
+  for brace: Nat
+  for route: Encounter.Route
+  { Encounter.pursuit_cold(Encounter.Closing{}, 1n+brace, route) == 0n : Nat }
+
+law raft_bell_draws_the_creature_away:
+  for version: Nat
+  for closing: Bool
+  { Encounter.pursuit_state(22n+version, 2n, True{}, closing, Encounter.RaftBell{}) == Encounter.DrawnOff{} : Encounter.Pursuit }
+
+law drawn_off_cannot_follow_next_tide:
+  for brace: Nat
+  for route: Encounter.Route
+  { Encounter.next_pursuit(Encounter.DrawnOff{}, brace, route) == Encounter.Quiet{} : Encounter.Pursuit }
+
+law sacrifice_diverts_the_close_creature:
+  for brace: Nat
+  { Encounter.next_pursuit(Encounter.Closing{}, brace, Encounter.CutGear{}) == Encounter.Quiet{} : Encounter.Pursuit }
+
+law sacrifice_prevents_pursuit_exposure:
+  { Encounter.pursuit_cold(Encounter.Closing{}, 0n, Encounter.CutGear{}) == 0n : Nat }
+
+law landfall_uses_the_reef_rules:
+  for version: Nat
+  for ring: Encounter.Ring
+  { Encounter.pursuit_state(22n+version, 7n, True{}, True{}, ring) == Encounter.Quiet{} : Encounter.Pursuit }

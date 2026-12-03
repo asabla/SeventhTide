@@ -478,3 +478,38 @@ def Laws.cut_drag_preserves_the_last_hull():
 
 def Laws.cut_drag_at_two_hull_is_available():
   {==}
+
+def Laws.pursuing_creature_closes_without_brace():
+  {==}
+
+def Laws.close_creature_costs_exposure():
+  {==}
+
+def Laws.bracing_keeps_the_creature_back(brace):
+  {==}
+
+def Laws.bracing_prevents_extra_exposure(brace, route):
+  {==}
+
+def Laws.raft_bell_draws_the_creature_away(version, closing):
+  match closing:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.drawn_off_cannot_follow_next_tide(brace, route):
+  {==}
+
+def Laws.sacrifice_diverts_the_close_creature(brace):
+  match brace:
+    case 0n:
+      {==}
+    case 1n+rest:
+      {==}
+
+def Laws.sacrifice_prevents_pursuit_exposure():
+  {==}
+
+def Laws.landfall_uses_the_reef_rules(version, ring):
+  {==}

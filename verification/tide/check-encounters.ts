@@ -24,6 +24,7 @@ import {
   play,
   previewRoutes,
   rulesVersion,
+  seaPursuit,
   start,
   undertowTitle,
   type TideResult,
@@ -199,7 +200,43 @@ function checkResolution(
   const sheltered = state.plays.some(
     ({ swimmerSheltered }) => swimmerSheltered,
   );
-  const effect = sheltered ? call("shelter", baseEffect) : baseEffect;
+  const ring = state.plays.some(
+    ({ card, actor }) => card === "bell" && actor !== swimmer,
+  )
+    ? "RaftBell"
+    : state.plays.some(({ card }) => card === "bell")
+      ? "SwimmerBell"
+      : "Silent";
+  const modeledPursuit = call(
+    "pursuit_state",
+    state.rulesVersion ?? 1,
+    state.tide,
+    Boolean(state.creatureFollowing),
+    Boolean(state.creatureClosing),
+    tag(ring),
+  );
+  record(modeledPursuit);
+  const stage = seaPursuit(state);
+  assert.deepEqual(
+    modeledPursuit,
+    tag(
+      stage === "following"
+        ? "Following"
+        : stage === "closing"
+          ? "Closing"
+          : stage === "drawn-off"
+            ? "DrawnOff"
+            : "Quiet",
+    ),
+    context,
+  );
+  const effect = call(
+    "pursue",
+    sheltered ? call("shelter", baseEffect) : baseEffect,
+    modeledPursuit,
+    state.guard,
+    modelRoute,
+  );
   record(effect);
   const resolution = call(
     "resolve",
@@ -215,6 +252,25 @@ function checkResolution(
   const result = after.tideResult;
   assert.ok(result && result.route.kind === kind, context);
   assert.equal(Boolean(result.swimmerSheltered), sheltered, context);
+  assert.equal(
+    result.pursuitCold ?? 0,
+    call("pursuit_cold", modeledPursuit, state.guard, modelRoute),
+    context,
+  );
+  if (modeledPursuit.$ !== "Quiet") {
+    const next = call("next_pursuit", modeledPursuit, state.guard, modelRoute);
+    assert.deepEqual(
+      next,
+      tag(
+        !after.creatureFollowing
+          ? "Quiet"
+          : after.creatureClosing
+            ? "Closing"
+            : "Following",
+      ),
+      context,
+    );
+  }
   assert.ok(
     after.phase === "lost" ||
       after.phase === "won" ||
@@ -553,6 +609,21 @@ export function checkEncounters(call: BendCall) {
   for (let tide = 1; tide <= quietWake.events.length; tide++) {
     const state = { ...quietWake, tide };
     const water = waterAt(state);
+    if (tide < 7 && water !== "RaftGrip") {
+      for (const closing of [false, true]) {
+        const pursued: Voyage = {
+          ...state,
+          creatureFollowing: true,
+          ...(closing ? { creatureClosing: true } : {}),
+        };
+        fixtures.push({
+          name:
+            water + (closing ? " / creature closing" : " / creature following"),
+          state: pursued,
+          water,
+        });
+      }
+    }
     if (water === "OpenWater")
       fixtures.push({ name: "open water / tide " + tide, state, water });
     if (water === "Landing") {
@@ -564,6 +635,16 @@ export function checkEncounters(call: BendCall) {
         });
     }
   }
+  const bellState = play(play(start(456, rulesVersion), "locker"), "swim-1");
+  bellState.creatureFollowing = true;
+  bellState.creatureClosing = true;
+  const drawn = ["bell-0", "float-1", "lash-2"].reduce(play, bellState);
+  assert.equal(drawn.guard, 0, "The pursuit bell adds no brace");
+  fixtures.push({
+    name: "wake / creature drawn off",
+    state: drawn,
+    water: "SecondWake",
+  });
 
   let checked = 0;
   for (const { name, state, water } of fixtures) {

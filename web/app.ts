@@ -27,7 +27,7 @@ import {
   openRoster,
 } from "./crew-roster.ts";
 import { renderTable, type CardOrigin, type TableState } from "./table.ts";
-import { playCue, soundToggle } from "./sound.ts";
+import { playCue, soundToggle, setPursuitAmbiance } from "./sound.ts";
 import { cardDrag, cardFace, equipmentCard } from "./cards.ts";
 import strapArt from "./assets/undertow-strap.webp";
 import {
@@ -37,6 +37,8 @@ import {
   falseBellExtraCold,
   secondWake,
   reefPursuit,
+  seaPursuit,
+  pursuitRulesVersion,
   underRaft,
   undertowTitle,
   gripCutDamage,
@@ -101,6 +103,10 @@ function buoyIn(voyage: Voyage | RoomSnapshot) {
 
 function pursuitIn(voyage: Voyage | RoomSnapshot) {
   return "events" in voyage ? reefPursuit(voyage) : voyage.reefPursuit;
+}
+
+function seaPursuitIn(voyage: Voyage | RoomSnapshot) {
+  return "events" in voyage ? seaPursuit(voyage) : voyage.seaPursuit;
 }
 
 function landingAt({ tide, channelMarked }: Voyage | RoomSnapshot) {
@@ -743,7 +749,7 @@ function routeWarning(
 }
 
 interface RouteView {
-  position: TableState;
+  position: Voyage | RoomSnapshot;
   commonHazards: RouteHazard[];
   compareRations: boolean;
 }
@@ -795,6 +801,12 @@ function routeOption(
     cost.append(
       element("span", `${sailor?.name} carries one card for the voyage.`),
     );
+  if (
+    id === "cut-gear" &&
+    (seaPursuitIn(position) === "following" ||
+      seaPursuitIn(position) === "closing")
+  )
+    cost.append(element("span", "The creature takes the lost gear."));
   if (id === "haul-locker" && forecast.outcome === "recover")
     cost.append(element("span", `${sailor?.name} may swap one card.`));
   const hazards = routeHazards(position, route).filter(
@@ -1280,6 +1292,7 @@ function renderAssists(
 function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   showPlayMode();
   if (turn && !turn.crewLaunched) {
+    setPursuitAmbiance(undefined);
     renderCrewLobby(turn);
     return;
   }
@@ -1289,6 +1302,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const grip = "events" in s ? underRaft(s) : s.underRaft;
   const find = "events" in s ? lockerFind(s) : s.lockerFind;
   const pursuit = pursuitIn(s);
+  const chase = seaPursuitIn(s);
   const landing = landingAt(s);
   const phase = s.phase;
   const phaseRope = select("phase-rope");
@@ -1374,7 +1388,17 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     Boolean(!seeLights && grip && phase !== "board");
   const seaLocker = Boolean(find || finalEncounter === "locker");
   const showReef = Boolean(seeLights && landing === "reef");
-  const seaPursuit = showReef && pursuit === "following" && phase !== "won";
+  const reefChase = showReef && pursuit === "following" && phase !== "won";
+  const openSeaChase = Boolean(
+    chase &&
+    chase !== "drawn-off" &&
+    !seeLights &&
+    !seaWake &&
+    !seaBuoy &&
+    !seaGrip &&
+    !seaLocker &&
+    !seaUndertow,
+  );
   const encounter = undertow
     ? "undertow"
     : find
@@ -1399,14 +1423,17 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     !seaBuoy &&
     !seaGrip &&
     !seaLocker &&
-    !seaUndertow;
+    !seaUndertow &&
+    !openSeaChase;
   scene.dataset.wake = seaWake ?? "";
   scene.dataset.buoy = seaBuoy ?? "";
   scene.toggleAttribute("data-grip", seaGrip);
   scene.toggleAttribute("data-locker", seaLocker);
   scene.toggleAttribute("data-undertow", seaUndertow);
   scene.dataset.landing = seeLights ? landing : "";
-  scene.toggleAttribute("data-reef-pursuit", seaPursuit);
+  scene.toggleAttribute("data-reef-pursuit", reefChase);
+  scene.dataset.seaPursuit = chase ?? "";
+  scene.toggleAttribute("data-open-sea-pursuit", openSeaChase);
   scene.dataset.landfall = phase === "won" || phase === "lost" ? phase : "";
   scene.toggleAttribute(
     "data-channel-marked",
@@ -1414,8 +1441,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   );
   scene.toggleAttribute("data-reveal", Boolean(seaWake && phase === "event"));
   select("approach-art").hidden = !(seeLights && landing === "approach");
-  select("landing-art").hidden = !showReef || seaPursuit;
-  select("pursuit-art").hidden = !seaPursuit;
+  select("landing-art").hidden = !showReef || reefChase;
+  select("pursuit-art").hidden = !reefChase;
+  select("sea-pursuit-art").hidden = !openSeaChase;
   select("wake-art").hidden = !seaWake;
   select("buoy-art").hidden = !seaBuoy;
   select("grip-art").hidden = !seaGrip;
@@ -1432,6 +1460,8 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("grip-rules").hidden = (s.rulesVersion ?? 1) < 8;
   select("grip-cut-damage").textContent = String(gripCutDamage(s.rulesVersion));
   select("pursuit-rules").hidden = (s.rulesVersion ?? 1) < 10;
+  select("sea-pursuit-rules").hidden =
+    (s.rulesVersion ?? 1) < pursuitRulesVersion;
   select("locker-rules").hidden = (s.rulesVersion ?? 1) < 9;
   select("undertow-rules").hidden = (s.rulesVersion ?? 1) < 18;
   select("signature-rules").hidden = !s.signaturesUsed;
@@ -1639,10 +1669,18 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     origin,
   );
   renderAssists(s, players, turnText);
+  setPursuitAmbiance(
+    showLobby ? undefined : (chase ?? (reefChase ? "closing" : undefined)),
+  );
   if (previous) {
     const result =
       s.tideResult?.tide !== previous.tideResult?.tide ? s.tideResult : null;
-    if (undertow && previous.phase !== "event") playCue("undertow");
+    if (chase === "drawn-off" && seaPursuitIn(previous) !== "drawn-off")
+      playCue("wake-bell");
+    else if (chase === "closing" && seaPursuitIn(previous) !== "closing")
+      playCue("undertow");
+    else if (chase === "following" && !seaPursuitIn(previous)) playCue("wake");
+    else if (undertow && previous.phase !== "event") playCue("undertow");
     else if (buoy && phase === "event" && previous.phase !== "event")
       playCue(buoy === "chain" ? "buoy-chain" : "buoy-echo");
     else if (wake === "drawn-off" && wakeIn(previous) !== "drawn-off")

@@ -58,6 +58,8 @@ Saved voyages on versions 7 through 11 recover two rations on the true chain. Ve
 
 Use Sounding line from the water and Boathook from the raft to pry the creature loose. Cutting a timber costs two hull even with brace. Hauling the swimmer through adds one cold with brace or two cold without it. The creature follows the raft toward the reef after either fallback.
 
+From rules version 22, the creature also follows the raft on later tides before the reef. Finish each tide with at least one brace to keep it back. If it closes in, the next swimmer takes one extra exposure cold unless the crew braces again. Ring the Wreck bell from the raft to draw the creature away for the rest of the voyage. The bell spends its usual cold but gives no brace. Cutting the gear strap during the Undertow also breaks pursuit and avoids the extra exposure. Check the forecast and Voyage entries as the creature changes distance.
+
 In versions 8 through 15, cutting costs one hull. In versions 8 through 12, hauling always adds two cold. Versions 13 and 14 require two brace to reduce that cost. The creature starts pursuing the raft from version 10.
 
 ### The towline
