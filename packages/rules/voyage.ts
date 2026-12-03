@@ -1,4 +1,11 @@
 import {
+  creatureRulesVersion,
+  creatureIn,
+  creaturePressure,
+  courseCreature,
+} from "./creatures.ts";
+export * from "./creatures.ts";
+import {
   professionCharges,
   professionRulesVersion,
   professions,
@@ -51,7 +58,7 @@ export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
-export const rulesVersion = professionRulesVersion;
+export const rulesVersion = creatureRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -79,7 +86,8 @@ export type RulesVersion =
   | typeof navigationRulesVersion
   | typeof equipmentRulesVersion
   | typeof responsibilityRulesVersion
-  | typeof professionRulesVersion;
+  | typeof professionRulesVersion
+  | typeof creatureRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -149,6 +157,8 @@ export interface TideResult {
   exposure: number[];
   swimmerSheltered?: true;
   pursuitCold?: 1;
+  pursuitHull?: 1;
+  pursuitRation?: 1;
   ration: number;
   /** Coast exposure on the raft before clamping each sailor at zero. */
   raftCold?: -1 | 0 | 1;
@@ -413,6 +423,11 @@ function rangBellFromRaft(s: Voyage) {
   );
 }
 
+function drewCreatureOff(s: Voyage) {
+  return creatureIn(s)
+    ? s.plays.some((played) => played.luredCreature)
+    : rangBellFromRaft(s);
+}
 export function reefPursuit(s: Voyage): "drawn-off" | "following" | undefined {
   if (
     (s.rulesVersion ?? 1) < 10 ||
@@ -420,7 +435,7 @@ export function reefPursuit(s: Voyage): "drawn-off" | "following" | undefined {
     !s.creatureFollowing
   )
     return undefined;
-  return rangBellFromRaft(s) ? "drawn-off" : "following";
+  return drewCreatureOff(s) ? "drawn-off" : "following";
 }
 
 export function seaPursuit(
@@ -433,20 +448,25 @@ export function seaPursuit(
     (s.phase !== "board" && s.phase !== "cards" && s.phase !== "event")
   )
     return undefined;
-  if (rangBellFromRaft(s)) return "drawn-off";
+  if (drewCreatureOff(s)) return "drawn-off";
   return s.creatureClosing ? "closing" : "following";
 }
 
-export function pursuitExposure(s: Voyage): 0 | 1 {
-  return s.phase !== "board" && seaPursuit(s) === "closing" && s.guard === 0
-    ? 1
-    : 0;
+export function pursuitDamage(s: Voyage) {
+  const creature = creatureIn(s);
+  const closing = s.phase !== "board" && seaPursuit(s) === "closing";
+  const held = s.swimmer === null ? 0 : crewMember(s, s.swimmer).food;
+  return creature
+    ? creaturePressure(creature.id, closing, s.guard, held)
+    : { hull: 0, ration: 0, cold: Number(closing && s.guard === 0) };
 }
-
+export function pursuitExposure(s: Voyage): 0 | 1 {
+  return pursuitDamage(s).cold ? 1 : 0;
+}
 function canLureCreature(s: Voyage, card: CardId | undefined, sailor: number) {
   const pursuit = seaPursuit(s);
   return (
-    card === "bell" &&
+    card === (creatureIn(s)?.counter ?? "bell") &&
     sailor !== s.swimmer &&
     (reefPursuit(s) === "following" ||
       pursuit === "following" ||
@@ -460,14 +480,17 @@ export function equipmentRules(s: Pick<Voyage, "rulesVersion">) {
 
 function matchedPair(s: Voyage, card: CardId, sailor: number) {
   if (!equipmentRules(s)) return undefined;
+  if (creatureIn(s) && canLureCreature(s, card, sailor)) return undefined;
   const water = sailor === s.swimmer;
   const pair = pairing(card, water);
   if (!pair || s.plays.some((played) => played.pair === pair.id))
     return undefined;
   const partner = water ? pair.raft : pair.water;
   return s.plays.some(
-    ({ card: held, actor }) =>
-      held === partner && (actor === s.swimmer) !== water,
+    ({ card: held, actor, luredCreature }) =>
+      held === partner &&
+      (actor === s.swimmer) !== water &&
+      !(creatureIn(s) && luredCreature),
   )
     ? pair
     : undefined;
@@ -477,6 +500,17 @@ function equipmentEffect(s: Voyage, card: CardId, sailor: number) {
   const { raft, water } = cardInfo(card);
   if (sailor === s.swimmer) return water;
   if (canLureCreature(s, card, sailor)) {
+    const creature = creatureIn(s);
+    if (creature && creature.id !== "choir")
+      return {
+        ...raft,
+        brace: 0,
+        swimmerCold: 0,
+        text:
+          `Divert ${creature.name.toLowerCase()} with ${creature.counterName}. Draw it off instead of the normal effect.` +
+          (raft.cold ? ` Take ${raft.cold} cold.` : ""),
+        cold: raft.cold ?? 0,
+      };
     return {
       ...raft,
       brace: 0,
@@ -542,7 +576,7 @@ export function gripCutDamage(version = 1) {
   return version >= 16 ? 2 : 1;
 }
 
-function encounterEvent(voyage: Voyage) {
+function encounterEvent(voyage: Voyage): TideEvent {
   let event = voyage.events[voyage.tide - 1];
   if (!event) throw new RangeError("Unknown tide: " + voyage.tide);
   if (event[0] === towlineTitle && (voyage.rulesVersion ?? 1) >= 14)
@@ -627,6 +661,19 @@ function encounterEvent(voyage: Voyage) {
       ? "The marked channel leads to the cutter."
       : "The crew reaches the reef without a marked channel.";
     const pursuit = reefPursuit(voyage);
+    const creature = creatureIn(voyage);
+    if (pursuit && creature)
+      return [
+        event[0],
+        pursuit === "drawn-off"
+          ? `${creature.name} is distracted. ${route}`
+          : `${creature.name} crosses the cutter’s light. Use ${creature.counterName} from the raft to divert it.`,
+        pursuit === "drawn-off"
+          ? "The creature turns aside. A gap opens across the reef."
+          : `${creature.name} bars the crossing. ${route}`,
+        event[3],
+        event[4],
+      ];
     if (pursuit) {
       return [
         event[0],
@@ -657,9 +704,48 @@ function encounterEvent(voyage: Voyage) {
 export function currentEvent(voyage: Voyage): TideEvent {
   const event = encounterEvent(voyage);
   const pursuit = seaPursuit(voyage);
-  if (!pursuit) return event;
-  const braced = voyage.phase !== "board" && voyage.guard > 0;
+  const creature = creatureIn(voyage);
+  if (!pursuit) {
+    if (creature && underRaft(voyage))
+      return [
+        event[0],
+        `${creature.name} grips the raft. ${event[1]}`,
+        `${creature.name} grips the raft. ${event[2]}`,
+        event[3],
+        event[4],
+      ];
+    return event;
+  }
+  const braced =
+    voyage.phase !== "board" && voyage.guard >= (creature?.brace ?? 1);
   const resolving = voyage.phase === "event";
+  if (creature) {
+    const pressure = pursuitDamage(voyage);
+    const cost = pressure.hull
+      ? "It tears away 1 hull."
+      : pressure.ration
+        ? "It steals 1 held ration."
+        : "The swimmer takes 1 extra cold.";
+    const omen =
+      pursuit === "drawn-off"
+        ? `${creature.name} turns away.`
+        : braced
+          ? `${creature.name} holds back.`
+          : pursuit === "closing" && resolving
+            ? `${creature.name} closes in. ${cost}`
+            : resolving
+              ? `${creature.name} draws closer after this watch.`
+              : pursuit === "closing"
+                ? `${creature.name} closes in. ${creature.threat} Gain ${creature.brace} brace or use ${creature.counterName} from the raft.`
+                : `${creature.name} follows. Gain ${creature.brace} brace or use ${creature.counterName} from the raft.`;
+    return [
+      event[0],
+      event[1] + " " + omen,
+      event[2] + " " + omen,
+      event[3],
+      event[4],
+    ];
+  }
   const omen =
     pursuit === "drawn-off"
       ? "The bell draws the creature away."
@@ -884,7 +970,10 @@ function landingMoves(s: Voyage, swimmer: number): Move[] {
       ? [
           {
             id: "echo-crossing",
-            name: "Cross on the echo",
+            name:
+              creatureIn(s) && creatureIn(s)?.id !== "choir"
+                ? "Cross while it turns"
+                : "Cross on the echo",
             detail:
               `Hull ${s.hull} → ${Math.max(0, s.hull - echoCrossingDamage)}${s.hull <= echoCrossingDamage ? " (raft breaks)" : ""}.\n` +
               exposure(0, true),
@@ -962,7 +1051,11 @@ export function moves(s: Voyage): Move[] {
     return courses.map((course) => ({
       id: course.id,
       name: course.name,
-      detail: course.description,
+      detail:
+        course.description +
+        ((s.rulesVersion ?? 1) >= creatureRulesVersion
+          ? ` ${courseCreature(course.id)?.name}: ${courseCreature(course.id)?.threat}`
+          : ""),
     }));
   if (s.phase === "salvage")
     return s.deck
@@ -1284,7 +1377,13 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     ? 1
     : raftRecovery(state, route.kind === "hull" ? route.blocked : 0);
   const raftCold = rest === 1 ? -1 : rest === -1 ? 1 : 0;
-  const pursuitCold = route.kind === "cut-gear" ? 0 : pursuitExposure(state);
+  const pressure =
+    route.kind === "cut-gear"
+      ? { hull: 0, ration: 0, cold: 0 }
+      : pursuitDamage(state);
+  const pursuitHull = Math.min(hull, pressure.hull);
+  hull -= pursuitHull;
+  const pursuitCold: 0 | 1 = pressure.cold ? 1 : 0;
   const exposureCost = swimmerExposure(
     state,
     route.kind === "decoy",
@@ -1296,7 +1395,11 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     const beforeExposure = sailor.cold + (inWater ? swimmerColdCost : 0);
     const cold = Math.max(0, beforeExposure + (inWater ? exposureCost : -rest));
     exposure.push(cold - beforeExposure);
-    return { ...sailor, cold, food: sailor.food + (inWater ? ration : 0) };
+    return {
+      ...sailor,
+      cold,
+      food: sailor.food + (inWater ? ration - pressure.ration : 0),
+    };
   });
   const lost = crew.filter((sailor) => sailor.cold >= coldLimit);
   const outcome: RouteForecast["outcome"] =
@@ -1315,7 +1418,9 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     route,
     exposure,
     ...(sheltersSwimmer(state) ? { swimmerSheltered: true } : {}),
-    ...(pursuitCold ? { pursuitCold } : {}),
+    ...(pursuitCold ? { pursuitCold: 1 as const } : {}),
+    ...(pursuitHull ? { pursuitHull: 1 as const } : {}),
+    ...(pressure.ration ? { pursuitRation: 1 as const } : {}),
     ...(survivalRules(state) ? { raftCold } : {}),
     ...(leeShelter ? { leeShelter: true } : {}),
     ration,
@@ -1327,6 +1432,8 @@ export interface RouteForecast {
   hull: number;
   cold: number[];
   ration: number;
+  pursuitHull?: 1;
+  pursuitRation?: 1;
   raftCold?: -1 | 0 | 1;
   leeShelter?: true;
   outcome: "lost" | "won" | "recover" | "board";
@@ -1349,6 +1456,10 @@ export function previewRoutes(state: Voyage): TideRoute[] {
         hull,
         cold: crew.map((sailor) => sailor.cold),
         ration: result.ration,
+        ...(result.pursuitHull ? { pursuitHull: result.pursuitHull } : {}),
+        ...(result.pursuitRation
+          ? { pursuitRation: result.pursuitRation }
+          : {}),
         ...(result.raftCold !== undefined ? { raftCold: result.raftCold } : {}),
         ...(result.leeShelter ? { leeShelter: true } : {}),
         outcome,
@@ -1523,11 +1634,16 @@ export function play(state: Voyage, moveId: string): Voyage {
             ? "The exposed raft crew took 1 cold each."
             : "No spare brace. The raft crew could not recover warmth.",
       );
+    if (result.pursuitHull) s.log.push("The Iron Maw tears away 1 hull.");
+    if (result.pursuitRation)
+      s.log.push("The Lantern Mimic steals 1 held ration.");
     if (underRaft(s) && (s.rulesVersion ?? 1) >= 10) {
       s.creatureFollowing = result.route.kind !== "pry";
       s.log.push(
         s.creatureFollowing
-          ? "Its wake follows the raft."
+          ? creatureIn(s)
+            ? `${creatureIn(s)?.name} follows the raft.`
+            : "Its wake follows the raft."
           : "The grip breaks. Its wake falls behind.",
       );
     }
@@ -1540,11 +1656,13 @@ export function play(state: Voyage, moveId: string): Voyage {
       delete s.creatureClosing;
       s.log.push(
         pursuit === "drawn-off"
-          ? "The creature turns toward the bell and falls behind."
+          ? creatureIn(state)
+            ? `${creatureIn(state)?.name} turns aside and falls behind.`
+            : "The creature turns toward the bell and falls behind."
           : "The creature takes the lost gear and falls behind.",
       );
     } else if (pursuit) {
-      if (s.guard > 0) {
+      if (s.guard >= (creatureIn(state)?.brace ?? 1)) {
         delete s.creatureClosing;
         s.log.push("The timbers hold. The creature falls back into the swell.");
       } else {
@@ -1553,7 +1671,9 @@ export function play(state: Voyage, moveId: string): Voyage {
           s.log.push("The creature draws closer to the swimmer.");
         else
           s.log.push(
-            "The creature forced the swimmer to stay submerged longer.",
+            creatureIn(state)
+              ? `${creatureIn(state)?.name} hangs close to the raft.`
+              : "The creature forced the swimmer to stay submerged longer.",
           );
       }
     }

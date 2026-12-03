@@ -68,6 +68,8 @@ function isRouteForecast(value: unknown) {
     record(value) &&
     typeof value.hull === "number" &&
     typeof value.ration === "number" &&
+    (value.pursuitHull === undefined || value.pursuitHull === 1) &&
+    (value.pursuitRation === undefined || value.pursuitRation === 1) &&
     (value.leeShelter === undefined || value.leeShelter === true) &&
     (value.raftCold === undefined ||
       value.raftCold === -1 ||
@@ -128,6 +130,8 @@ function isTideResult(value: unknown) {
     (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     value.exposure.length === defaultRoster.length &&
     (value.pursuitCold === undefined || value.pursuitCold === 1) &&
+    (value.pursuitHull === undefined || value.pursuitHull === 1) &&
+    (value.pursuitRation === undefined || value.pursuitRation === 1) &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
     (value.route.kind === "channel" ||

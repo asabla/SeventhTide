@@ -2461,3 +2461,69 @@ await test("profession uses are public but only their authenticated actor can sp
   assert.equal(host.plays.at(-1)?.id, "craftivo-1");
   assert.deepEqual(await read(guest), after);
 });
+
+await test("a creature's ration theft is public in every route forecast and settles only once", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const invites: unknown[] = room.invites;
+  const swimmer = invites[1];
+  assert.ok(typeof swimmer === "string");
+  const history =
+    "spar course-refuge swim-0 lull-2 anchor-1 wrap-0 dive swim-2 line-1 float-2 patch-0 hull swim-2 belt-1 feed-0-2 hatch-2".split(
+      " ",
+    );
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  await pool.query(
+    "UPDATE voyages SET seed=2084311110,moves=$1,rules_version=28 WHERE id=$2",
+    [history, room.id],
+  );
+  const url = base + "/" + room.id;
+  const read = async (token: string) => {
+    const s = await fetch(url, {
+      headers: { Authorization: "Bearer " + token },
+    }).then(readSnapshot);
+    assert.ok(isSnapshot(s));
+    return s;
+  };
+  const host = await read(room.token);
+  const guest = await read(swimmer);
+  assert.equal(host.courseSeat, 2);
+  assert.deepEqual(host.event?.routes, guest.event?.routes);
+  const route = guest.event?.routes.find((r) => r.id === "hull");
+  assert.ok(route?.forecast.pursuitRation);
+  const act = () =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + swimmer,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        expectedRevision: history.length,
+        moveId: route.id,
+      }),
+    });
+  const res = await act();
+  assert.equal(res.status, 200);
+  assert.equal((await act()).status, 409);
+  const after = await readSnapshot(res);
+  assert.ok(isSnapshot(after));
+  assert.equal(after.crew[2]?.food, (guest.crew[2]?.food ?? 0) - 1);
+  assert.equal(after.tideResult?.pursuitRation, 1);
+  assert.deepEqual((await read(room.token)).tideResult, after.tideResult);
+});

@@ -6,6 +6,8 @@ import {
   moves,
   play,
   reefPursuit,
+  pursuitDamage,
+  creatureIn,
   responsibilityRulesVersion,
   professionCharacter,
   raftRecovery,
@@ -143,8 +145,19 @@ function conditionScore(
     secondWake(state) === "drawn-off",
   );
   const pursuit = seaPursuit(state);
-  const threat =
-    pursuit === "closing" && state.guard === 0
+  const creature = creatureIn(state);
+  const pressure = pursuitDamage(state);
+  const threat = creature
+    ? pursuit === "closing"
+      ? state.phase === "board"
+        ? 5
+        : pressure.hull * 7 + pressure.ration * 4 + pressure.cold * 5 + 2
+      : pursuit === "following"
+        ? state.phase !== "board" && state.guard < creature.brace
+          ? 3
+          : 2
+        : 0
+    : pursuit === "closing" && state.guard === 0
       ? 5
       : pursuit === "following" || pursuit === "closing"
         ? 2

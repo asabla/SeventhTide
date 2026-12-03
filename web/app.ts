@@ -40,6 +40,7 @@ import {
   secondWake,
   reefPursuit,
   seaPursuit,
+  creatureIn,
   pursuitRulesVersion,
   underRaft,
   undertowTitle,
@@ -840,6 +841,10 @@ function routeOption(
         `+${forecast.ration} ${forecast.ration === 1 ? "ration" : "rations"} for ${sailor.name}.`,
       ),
     );
+  if (forecast.pursuitRation)
+    cost.append(element("span", "Lantern Mimic steals 1 held ration."));
+  if (forecast.pursuitHull)
+    cost.append(element("span", "Iron Maw tears away 1 hull."));
   if (forecast.raftCold !== undefined)
     cost.append(
       element(
@@ -1789,6 +1794,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   renderAssists(s, players, turnText);
   setPursuitAmbiance(
     showLobby ? undefined : (chase ?? (reefChase ? "closing" : undefined)),
+    creatureIn(s)?.id,
   );
   if (previous) {
     const result =
@@ -1796,8 +1802,25 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     if (chase === "drawn-off" && seaPursuitIn(previous) !== "drawn-off")
       playCue("wake-bell");
     else if (chase === "closing" && seaPursuitIn(previous) !== "closing")
-      playCue("undertow");
-    else if (chase === "following" && !seaPursuitIn(previous)) playCue("wake");
+      playCue(
+        creatureIn(s)?.id === "maw"
+          ? "iron-maw"
+          : creatureIn(s)?.id === "mimic"
+            ? "lantern-mimic"
+            : creatureIn(s)?.id === "choir"
+              ? "drowned-choir"
+              : "undertow",
+      );
+    else if (chase === "following" && !seaPursuitIn(previous))
+      playCue(
+        creatureIn(s)?.id === "maw"
+          ? "iron-maw"
+          : creatureIn(s)?.id === "mimic"
+            ? "lantern-mimic"
+            : creatureIn(s)?.id === "choir"
+              ? "drowned-choir"
+              : "wake",
+      );
     else if (undertow && previous.phase !== "event") playCue("undertow");
     else if (buoy && phase === "event" && previous.phase !== "event")
       playCue(buoy === "chain" ? "buoy-chain" : "buoy-echo");

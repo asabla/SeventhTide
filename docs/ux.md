@@ -44,3 +44,5 @@ Use short, purposeful animations. Keep sea mist and creature wakes below the pla
 5. Put the visual evidence in a PR comment. Caption each view with the seat, state, and interaction it demonstrates. State any state or viewport that could not be checked.
 
 Record browser viewport checks as such. Test results and simulation runs verify logic. The review images and exercised browser flow verify the player experience.
+
+A pursuing creature has a distinct painted cut-in, resource warning, and audio cue. The event forecast and last-watch receipt identify hull damage, held-ration theft, or cold as applicable. The counter appears on the equipment card and its confirmed public receipt.

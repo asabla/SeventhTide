@@ -192,6 +192,10 @@ function tideResult(s: TableState, previous?: TableState) {
   );
   if (result.swimmerSheltered)
     exposure.append(element("span", "Nell’s call spared 1 exposure cold."));
+  if (result.pursuitHull)
+    exposure.append(element("span", "Iron Maw tore away 1 hull."));
+  if (result.pursuitRation)
+    exposure.append(element("span", "Lantern Mimic stole 1 held ration."));
   if (result.pursuitCold)
     exposure.append(
       element("span", "The creature forced 1 extra exposure cold."),
