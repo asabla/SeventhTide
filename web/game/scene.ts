@@ -2002,7 +2002,7 @@ export class VoyageScene extends VoyageSurface {
   private dialog(p: Layer, v: GameView) {
     this.controls = [];
     this.focus = -1;
-    this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.87, 0);
+    this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.78, 0);
     p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
     const modal = this.modal;
     if (modal === "target") {
@@ -2081,36 +2081,93 @@ export class VoyageScene extends VoyageSurface {
         });
       return;
     }
-    const entries = modal === "entries";
-    this.sheet(
-      p,
-      170,
-      85,
-      1260,
-      830,
-      entries ? "VOYAGE ENTRIES" : "THE VOYAGE RULES",
-    );
-    const notes = entries ? [...recap(v.result, v.crew), ...v.log] : help;
-    const limit = entries ? 12 : 5;
+    this.book(p, v, modal === "entries");
+  }
+  private book(p: Layer, v: GameView, entries: boolean) {
+    const notes = entries ? [...v.log, ...recap(v.result, v.crew)] : help;
+    const perLeaf = entries ? 6 : 2;
+    const limit = perLeaf * 2;
     const pages = pageCount(notes.length, limit);
     this.page = Math.min(this.page, pages - 1);
     const items = notes.slice(this.page * limit, (this.page + 1) * limit);
-    items.forEach((n, i) => {
-      const y = 209 + i * (entries ? 51 : 115);
+    this.image(p, "voyage-book.webp", 162, 83, 1276, 850, false);
+    const left = [268, 843];
+    const width = 484;
+    const heading = entries ? "Voyage entries" : "The voyage rules";
+    for (let leaf = 0; leaf < 2; leaf++) {
+      const x = left[leaf] ?? 268;
+      this.tag(
+        p,
+        entries ? "NORTH ATLANTIC · 1898" : "SEVENTH TIDE · FIELD MANUAL",
+        x,
+        139,
+        width,
+        "#795137",
+      );
       this.label(
         p,
-        `${entries ? "· " : `${this.page * limit + i + 1}. `}${n}`,
-        228,
-        y,
-        1140,
-        {
-          size: entries ? 23 : 25,
-          color: ivory,
-          maxHeight: entries ? 46 : 106,
-        },
+        leaf === 0 ? heading : entries ? "Continued" : "Seamanship",
+        x,
+        166,
+        width,
+        { size: 40, bold: true, color: ink, maxHeight: 57 },
       );
+      this.rule(p, x, 227, width, 0x785b38, 0.7);
+      items.slice(leaf * perLeaf, (leaf + 1) * perLeaf).forEach((note, i) => {
+        const line = i + leaf * perLeaf + this.page * limit + 1;
+        const y = 251 + i * (entries ? 89 : 242);
+        this.tag(p, String(line).padStart(2, "0"), x, y + 1, 42, "#8b5839");
+        this.label(p, note, x + 45, y, width - 48, {
+          size: entries ? 25 : 29,
+          color: ink,
+          maxHeight: entries ? 81 : 218,
+        });
+        if (entries) this.rule(p, x, y + 82, width, 0xa08254, 0.35);
+      });
+      this.label(
+        p,
+        `— ${this.page * 2 + leaf + 1} —`,
+        x + width / 2,
+        828,
+        140,
+        { center: true, size: 22, color: "#725032", italic: true },
+      );
+    }
+    if (this.page > 0)
+      this.bookTab(p, "‹ Previous", 270, 824, () => {
+        this.page--;
+        this.dirty = true;
+      });
+    if (this.page + 1 < pages)
+      this.bookTab(p, "Next ›", 1170, 824, () => {
+        this.page++;
+        this.dirty = true;
+      });
+    this.label(p, `Spread ${this.page + 1} of ${pages}`, 800, 943, 300, {
+      center: true,
+      size: 18,
+      italic: true,
+      color: bronze,
     });
-    this.pager(p, pages, 840);
+    this.button(p, "Close book", 1280, 50, 165, 46, () => this.close(), {
+      small: true,
+    });
+  }
+  private bookTab(
+    p: Layer,
+    name: string,
+    x: number,
+    y: number,
+    fn: () => void,
+  ) {
+    const label = this.label(p, name, x, y + 8, 160, {
+      size: 22,
+      bold: true,
+      color: "#76492a",
+    });
+    this.zone(p, x - 7, y, 168, 49, name, fn, (on) =>
+      label.setColor(on ? "#203b35" : "#76492a"),
+    );
   }
   private sheet(
     p: Layer,
@@ -2122,7 +2179,7 @@ export class VoyageScene extends VoyageSurface {
   ) {
     this.rect(p, x + 8, y + 10, w, h, 0x000a0c, 0.88, 13);
     this.metal(p, x, y, w, h);
-    this.label(p, title, x + 32, y + 27, w - 180, {
+    this.label(p, title, x + 32, y + 22, w - 180, {
       bold: true,
       size: 33,
       color: bronze,
