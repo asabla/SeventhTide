@@ -2,7 +2,7 @@ import { Scene, GameObjects } from "phaser";
 import { playCue, type Cue } from "../sound.ts";
 import { assets } from "./art.ts";
 import type { Card } from "./model.ts";
-import type { Place } from "./layout.ts";
+import { BOARD_CENTER, type Place } from "./layout.ts";
 export type Layer = GameObjects.Container;
 export const ivory = "#f4e5c5";
 export const bronze = "#e5bb78";
@@ -13,7 +13,24 @@ export const ink = "#242c28";
 const serif = "Alegreya, Georgia, serif";
 const sans = "Barlow Condensed, Arial, sans-serif";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-export const motion = () => !reduced.matches;
+const motionKey = "seventh-tide-motion";
+let quietMotion = false;
+try {
+  quietMotion = localStorage.getItem(motionKey) === "reduced";
+} catch {
+  /* Storage is optional. */
+}
+export const motion = () => !reduced.matches && !quietMotion;
+export const motionPreference = () => quietMotion;
+export function setReducedMotion(value: boolean) {
+  quietMotion = value;
+  try {
+    localStorage.setItem(motionKey, value ? "reduced" : "system");
+  } catch {
+    /* Storage is optional. */
+  }
+}
+
 interface TextOptions {
   size?: number;
   color?: string;
@@ -28,6 +45,8 @@ export class VoyageSurface extends Scene {
     name: string;
     activate: () => void;
     outline: GameObjects.Graphics;
+    enabled: () => boolean;
+    highlight: (on: boolean) => void;
   }[] = [];
   protected focus = -1;
   protected locked = false;
@@ -295,33 +314,59 @@ export class VoyageSurface extends Scene {
       6,
       0xffdc91,
     ).setVisible(false);
+    const enabled = () => Boolean(z.active && z.input?.enabled);
     const activate = () => {
-      if (!this.locked) {
+      if (!this.locked && enabled()) {
         if (cue) playCue(cue);
         fn();
       }
     };
-    this.controls.push({ name, activate, outline });
+    const press = this.rect(
+      p,
+      x + 4,
+      y + 4,
+      w - 8,
+      h - 8,
+      0xead3a2,
+      0.085,
+      5,
+      0xb79a60,
+    ).setVisible(false);
+    this.controls.push({
+      name,
+      activate,
+      outline,
+      enabled,
+      highlight: (on) => over?.(on),
+    });
     let down = -1,
       moved = false;
     z.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (pointer.button === 0) {
         down = pointer.id;
         moved = false;
+        if (!this.locked) press.setVisible(true);
       }
     });
     z.on("pointerup", (pointer: Phaser.Input.Pointer) => {
-      if (down === pointer.id && !moved) activate();
+      const clicked = down === pointer.id && !moved;
       down = -1;
+      press.setVisible(false);
+      if (clicked) activate();
     });
     z.on("pointerupoutside", () => {
       down = -1;
+      press.setVisible(false);
     });
     z.on("dragstart", () => {
       moved = true;
+      press.setVisible(false);
     });
     z.on("pointerover", () => over?.(true));
-    z.on("pointerout", () => over?.(false));
+    z.on("pointerout", () => {
+      press.setVisible(false);
+      over?.(false);
+    });
     return z;
   }
   protected button(
@@ -678,6 +723,7 @@ export class VoyageSurface extends Scene {
       duration: 160,
       delay,
       ease: "Sine.easeOut",
+      onStart: () => playCue("lift", 0, -0.58),
       onComplete: () => {
         if (!c.active) return;
         this.tweens.add({
@@ -699,6 +745,11 @@ export class VoyageSurface extends Scene {
               onComplete: () => {
                 if (!c.active) return;
                 back.destroy();
+                playCue(
+                  "flip",
+                  0,
+                  Math.max(-0.65, Math.min(0.65, (destX - BOARD_CENTER) / 630)),
+                );
                 this.tweens.add({
                   targets: c,
                   scaleX: 1,

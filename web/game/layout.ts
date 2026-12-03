@@ -9,6 +9,7 @@ export const HAND_WIDTH = 270;
 export const HAND_HEIGHT = 330;
 export const TABLEAU_HEIGHT = 229;
 export const TABLEAU_WIDTH = 191;
+export const DROP_MARGIN = 18;
 export const PLAY_CENTERS = [550, 940, 1330] as const;
 export interface Place {
   x: number;
@@ -62,10 +63,32 @@ export function routePlaces(count: number): Place[] {
 }
 export function insidePlayArea(x: number, y: number) {
   return (
-    Math.abs(x - BOARD_CENTER) <= TABLEAU_WIDTH / 2 + 18 &&
-    Math.abs(y - TIDE_ROW) <= TABLEAU_HEIGHT / 2 + 18
+    Math.abs(x - BOARD_CENTER) <= TABLEAU_WIDTH / 2 + DROP_MARGIN &&
+    Math.abs(y - TIDE_ROW) <= TABLEAU_HEIGHT / 2 + DROP_MARGIN
   );
 }
+export function dragGrip(
+  card: { x: number; y: number },
+  pointer: { x: number; y: number },
+) {
+  return {
+    x: Math.max(-90, Math.min(90, card.x - pointer.x)),
+    y: Math.max(-100, Math.min(100, card.y - pointer.y)),
+  };
+}
+
+export function dragPosition(
+  pointer: { x: number; y: number },
+  grip: { x: number; y: number },
+) {
+  const over = insidePlayArea(pointer.x, pointer.y);
+  return {
+    x: pointer.x + (over ? 0 : grip.x),
+    y: pointer.y + (over ? 0 : grip.y),
+    over,
+  };
+}
+
 export function pageCount(count: number, limit: number) {
   return Math.max(1, Math.ceil(count / limit));
 }

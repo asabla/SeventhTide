@@ -1,4 +1,5 @@
 import { synthesizeCue, type Cue } from "./audio-foley.ts";
+import { Soundscape, type SeaState } from "./soundscape.ts";
 export type { Cue } from "./audio-foley.ts";
 
 let audio: AudioContext | undefined;
@@ -8,11 +9,13 @@ export interface AudioSettings {
   enabled: boolean;
   effects: number;
   atmosphere: number;
+  music: number;
 }
 const defaults: AudioSettings = {
   enabled: false,
   effects: 0.8,
   atmosphere: 0.6,
+  music: 0.4,
 };
 function level(value: unknown, fallback: number) {
   return typeof value === "number" && Number.isFinite(value)
@@ -35,6 +38,7 @@ function loadSettings(): AudioSettings {
         "atmosphere" in saved ? saved.atmosphere : undefined,
         defaults.atmosphere,
       ),
+      music: level("music" in saved ? saved.music : undefined, defaults.music),
     };
   } catch {
     return { ...defaults };
@@ -43,6 +47,9 @@ function loadSettings(): AudioSettings {
 let settings = loadSettings();
 let effects: GainNode | undefined;
 let atmosphere: GainNode | undefined;
+let music: GainNode | undefined;
+const pending = new Set<StereoPannerNode>();
+const lastCue = new Map<Cue, number>();
 export function audioSettings() {
   return { ...settings };
 }
@@ -54,30 +61,46 @@ function persist() {
   }
 }
 function mix() {
-  if (!audio || !output || !effects || !atmosphere) return;
+  if (!audio || !output || !effects || !atmosphere || !music) return;
   const now = audio.currentTime;
   output.gain.setTargetAtTime(settings.enabled ? 0.85 : 0, now, 0.05);
   effects.gain.setTargetAtTime(settings.effects, now, 0.06);
   atmosphere.gain.setTargetAtTime(settings.atmosphere, now, 0.12);
+  music.gain.setTargetAtTime(settings.music, now, 0.12);
 }
-export function setAudioLevel(bus: "effects" | "atmosphere", value: number) {
+export function setAudioLevel(
+  bus: "effects" | "atmosphere" | "music",
+  value: number,
+) {
   settings = { ...settings, [bus]: level(value, settings[bus]) };
   persist();
   mix();
 }
+export function resetAudioLevels() {
+  settings = { ...defaults, enabled: settings.enabled };
+  persist();
+  mix();
+}
+function discardCues() {
+  for (const voice of pending) voice.disconnect();
+  pending.clear();
+  lastCue.clear();
+}
 function activateAudio() {
-  if (!settings.enabled || !window.AudioContext) return;
+  if (!settings.enabled || !window.AudioContext || document.hidden) return;
   if (!audio) {
     audio = new AudioContext();
     output = audio.createGain();
     effects = audio.createGain();
     atmosphere = audio.createGain();
+    music = audio.createGain();
     const limiter = audio.createDynamicsCompressor();
     limiter.threshold.value = -12;
     limiter.ratio.value = 5;
     output.gain.value = 0;
     effects.connect(output);
     atmosphere.connect(output);
+    music.connect(output);
     output.connect(limiter).connect(audio.destination);
     mix();
   }
@@ -98,94 +121,28 @@ if (typeof window !== "undefined") {
   window.addEventListener("pointerdown", unlock, { passive: true });
   window.addEventListener("keydown", unlock);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) void audio?.suspend().catch(() => undefined);
-    else if (settings.enabled && audio) activateAudio();
+    if (document.hidden) {
+      discardCues();
+      void audio?.suspend().catch(() => undefined);
+    } else if (settings.enabled && audio) activateAudio();
   });
 }
-// Two seamless filtered-noise voices give the sea a continuous sense of depth.
-type SeaState = "harbour" | "open" | "storm" | "shore" | "lost";
 let seaState: SeaState = "harbour";
-let sea:
-  | {
-      source: AudioBufferSourceNode;
-      gain: GainNode;
-      filter: BiquadFilterNode;
-      swell: OscillatorNode;
-      depth: GainNode;
-    }
-  | undefined;
+let sea: Soundscape | undefined;
 export function setSeaAtmosphere(state: SeaState) {
+  if (state === seaState) return;
   seaState = state;
   updateSea();
 }
 function updateSea() {
-  if (!audio || !atmosphere) return;
-  const ctx = audio;
+  if (!audio || !atmosphere || !music) return;
   if (!settings.enabled) {
-    if (sea) {
-      const old = sea;
-      old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
-      old.source.stop(ctx.currentTime + 0.6);
-      old.swell.stop(ctx.currentTime + 0.6);
-      old.source.addEventListener(
-        "ended",
-        () => {
-          old.source.disconnect();
-          old.filter.disconnect();
-          old.gain.disconnect();
-          old.swell.disconnect();
-          old.depth.disconnect();
-        },
-        { once: true },
-      );
-      sea = undefined;
-    }
+    sea?.stop();
+    sea = undefined;
     return;
   }
-  if (!sea) {
-    const buffer = ctx.createBuffer(2, ctx.sampleRate * 12, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const samples = buffer.getChannelData(c);
-      let last = 0;
-      for (let i = 0; i < samples.length; i++) {
-        last = last * 0.965 + (Math.random() * 2 - 1) * 0.035;
-        // Crossfade the loop seam by tapering just the last 40 ms.
-        const edge = ctx.sampleRate * 0.04;
-        const fade = Math.min(1, i / edge, (samples.length - 1 - i) / edge);
-        samples[i] = last * fade;
-      }
-    }
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.Q.value = 0.45;
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    const swell = ctx.createOscillator();
-    swell.frequency.value = 0.19;
-    const depth = ctx.createGain();
-    depth.gain.value = 0;
-    swell.connect(depth).connect(gain.gain);
-    source.connect(filter).connect(gain).connect(atmosphere);
-    source.start();
-    swell.start();
-    sea = { source, gain, filter, swell, depth };
-  }
-  const profiles = {
-    harbour: [0.24, 530, 0.12],
-    open: [0.48, 980, 0.19],
-    storm: [0.66, 1650, 0.27],
-    shore: [0.2, 600, 0.12],
-    lost: [0.11, 230, 0.08],
-  } as const;
-  const [volume, cutoff, rate] = profiles[seaState];
-  const now = ctx.currentTime;
-  sea.gain.gain.setTargetAtTime(volume, now, 0.7);
-  sea.filter.frequency.setTargetAtTime(cutoff, now, 0.9);
-  sea.swell.frequency.setTargetAtTime(rate, now, 0.9);
-  sea.depth.gain.setTargetAtTime(volume * 0.36, now, 0.9);
+  sea ??= new Soundscape(audio, atmosphere, music);
+  sea.setState(seaState);
 }
 let pursuit: "following" | "closing" | "drawn-off" | undefined;
 let ambience: { gain: GainNode; voices: OscillatorNode[] } | undefined;
@@ -243,6 +200,7 @@ export function toggleAudio(preview: Cue = "brace") {
       () => undefined,
     );
   } else {
+    discardCues();
     setPursuitAmbiance(pursuit);
     updateSea();
   }
@@ -266,7 +224,7 @@ export function soundToggle(
   });
 }
 
-export function playCue(cue: Cue, delay = 0) {
+export function playCue(cue: Cue, delay = 0, pan = 0) {
   if (
     !settings.enabled ||
     !audio ||
@@ -275,5 +233,25 @@ export function playCue(cue: Cue, delay = 0) {
     document.hidden
   )
     return;
-  synthesizeCue(audio, effects, cue, delay);
+  const startsAt = audio.currentTime + Math.max(0, delay);
+  const debounce = cue === "buoy-chain" || cue === "buoy-echo" ? 1.5 : 0.045;
+  if (startsAt - (lastCue.get(cue) ?? -Infinity) < debounce) return;
+  lastCue.set(cue, startsAt);
+  // Fast repeated gestures must not create an unbounded number of live voices.
+  if (pending.size >= 32) {
+    const oldest = pending.values().next().value;
+    if (oldest && pending.delete(oldest)) oldest.disconnect();
+  }
+  const spatial = audio.createStereoPanner();
+  spatial.pan.value = Math.max(-1, Math.min(1, pan));
+  spatial.connect(effects);
+  pending.add(spatial);
+  synthesizeCue(audio, spatial, cue, delay);
+  // Muting or hiding the tab disconnects the scheduled sounds immediately.
+  window.setTimeout(
+    () => {
+      if (pending.delete(spatial)) spatial.disconnect();
+    },
+    (delay + 4) * 1000,
+  );
 }

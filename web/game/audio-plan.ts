@@ -1,9 +1,24 @@
 import type { Cue } from "../sound.ts";
 import type { GameView } from "./model.ts";
+import { newPublicPlay } from "./motion-plan.ts";
+import { playSeatX, BOARD_CENTER } from "./layout.ts";
 
 export interface PlannedCue {
   cue: Cue;
   delay: number;
+  pan?: number;
+}
+
+/** A unique public arrival gets a short, seat-specific contact sound. */
+export function arrivalDelay(index: number) {
+  return Math.min(index, 2) * 0.16;
+}
+
+/** The two printed bell orders have distinct audible counterparts. */
+export function buoyClueCue(clue: string): Cue | undefined {
+  if (clue.startsWith("Two chain knocks")) return "buoy-chain";
+  if (clue.startsWith("Bell rings")) return "buoy-echo";
+  return undefined;
 }
 
 /** Sound follows confirmed public changes, never private card content or polling. */
@@ -13,25 +28,54 @@ export function voyageCues(
 ): PlannedCue[] {
   if (!previous || previous.mode === "join") return [];
   const cues: Cue[] = [];
+  const heard: PlannedCue[] = [];
   const changed = now.mode !== previous.mode || now.tide !== previous.tide;
   if (now.error && now.error !== previous.error) cues.push("reject");
-  const arrivals = now.plays.filter(
-    (play) =>
-      !previous.plays.some(
-        (old) =>
-          old.actor === play.actor &&
-          old.id === play.id &&
-          previous.tide === now.tide,
-      ),
+  const arrivals = now.plays.filter((play) =>
+    newPublicPlay(previous, now, play),
   );
-  if (arrivals.some((play) => play.actor !== now.me)) cues.push("drop");
-  if (now.hull < previous.hull) cues.push("hull-hit");
-  else if (now.hull > previous.hull) cues.push("repair");
-  else if (now.brace > previous.brace) cues.push("brace");
-  if (now.crew.some((s, i) => s.cold > (previous.crew[i]?.cold ?? s.cold)))
+  arrivals
+    .filter((play) => play.actor !== now.me)
+    .forEach((play, i) => {
+      const pan = (playSeatX(now.me, play.actor) - BOARD_CENTER) / 630;
+      heard.push({
+        cue: play.card ? "flip" : "medallion",
+        delay: arrivalDelay(i) + (play.card ? 0.295 : 0.21),
+        pan,
+      });
+    });
+  // Include confirmed net-zero exchanges that occurred within one bot batch.
+  const deltas = arrivals.flatMap((play) => play.changes);
+  if (
+    now.hull < previous.hull ||
+    deltas.some((d) => d.resource === "hull" && d.amount < 0)
+  )
+    cues.push("hull-hit");
+  if (
+    now.hull > previous.hull ||
+    deltas.some((d) => d.resource === "hull" && d.amount > 0)
+  )
+    cues.push("repair");
+  if (
+    now.brace > previous.brace ||
+    deltas.some((d) => d.resource === "brace" && d.amount > 0)
+  )
+    cues.push("brace");
+  if (
+    now.crew.some((s, i) => s.cold > (previous.crew[i]?.cold ?? s.cold)) ||
+    deltas.some((d) => d.resource === "cold" && d.amount > 0)
+  )
     cues.push("cold");
-  else if (
-    now.crew.some((s, i) => s.ration !== (previous.crew[i]?.ration ?? s.ration))
+  if (
+    now.crew.some((s, i) => s.cold < (previous.crew[i]?.cold ?? s.cold)) ||
+    deltas.some((d) => d.resource === "cold" && d.amount < 0)
+  )
+    cues.push("warmth");
+  if (
+    now.crew.some(
+      (s, i) => s.ration !== (previous.crew[i]?.ration ?? s.ration),
+    ) ||
+    deltas.some((d) => d.resource === "ration" && d.amount !== 0)
   )
     cues.push("ration");
   if (
@@ -60,11 +104,22 @@ export function voyageCues(
     else if (now.pursuit === "following") cues.push("wake");
     else if (now.pursuit === "drawn-off") cues.push("wake-bell");
   }
-  if (changed && now.mode === "event" && now.title === "The bell buoy")
-    cues.push(now.clue.startsWith("Two") ? "buoy-chain" : "buoy-echo");
+  const buoy = buoyClueCue(now.clue);
+  if (
+    buoy &&
+    (now.mode === "cards" || now.mode === "event") &&
+    (previous.tide !== now.tide ||
+      previous.clue !== now.clue ||
+      (previous.mode !== "cards" && previous.mode !== "event"))
+  )
+    cues.push(buoy);
   if (changed && now.mode === "board" && now.tide === 6) cues.push("approach");
   if (changed && now.mode === "event" && now.tide === 7) cues.push("reef");
   if (now.clue === "Safe channel marked" && previous.clue !== now.clue)
     cues.push("channel");
-  return [...new Set(cues)].map((cue, i) => ({ cue, delay: i * 0.19 }));
+  const start = heard.length ? 0.58 : 0;
+  return [
+    ...heard,
+    ...[...new Set(cues)].map((cue, i) => ({ cue, delay: start + i * 0.16 })),
+  ];
 }
