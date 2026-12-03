@@ -14,7 +14,6 @@ import { playCue, setPursuitAmbiance, toggleAudio } from "../sound.ts";
 import { VoyageSession } from "./session.ts";
 import {
   projectGame,
-  routeLines,
   routeDanger,
   routeArt,
   changeText,
@@ -1689,7 +1688,7 @@ export class VoyageScene extends VoyageSurface {
         delay: played.actor * 125,
         ease: "Back.easeOut",
       });
-      if (effect) {
+      if (effect && !compact) {
         const tip = this.label(
           p,
           effect.split("\n")[0] ?? "",
@@ -1740,61 +1739,122 @@ export class VoyageScene extends VoyageSurface {
           place.w - 6,
           place.h - 6,
           0x7b291a,
-          0.2,
+          0.23,
           8,
           0xc77557,
         );
       this.image(
         c,
         routeArt(r.id, v.title),
-        x + 8,
-        y + 8,
-        place.w - 16,
-        115,
+        x + 10,
+        y + 10,
+        place.w - 20,
+        121,
         true,
       );
-      this.label(c, r.name, place.x, y + 131, place.w - 20, {
+      this.rect(c, x + 10, y + 10, place.w - 20, 121, 0, 0, 0, 0x9d855e);
+      this.label(c, r.name, place.x, y + 140, place.w - 28, {
         center: true,
         bold: true,
-        size: 27,
-        maxHeight: 64,
+        size: 30,
+        maxHeight: 66,
       });
-      this.rule(c, x + 17, y + 203, place.w - 34, danger ? 0xba6f55 : 0x8d956f);
-      this.label(
-        c,
-        routeLines(v, r).join("\n"),
-        place.x,
-        y + 213,
-        place.w - 26,
+      const lineY = y + 211;
+      this.rule(c, x + 18, lineY, place.w - 36, danger ? 0xba6f55 : 0x9b8b62);
+      const swimmer = v.swimmer === null ? undefined : v.crew[v.swimmer];
+      const rows = [
         {
-          center: true,
-          size: 20,
-          bold: true,
-          color: ivory,
-          maxHeight: danger ? 75 : 93,
+          label: "HULL",
+          value:
+            r.forecast.hull === v.hull
+              ? `${v.hull} / ${maxHull} · holds`
+              : `${v.hull} → ${r.forecast.hull}/${maxHull}`,
+          color: r.forecast.hull < v.hull ? red : ivory,
         },
-      );
-      if (danger)
-        this.tag(c, danger, place.x, y + 300, place.w - 20, red, true);
-      else if (supporters.length)
+        ...(swimmer
+          ? [
+              {
+                label: `${swimmer.name.toUpperCase()} · COLD`,
+                value: `${swimmer.cold} → ${r.forecast.cold[swimmer.seat]}/${coldLimit}`,
+                color:
+                  (r.forecast.cold[swimmer.seat] ?? 0) >= coldLimit
+                    ? red
+                    : ivory,
+              },
+              { label: "RATIONS", value: `+${r.forecast.ration}`, color: teal },
+            ]
+          : []),
+      ];
+      rows.forEach((row, j) => {
+        const ry = lineY + 10 + j * 29;
+        this.tag(c, row.label, x + 22, ry + 2, place.w * 0.46, muted);
+        const value = this.label(
+          c,
+          row.value,
+          x + place.w - 22,
+          ry,
+          place.w * 0.48,
+          { size: 22, bold: true, color: row.color, maxHeight: 29 },
+        );
+        value.setOrigin(1, 0);
+      });
+      const note =
+        danger ||
+        (r.forecast.outcome === "recover"
+          ? "Equipment decision follows"
+          : r.forecast.outcome === "won"
+            ? "Reach the rescue vessel"
+            : "");
+      if (note) {
+        this.rect(
+          c,
+          x + 13,
+          y + place.h - 39,
+          place.w - 26,
+          29,
+          danger ? 0x5d281d : 0x132c2b,
+          0.92,
+          4,
+        );
+        this.label(c, note, place.x, y + place.h - 36, place.w - 40, {
+          size: 18,
+          bold: true,
+          color: danger ? red : bronze,
+          center: true,
+          maxHeight: 26,
+        });
+      } else
+        this.tag(
+          c,
+          v.me === v.helm ? "CHOOSE COURSE  ›" : "RECOMMEND  ›",
+          place.x,
+          y + place.h - 31,
+          place.w - 40,
+          bronze,
+          true,
+        );
+      if (supporters.length) {
+        this.rect(
+          c,
+          x + 15,
+          y + 13,
+          place.w - 30,
+          27,
+          0x101e1e,
+          0.92,
+          4,
+          0x968153,
+        );
         this.tag(
           c,
           `⚑ ${supporters.join(" · ")}`,
           place.x,
-          y + 306,
-          place.w - 20,
+          y + 15,
+          place.w - 38,
           bronze,
           true,
         );
-      if (danger && supporters.length)
-        this.label(
-          c,
-          `⚑ ${supporters.join(" · ")}`,
-          place.x,
-          y + place.h + 6,
-          place.w,
-          { center: true, color: bronze, size: 16 },
-        );
+      }
       if (!v.busy && (v.me !== v.helm || v.moves.some((m) => m.id === r.id)))
         this.zone(
           c,
@@ -1820,7 +1880,7 @@ export class VoyageScene extends VoyageSurface {
           },
         );
     });
-    this.tag(p, "PLAYED THIS TIDE", BOARD_CENTER, 702, 830, muted, true);
+    this.tag(p, "PLAYED THIS TIDE", BOARD_CENTER, 693, 830, muted, true);
     this.tableau(p, v, 824, prior, true);
   }
   private recovery(p: Layer, v: GameView, animate: boolean) {
