@@ -111,7 +111,7 @@ export class VoyageScene extends VoyageSurface {
   create() {
     document.getElementById("loading")?.remove();
     this.world = this.add.container(0, 0);
-    this.image(this.world, "abyss-table.webp", 0, 0, WIDTH, HEIGHT, false);
+    this.image(this.world, "abyss-chart.webp", 0, 0, WIDTH, HEIGHT, false);
     this.weather = this.add.graphics();
     this.session = new VoyageSession();
     this.session.subscribe(() => {
@@ -182,18 +182,15 @@ export class VoyageScene extends VoyageSurface {
         .lineStyle(1, 0xb1dac8, 0.055 + (i % 3) * 0.025)
         .lineBetween(x, y, x - 9, y + 19);
     }
-    // Moving, low-contrast current lines travel behind the stage.
-    this.weather.lineStyle(2, 0x529b92, 0.07);
-    for (let i = 0; i < 4; i++) {
-      const y = 310 + i * 145 + Math.sin(this.drift * 0.35 + i) * 20;
-      this.weather.beginPath();
-      this.weather.moveTo(310, y);
-      for (let j = 0; j < 15; j++)
-        this.weather.lineTo(
-          310 + j * 90,
-          y + Math.sin(j * 0.65 + this.drift * 0.42 + i) * 14,
-        );
-      this.weather.strokePath();
+    // Spray stays at the perimeter so the etched chart remains still and legible.
+    const spray = this.weather;
+    for (let i = 0; i < 20; i++) {
+      const phase = (this.drift * 0.18 + i * 0.143) % 1;
+      const x = i % 2 ? 30 + phase * 126 : WIDTH - 30 - phase * 126;
+      const y = (i * 83.1 + this.drift * 28) % HEIGHT;
+      spray
+        .fillStyle(0xaadad0, Math.sin(phase * Math.PI) * 0.12)
+        .fillCircle(x, y, 1.5 + phase * 1.9);
     }
   }
   private ledger() {
