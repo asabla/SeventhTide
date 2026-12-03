@@ -149,7 +149,9 @@ type Pursuit is Data:
 
 def pursuit_state(version: Nat, tide: Nat, following: Bool, closing: Bool, ring: Ring) -> Pursuit:
   match version tide:
-    case 22n+_ 7n+_:
+    case 23n+_ 8n+_:
+      Quiet{}
+    case 22n 7n+_:
       Quiet{}
     case 22n+_ _:
       match following closing ring:
@@ -429,3 +431,89 @@ def resolve(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last
       +right = Nat.sub(second, 1n)
       exposed = Bool.or(fatal(swimmer), Bool.or(fatal(left), fatal(right)))
       Resolution{h, swimmer, left, right, rations, Tide.finish(h, exposed, last)}
+
+# Version 23 separates the last tide into two watches and makes supplies scarce.
+def final_watch(version: Nat) -> Nat:
+  match version:
+    case 23n+_:
+      8n
+    case _:
+      7n
+
+def survival_rations(route: Route, version: Nat, last: Bool, legacy: Nat) -> Nat:
+  match route version last legacy:
+    case Chain{} 23n+_ _ 3n:
+      2n
+    case Dive{} 23n+_ False{} _:
+      1n
+    case HaulLocker{} 23n+_ _ _:
+      1n
+    case _ 23n+_ _ _:
+      0n
+    case _ _ _ _:
+      legacy
+
+def survival_effect(effect: Effects, route: Route, version: Nat, tide: Nat, last: Bool) -> Effects:
+  match effect version tide:
+    case Effects{damage, extra, exposure, rations} 23n+_ 5n+_:
+      Effects{damage, extra, 1n+exposure, survival_rations(route, 23n, last, rations)}
+    case Effects{damage, extra, exposure, rations} 23n+_ _:
+      Effects{damage, extra, exposure, survival_rations(route, 23n, last, rations)}
+    case Effects{damage, extra, exposure, rations} _ _:
+      Effects{damage, extra, exposure, rations}
+
+type RaftWeather is Data:
+  Sheltered{}
+  Holding{}
+  Exposed{}
+
+def spare_brace(route: Route, brace: Nat, incoming: Nat) -> Nat:
+  match route:
+    case Hull{}:
+      Nat.sub(brace, incoming)
+    case _:
+      brace
+
+def weather_spare(spare: Nat, tide: Nat) -> RaftWeather:
+  match spare tide:
+    case 1n+_ _:
+      Sheltered{}
+    case 0n 5n+_:
+      Exposed{}
+    case _ _:
+      Holding{}
+
+def raft_weather(version: Nat, tide: Nat, route: Route, brace: Nat, incoming: Nat) -> RaftWeather:
+  match version:
+    case 23n+_:
+      weather_spare(spare_brace(route, brace, incoming), tide)
+    case _:
+      Sheltered{}
+
+def weather_cold(cold: Nat, weather: RaftWeather) -> Nat:
+  match weather:
+    case Sheltered{}:
+      Nat.sub(cold, 1n)
+    case Exposed{}:
+      1n+cold
+    case Holding{}:
+      cold
+
+def resolve_pair(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last: Bool) -> Resolution:
+  match effect:
+    case Effects{damage, extra_cold, exposure, rations}:
+      +h = Nat.sub(hull, damage)
+      +swimmer = Nat.add(Nat.add(extra_cold, exposure), swim)
+      +left = first
+      +right = second
+      exposed = Bool.or(fatal(swimmer), Bool.or(fatal(left), fatal(right)))
+      Resolution{h, swimmer, left, right, rations, Tide.finish(h, exposed, last)}
+
+def resolve_weather(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last: Bool, weather: RaftWeather) -> Resolution:
+  match weather:
+    case Sheltered{}:
+      resolve_pair(effect, hull, swim, Nat.sub(first, 1n), Nat.sub(second, 1n), last)
+    case Holding{}:
+      resolve_pair(effect, hull, swim, first, second, last)
+    case Exposed{}:
+      resolve_pair(effect, hull, swim, 1n+first, 1n+second, last)

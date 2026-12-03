@@ -9,6 +9,7 @@ import {
 } from "@seventh-tide/rules/crew";
 import {
   coldLimit,
+  lastWatch,
   moves,
   play,
   rulesVersion,
@@ -28,7 +29,7 @@ export const profiles = [
 ] as const;
 
 export type Profile = (typeof profiles)[number];
-export const maxMoves = 1 + 7 * 5 + 2;
+export const maxMoves = 1 + 8 * 5 + 2;
 
 export function voyageEnding(state: Voyage) {
   if (state.phase === "won") return "rescue";
@@ -238,6 +239,6 @@ function sailFrom(
       ? "won"
       : "lost",
   );
-  if (state.phase === "won") assert.equal(state.tide, 7);
+  if (state.phase === "won") assert.equal(state.tide, lastWatch(state));
   return { state, history, assisted };
 }

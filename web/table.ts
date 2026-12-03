@@ -1,5 +1,6 @@
 import {
   coldLimit,
+  tideName,
   maxHull,
   type ResourceChange,
   type TideResult,
@@ -196,7 +197,7 @@ function tideResult(s: TableState, previous?: TableState) {
   if (!finished) {
     const receipt = element("details", "", "tide-receipt");
     receipt.append(
-      element("summary", `Tide ${result.tide} · ${result.choice}`),
+      element("summary", `${tideName(result.tide)} · ${result.choice}`),
       element("p", result.event),
       details,
     );
@@ -204,7 +205,7 @@ function tideResult(s: TableState, previous?: TableState) {
   } else {
     const loss = s.phase === "lost" ? lossDetails(s) : [];
     detail.replaceChildren(
-      element("h3", `Tide ${result.tide} result`),
+      element("h3", `${tideName(result.tide)} result`),
       ...loss,
       element("p", `${result.event} · ${result.choice}`),
       details,

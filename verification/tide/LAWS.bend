@@ -578,6 +578,48 @@ law sacrifice_prevents_pursuit_exposure:
   { Encounter.pursuit_cold(Encounter.Closing{}, 0n, Encounter.CutGear{}) == 0n : Nat }
 
 law landfall_uses_the_reef_rules:
-  for version: Nat
   for ring: Encounter.Ring
-  { Encounter.pursuit_state(22n+version, 7n, True{}, True{}, ring) == Encounter.Quiet{} : Encounter.Pursuit }
+  { Encounter.pursuit_state(22n, 7n, True{}, True{}, ring) == Encounter.Quiet{} : Encounter.Pursuit }
+
+law survival_crossing_uses_reef_rules:
+  for since: Nat
+  for ring: Encounter.Ring
+  { Encounter.pursuit_state(23n+since, 8n, True{}, True{}, ring) == Encounter.Quiet{} : Encounter.Pursuit }
+
+law survival_breakers_keep_pursuit:
+  for since: Nat
+  { Encounter.pursuit_state(23n+since, 7n, True{}, True{}, Encounter.Silent{}) == Encounter.Closing{} : Encounter.Pursuit }
+
+law survival_safe_routes_no_rations:
+  for tide: Nat
+  for brace: Nat
+  { Encounter.survival_rations(Encounter.Hull{}, 23n+tide, False{}, brace) == 0n : Nat }
+
+law survival_risky_dive_earns_ration:
+  for since: Nat
+  for legacy: Nat
+  { Encounter.survival_rations(Encounter.Dive{}, 23n+since, False{}, legacy) == 1n : Nat }
+
+law survival_crossing_has_no_ration:
+  for since: Nat
+  for legacy: Nat
+  { Encounter.survival_rations(Encounter.Dive{}, 23n+since, True{}, legacy) == 0n : Nat }
+
+law survival_spare_brace_shelters:
+  for since: Nat
+  for tide: Nat
+  for brace: Nat
+  { Encounter.raft_weather(23n+since, tide, Encounter.Dive{}, 1n+brace, 0n) == Encounter.Sheltered{} : Encounter.RaftWeather }
+
+law survival_late_unbraced_cold:
+  for since: Nat
+  for tide: Nat
+  { Encounter.raft_weather(23n+since, 5n+tide, Encounter.Hull{}, 0n, 1n) == Encounter.Exposed{} : Encounter.RaftWeather }
+
+law survival_raft_exposure_increases:
+  for cold: Nat
+  { Encounter.weather_cold(cold, Encounter.Exposed{}) == 1n+cold : Nat }
+
+law survival_approach_not_final:
+  for since: Nat
+  { Encounter.final_watch(23n+since) == 8n : Nat }

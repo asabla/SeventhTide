@@ -2,7 +2,7 @@
 
 The desktop game is a Phaser table. Use Tab and Shift+Tab to focus controls, Enter or Space to activate, Escape to cancel a prompt or selection, and F2 to open the semantic ledger.
 
-Keep the raft afloat and all three sailors warm until the end of tide seven. At tide resolution, the voyage ends if the raft has zero hull or any sailor has at least five cold.
+Keep the raft afloat and all three sailors warm through the outer breakers and final crossing of tide seven. At tide resolution, the voyage ends if the raft has zero hull or any sailor has at least five cold.
 
 ## Start a voyage
 
@@ -31,6 +31,16 @@ From rules version 19, each sailor has a signature action. It uses their turn, k
 
 Open **Rules** to look up the encounter rules for your voyage. Open **Entries** to read the crew’s previous plays and tide results.
 
+## Survival rules (version 23)
+
+New voyages use eight watches across the seven tides. Tide VII has two full watches: the outer breakers and the final crossing. The first watch does not rescue the crew. All equipment, supplies, cold, hull, and creature pursuit carry into the crossing. Each sailor gets another turn, and the helm chooses a new swimmer.
+
+- The swimmer takes 2 baseline cold on tides I–IV, and 3 from tide V onward. Card effects and route costs still apply.
+- Rations are no longer guaranteed. Risky swimmer routes before the final crossing recover 1 ration; hauling the locker recovers 1, and finding the true buoy chain recovers 2. Other courses recover none. Equipment can also supply rations.
+- One brace left after hull damage shelters the two raft sailors. Each sheds 1 cold, to a minimum of zero. Without spare brace, cold holds on early tides; from tide V onward each exposed raft sailor takes 1 cold. The route forecast shows this explicitly.
+
+Voyages saved under versions 1–22 retain their original seven watches, normal exposure, and ration and recovery rules.
+
 ## Keep the crew together
 
 If a friend is away, the helm can wait or let a bot cover the turn. The returning friend can play again on the next tide. A room refreshes while its tab is visible. Reloading the same tab restores your seat. The host can reopen the latest room with **Resume voyage with friends**. Guests can return through the same private invite link. Anyone with that link can play its seat.
@@ -44,15 +54,15 @@ After rescue or loss, the host or current helm can choose **Sail again with this
 
 ### The answering light
 
-On tide six, the cutter’s lamp holds steady while a pale light moves against the swell. The boarding portraits show which sailors can mark the channel. Play Sounding line as the swimmer to mark it. The card gives one brace and costs one cold. On tide seven, the marked channel spares the hull and the swimmer takes two cold from exposure. Forcing a landing can cost up to four hull after brace. Scouting the reef costs four cold in all.
+On tide six, the cutter’s lamp holds steady while a pale light moves against the swell. The boarding portraits show which sailors can mark the channel. Play Sounding line as the swimmer to mark it. The card gives one brace and costs one cold. On the final crossing, the marked channel spares the hull. Forcing a landing can cost up to four hull after brace. Scouting the reef adds two cold to the baseline exposure. Read the route forecast for exact costs.
 
 ### The second wake
 
-Hold the line to let brace absorb the pull, or follow the pull and take extra cold on the swimmer. Ring the Wreck bell from the raft to open **Haul in on the echo**. It spares the hull and reduces the swimmer’s exposure from two cold to one. The sailor who rings the bell pays the card’s cost. The swimmer recovers one ration on each route.
+Hold the line to let brace absorb the pull, or follow the pull and take extra cold on the swimmer. Ring the Wreck bell from the raft to open **Haul in on the echo**. It spares the hull and reduces the swimmer’s baseline exposure by one cold. The sailor who rings the bell pays the card’s cost. With version 23, only the risky swimmer route recovers a ration; in earlier versions every route recovers one.
 
 ### The bell buoy
 
-Brace to feel the chain. Two knocks before the bell mark the true chain. Follow it to recover three rations and take one extra cold on the swimmer. If the bell comes first, the swimmer recovers one ration and takes one extra cold. Breaking away lets brace absorb the hull damage and gives the swimmer normal exposure and recovery.
+Brace to feel the chain. Two knocks before the bell mark the true chain. Follow it to recover two rations (three in versions 12–22) and take one extra cold on the swimmer. If the bell comes first, the swimmer recovers no rations in version 23 (one in earlier versions) and takes one extra cold. Breaking away lets brace absorb the hull damage and gives the swimmer normal exposure and recovery.
 
 Saved voyages on versions 7 through 11 recover two rations on the true chain. Versions 7 through 16 take two extra cold when the bell comes first.
 

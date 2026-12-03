@@ -4,7 +4,8 @@ import {
   characters,
   maxHull,
   coldLimit,
-  swimmerCold,
+  baseExposure,
+  survivalRules,
   swimmerRation,
   type Move,
   type CrewPlay,
@@ -466,7 +467,7 @@ export class VoyageScene extends VoyageSurface {
     if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
       const g = this.add.graphics();
       p.add(g);
-      const tide = v.mode === "salvage" ? 0 : v.tide;
+      const tide = v.mode === "salvage" ? 0 : Math.min(v.tide, 7);
       g.lineStyle(2, 0x6e674d, 0.8).lineBetween(385, 31, 697, 31);
       if (tide > 1)
         g.lineStyle(3, 0xbb9251, 0.8).lineBetween(
@@ -551,7 +552,7 @@ export class VoyageScene extends VoyageSurface {
                     : "SALVAGE";
       const phaseText = this.tag(
         p,
-        `${tide ? `TIDE ${tide} / VII` : "PROLOGUE"} · ${phaseLabel}`,
+        `${tide ? (v.tide === 8 ? "VII · CROSSING" : v.tide === 7 && survivalRules(v) ? "VII · BREAKERS" : `TIDE ${tide} / VII`) : "PROLOGUE"} · ${phaseLabel}`,
         541,
         54,
         400,
@@ -679,7 +680,8 @@ export class VoyageScene extends VoyageSurface {
     }
     this.rect(p, 48, 318, 222, 65, 0x081719, 0.79, 6, 0x6b7a61);
     this.image(p, "marker-brace.webp", 61, 331, 38, 38, false);
-    this.tag(p, "BRACE", 105, 338, 100, muted);
+    this.tag(p, "BRACE", 105, survivalRules(v) ? 329 : 338, 100, muted);
+    if (survivalRules(v)) this.tag(p, "Spare warms", 105, 354, 100, bronze);
     const brace = this.label(p, String(v.brace), 223, 325, 70, {
       center: true,
       bold: true,
@@ -1212,10 +1214,10 @@ export class VoyageScene extends VoyageSurface {
           Math.sin(a) * 56,
         );
     }
-    this.tag(c, "TIDE", 0, -35, 80, bronze, true);
+    this.tag(c, tide === 8 ? "CROSSING" : "TIDE", 0, -35, 110, bronze, true);
     this.label(
       c,
-      ["I", "II", "III", "IV", "V", "VI", "VII"][tide - 1] ?? "",
+      ["I", "II", "III", "IV", "V", "VI", "VII"][Math.min(tide, 7) - 1] ?? "",
       0,
       -9,
       86,
@@ -1518,7 +1520,9 @@ export class VoyageScene extends VoyageSurface {
   private boarding(p: Layer, v: GameView, changed: boolean, prior?: GameView) {
     this.label(
       p,
-      `Swimmer: +${swimmerCold} cold, +${swimmerRation} ration. Other sailors recover warmth.`,
+      survivalRules(v)
+        ? `Swimmer: +${baseExposure(v)} cold. Rations by course. ${v.tide >= 5 ? "Raft: +1 cold without spare brace." : "Spare brace shelters the raft."}`
+        : `Swimmer: +${baseExposure(v)} cold, +${swimmerRation} ration. Other sailors recover warmth.`,
       BOARD_CENTER,
       321,
       1100,
@@ -1548,7 +1552,7 @@ export class VoyageScene extends VoyageSurface {
           ? "Signature spent"
           : `${s.signatureDetail} · ${s.signaturePosition}`,
       );
-      const exposure = s.cold + swimmerCold;
+      const exposure = s.cold + baseExposure(v);
       this.rect(
         tile,
         x - 138,
@@ -1570,11 +1574,18 @@ export class VoyageScene extends VoyageSurface {
         { size: 20, bold: true, color: exposure >= coldLimit ? red : ivory },
       );
       this.image(tile, "marker-ration.webp", x + 42, 696, 20, 20, false);
-      this.label(tile, `+${swimmerRation} ration`, x + 66, 695, 72, {
-        size: 17,
-        color: bronze,
-        bold: true,
-      });
+      this.label(
+        tile,
+        survivalRules(v) ? "By route" : `+${swimmerRation} ration`,
+        x + 66,
+        695,
+        72,
+        {
+          size: 17,
+          color: bronze,
+          bold: true,
+        },
+      );
       if (what) {
         this.rect(tile, x - 132, 369, 264, 30, 0x0b1a1b, 0.92, 4, 0x7e8e71);
         this.image(
@@ -2709,23 +2720,32 @@ export class VoyageScene extends VoyageSurface {
           8,
           0xc77557,
         );
+      const hasShelter = r.forecast.raftCold !== undefined;
+      const artHeight = hasShelter ? 103 : 121;
       this.image(
         c,
         routeArt(r.id, v.title),
         x + 10,
         y + 10,
         place.w - 20,
-        121,
+        artHeight,
         true,
       );
-      this.rect(c, x + 10, y + 10, place.w - 20, 121, 0, 0, 0, 0x9d855e);
-      this.label(c, r.name, place.x, y + 140, place.w - 28, {
-        center: true,
-        bold: true,
-        size: 30,
-        maxHeight: 66,
-      });
-      const lineY = y + 211;
+      this.rect(c, x + 10, y + 10, place.w - 20, artHeight, 0, 0, 0, 0x9d855e);
+      this.label(
+        c,
+        r.name,
+        place.x,
+        y + (hasShelter ? 120 : 140),
+        place.w - 28,
+        {
+          center: true,
+          bold: true,
+          size: 30,
+          maxHeight: 66,
+        },
+      );
+      const lineY = y + (hasShelter ? 188 : 211);
       this.rule(c, x + 18, lineY, place.w - 36, danger ? 0xba6f55 : 0x9b8b62);
       const swimmer = v.swimmer === null ? undefined : v.crew[v.swimmer];
       const rows = [
@@ -2749,11 +2769,31 @@ export class VoyageScene extends VoyageSurface {
                     ? red
                     : ivory,
               },
+              ...(r.forecast.raftCold !== undefined
+                ? [
+                    {
+                      label: "RAFT CREW",
+                      marker: "brace",
+                      value:
+                        r.forecast.raftCold < 0
+                          ? "−1 cold each"
+                          : r.forecast.raftCold > 0
+                            ? "+1 cold each"
+                            : "No recovery",
+                      color:
+                        r.forecast.raftCold > 0
+                          ? red
+                          : r.forecast.raftCold < 0
+                            ? teal
+                            : muted,
+                    },
+                  ]
+                : []),
               {
                 label: "RATIONS",
                 marker: "ration",
-                value: `+${r.forecast.ration}`,
-                color: teal,
+                value: r.forecast.ration ? `+${r.forecast.ration}` : "None",
+                color: r.forecast.ration ? teal : muted,
               },
             ]
           : []),
@@ -2796,7 +2836,9 @@ export class VoyageScene extends VoyageSurface {
           ? "Equipment decision follows"
           : r.forecast.outcome === "won"
             ? "Reach the rescue vessel"
-            : "");
+            : v.tide === 7 && survivalRules(v) && r.forecast.outcome === "board"
+              ? "Final crossing follows"
+              : "");
       if (note) {
         this.rect(
           c,
@@ -2814,7 +2856,9 @@ export class VoyageScene extends VoyageSurface {
             ? "marker-warning.webp"
             : r.forecast.outcome === "recover"
               ? "marker-card.webp"
-              : "marker-check.webp",
+              : r.forecast.outcome === "won"
+                ? "marker-check.webp"
+                : "marker-anchor.webp",
           x + 21,
           y + place.h - 35,
           20,
@@ -3472,7 +3516,17 @@ export class VoyageScene extends VoyageSurface {
     );
   }
   private book(p: Layer, v: GameView, entries: boolean) {
-    const notes = entries ? [...v.log, ...recap(v.result, v.crew)] : help;
+    const notes = entries
+      ? [...v.log, ...recap(v.result, v.crew)]
+      : survivalRules(v)
+        ? help.map((note, i) =>
+            i === 0
+              ? "Survive seven tides with all three sailors. Tide VII has two stages: break through the outer reef, then cross to the cutter. Zero hull or five cold on any sailor ends the voyage."
+              : i === 1
+                ? "The swimmer takes 2 exposure cold, rising to 3 from tide V. Only risky routes recover rations. One brace left after hull damage shelters the raft crew: they shed 1 cold. Without it, no recovery; from tide V they take 1 cold."
+                : note,
+          )
+        : help;
     const perLeaf = entries ? 6 : 2;
     const limit = perLeaf * 2;
     const pages = pageCount(notes.length, limit);

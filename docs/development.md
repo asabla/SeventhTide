@@ -39,7 +39,7 @@ Run these commands from the repository root.
 
 | Command                                              | What it checks                                                                                                                                                                                        |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 38 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
+| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 43 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
 | `mise exec -- npm run balance -- 512 1024 11`        | Plays both salvage choices on the same 512 deals from index 1,024 with rules version 11. Compares the routes offered and the choices that were the only way to survive a tide.                        |
 | `mise exec -- npm run audit:routes -- 128 1024`      | Follows each legal route from the same position, then continues with the same play policy. Reports tide survival, final rescue, and replayable examples when choices led to different endings.        |
 | `mise exec -- npm run audit:landfall -- 16 1024`     | Tries every legal final-tide sequence from the positions reached by mixed play. Checks the forecast and actual ending for each landing route.                                                         |
@@ -72,3 +72,7 @@ The verification compares the Bend model with the TypeScript rules at hull and c
 The desktop game uses Web Audio for original procedural foley and a separate evolving sea atmosphere. The sound settings are local to the device. The cue planner in `web/game/audio-plan.ts` responds to confirmed public state changes. It does not play cues when a room poll returns the same state.
 
 To render each cue offline and check sample energy and peak amplitude, run `mise exec -- npm exec -- vite --port 4174` from the repository root. Open [the audio review](http://127.0.0.1:4174/verification/audio/). This is a development diagnostic, not part of the game build. It does not replace listening to the game with the sound console enabled.
+
+### Compare survival balance
+
+Run `mise exec -- node verification/voyage/compare-survival.ts 128` to compare the same dealt seeds under versions 22 and 23, with cautious, mixed and random policies for solo, two-player and three-player crews. The report separates completed voyages from aggregate win totals and reports the remaining hull, rations and moves on rescue. These policies are diagnostic, not human playtest coverage.

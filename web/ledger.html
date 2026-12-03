@@ -433,10 +433,18 @@
         <h2 id="rules-heading">Voyage rules</h2>
         <button type="submit">Close</button>
       </form>
-      <p>
+      <p id="legacy-weather-rules">
         Assign one swimmer and play one move per sailor in any order. The
         swimmer gains 2 cold and recovers 1 ration. Each sailor on the raft
         sheds 1 cold.
+      </p>
+      <p id="survival-rules" hidden>
+        Assign a swimmer and make one play per sailor per watch. Normal swimmer
+        exposure is 2 cold, rising to 3 from tide V. Rations come from risky
+        routes, not every watch. One brace left after hull damage shelters the
+        raft crew: they shed 1 cold. Without spare brace, they hold their cold
+        until tide V; then they take 1 extra cold each. Tide VII has two
+        watches, outer breakers and final crossing.
       </p>
       <p>
         Spend a ration to remove 2 cold from anyone. Each brace blocks 1 hull
@@ -451,21 +459,29 @@
       </p>
       <p id="landing-rules" hidden>
         On tide six, the swimmer can play Sounding line to mark a safe channel.
-        On tide seven, follow the marked channel to spare the hull. The swimmer
-        takes 2 cold from exposure. Force a landing to take 4 hull damage before
-        brace, or scout the reef to spare the hull and take 4 cold in all.
+        On tide seven, follow the marked channel to spare the hull.
+        <span id="legacy-landing-exposure"
+          >The swimmer takes 2 cold from exposure.</span
+        >
+        Force a landing to take 4 hull damage before brace, or scout the reef to
+        spare the hull and take extra cold. See the route forecast for exact
+        costs.
       </p>
       <p id="wake-rules" hidden>
         During The second wake, a sailor on the raft can ring the Wreck bell.
-        Haul in on the echo to spare the hull and give the swimmer only 1 cold
-        from exposure. The swimmer still recovers 1 ration.
+        Haul in on the echo to spare the hull and give the swimmer 1 cold less
+        from normal exposure.
+        <span id="legacy-wake-exposure"
+          >The swimmer still recovers 1 ration.</span
+        >
       </p>
       <p id="buoy-rules" hidden>
         At The bell buoy, brace to feel the chain. Two knocks before the bell
         mark the true chain. Following it costs 1 extra cold and recovers extra
         rations. If the bell rings first, following it costs
-        <span id="false-bell-cold"></span> extra cold and recovers 1 ration.
-        This cold is in addition to normal exposure.
+        <span id="false-bell-cold"></span> extra cold and recovers
+        <span id="false-bell-rations">1 ration</span>. This cold is in addition
+        to normal exposure.
       </p>
       <p id="grip-rules" hidden>
         When something takes hold of the raft, play Sounding line from the water

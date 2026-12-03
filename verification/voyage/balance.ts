@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   coldLimit,
+  lastWatch,
   currentEvent,
   isRulesVersion,
   previewRoutes,
@@ -126,7 +127,7 @@ function compareOpenings(profile: Profile, policy: Policy) {
         },
       });
 
-      results.reachedReef += Number(state.tide === 7);
+      results.reachedReef += Number(state.tide === lastWatch(state));
       if (state.phase === "won") results.survived++;
       else if (state.hull === 0) {
         if (state.crew.some(({ cold }) => cold >= coldLimit))

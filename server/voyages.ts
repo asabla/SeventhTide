@@ -22,6 +22,7 @@ import {
   lockerFind,
   start,
   rulesVersion,
+  lastWatch,
   type Voyage,
 } from "@seventh-tide/rules";
 import {
@@ -151,7 +152,8 @@ function snapshot(row: Row, state: Voyage, token: string) {
             description: event[2],
             routes,
             landingRoutes:
-              state.tide === 7 && state.channelMarked !== undefined
+              state.tide === lastWatch(state) &&
+              state.channelMarked !== undefined
                 ? routes.map(({ name, detail }) => ({ name, detail }))
                 : [],
           }
@@ -543,7 +545,11 @@ export async function voyageRoutes(
           required: ["tide", "signal"],
           additionalProperties: false,
           properties: {
-            tide: { type: "integer", minimum: 1, maximum: 7 },
+            tide: {
+              type: "integer",
+              minimum: 1,
+              maximum: lastWatch({ rulesVersion }),
+            },
             signal: {
               anyOf: [{ type: "string", enum: crewSignals }, { type: "null" }],
             },

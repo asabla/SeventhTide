@@ -67,6 +67,10 @@ function isRouteForecast(value: unknown) {
     record(value) &&
     typeof value.hull === "number" &&
     typeof value.ration === "number" &&
+    (value.raftCold === undefined ||
+      value.raftCold === -1 ||
+      value.raftCold === 0 ||
+      value.raftCold === 1) &&
     Array.isArray(value.cold) &&
     value.cold.length === defaultRoster.length &&
     value.cold.every((cold: unknown) => typeof cold === "number") &&
@@ -109,6 +113,10 @@ function isTideResult(value: unknown) {
     typeof value.choice === "string" &&
     sailor(value.swimmer) &&
     typeof value.ration === "number" &&
+    (value.raftCold === undefined ||
+      value.raftCold === -1 ||
+      value.raftCold === 0 ||
+      value.raftCold === 1) &&
     Array.isArray(value.exposure) &&
     (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     value.exposure.length === defaultRoster.length &&

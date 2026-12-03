@@ -112,7 +112,7 @@ await test("the canvas view exposes every legal move at every phase without usin
                 : choices[steps % choices.length];
         assert.ok(move);
         state = playWithBots(state, move.id, 1).state;
-        assert.ok(++steps <= 38);
+        assert.ok(++steps <= 43);
       }
       assert.equal(view(state).mode, state.phase);
     }

@@ -492,10 +492,14 @@ def Laws.bracing_prevents_extra_exposure(brace, route):
   {==}
 
 def Laws.raft_bell_draws_the_creature_away(version, closing):
-  match closing:
-    case True{}:
+  match version closing:
+    case 0n True{}:
       {==}
-    case False{}:
+    case 0n False{}:
+      {==}
+    case 1n+_ True{}:
+      {==}
+    case 1n+_ False{}:
       {==}
 
 def Laws.drawn_off_cannot_follow_next_tide(brace, route):
@@ -511,5 +515,32 @@ def Laws.sacrifice_diverts_the_close_creature(brace):
 def Laws.sacrifice_prevents_pursuit_exposure():
   {==}
 
-def Laws.landfall_uses_the_reef_rules(version, ring):
+def Laws.landfall_uses_the_reef_rules(ring):
+  {==}
+
+def Laws.survival_crossing_uses_reef_rules(since, ring):
+  {==}
+
+def Laws.survival_breakers_keep_pursuit(since):
+  {==}
+
+def Laws.survival_safe_routes_no_rations(tide, brace):
+  {==}
+
+def Laws.survival_risky_dive_earns_ration(since, legacy):
+  {==}
+
+def Laws.survival_crossing_has_no_ration(since, legacy):
+  {==}
+
+def Laws.survival_spare_brace_shelters(since, tide, brace):
+  {==}
+
+def Laws.survival_late_unbraced_cold(since, tide):
+  {==}
+
+def Laws.survival_raft_exposure_increases(cold):
+  {==}
+
+def Laws.survival_approach_not_final(since):
   {==}

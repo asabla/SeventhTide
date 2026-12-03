@@ -10,6 +10,7 @@ import {
   moves,
   rulesVersion,
   currentEvent,
+  previewRoutes,
   isCrewRoster,
   crewMember,
 } from "@seventh-tide/rules";
@@ -116,7 +117,7 @@ await test("pursuit and the bell diversion agree across all crew seats", async (
   });
   await pool.query(
     "UPDATE voyages SET seed=$1, moves=$2, rules_version=$3 WHERE id=$4",
-    [pursuitSeed, history, rulesVersion, room.id],
+    [pursuitSeed, history, 22, room.id],
   );
   const url = base + "/" + room.id;
   const read = (token: string) =>
@@ -159,7 +160,7 @@ await test("pursuit and the bell diversion agree across all crew seats", async (
   assert.equal(next.seaPursuit, undefined);
   const expected = [...history, "bell-2", "lash-0", "hull"].reduce(
     play,
-    start(pursuitSeed),
+    start(pursuitSeed, 22),
   );
   assert.deepEqual(next.tideResult, expected.tideResult);
   assert.deepEqual(next.crew, expected.crew);
@@ -280,7 +281,7 @@ await test("the crew hears the same buoy cadence and the host settles the chain 
           route.id === "chain" &&
           route.name === "Follow the chain" &&
           isRecord(route.forecast) &&
-          route.forecast.ration === 3,
+          route.forecast.ration === 2,
       ),
     );
   }
@@ -303,7 +304,7 @@ await test("the crew hears the same buoy cadence and the host settles the chain 
   assert.equal(next.buoy, undefined);
   assert.ok(isRecord(next.tideResult));
   assert.deepEqual(next.tideResult.route, { kind: "chain", cold: 1 });
-  assert.equal(next.tideResult.ration, 3);
+  assert.equal(next.tideResult.ration, 2);
   assert.deepEqual((await read(guest)).tideResult, next.tideResult);
 });
 
@@ -516,10 +517,10 @@ await test("the locker reveal is public and a guest swap can only settle once", 
     "spar swim-0 float-0 line-1 lash-2 hull swim-0 feed-0-0 lash-1 line-2 hull swim-1 feed-0-1 anchor-1 patch-2".split(
       " ",
     );
-  await pool.query("UPDATE voyages SET seed=0, moves=$1 WHERE id=$2", [
-    history,
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed=0, moves=$1, rules_version=22 WHERE id=$2",
+    [history, room.id],
+  );
   const url = base + "/" + room.id;
   const read = (token: string) =>
     fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
@@ -2031,4 +2032,104 @@ await test("sailor choices are private to seats, conflict-safe, and retained thr
   assert.deepEqual(next.roster, latest.roster);
   assert.equal(next.seat, 1);
   assert.equal(next.crewLaunched, false);
+});
+
+await test("the outer breakers lead to a distinct final crossing shared by all three seats", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const invites: unknown[] = room.invites;
+  const tokens = [room.token, ...invites];
+  assert.ok(
+    tokens.every((token): token is string => typeof token === "string"),
+  );
+  const host = tokens[0];
+  assert.ok(host);
+  const run = sail(0, profiles[0], "cautious");
+  let state = start(0);
+  let length = 0;
+  while (!(state.tide === 7 && state.phase === "event")) {
+    const id = run.history[length++];
+    assert.ok(id);
+    state = play(state, id);
+  }
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  await pool.query("UPDATE voyages SET seed=0, moves=$1 WHERE id=$2", [
+    run.history.slice(0, length),
+    room.id,
+  ]);
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const act = async (token: string, id: string, revision: number) => {
+    const response = await fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ moveId: id, expectedRevision: revision }),
+    });
+    assert.equal(response.status, 200);
+    return readSnapshot(response);
+  };
+  const before = await read(host);
+  assert.ok(isRecord(before.event));
+  assert.deepEqual(before.event.routes, previewRoutes(state));
+  const route = run.history[length++];
+  assert.ok(route);
+  let next = await act(host, route, before.revision);
+  assert.equal(next.phase, "board");
+  assert.equal(next.tide, 8);
+  state = play(state, route);
+  for (const token of tokens) {
+    const view = await read(token);
+    assert.equal(view.tide, 8);
+    assert.deepEqual(view.crew, state.crew);
+  }
+  const swimmer = run.history[length++];
+  assert.ok(swimmer);
+  next = await act(host, swimmer, next.revision);
+  state = play(state, swimmer);
+  assert.equal(next.phase, "cards");
+  const guest = tokens[1];
+  assert.ok(guest);
+  const signal = await fetch(url + "/signal", {
+    method: "PUT",
+    headers: {
+      Authorization: "Bearer " + guest,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ tide: 8, signal: "warmth" }),
+  });
+  assert.equal(signal.status, 200);
+  assert.deepEqual((await read(host)).signals, [null, "warmth", null]);
+  for (const id of run.history.slice(length)) {
+    const choice = moves(state).find((move) => move.id === id);
+    assert.ok(choice);
+    const token = tokens[choice.actor ?? 0];
+    assert.ok(token);
+    next = await act(token, id, next.revision);
+    state = play(state, id);
+    assert.equal(next.phase, state.phase);
+    assert.deepEqual(next.crew, state.crew);
+  }
+  assert.equal(next.phase, "won");
+  assert.equal(next.tide, 8);
 });

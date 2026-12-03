@@ -11,7 +11,7 @@ import {
 const raftBell = ["locker", "swim-1", "bell-0", "float-1", "lash-2"];
 
 await test("ringing the bell on the raft lets the swimmer haul in on the echo", () => {
-  const before = raftBell.slice(0, 2).reduce(play, start(456));
+  const before = raftBell.slice(0, 2).reduce(play, start(456, 22));
   assert.equal(secondWake(before), "following");
   assert.match(currentEvent(before)[1], /Ring the Wreck bell from the raft/);
   assert.match(
@@ -49,7 +49,7 @@ await test("ringing the bell on the raft lets the swimmer haul in on the echo", 
 await test("the bell underwater and an unprepared crew leave the two standard routes", () => {
   const underwater = ["locker", "swim-0", "bell-0", "lash-1", "lash-2"].reduce(
     play,
-    start(456),
+    start(456, 22),
   );
   const unprepared = [
     "locker",
@@ -57,7 +57,7 @@ await test("the bell underwater and an unprepared crew leave the two standard ro
     "mitts-0",
     "float-1",
     "lash-2",
-  ].reduce(play, start(456));
+  ].reduce(play, start(456, 22));
   for (const state of [underwater, unprepared]) {
     assert.equal(secondWake(state), "following");
     assert.deepEqual(

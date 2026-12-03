@@ -1,6 +1,6 @@
 # Seventh Tide
 
-Seventh Tide is a cooperative maritime horror card game for desktop browsers, built in Phaser. Salvage what you can from a sinking ship, then keep three sailors alive for seven tides. Each tide, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose.
+Seventh Tide is a cooperative maritime horror card game for desktop browsers, built in Phaser. Salvage what you can from a sinking ship, then keep three sailors alive for seven tides. Each watch, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose. The final tide has two watches, and spare brace and risky supply routes are essential to survival.
 
 Play solo with two bots or invite one or two friends to join from their own devices.
 
