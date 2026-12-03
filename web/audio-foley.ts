@@ -31,6 +31,14 @@ export const cueNames = [
   "stow",
   "cut",
   "latch",
+  "storm-rise",
+  "breaker-swell",
+  "crossing-bell",
+  "shelter",
+  "exposed",
+  "blocked",
+  "ration-gain",
+  "ration-spent",
 ] as const;
 export type Cue = (typeof cueNames)[number];
 
@@ -42,6 +50,99 @@ export function synthesizeCue(
   delay = 0,
 ) {
   const now = ctx.currentTime + Math.max(0, delay);
+  // Storm and approach are separate from the brief resource voices.
+  if (cue === "storm-rise" || cue === "breaker-swell") {
+    const breaker = cue === "breaker-swell";
+    noise(now, {
+      duration: breaker ? 1.12 : 1.46,
+      attack: breaker ? 0.13 : 0.56,
+      volume: breaker ? 0.28 : 0.21,
+      pitch: [breaker ? 360 : 670, 150],
+      resonance: 0.85,
+    });
+    noise(now + (breaker ? 0.38 : 0.68), {
+      duration: 0.75,
+      attack: 0.08,
+      volume: 0.19,
+      pitch: [2200, 380],
+      resonance: 0.6,
+    });
+    if (breaker) creak(now + 0.28);
+    return;
+  }
+  if (cue === "crossing-bell") {
+    for (const [pitch, length, gain] of [
+      [164.8, 1.25, 0.095],
+      [283, 0.84, 0.045],
+      [415, 0.58, 0.028],
+    ] as const) {
+      tone(now, pitch, length, gain);
+      tone(now + 0.62, pitch * 1.015, length * 0.72, gain * 0.38);
+    }
+    return;
+  }
+  if (cue === "shelter") {
+    noise(now, {
+      duration: 0.38,
+      attack: 0.025,
+      volume: 0.19,
+      pitch: [900, 220],
+      resonance: 1.3,
+      rope: true,
+    });
+    tone(now + 0.18, 146.8, 0.49, 0.035);
+    tone(now + 0.27, 220, 0.44, 0.028);
+    return;
+  }
+  if (cue === "exposed") {
+    noise(now, {
+      duration: 0.68,
+      attack: 0.17,
+      volume: 0.22,
+      pitch: [2100, 1020],
+      resonance: 0.75,
+    });
+    noise(now + 0.21, {
+      duration: 0.33,
+      attack: 0.065,
+      volume: 0.12,
+      pitch: [950, 370],
+      resonance: 1.6,
+    });
+    return;
+  }
+  if (cue === "blocked") {
+    noise(now, {
+      duration: 0.27,
+      attack: 0.006,
+      volume: 0.35,
+      pitch: [410, 125],
+      resonance: 2.1,
+    });
+    creak(now + 0.07);
+    return;
+  }
+  if (cue === "ration-gain" || cue === "ration-spent") {
+    const gain = cue === "ration-gain";
+    noise(now, {
+      duration: 0.16,
+      attack: 0.006,
+      volume: 0.2,
+      pitch: gain ? [2100, 370] : [820, 170],
+      resonance: 1.65,
+    });
+    tone(now + 0.065, gain ? 312 : 219, 0.22, 0.035);
+    if (gain) tone(now + 0.19, 415, 0.26, 0.023);
+    else
+      noise(now + 0.09, {
+        duration: 0.16,
+        attack: 0.018,
+        volume: 0.13,
+        pitch: [1870, 470],
+        resonance: 0.65,
+      });
+    return;
+  }
   // Each physical object has a different attack and decay.
   if (cue === "flip" || cue === "stow") {
     noise(now, {

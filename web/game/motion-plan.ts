@@ -29,3 +29,34 @@ export function resourceImpact(change: ResourceChange) {
     change.resource === "cold" ? change.amount < 0 : change.amount > 0;
   return { destination, favorable };
 }
+
+/** Settlement is emitted only once when a confirmed event becomes its result. */
+export function newTideResult(prior: GameView | undefined, now: GameView) {
+  const r = now.result;
+  return prior?.mode === "event" &&
+    now.mode !== "event" &&
+    r?.tide === prior.tide &&
+    prior.result?.tide !== r.tide
+    ? r
+    : undefined;
+}
+
+export function settlementChanges(
+  prior: GameView | undefined,
+  now: GameView,
+): ResourceChange[] {
+  if (!prior || !newTideResult(prior, now)) return [];
+  const changes: ResourceChange[] = [
+    { resource: "hull", sailor: null, amount: now.hull - prior.hull },
+    { resource: "brace", sailor: null, amount: now.brace - prior.brace },
+  ];
+  now.crew.forEach((s, seat) => {
+    const before = prior.crew[seat];
+    if (!before) return;
+    changes.push(
+      { resource: "cold", sailor: seat, amount: s.cold - before.cold },
+      { resource: "ration", sailor: seat, amount: s.ration - before.ration },
+    );
+  });
+  return changes.filter((change) => change.amount !== 0);
+}
