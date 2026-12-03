@@ -52,10 +52,10 @@ export function routePlaces(count: number): Place[] {
   return spread(
     count,
     BOARD_CENTER,
-    495,
-    Math.min(305, 1150 / Math.max(1, count) - 35),
-    340,
-    28,
+    506,
+    Math.min(363, 1150 / Math.max(1, count) - 28),
+    358,
+    30,
   );
 }
 export function insidePlayArea(x: number, y: number) {
