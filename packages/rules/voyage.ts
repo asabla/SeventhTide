@@ -43,7 +43,8 @@ export function salvagePreview(id: string) {
 export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
-export const rulesVersion = equipmentRulesVersion;
+export const responsibilityRulesVersion = 26;
+export const rulesVersion = responsibilityRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -69,7 +70,8 @@ export type RulesVersion =
   | typeof pursuitRulesVersion
   | typeof survivalRulesVersion
   | typeof navigationRulesVersion
-  | typeof equipmentRulesVersion;
+  | typeof equipmentRulesVersion
+  | typeof responsibilityRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&

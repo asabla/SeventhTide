@@ -602,3 +602,26 @@ def Laws.guided_line_adds_one_brace(brace):
 
 def Laws.salvage_rig_respects_full_hull():
   {==}
+
+def Laws.a_bot_swimmer_does_not_own_a_course(encounter):
+  match encounter:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.a_delegated_human_swimmer_can_commit_or_be_covered():
+  {==}
+
+def Laws.the_helm_cannot_commit_a_delegated_course_directly():
+  {==}
+
+def Laws.other_crewmates_cannot_commit_a_delegated_course():
+  {==}
+
+def Laws.the_helm_can_commit_a_normal_course(swimmer):
+  match swimmer:
+    case True{}:
+      {==}
+    case False{}:
+      {==}

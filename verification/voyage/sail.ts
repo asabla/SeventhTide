@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   assistSeats,
+  courseSeat,
   botMove,
   channelScouts,
   playWithBots,
@@ -167,6 +168,8 @@ function sailFrom(
       );
       seat = waiting[draw(waiting.length)] ?? -1;
       assert.ok(seat >= 0, checkpoint());
+    } else if (state.phase === "event") {
+      seat = courseSeat(state, players, helm);
     } else if (state.phase === "recover") {
       seat = state.swimmer ?? -1;
       assert.ok(seat >= 0 && seat < players, checkpoint());
@@ -189,7 +192,11 @@ function sailFrom(
       move = choices[draw(choices.length)];
     else move = bestChoice(state, choices);
     const delegated =
-      (state.phase === "cards" || state.phase === "recover") && seat === absent;
+      (state.phase === "cards" ||
+        state.phase === "recover" ||
+        state.phase === "event") &&
+      seat === absent &&
+      seat !== helm;
     if (delegated) {
       assert.ok(
         assistSeats(state, helm, players, helm).includes(seat),

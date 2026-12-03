@@ -23,17 +23,24 @@ import {
   lockerFind,
   start,
   rulesVersion,
+  responsibilityRulesVersion,
   lastWatch,
   type Voyage,
 } from "@seventh-tide/rules";
 import {
   assistSeats,
+  botIntent,
+  courseSeat,
   botMove,
   channelScouts,
   playWithBots,
   seatMoves,
 } from "@seventh-tide/rules/crew";
-import { crewSignals, type CrewSignal } from "../shared/crew-signals.ts";
+import {
+  crewSignals,
+  isPlanSignal,
+  type CrewSignal,
+} from "../shared/crew-signals.ts";
 import { migrate } from "./storage.ts";
 
 interface Row {
@@ -101,21 +108,25 @@ function snapshot(row: Row, state: Voyage, token: string) {
     rematchId: row.rematch_id,
     sameCrew: row.previous_voyage !== null,
     helmSeat: row.helm_seat,
+    courseSeat: courseSeat(state, row.guests + 1, row.helm_seat),
     helmAway:
       row.crew_launched &&
       row.guests > 0 &&
       row.helm_away &&
       state.phase !== "won" &&
       state.phase !== "lost",
-    signals: state.crew.map((_, i) =>
-      state.phase === "cards" || state.phase === "event"
-        ? (row.crew_signals[i] ?? null)
-        : null,
-    ),
+    signals: state.crew.map((_, i) => {
+      if (state.phase !== "cards" && state.phase !== "event") return null;
+      const manual = row.crew_signals[i] ?? null;
+      if (isPlanSignal(manual) && state.acted.includes(i)) return null;
+      if (i > row.guests && row.rules_version >= responsibilityRulesVersion)
+        return botIntent(state, i);
+      return manual;
+    }),
     routeRecommendations: state.crew.map((_, seat) =>
       row.crew_launched &&
       state.phase === "event" &&
-      seat !== row.helm_seat &&
+      seat !== courseSeat(state, row.guests + 1, row.helm_seat) &&
       seat <= row.guests
         ? (row.route_recommendations[seat] ?? null)
         : null,
@@ -569,6 +580,14 @@ export async function voyageRoutes(
       const { row, token } = session;
       const { tide, signal } = request.body;
       const state = replay(row);
+      if (
+        isPlanSignal(signal) &&
+        (row.rules_version < responsibilityRulesVersion ||
+          state.acted.includes(row.seat))
+      )
+        return reply.code(422).send({
+          error: "Planning flags are for sailors who have not played.",
+        });
       if (state.tide !== tide || state.phase !== "cards")
         return reply
           .code(409)
@@ -620,16 +639,16 @@ export async function voyageRoutes(
       if (!session) return reply;
       const { row, token } = session;
       const { expectedRevision, routeId } = request.body;
-      if (row.seat === row.helm_seat)
-        return reply
-          .code(403)
-          .send({ error: "The sailor at the helm chooses the route." });
       const conflict = () =>
         reply.code(409).send({ error: "The route decision has changed." });
       if (!row.crew_launched || row.revision !== expectedRevision)
         return conflict();
       const state = replay(row);
       if (state.phase !== "event") return conflict();
+      if (row.seat === courseSeat(state, row.guests + 1, row.helm_seat))
+        return reply
+          .code(403)
+          .send({ error: "The responsible sailor chooses the route." });
       if (routeId !== null && !moves(state).some(({ id }) => id === routeId))
         return reply.code(422).send({ error: "This route is unavailable." });
       const result = await pool.query<Row>(

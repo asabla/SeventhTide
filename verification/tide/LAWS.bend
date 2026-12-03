@@ -680,3 +680,20 @@ law guided_line_adds_one_brace:
 
 law salvage_rig_respects_full_hull:
   { Encounter.pair_hull(Encounter.SalvageRig{}, 5n) == 5n : Nat }
+
+law a_bot_swimmer_does_not_own_a_course:
+  for encounter: Bool
+  { Progress.delegated_course(encounter, False{}) == False{} : Bool }
+
+law a_delegated_human_swimmer_can_commit_or_be_covered:
+  { Progress.course_access(True{}, True{}, Progress.CrewSeat{}) == Progress.Access{True{}, True{}, False{}} : Progress.Access }
+
+law the_helm_cannot_commit_a_delegated_course_directly:
+  { Progress.course_access(True{}, False{}, Progress.HelmSeat{}) == Progress.Access{False{}, False{}, False{}} : Progress.Access }
+
+law other_crewmates_cannot_commit_a_delegated_course:
+  { Progress.course_access(True{}, False{}, Progress.CrewSeat{}) == Progress.Access{False{}, False{}, False{}} : Progress.Access }
+
+law the_helm_can_commit_a_normal_course:
+  for swimmer: Bool
+  { Progress.course_access(False{}, swimmer, Progress.HelmSeat{}) == Progress.Access{True{}, False{}, False{}} : Progress.Access }

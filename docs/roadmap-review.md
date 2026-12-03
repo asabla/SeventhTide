@@ -39,9 +39,26 @@ Rules version 25. Spend one additional ration to retain an eligible tool instead
 - The matched audit used 128 deals per version and each of five seat profiles (1,280 voyages). Version 25 cautious rescue counts: solo 102, two friends 78, three friends 79, friend away 79, host away 88. The respective retention counts were 61, 62, 68, 60 and 57; completed pairs were 14, 19, 11, 10 and 10. These choices are optional and have a meaningful cost. Calibrate all features together in step ten.
 - All 97 unit tests and 25 database tests passed. Bend and Lean verified the formal laws, including 152 equipment comparisons and 81,936 progress edges.
 
+## 3. Crew planning and responsibility
+
+Rules version 26. In the grip, drifting locker and undertow encounters, a swimmer represented by a human commits the course. The helm and other sailors recommend a course; the helm can ask a bot to cover an absent swimmer. The helm retains all other public decisions and makes the decision for a bot swimmer.
+
+| Pass                       | Finding                                                                                                                                                                      | Correction                                                                                                                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Agency                  | Friends only played their own equipment and recommended every public route to the helm.                                                                                      | Give water encounter decisions to the human swimmer. Preserve the older seat permissions and give the helm a bot cover for every delegated decision.                                                                            |
+| 2. Planning                | Need flags did not express the action a friend intends to take. The intent was not visible beside the waiting cards.                                                         | Add three tentative plans with distinct teal inscriptions on the signal station and face-down tableau. Bot plans summarize the current legal choice without disclosing equipment or committing an action.                       |
+| 3. Permission and progress | A delegated choice could still be rejected by the fatal-course prompt, and the automatic cover prompt hid the helm's recommendations.                                        | Use the authoritative course seat in all route controls and confirmation dialogs. Keep the cover prompt available in the instrument rail without opening it over the delegated decision. Prove direct and cover access in Bend. |
+| 4. Integration and replay  | Announced plans should not remain after their actor commits, and concurrent bot cover and player commitment must not both succeed.                                           | Filter spent plans from every snapshot, reject re-announcement, update server, ledger and simulation to use course ownership, and verify the competing commits through PostgreSQL.                                              |
+| 5. Visual review           | The six-control helm header overlapped the last watch seal, and a tentative plan only in the small instrument rail was easy to miss. The single cover action was off-centre. | Reserve space for all eight seals, add an engraved icon and plan to the face-down card, and centre a lone cover action. Check both seats in an active shared room.                                                              |
+
+### Verification
+
+- Desktop browser: Ivo announced a brace plan, returned to the same room, and played Storm lantern by dragging it. Mara saw the plan without the hand and covered Nell. Mara recommended hauling the swimmer through; Ivo saw the recommendation and selected cutting a timber instead. His decision advanced the shared voyage to the lantern shoal with 3 hull and 3 cold. The review exposed the header overlap, which was corrected and visually checked at the same viewport. A second fixture verified the centred course-cover prompt and that the bot could complete the delegated choice. Phone-width and independent listening checks remain outstanding.
+- All 99 unit tests and 26 database tests passed. Bend and Lean verified the new authorization laws alongside 82,751 legal progress edges and 1,664 salvage decisions. All 3,860 simulated voyages completed within 44 moves and reproduced their histories, with all four ending types in each of five seat profiles.
+- Simulation rescue counts across 772 cautious and random voyages per seat profile: solo 286, two friends 256, three friends 249, friend away 237, host away 224. The plans are non-binding and do not alter deterministic voyage history.
+
 ## Remaining features
 
-3. Multiplayer planning and meaningful individual responsibilities.
 4. Mechanically distinct characters.
 5. Distinct creature behaviours and encounters.
 6. Persistent raft modifications.

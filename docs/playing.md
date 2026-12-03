@@ -25,13 +25,13 @@ The helm commits the bearing. Friends see the same map and the selected course. 
 
 1. **Choose a swimmer.** Each player can volunteer their sailor. The helm can choose a volunteer or a bot. With no volunteers, the helm can assign any sailor. The boarding preview shows normal exposure before equipment and the encounter change the outcome.
 2. **Make your play.** Each sailor can use a card or take a crew action. Humans can play in any order. Bots act after the human turns.
-3. **Resolve the tide.** Each route forecasts the resulting hull and swimmer cold. A warning names any sailor who will reach fatal cold after recovery. Guests can recommend a route by selecting it. Select it again to withdraw the recommendation. The helm commits the route.
+3. **Resolve the tide.** Each route forecasts the resulting hull and swimmer cold. A warning names any sailor who will reach fatal cold after recovery. Sailors who do not own the decision can recommend a route by selecting it. Select it again to withdraw the recommendation. The helm normally commits the route. From version 26, a human swimmer commits the grip, drifting locker and undertow encounters. If the swimmer is a bot, the helm chooses.
 
 At the start of the voyage, the helm chooses one salvage option. The ration locker adds Pass the Tin, spare timber adds Emergency Patch, and dry canvas adds Canvas Sling. Two copies of that card join the shared deck of 23 cards.
 
 Each sailor starts with two equipment cards. A card can have different effects on the raft and in the water. During boarding, compare both effects in the equipment preview. Drag a card into the central play area or select it and activate the illuminated central play slot. The local sailor always occupies the center of the public tableau. A sailor must have a ration to play a face that spends one. Playing equipment discards it and draws a replacement. Crew actions such as **Lash the timbers** and **Share a ration** use your turn and keep your equipment. The crew reshuffles the discard pile when the draw pile runs out.
 
-Each player sees their own hand and the crew’s public plays. During card play, open **Signals** to ask for warmth or brace, or offer a ration. Select an active flag again to lower it. The Ship’s log shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves.
+Each player sees their own hand and the crew’s public plays. During card play, open **Signals** to ask for warmth or brace, or offer a ration. Select an active flag again to lower it. The Ship’s log shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves. From version 26, announce a tentative plan to repair, brace or warm before playing. The crew sees the plan on your face-down card. A plan does not reveal your cards, reserve resources or use a turn. It clears once you play. Bots show their current tentative plans and can change them as other crew members play.
 
 From rules version 19, each sailor has a signature action. It uses their turn, keeps their cards, and can be used once per voyage. The boarding portraits show where each action can be used and which actions have already been spent.
 
@@ -61,7 +61,7 @@ Voyages saved under versions 1–22 retain their original seven watches, normal 
 
 If a friend is away, the helm can wait or let a bot cover the turn. The returning friend can play again on the next tide. A room refreshes while its tab is visible. Reloading the same tab restores your seat. The host can reopen the latest room with **Resume voyage with friends**. Guests can return through the same private invite link. Anyone with that link can play its seat.
 
-After 90 seconds away from the table, the helm can pass to a connected friend. The new helm makes the public choices and can ask a bot to cover another sailor. Everyone keeps their own seat and hand.
+After 90 seconds away from the table, the helm can pass to a connected friend. The new helm makes the helm decisions and can ask a bot to cover another sailor, including a delegated course. Everyone keeps their own seat and hand.
 
 After rescue or loss, the host or current helm can choose **Sail again with this crew**. Friends can join from the finished voyage and keep their seats for the next deal.
 

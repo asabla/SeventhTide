@@ -306,7 +306,7 @@ export class VoyageSession {
   }
   recommend(route: string) {
     const s = this.shared;
-    if (s?.phase === "event" && s.seat !== s.helmSeat)
+    if (s?.phase === "event" && s.seat !== s.courseSeat)
       return this.send({
         routeId: s.routeRecommendations[s.seat] === route ? null : route,
         expectedRevision: s.revision,

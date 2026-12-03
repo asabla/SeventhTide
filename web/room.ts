@@ -165,6 +165,7 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     (value.rematchId === null || typeof value.rematchId === "string") &&
     typeof value.sameCrew === "boolean" &&
     sailor(value.helmSeat) &&
+    sailor(value.courseSeat) &&
     typeof value.helmAway === "boolean" &&
     Array.isArray(value.signals) &&
     value.signals.length === defaultRoster.length &&

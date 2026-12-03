@@ -6,6 +6,7 @@ import {
   moves,
   play,
   reefPursuit,
+  responsibilityRulesVersion,
   raftRecovery,
   lastWatch,
   survivalRules,
@@ -20,6 +21,24 @@ import {
 } from "./voyage.ts";
 import { cardInfo, type CardId } from "./hands.ts";
 
+// Public choices at these encounters put the swimmer in direct control.
+export function swimmerResponsible(state: Voyage) {
+  return (
+    (state.rulesVersion ?? 1) >= responsibilityRulesVersion &&
+    state.phase === "event" &&
+    (Boolean(underRaft(state)) ||
+      Boolean(lockerFind(state)) ||
+      currentEvent(state)[0] === undertowTitle)
+  );
+}
+export function courseSeat(state: Voyage, players: number, helm = 0) {
+  return swimmerResponsible(state) &&
+    state.swimmer !== null &&
+    state.swimmer < players
+    ? state.swimmer
+    : helm;
+}
+
 export function seatMoves(
   state: Voyage,
   seat: number,
@@ -30,7 +49,7 @@ export function seatMoves(
   const available = moves(state);
   if (state.phase === "cards" || state.phase === "recover")
     return available.filter(({ actor }) => actor === seat);
-  if (seat !== helm) return [];
+  if (seat !== courseSeat(state, players, helm)) return [];
   if (state.phase !== "board" || !volunteers.length) return available;
   return available.filter(({ id }) => {
     const sailor = Number(id.slice(5));
@@ -56,6 +75,10 @@ export function assistSeats(
   helm = 0,
 ) {
   if (seat !== helm) return [];
+  if (state.phase === "event") {
+    const responsible = courseSeat(state, players, helm);
+    return responsible === helm ? [] : [responsible];
+  }
   if (state.phase === "recover")
     return state.swimmer !== null && state.swimmer !== helm
       ? [state.swimmer]
@@ -165,6 +188,22 @@ function routeScore(event: Voyage) {
 }
 
 export function botMove(state: Voyage, sailor: number): Move | undefined {
+  if (
+    state.phase === "event" &&
+    swimmerResponsible(state) &&
+    sailor === state.swimmer
+  ) {
+    return moves(state)
+      .map((move) => {
+        const next = play(state, move.id);
+        const gain =
+          next.phase === "recover"
+            ? Math.max(...moves(next).map((item) => recoveryGain(next, item)))
+            : 0;
+        return { move, score: conditionScore(next, false, true) + gain };
+      })
+      .toSorted((a, b) => b.score - a.score)[0]?.move;
+  }
   if (state.phase === "recover")
     return seatMoves(state, sailor, state.crew.length).toSorted(
       (left, right) =>
@@ -213,6 +252,22 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   return best;
 }
 
+// A tentative intent summarizes a bot's current legal choice. It is never a
+// reservation, and the actual bot turn is recalculated after the human plays.
+export function botIntent(
+  state: Voyage,
+  seat: number,
+): "repair" | "guard" | "warm" | null {
+  if (state.phase !== "cards" || state.acted.includes(seat)) return null;
+  const move = botMove(state, seat);
+  if (!move) return null;
+  const next = play(state, move.id);
+  if (next.hull > state.hull) return "repair";
+  if (next.crew.some((s, i) => s.cold < (state.crew[i]?.cold ?? 0)))
+    return "warm";
+  if (next.guard > state.guard) return "guard";
+  return null;
+}
 export function finishBotTurns(state: Voyage, players: number) {
   const history: string[] = [];
   if (

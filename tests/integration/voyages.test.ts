@@ -2288,3 +2288,112 @@ await test("the outer breakers lead to a distinct final crossing shared by all t
   assert.equal(next.phase, "won");
   assert.equal(next.tide, 8);
 });
+
+await test("a swimmer controls the water encounter while friends plan, recommend or cover", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const host = room.token;
+  const invites: unknown[] = room.invites;
+  const [guest, third] = invites;
+  assert.ok(typeof guest === "string" && typeof third === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  const history = ["canvas", "course-refuge", "swim-1"];
+  await pool.query("UPDATE voyages SET seed=11, moves=$1 WHERE id=$2", [
+    history,
+    room.id,
+  ]);
+  const url = base + "/" + room.id;
+  const read = async (token: string) => {
+    const snapshot = await fetch(url, {
+      headers: { Authorization: "Bearer " + token },
+    }).then(readSnapshot);
+    assert.ok(isSnapshot(snapshot));
+    return snapshot;
+  };
+  const request = (
+    token: string,
+    endpoint: string,
+    method: string,
+    body: object,
+  ) =>
+    fetch(url + "/" + endpoint, {
+      method,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  const plan = (token: string, signal: string | null) =>
+    request(token, "signal", "PUT", { tide: 1, signal });
+  const move = (token: string, expectedRevision: number, moveId: string) =>
+    request(token, "moves", "POST", { expectedRevision, moveId });
+  const announce = await readSnapshot(await plan(guest, "guard"));
+  assert.ok(isSnapshot(announce));
+  assert.equal(announce.signals[1], "guard");
+  assert.equal((await read(host)).signals[1], "guard");
+  assert.deepEqual((await read(host)).hands[1], []);
+  assert.equal(announce.revision, 3);
+  assert.equal((await plan(guest, "warm")).status, 200);
+  assert.equal((await read(host)).signals[1], "warm");
+  assert.equal((await move(guest, 3, "float-1")).status, 200);
+  assert.equal((await read(host)).signals[1], null);
+  assert.equal((await plan(guest, "guard")).status, 422);
+  assert.equal((await move(host, 4, "lash-0")).status, 200);
+  assert.equal((await move(third, 5, "lash-2")).status, 200);
+  const water = await read(guest);
+  assert.ok(isSnapshot(water));
+  assert.equal(water.courseSeat, 1);
+  assert.equal(water.phase, "event");
+  const route = water.choices[0]?.id;
+  assert.ok(route);
+  const helmView = await read(host);
+  assert.deepEqual(helmView.choices, []);
+  assert.deepEqual(helmView.assistSeats, [1]);
+  assert.equal((await move(host, 6, route)).status, 422);
+  assert.equal((await move(third, 6, route)).status, 422);
+  const recommended = await readSnapshot(
+    await request(host, "route-recommendation", "PUT", {
+      expectedRevision: 6,
+      routeId: route,
+    }),
+  );
+  assert.deepEqual(recommended.routeRecommendations, [route, null, null]);
+  assert.equal(
+    (
+      await request(guest, "route-recommendation", "PUT", {
+        expectedRevision: 6,
+        routeId: route,
+      })
+    ).status,
+    403,
+  );
+  const [commit, cover] = await Promise.all([
+    move(guest, 6, route),
+    request(host, "moves", "POST", { expectedRevision: 6, assistSailor: 1 }),
+  ]);
+  assert.deepEqual(
+    [commit.status, cover.status].toSorted((a, b) => a - b),
+    [200, 409],
+  );
+  const next = await read(host);
+  assert.ok(isSnapshot(next));
+  assert.ok(next.revision > 6);
+  assert.deepEqual(next.routeRecommendations, [null, null, null]);
+  assert.deepEqual(next.signals, [null, null, null]);
+});
