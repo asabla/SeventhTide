@@ -1,6 +1,7 @@
 import type { Cue } from "../sound.ts";
 import type { GameView } from "./model.ts";
-import { newPublicPlay } from "./motion-plan.ts";
+import { newPublicPlay, newTideResult } from "./motion-plan.ts";
+import { stormStage } from "./survival-view.ts";
 import { playSeatX, BOARD_CENTER } from "./layout.ts";
 
 export interface PlannedCue {
@@ -73,11 +74,23 @@ export function voyageCues(
     cues.push("warmth");
   if (
     now.crew.some(
-      (s, i) => s.ration !== (previous.crew[i]?.ration ?? s.ration),
+      (s, i) => s.ration > (previous.crew[i]?.ration ?? s.ration),
     ) ||
-    deltas.some((d) => d.resource === "ration" && d.amount !== 0)
+    deltas.some((d) => d.resource === "ration" && d.amount > 0)
   )
-    cues.push("ration");
+    cues.push("ration-gain");
+  if (
+    now.crew.some(
+      (s, i) => s.ration < (previous.crew[i]?.ration ?? s.ration),
+    ) ||
+    deltas.some((d) => d.resource === "ration" && d.amount < 0)
+  )
+    cues.push("ration-spent");
+  const settled = newTideResult(previous, now);
+  if (settled?.route.kind === "hull" && settled.route.blocked > 0)
+    cues.push("blocked");
+  if (settled?.raftCold === -1) cues.push("shelter");
+  if (settled?.raftCold === 1) cues.push("exposed");
   if (
     now.crew.some(
       (s, i) => s.signal && s.signal !== previous.crew[i]?.signal,
@@ -114,7 +127,15 @@ export function voyageCues(
   )
     cues.push(buoy);
   if (changed && now.mode === "board" && now.tide === 6) cues.push("approach");
-  if (changed && now.mode === "event" && now.tide >= 7) cues.push("reef");
+  const stage = stormStage(now);
+  if (changed && now.mode === "board" && previous.tide !== now.tide) {
+    if (stage === "storm" && stormStage(previous) === "open")
+      cues.push("storm-rise");
+    if (stage === "breakers") cues.push("breaker-swell");
+    if (stage === "crossing") cues.push("crossing-bell");
+  }
+  if (changed && now.mode === "event" && now.tide >= 7 && stage !== "breakers")
+    cues.push("reef");
   if (now.clue === "Safe channel marked" && previous.clue !== now.clue)
     cues.push("channel");
   const start = heard.length ? 0.58 : 0;

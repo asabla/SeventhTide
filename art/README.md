@@ -291,3 +291,5 @@ The built-in image generator used [Something under the raft](under-raft.png) as 
 ## Brass instrument markers
 
 The [marker sources](markers/) are original vector line engravings designed for the game. Each has a dark offset and a warm brass stroke, at a 64 × 64 design grid. The runtime exports are transparent 96 × 96 WebPs in `web/assets/marker-*.webp`. The ink versions replace the brass stroke with dark sepia and the offset with pale paper. Use these variants for card costs, and use the brass versions on metal or the chart.
+
+The survival forecast adds two hand-authored brass line engravings: [shelter](markers/shelter.svg) represents a canvas roof over the raft and [exposed](markers/exposed.svg) represents spray over open water. They use the same 64-unit grid, brass stroke and offset shadow as the existing instrument markers.

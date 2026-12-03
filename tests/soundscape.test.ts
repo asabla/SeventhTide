@@ -16,6 +16,9 @@ await test("sea voices have bounded, seamless, distinct stereo samples", () => {
   }
   assert.ok(seaProfile("storm").wind > seaProfile("open").wind);
   assert.ok(seaProfile("shore").surf < seaProfile("open").surf);
+  assert.ok(seaProfile("breakers").surf > seaProfile("storm").surf);
+  assert.ok(seaProfile("crossing").swell > seaProfile("breakers").swell);
+  assert.ok(seaProfile("crossing").score > seaProfile("breakers").score);
 });
 
 await test("the original score has a bounded stereo waveform and a smooth phrase seam", () => {

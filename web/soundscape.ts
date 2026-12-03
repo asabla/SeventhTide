@@ -1,9 +1,12 @@
-export type SeaState = "harbour" | "open" | "storm" | "shore" | "lost";
+export type SeaState =
+  "harbour" | "open" | "storm" | "breakers" | "crossing" | "shore" | "lost";
 
 const profiles = {
   harbour: { surf: 0.22, wind: 0.13, cutoff: 520, swell: 0.13, score: 0.32 },
   open: { surf: 0.43, wind: 0.22, cutoff: 880, swell: 0.19, score: 0.42 },
   storm: { surf: 0.63, wind: 0.39, cutoff: 1550, swell: 0.3, score: 0.58 },
+  breakers: { surf: 0.74, wind: 0.44, cutoff: 1760, swell: 0.37, score: 0.65 },
+  crossing: { surf: 0.79, wind: 0.46, cutoff: 1930, swell: 0.43, score: 0.72 },
   shore: { surf: 0.18, wind: 0.09, cutoff: 540, swell: 0.11, score: 0.48 },
   lost: { surf: 0.11, wind: 0.12, cutoff: 220, swell: 0.08, score: 0.18 },
 } satisfies Record<SeaState, Record<string, number>>;
@@ -158,9 +161,13 @@ export class Soundscape {
         ? 130
         : state === "shore"
           ? 820
-          : state === "storm"
-            ? 470
-            : 310,
+          : state === "crossing"
+            ? 740
+            : state === "breakers"
+              ? 590
+              : state === "storm"
+                ? 470
+                : 310,
       now,
       1.6,
     );

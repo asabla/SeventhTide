@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from "phaser";
 import type { GameView } from "./model.ts";
 import { WIDTH, HEIGHT } from "./layout.ts";
+import { stormStage, weatherIntensity } from "./survival-view.ts";
 
 const mistKey = "weather:mist";
 function mistTexture(scene: Scene) {
@@ -51,16 +52,7 @@ export class SeaWeather {
     }
     const sec = Math.min(dt, 50) / 1000;
     this.elapsed += sec;
-    const target =
-      view?.mode === "won"
-        ? 0.18
-        : view?.mode === "lost"
-          ? 0.38
-          : view?.pursuit === "closing"
-            ? 1
-            : view?.mode === "event"
-              ? 0.75
-              : 0.45;
+    const target = weatherIntensity(view);
     this.intensity += (target - this.intensity) * Math.min(1, sec * 1.5);
     const t = this.elapsed,
       force = this.intensity;
@@ -141,6 +133,22 @@ export class SeaWeather {
         }
       }
     }
+    // Cold spray gathers at the outer edge from the first storm watch.
+    if (
+      view &&
+      view.mode !== "won" &&
+      view.mode !== "lost" &&
+      stormStage(view) !== "open"
+    ) {
+      for (let i = 0; i < 28; i++) {
+        const phase = (t * 0.14 + i * 0.167) % 1;
+        const x = WIDTH - (13 + 86 * phase);
+        const y = (i * 93 + t * 47) % HEIGHT;
+        this.foam
+          .lineStyle(1.2, 0xc6e1df, Math.sin(phase * Math.PI) * force * 0.2)
+          .lineBetween(x, y, x + 8, y - 9);
+      }
+    }
     for (let i = 0; i < 64; i++) {
       const x = (((i * 137.9 - t * (45 + force * 33)) % WIDTH) + WIDTH) % WIDTH;
       const y = (i * 89.7 + t * (115 + force * 120)) % HEIGHT;
@@ -171,7 +179,7 @@ type Impulse = {
   color: number;
   age: number;
   duration: number;
-  kind: "stamp" | "water" | "flow" | "dust";
+  kind: "stamp" | "water" | "flow" | "dust" | "frost" | "shelter";
 };
 
 /** Short-lived, noninteractive accents. No effect owns a gameplay transition. */
@@ -192,7 +200,7 @@ export class TableEffects {
       from: { x, y },
       color,
       age: -delay,
-      duration: kind === "water" ? 700 : 480,
+      duration: kind === "water" || kind === "frost" ? 700 : 480,
       kind,
     });
   }
@@ -226,6 +234,39 @@ export class TableEffects {
             y,
             3.4 - i * 0.65,
           );
+        }
+        continue;
+      }
+      if (e.kind === "frost" || e.kind === "shelter") {
+        const radius = 12 + t * 45;
+        g.lineStyle(1.8, e.color, fade * 0.9);
+        for (let i = 0; i < 6; i++) {
+          const angle = (i * Math.PI) / 3;
+          const x = e.from.x + Math.cos(angle) * radius,
+            y = e.from.y + Math.sin(angle) * radius;
+          if (e.kind === "frost") {
+            g.lineBetween(
+              x,
+              y,
+              x + Math.cos(angle) * 12,
+              y + Math.sin(angle) * 12,
+            );
+            g.lineBetween(
+              x,
+              y,
+              x + Math.cos(angle + 1.1) * 6,
+              y + Math.sin(angle + 1.1) * 6,
+            );
+            g.lineBetween(
+              x,
+              y,
+              x + Math.cos(angle - 1.1) * 6,
+              y + Math.sin(angle - 1.1) * 6,
+            );
+          } else {
+            g.lineBetween(x - 6, y + 4, x, y - 5);
+            g.lineBetween(x, y - 5, x + 6, y + 4);
+          }
         }
         continue;
       }
