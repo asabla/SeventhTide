@@ -123,6 +123,7 @@ function snapshot(row: Row, state: Voyage, token: string) {
       row.assisted_tides[i] === state.tide ? [i] : [],
     ),
     phase: state.phase,
+    course: state.course,
     tide: state.tide,
     channelMarked: state.channelMarked,
     signaturesUsed: state.signaturesUsed,
@@ -143,8 +144,10 @@ function snapshot(row: Row, state: Voyage, token: string) {
     tideResult: state.tideResult,
     guard: state.guard,
     log: state.log,
-    forecast: state.phase === "salvage" ? null : event[1],
-    forecastTitle: state.phase === "cards" ? event[0] : null,
+    forecast:
+      state.phase === "salvage" || state.phase === "chart" ? null : event[1],
+    forecastTitle:
+      state.phase === "cards" || state.phase === "board" ? event[0] : null,
     event:
       state.phase === "event"
         ? {

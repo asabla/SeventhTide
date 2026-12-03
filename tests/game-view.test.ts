@@ -224,7 +224,11 @@ await test("sound reacts once to a confirmed public change, not polling or reloa
 
 await test("motion feedback reveals only new public plays and uses confirmed resource destinations", () => {
   const first = start(0);
-  const board = playWithBots(first, "spar", 1).state;
+  const board = playWithBots(
+    playWithBots(first, "spar", 1).state,
+    "course-open",
+    1,
+  ).state;
   const cards = playWithBots(board, "swim-2", 1).state;
   const action = botMove(cards, 0);
   assert.ok(action);
@@ -266,7 +270,12 @@ await test("motion feedback reveals only new public plays and uses confirmed res
 await test("new seat-specific foley distinguishes cards and actions and includes confirmed net-zero exchanges", () => {
   const state = start(0);
   const cards = view(
-    playWithBots(playWithBots(state, "spar", 1).state, "swim-2", 1).state,
+    playWithBots(
+      playWithBots(playWithBots(state, "spar", 1).state, "course-open", 1)
+        .state,
+      "swim-2",
+      1,
+    ).state,
   );
   const next = {
     ...cards,

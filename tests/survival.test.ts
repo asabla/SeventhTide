@@ -5,7 +5,6 @@ import {
   play,
   moves,
   previewRoutes,
-  rulesVersion,
   lastWatch,
   baseExposure,
   type Voyage,
@@ -33,7 +32,7 @@ await test("the recorded version 22 voyage preserves its rescue and resources", 
 function event(tide: number, guard: number): Voyage {
   const state = "locker swim-1 lash-0 float-1 lash-2"
     .split(" ")
-    .reduce(play, start(456));
+    .reduce(play, start(456, 23));
   assert.equal(state.phase, "event");
   // Use an ordinary public hazard at a particular watch to isolate shelter.
   const waters = [...state.events];
@@ -100,12 +99,12 @@ await test("from tide five, uncovered raft sailors gain cold and the swimmer tak
 });
 
 await test("the seventh tide has a real second watch, with a fresh legal turn for every sailor", () => {
-  const run = sail(0, profiles[0], "cautious");
+  const run = sail(0, profiles[0], "cautious", { version: 23 });
   assert.equal(run.state.phase, "won");
   assert.equal(run.state.tide, lastWatch(run.state));
   assert.equal(run.state.tide, 8);
   assert.equal(run.history.length, 42);
-  let state = start(0, rulesVersion);
+  let state = start(0, 23);
   let reached = false;
   for (const move of run.history) {
     const before = state;

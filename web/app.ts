@@ -32,6 +32,8 @@ import { cardDrag, cardFace, equipmentCard } from "./cards.ts";
 import strapArt from "./assets/undertow-strap.webp";
 import {
   start,
+  courses,
+  courseInfo,
   rulesVersion,
   bellBuoy,
   falseBellExtraCold,
@@ -802,7 +804,9 @@ function routeOption(
       element(
         "span",
         forecast.raftCold < 0
-          ? "Raft sheltered: each raft sailor sheds 1 cold."
+          ? forecast.leeShelter
+            ? "The lee shelters both raft sailors; each sheds 1 cold."
+            : "Raft sheltered: each raft sailor sheds 1 cold."
           : forecast.raftCold > 0
             ? "Exposed raft: each raft sailor takes 1 cold."
             : "No spare brace: no raft recovery.",
@@ -1331,7 +1335,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   for (const knot of phaseRope.children) {
     if (!(knot instanceof HTMLElement)) continue;
     const step = knot.dataset.phase;
-    knot.hidden = (step === "end" || step === "salvage") && step !== current;
+    knot.hidden =
+      (step === "end" || step === "salvage" || step === "chart") &&
+      step !== current;
     if (step === current) knot.setAttribute("aria-current", "step");
     else knot.removeAttribute("aria-current");
   }
@@ -1503,6 +1509,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("deck-rules").hidden = !usesCrewDeck();
   const heads = {
     salvage: "What can you save?",
+    chart: "Chart the voyage",
     board: "Who will swim?",
     cards: turn?.forecastTitle ?? localEvent?.[0] ?? "Play the crew’s hand",
     event: eventTitle,
@@ -1513,6 +1520,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const instructions = {
     salvage:
       "The ship is sinking. Take one salvage card for the crew before you board the raft.",
+    chart: options.length
+      ? "Choose a bearing. It changes the encounters ahead."
+      : `Waiting for ${helmName} to chart the voyage.`,
     board: "",
     cards: "",
     event: "",
@@ -1532,13 +1542,15 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const numerals = ["", "I", "II", "III", "IV", "V", "VI", "VII"];
   select("step").textContent = showLobby
     ? ""
-    : phase === "salvage"
+    : phase === "salvage" || phase === "chart"
       ? "Prologue"
       : s.tide === 8
         ? "Tide VII · Final crossing"
         : s.tide === 7 && survivalRules(s)
           ? "Tide VII · Outer breakers"
           : `Tide ${numerals[s.tide]} of VII`;
+  if (!showLobby && s.course)
+    select("step").textContent += " · " + (courseInfo(s.course)?.name ?? "");
   select("heading").textContent = showLobby ? "Choose your crew" : heads[phase];
   select("heading").classList.toggle(
     "event-arrival",
@@ -1581,7 +1593,24 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
         ? `A bot played for you on tide ${assisted}. You can take your next turn.`
         : "";
   if (notice.textContent !== noticeText) notice.textContent = noticeText;
-  if (phase === "board") {
+  if (phase === "chart") {
+    const map = element("div", "", "salvage-spread");
+    for (const course of courses) {
+      const choice = element("div", "", "salvage-choice");
+      const face = element("button", "", "salvage-card");
+      face.type = "button";
+      face.append(
+        element("strong", course.name),
+        element("p", course.bearing),
+        element("p", course.description),
+      );
+      face.disabled = !options.some(({ id }) => id === course.id);
+      face.addEventListener("click", () => act(course.id));
+      choice.append(face);
+      map.append(choice);
+    }
+    choiceArea.append(map);
+  } else if (phase === "board") {
     if (turn) {
       if (seat === helm)
         instruction = turn.volunteers.length

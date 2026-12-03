@@ -1,4 +1,12 @@
 import {
+  chartEvents,
+  courses,
+  courseInfo,
+  type CourseId,
+  type TideEvent,
+} from "./navigation.ts";
+export { courses, courseInfo, type CourseId } from "./navigation.ts";
+import {
   characterIdAt,
   characters,
   defaultRoster,
@@ -27,7 +35,8 @@ export function salvagePreview(id: string) {
 }
 export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
-export const rulesVersion = survivalRulesVersion;
+export const navigationRulesVersion = 24;
+export const rulesVersion = navigationRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -51,7 +60,8 @@ export type RulesVersion =
   | typeof rosterRulesVersion
   | typeof expandedCrewVersion
   | typeof pursuitRulesVersion
-  | typeof survivalRulesVersion;
+  | typeof survivalRulesVersion
+  | typeof navigationRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -62,7 +72,14 @@ export function isRulesVersion(value: unknown): value is RulesVersion {
 }
 
 export type Phase =
-  "salvage" | "board" | "cards" | "event" | "recover" | "won" | "lost";
+  | "salvage"
+  | "chart"
+  | "board"
+  | "cards"
+  | "event"
+  | "recover"
+  | "won"
+  | "lost";
 
 export interface Move {
   id: string;
@@ -71,14 +88,6 @@ export interface Move {
   actor?: number;
   card?: CardId;
 }
-
-type TideEvent = [
-  title: string,
-  forecast: string,
-  description: string,
-  hullDamage: number,
-  cold: number,
-];
 
 export interface ResourceChange {
   sailor: number | null;
@@ -121,11 +130,13 @@ export interface TideResult {
   ration: number;
   /** Coast exposure on the raft before clamping each sailor at zero. */
   raftCold?: -1 | 0 | 1;
+  leeShelter?: true;
 }
 
 export interface Voyage {
   rulesVersion?: number;
   channelMarked?: boolean;
+  course?: CourseId;
   creatureFollowing?: boolean;
   creatureClosing?: true;
   signaturesUsed?: number[];
@@ -165,11 +176,19 @@ export function baseExposure(state: Pick<Voyage, "rulesVersion" | "tide">) {
   return swimmerCold + Number(survivalRules(state) && state.tide >= 5);
 }
 export function routeRations(
-  state: Pick<Voyage, "rulesVersion" | "tide">,
+  state: Pick<Voyage, "rulesVersion" | "tide"> &
+    Partial<Pick<Voyage, "events">>,
   route: TideResult["route"]["kind"],
   legacy = swimmerRation,
 ) {
   if (!survivalRules(state)) return legacy;
+  const event = state.events?.[state.tide - 1]?.[0];
+  if (route === "dive" && event === "The broken hulk") return 2;
+  if (
+    route === "dive" &&
+    (event === "The sheltered shoal" || event === "The Atlantic squall")
+  )
+    return 0;
   if (route === "chain") return legacy === 3 ? 2 : 0;
   if (
     (route === "dive" && state.tide !== lastWatch(state)) ||
@@ -352,11 +371,14 @@ const answeringLight: TideEvent = [
   2,
 ];
 
+export function channelWindow(s: Voyage) {
+  return s.tide === 6 || s.events[s.tide - 1]?.[0] === "The glass sea";
+}
 function canMarkChannel(s: Voyage, card: CardId, sailor: number) {
   return (
     card === "line" &&
     sailor === s.swimmer &&
-    s.tide === 6 &&
+    channelWindow(s) &&
     s.channelMarked === false
   );
 }
@@ -538,7 +560,7 @@ function encounterEvent(voyage: Voyage) {
     if (grip.line && grip.hook)
       event[2] = "The line is taut. The hook is under its fingers.";
   }
-  if (voyage.channelMarked !== undefined && voyage.tide === 6) {
+  if (voyage.channelMarked !== undefined && channelWindow(voyage)) {
     const line = "The swimmer can mark the channel with Sounding line.";
     const sighting = voyage.channelMarked
       ? "The swimmer has marked the channel to the rescue cutter."
@@ -550,7 +572,9 @@ function encounterEvent(voyage: Voyage) {
       grip ||
       event[0] === undertowTitle
         ? event[1] + " " + combined
-        : sighting,
+        : event[0] === "The glass sea"
+          ? event[1] + " " + combined
+          : sighting,
       event[2],
       event[3],
       event[4],
@@ -871,6 +895,12 @@ function gripMoves(
 }
 
 export function moves(s: Voyage): Move[] {
+  if (s.phase === "chart")
+    return courses.map((course) => ({
+      id: course.id,
+      name: course.name,
+      detail: course.description,
+    }));
   if (s.phase === "salvage")
     return s.deck
       ? s.salvage.map((m) => ({
@@ -1046,7 +1076,12 @@ export function moves(s: Voyage): Move[] {
                 ? "Brace through the breakers"
                 : "Let the raft take it",
         detail:
-          "Lose " + Math.max(0, incoming - s.guard) + " hull after bracing.",
+          "Lose " +
+          Math.max(0, incoming - s.guard) +
+          " hull after bracing." +
+          (event === "The sheltered shoal"
+            ? " The lee shelters both raft sailors."
+            : ""),
       },
       {
         id: "dive",
@@ -1058,9 +1093,17 @@ export function moves(s: Voyage): Move[] {
               ? "Follow the swimmer"
               : event === outerBreakers[0]
                 ? "Search the reef edge"
-                : "Send the swimmer",
+                : event === "The broken hulk"
+                  ? "Salvage its hold"
+                  : "Send the swimmer",
         detail:
-          crewMember(s, s.swimmer).name + " takes " + diveCold + " extra cold.",
+          crewMember(s, s.swimmer).name +
+          " takes " +
+          diveCold +
+          " extra cold." +
+          (courseInfo(s.course)
+            ? " Recover " + routeRations(s, "dive") + " ration(s)."
+            : ""),
       },
     ];
   }
@@ -1128,7 +1171,10 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     throw new Error("Unknown tide route: " + move.id);
   }
   ration = routeRations(state, route.kind, ration);
-  const rest = raftRecovery(state, route.kind === "hull" ? route.blocked : 0);
+  const leeShelter = event === "The sheltered shoal" && route.kind === "hull";
+  const rest = leeShelter
+    ? 1
+    : raftRecovery(state, route.kind === "hull" ? route.blocked : 0);
   const raftCold = rest === 1 ? -1 : rest === -1 ? 1 : 0;
   const pursuitCold = route.kind === "cut-gear" ? 0 : pursuitExposure(state);
   const exposureCost = swimmerExposure(
@@ -1163,6 +1209,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     ...(sheltersSwimmer(state) ? { swimmerSheltered: true } : {}),
     ...(pursuitCold ? { pursuitCold } : {}),
     ...(survivalRules(state) ? { raftCold } : {}),
+    ...(leeShelter ? { leeShelter: true } : {}),
     ration,
   };
   return { hull, crew, lost, outcome, result };
@@ -1173,6 +1220,7 @@ export interface RouteForecast {
   cold: number[];
   ration: number;
   raftCold?: -1 | 0 | 1;
+  leeShelter?: true;
   outcome: "lost" | "won" | "recover" | "board";
 }
 
@@ -1194,6 +1242,7 @@ export function previewRoutes(state: Voyage): TideRoute[] {
         cold: crew.map((sailor) => sailor.cold),
         ration: result.ration,
         ...(result.raftCold !== undefined ? { raftCold: result.raftCold } : {}),
+        ...(result.leeShelter ? { leeShelter: true } : {}),
         outcome,
       },
     };
@@ -1219,6 +1268,18 @@ export function play(state: Voyage, moveId: string): Voyage {
     });
     s.log.push("Salvaged " + move.name.toLowerCase() + ".");
     if (s.deck) deal(s.deck, move.id, s.rulesVersion ?? 2);
+    s.phase =
+      (s.rulesVersion ?? 1) >= navigationRulesVersion ? "chart" : "board";
+  } else if (s.phase === "chart") {
+    const course = courses.find(({ id }) => id === move.id);
+    if (!course) throw new Error("Unknown course.");
+    s.course = course.id;
+    s.events = chartEvents(s.events, course.id);
+    s.log.push(
+      "Charted a course towards " +
+        courseInfo(s.course)?.name.toLowerCase() +
+        ".",
+    );
     s.phase = "board";
   } else if (s.phase === "board") {
     s.swimmer = Number(who);
@@ -1333,7 +1394,9 @@ export function play(state: Voyage, moveId: string): Voyage {
     if (result.raftCold !== undefined)
       s.log.push(
         result.raftCold < 0
-          ? "Spare brace sheltered the raft crew."
+          ? result.leeShelter
+            ? "The lee of the shoal sheltered the raft crew."
+            : "Spare brace sheltered the raft crew."
           : result.raftCold > 0
             ? "The exposed raft crew took 1 cold each."
             : "No spare brace. The raft crew could not recover warmth.",

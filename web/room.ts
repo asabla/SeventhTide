@@ -1,5 +1,6 @@
 import {
   defaultRoster,
+  courses,
   isCrewRoster,
   type CrewRoster,
   type CharacterId,
@@ -67,6 +68,7 @@ function isRouteForecast(value: unknown) {
     record(value) &&
     typeof value.hull === "number" &&
     typeof value.ration === "number" &&
+    (value.leeShelter === undefined || value.leeShelter === true) &&
     (value.raftCold === undefined ||
       value.raftCold === -1 ||
       value.raftCold === 0 ||
@@ -113,6 +115,7 @@ function isTideResult(value: unknown) {
     typeof value.choice === "string" &&
     sailor(value.swimmer) &&
     typeof value.ration === "number" &&
+    (value.leeShelter === undefined || value.leeShelter === true) &&
     (value.raftCold === undefined ||
       value.raftCold === -1 ||
       value.raftCold === 0 ||
@@ -148,7 +151,7 @@ function isTideResult(value: unknown) {
   );
 }
 
-function isSnapshot(value: unknown): value is RoomSnapshot {
+export function isSnapshot(value: unknown): value is RoomSnapshot {
   return (
     record(value) &&
     typeof value.id === "string" &&
@@ -175,9 +178,18 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
     Array.isArray(value.coveredSeats) &&
     value.coveredSeats.every(sailor) &&
     typeof value.phase === "string" &&
-    ["salvage", "board", "cards", "event", "recover", "lost", "won"].includes(
-      value.phase,
-    ) &&
+    [
+      "salvage",
+      "chart",
+      "board",
+      "cards",
+      "event",
+      "recover",
+      "lost",
+      "won",
+    ].includes(value.phase) &&
+    (value.course === undefined ||
+      courses.some(({ id }) => id === value.course)) &&
     typeof value.tide === "number" &&
     (value.signaturesUsed === undefined ||
       (Array.isArray(value.signaturesUsed) &&

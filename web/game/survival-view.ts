@@ -9,7 +9,7 @@ import type { GameView } from "./model.ts";
 export function watchSeals(
   v: Pick<GameView, "rulesVersion" | "tide" | "mode">,
 ) {
-  const current = v.mode === "salvage" ? 0 : v.tide;
+  const current = v.mode === "salvage" || v.mode === "chart" ? 0 : v.tide;
   return Array.from({ length: lastWatch(v) }, (_, i) => ({
     watch: i + 1,
     label: ["I", "II", "III", "IV", "V", "VI", "VII", "VII"][i] ?? "",
@@ -51,7 +51,9 @@ export function raftForecast(
     marker: shelter < 0 ? "shelter" : shelter > 0 ? "exposed" : "brace",
     label:
       shelter < 0
-        ? "RAFT −1 COLD"
+        ? route.forecast.leeShelter
+          ? "LEE · −1 COLD"
+          : "RAFT −1 COLD"
         : shelter > 0
           ? "RAFT +1 COLD"
           : "RAFT COLD HOLDS",
@@ -78,7 +80,9 @@ export function lastWatchReceipt(
           : "brace",
     exposure:
       result.raftCold < 0
-        ? "Raft sheltered"
+        ? result.leeShelter
+          ? "Shoal sheltered the raft"
+          : "Raft sheltered"
         : result.raftCold > 0
           ? "Raft exposed"
           : "Cold held",

@@ -39,7 +39,7 @@ Run these commands from the repository root.
 
 | Command                                              | What it checks                                                                                                                                                                                        |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 43 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
+| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 44 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
 | `mise exec -- npm run balance -- 512 1024 11`        | Plays both salvage choices on the same 512 deals from index 1,024 with rules version 11. Compares the routes offered and the choices that were the only way to survive a tide.                        |
 | `mise exec -- npm run audit:routes -- 128 1024`      | Follows each legal route from the same position, then continues with the same play policy. Reports tide survival, final rescue, and replayable examples when choices led to different endings.        |
 | `mise exec -- npm run audit:landfall -- 16 1024`     | Tries every legal final-tide sequence from the positions reached by mixed play. Checks the forecast and actual ending for each landing route.                                                         |
@@ -63,7 +63,7 @@ mise trust verification/tide/mise.toml
 mise -C verification/tide run verify
 ```
 
-The GitHub Actions job `tide-laws` runs the same verification. The [Bend laws](../verification/tide/LAWS.bend) cover route availability, tide outcomes, and turn progress. The progress model assigns a budget of 36 moves plus one possible swap at the locker and one possible sacrifice at the undertow. A legal move spends at least one from that budget. This bound assumes that the sailor with permission to act takes the move.
+The GitHub Actions job `tide-laws` runs the same verification. The [Bend laws](../verification/tide/LAWS.bend) cover route availability, tide outcomes, and turn progress. The progress model assigns a budget of 36 moves for seven-watch voyages or 42 for charted eight-watch voyages, plus one possible swap at the locker and one possible sacrifice at the undertow. A legal move spends at least one from that budget. This bound assumes that the sailor with permission to act takes the move.
 
 The verification compares the Bend model with the TypeScript rules at hull and cold boundaries and in replayed states from every rules version. It checks legal moves, resources, results, crew turn order, and seat permissions. The simulations exercise full voyages separately.
 
@@ -72,6 +72,10 @@ The verification compares the Bend model with the TypeScript rules at hull and c
 The desktop game uses Web Audio for original procedural foley and a separate evolving sea atmosphere. The sound settings are local to the device. The cue planner in `web/game/audio-plan.ts` responds to confirmed public state changes. It does not play cues when a room poll returns the same state.
 
 To render each cue offline and check sample energy and peak amplitude, run `mise exec -- npm exec -- vite --port 4174` from the repository root. Open [the audio review](http://127.0.0.1:4174/verification/audio/). This is a development diagnostic, not part of the game build. It does not replace listening to the game with the sound console enabled.
+
+### Compare chart courses
+
+Run `mise exec -- npm run audit:courses -- 128` to force each of the three bearings for the same deals, both offered salvage options, and each seat profile. The report compares rescue, loss, arrival at the crossing, early channel marking, and cases where one bearing alone rescues the crew.
 
 ### Compare survival balance
 

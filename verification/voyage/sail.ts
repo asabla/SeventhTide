@@ -29,7 +29,7 @@ export const profiles = [
 ] as const;
 
 export type Profile = (typeof profiles)[number];
-export const maxMoves = 1 + 8 * 5 + 2;
+export const maxMoves = 2 + 8 * 5 + 2;
 
 export function voyageEnding(state: Voyage) {
   if (state.phase === "won") return "rescue";
@@ -55,6 +55,13 @@ function positionScore(s: Voyage) {
 function bestChoice(state: Voyage, choices: Move[]) {
   if (state.phase === "cards" || state.phase === "recover")
     return botMove(state, choices[0]?.actor ?? -1);
+  if (state.phase === "chart") {
+    const food = state.crew.reduce((total, sailor) => total + sailor.food, 0);
+    const line = state.deck?.hands[0]?.includes("line");
+    const preferred =
+      food < 2 ? "course-wreck" : line ? "course-open" : "course-refuge";
+    return choices.find(({ id }) => id === preferred) ?? choices[0];
+  }
   if (state.phase === "board") {
     const scouts = channelScouts(state);
     const score = ({ id }: Move) => {
@@ -93,6 +100,7 @@ interface RunOptions {
   version?: number;
   roster?: CrewRoster;
   opening?: string;
+  course?: string;
   decisions?: {
     phases: readonly Voyage["phase"][];
     observe: (
@@ -132,7 +140,7 @@ function sailFrom(
   profile: Profile,
   policy: Policy,
   position: SailingPosition,
-  { opening, decisions }: RunOptions = {},
+  { opening, course, decisions }: RunOptions = {},
 ): FinishedVoyage {
   const { players, absent, name, helm } = profile;
   let { state, random, assisted } = position;
@@ -172,6 +180,8 @@ function sailFrom(
     let move: Move | undefined;
     if (state.phase === "salvage" && opening)
       move = choices.find(({ id }) => id === opening);
+    else if (state.phase === "chart" && course)
+      move = choices.find(({ id }) => id === course);
     else if (
       policy === "random" ||
       (policy === "mixed" && state.phase === "cards" && draw(2) === 0)
