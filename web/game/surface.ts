@@ -667,38 +667,52 @@ export class VoyageSurface extends Scene {
       angle = c.angle;
     const back = this.image(c, "abyss-back.webp", -w / 2, -h / 2, w, h, false);
     c.setPosition(385, 860).setAngle(-12).setAlpha(0).setScale(0.65);
+    // Lift off the deck, then settle and turn the card on its long edge.
     this.tweens.add({
       targets: c,
-      x: destX,
-      y: destY,
-      angle,
+      x: (385 + destX) / 2,
+      y: Math.min(860, destY) - 78,
+      angle: angle - 9,
       alpha: 1,
-      scale: 1,
-      duration: 300,
+      scale: 1.04,
+      duration: 160,
       delay,
-      ease: "Cubic.easeOut",
+      ease: "Sine.easeOut",
       onComplete: () => {
         if (!c.active) return;
-        playCue("deal");
         this.tweens.add({
           targets: c,
-          scaleX: 0.03,
-          duration: 95,
+          x: destX,
+          y: destY,
+          angle,
+          scale: 1,
+          duration: 140,
           ease: "Sine.easeIn",
           onComplete: () => {
             if (!c.active) return;
-            back.destroy();
+            playCue("deal");
             this.tweens.add({
               targets: c,
-              scaleX: 1,
-              duration: 140,
-              ease: "Back.easeOut",
+              scaleX: 0.03,
+              duration: 95,
+              ease: "Sine.easeIn",
+              onComplete: () => {
+                if (!c.active) return;
+                back.destroy();
+                this.tweens.add({
+                  targets: c,
+                  scaleX: 1,
+                  duration: 140,
+                  ease: "Back.easeOut",
+                });
+              },
             });
           },
         });
       },
     });
   }
+
   protected stopTweens(layer: Layer) {
     this.tweens.killTweensOf(layer);
     for (const item of layer.list) {

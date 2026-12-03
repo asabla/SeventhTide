@@ -1,0 +1,31 @@
+import type { CrewPlay, ResourceChange } from "@seventh-tide/rules";
+import type { GameView } from "./model.ts";
+
+/** Only new, public plays from the same tide receive an arrival animation. */
+export function newPublicPlay(
+  prior: GameView | undefined,
+  current: GameView,
+  play: CrewPlay,
+): boolean {
+  return Boolean(
+    prior &&
+    prior.tide === current.tide &&
+    (prior.mode === "cards" || prior.mode === "event") &&
+    !prior.plays.some((old) => old.actor === play.actor && old.id === play.id),
+  );
+}
+
+/** Resource feedback lands on the public instrument affected by the play. */
+export function resourceImpact(change: ResourceChange) {
+  if (!change.amount) return undefined;
+  const y = 451 + (change.sailor ?? 0) * 149 + 84;
+  const destination =
+    change.resource === "hull"
+      ? { x: 159, y: 239 }
+      : change.resource === "brace"
+        ? { x: 223, y: 351 }
+        : { x: change.resource === "cold" ? 100 : 195, y };
+  const favorable =
+    change.resource === "cold" ? change.amount < 0 : change.amount > 0;
+  return { destination, favorable };
+}

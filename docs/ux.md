@@ -23,7 +23,7 @@ Recovery displays the found item and the available equipment as physical cards. 
 
 Use the sound console to set the volume of effects and atmosphere independently. Sound remains opt-in and the settings are local to the device. Use material foley for selection, dealing, release, page turns, and control activation. Confirmed public changes trigger resource, encounter, and outcome cues; polling and opening menus must not replay them. All essential information remains visible when muted.
 
-Use short, purposeful animations. Effects must never delay legal state progression indefinitely. Respect reduced motion. Keep new sprites and presentation logic separate from rules and render only the local player’s authorized hand. All game input goes through the session rather than invoking hidden HTML controls.
+Use short, purposeful animations. Keep sea mist and creature wakes below the playing surface. Use short-lived dust, brass glints, and water ripples to give cards, medallions, and encounters weight. Resource feedback must follow confirmed public plays, and must not obscure the printed outcomes. Do not replay arrival effects when a room poll repeats a state or when the player resumes a voyage. Card and recovery animations have a bounded completion path so an interrupted tween cannot block the game. Effects must never delay legal state progression indefinitely. Respect reduced motion. Keep new sprites and presentation logic separate from rules and render only the local player’s authorized hand. All game input goes through the session rather than invoking hidden HTML controls.
 
 ## Verify in the running game
 
