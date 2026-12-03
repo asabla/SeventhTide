@@ -1,8 +1,3 @@
-import "@fontsource/alegreya/latin-400.css";
-import "@fontsource/alegreya/latin-400-italic.css";
-import "@fontsource/alegreya/latin-700.css";
-import "@fontsource/barlow-condensed/latin-600.css";
-import "@fontsource/barlow-condensed/latin-700.css";
 import { AUTO, Game, Scale } from "phaser";
 import { WIDTH, HEIGHT } from "./layout.ts";
 import { VoyageScene } from "./scene.ts";

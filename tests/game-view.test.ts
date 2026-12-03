@@ -150,3 +150,41 @@ await test("the center play slot belongs to the viewing sailor and layouts remai
   assert.ok(!insidePlayArea(625, 446));
   assert.ok(!insidePlayArea(1255, 446));
 });
+await test("the fanned hand leaves space for the action rail and bottom edge", () => {
+  for (const count of [1, 2]) {
+    for (const place of handPlaces(count)) {
+      const angle = Math.abs((place.angle * Math.PI) / 180);
+      const dx = (place.w * Math.cos(angle) + place.h * Math.sin(angle)) / 2;
+      const dy = (place.h * Math.cos(angle) + place.w * Math.sin(angle)) / 2;
+      assert.ok(place.x - dx > 310);
+      assert.ok(place.x + dx < 1264);
+      assert.ok(place.y + dy < HEIGHT);
+    }
+  }
+  for (const count of [2, 3]) {
+    for (const place of routePlaces(count)) {
+      assert.ok(place.y - place.h / 2 > 320);
+      assert.ok(place.y + place.h / 2 < 693);
+    }
+  }
+});
+await test("salvage and equipment previews keep role details separate", () => {
+  const state = start(123, rulesVersion);
+  for (const card of view(state).decisions) {
+    assert.ok(card.positions?.name);
+    assert.ok(card.positions?.raft);
+    assert.ok(card.positions?.water);
+    assert.deepEqual(card.effect, card.moves[0]?.detail);
+  }
+  const held = {
+    id: "bell" as const,
+    name: "Wreck bell",
+    raft: "Raft effect.",
+    water: "Water effect.",
+  };
+  assert.deepEqual(equipmentCard(held, false, [], true).positions, {
+    name: held.name,
+    raft: held.raft,
+    water: held.water,
+  });
+});

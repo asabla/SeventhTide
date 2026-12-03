@@ -7,6 +7,7 @@ export const TIDE_ROW = 446;
 export const HAND_ROW = 805;
 export const HAND_WIDTH = 270;
 export const HAND_HEIGHT = 330;
+export const TABLEAU_HEIGHT = 229;
 export const PLAY_CENTERS = [550, 940, 1330] as const;
 export interface Place {
   x: number;

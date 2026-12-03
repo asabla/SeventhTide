@@ -449,8 +449,10 @@ export class VoyageSurface extends Scene {
     if (opts.back) this.image(c, "abyss-back.webp", l, t, w, h, false);
     else {
       this.image(c, "abyss-face.webp", l, t, w, h, false);
-      if (card.positions && card.flavor === "Salvage") {
-        this.salvageFace(c, card, w, h);
+      if (card.positions) {
+        if (card.flavor === "Salvage") this.salvageFace(c, card, w, h);
+        else this.roleFace(c, card, w, h);
+        if (opts.disabled) c.setAlpha(0.73);
         return c;
       }
       const title = this.label(c, card.name, 0, t + inset, w - 2 * inset, {
@@ -541,6 +543,35 @@ export class VoyageSurface extends Scene {
     }
     if (opts.disabled) c.setAlpha(0.73);
     return c;
+  }
+  private roleFace(c: Layer, card: Card, w: number, h: number) {
+    const left = -w / 2 + 20,
+      top = -h / 2 + 16,
+      width = w - 40;
+    this.label(c, card.name, 0, top, width, {
+      center: true,
+      size: 31,
+      color: ink,
+      bold: true,
+      maxHeight: 55,
+    });
+    this.image(c, card.art, left, top + 54, width, 110, true);
+    const grant = card.positions;
+    if (!grant) return;
+    const rows = [
+      ["ON THE RAFT", grant.raft],
+      ["IN THE WATER", grant.water],
+    ] as const;
+    rows.forEach(([heading, detail], i) => {
+      const y = top + 175 + i * 106;
+      this.tag(c, heading, left, y, width, i ? "#34584c" : "#795033");
+      this.label(c, detail, left, y + 26, width, {
+        size: 20,
+        color: ink,
+        maxHeight: 73,
+      });
+      this.rule(c, left, y + 99, width, 0x967c55, 0.55);
+    });
   }
   private salvageFace(c: Layer, card: Card, w: number, h: number) {
     const left = -w / 2 + 23,
