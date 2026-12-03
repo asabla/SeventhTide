@@ -10,14 +10,12 @@ import {
   start,
 } from "@seventh-tide/rules";
 
-const seed = 1126909542;
-const opening = [
-  "locker",
-  "swim-0 lash-2 cask-1 feed-0-1 hull",
-  "swim-1 hook-0 feed-2-0 feed-1-2 dive",
-  "swim-2 lash-0 feed-1-1 float-2 haul-locker stow-net",
-];
-const exposed = "swim-2 feed-2-2 feed-0-2 patch-1 dive";
+import {
+  pursuitSeed as seed,
+  pursuitOpening as opening,
+  pursuitExposed as exposed,
+} from "./fixtures/sea-pursuit.ts";
+
 const bell = "swim-1 feed-1-2 bell-2 lash-0 hull";
 const last = "swim-0 feed-2-1 mitts-0 feed-1-2 cut-gear sever-wrap";
 function replay(groups: string[], version = 22) {

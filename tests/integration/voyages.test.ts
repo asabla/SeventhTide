@@ -18,6 +18,12 @@ import { profiles, sail } from "../../verification/voyage/sail.ts";
 import { unmarked } from "../fixtures/landfall-pursuit.ts";
 import { undertowHistory, undertowSeed } from "../fixtures/undertow.ts";
 
+import {
+  pursuitSeed,
+  pursuitOpening,
+  pursuitExposed,
+} from "../fixtures/sea-pursuit.ts";
+
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl)
   throw new Error("Set TEST_DATABASE_URL to a test PostgreSQL database.");
@@ -81,6 +87,87 @@ await test("a returning guest can see the marked landing routes and only the hos
     });
   assert.equal((await land(guest)).status, 422);
   assert.equal((await readSnapshot(await land(room.token))).phase, "won");
+});
+
+await test("pursuit and the bell diversion agree across all crew seats", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  const host = room.token;
+  assert.ok(typeof host === "string" && Array.isArray(room.invites));
+  const [ivo, nell] = room.invites as unknown[];
+  assert.ok(typeof ivo === "string" && typeof nell === "string");
+  const history = [...pursuitOpening, pursuitExposed, "swim-1 feed-1-2"]
+    .join(" ")
+    .split(" ");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  await pool.query(
+    "UPDATE voyages SET seed=$1, moves=$2, rules_version=$3 WHERE id=$4",
+    [pursuitSeed, history, rulesVersion, room.id],
+  );
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const act = (token: string, revision: number, moveId: string) =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expectedRevision: revision, moveId }),
+    });
+  const before = await read(nell);
+  for (const token of [host, ivo, nell]) {
+    const view = await read(token);
+    assert.equal(view.seaPursuit, "closing");
+    assert.equal(
+      view.choices.some(({ id }) => id === "bell-2"),
+      token === nell,
+    );
+  }
+  assert.equal((await act(host, before.revision, "bell-2")).status, 422);
+  const diverted = await readSnapshot(
+    await act(nell, before.revision, "bell-2"),
+  );
+  assert.equal(diverted.seaPursuit, "drawn-off");
+  assert.equal(diverted.guard, before.guard);
+  for (const token of [host, ivo, nell]) {
+    const view = await read(token);
+    assert.equal(view.seaPursuit, "drawn-off");
+    assert.deepEqual(view.plays, diverted.plays);
+  }
+  const ready = await readSnapshot(
+    await act(host, diverted.revision, "lash-0"),
+  );
+  const next = await readSnapshot(await act(host, ready.revision, "hull"));
+  assert.equal(next.seaPursuit, undefined);
+  const expected = [...history, "bell-2", "lash-0", "hull"].reduce(
+    play,
+    start(pursuitSeed),
+  );
+  assert.deepEqual(next.tideResult, expected.tideResult);
+  assert.deepEqual(next.crew, expected.crew);
+  for (const token of [ivo, nell]) {
+    const view = await read(token);
+    assert.equal(view.seaPursuit, undefined);
+    assert.deepEqual(view.tideResult, next.tideResult);
+  }
 });
 
 await test("the Second Wake route is public after the bell and only the host can commit it", async (t) => {
