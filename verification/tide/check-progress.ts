@@ -2,6 +2,8 @@ import { sail, profiles } from "../voyage/sail.ts";
 import assert from "node:assert/strict";
 import {
   assistSeats,
+  courseSeat,
+  swimmerResponsible,
   botMove,
   finishBotTurns,
   seatMoves,
@@ -287,6 +289,44 @@ function checkFallback(
         checkCrewSeats(call, state, legal, waiting, players, helm, context);
       } else if (state.phase === "recover") {
         checkRecoverySeats(call, state, legal, players, helm, context);
+      } else if (state.phase === "event") {
+        const delegated = call(
+          "delegated_course",
+          swimmerResponsible(state),
+          state.swimmer !== null && state.swimmer < players,
+        );
+        assert.equal(
+          courseSeat(state, players, helm),
+          delegated ? state.swimmer : helm,
+          context,
+        );
+        const cover: number[] = [];
+        for (const seat of seats.slice(0, players)) {
+          const access = call(
+            "course_access",
+            delegated,
+            seat === state.swimmer,
+            tag(seat === helm ? "HelmSeat" : "CrewSeat"),
+          );
+          record(access);
+          assert.deepEqual(
+            seatMoves(state, seat, players, [], helm),
+            access.direct ? legal : [],
+            context,
+          );
+          if (access.cover) {
+            cover.push(seat);
+            assert.ok(
+              legal.some((move) => move.id === botMove(state, seat)?.id),
+              context,
+            );
+          }
+        }
+        assert.deepEqual(
+          assistSeats(state, helm, players, helm),
+          cover,
+          context,
+        );
       } else {
         for (const seat of seats.slice(0, players)) {
           const steers = call(

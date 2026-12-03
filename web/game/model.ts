@@ -37,9 +37,14 @@ import {
   type TideResult,
   type Phase,
 } from "@seventh-tide/rules";
-import { channelScouts, seatMoves } from "@seventh-tide/rules/crew";
+import { botIntent, channelScouts, seatMoves } from "@seventh-tide/rules/crew";
 import type { RoomSnapshot } from "../../server/voyages.ts";
-import type { CrewSignal } from "../../shared/crew-signals.ts";
+import {
+  isPlanSignal,
+  signalLabels,
+  type CrewSignal,
+} from "../../shared/crew-signals.ts";
+export { signalLabels } from "../../shared/crew-signals.ts";
 
 export interface Card {
   key: string;
@@ -62,6 +67,7 @@ export interface Player {
   seat: number;
   role: string;
   signal: string;
+  plan: CrewSignal | null;
   signature: string;
   signatureDetail: string;
   signaturePosition: string;
@@ -83,6 +89,7 @@ export interface GameView {
   crew: Player[];
   me: number;
   helm: number;
+  courseSeat: number;
   humans: number;
   online: boolean;
   swimmer: number | null;
@@ -110,11 +117,6 @@ export interface GameView {
   message: string;
   error: string;
 }
-export const signalLabels: Record<CrewSignal, string> = {
-  warmth: "Need warmth",
-  brace: "Need brace",
-  ration: "Can share a ration",
-};
 
 export function equipmentKey(id: string, water = false): string {
   if (id === "tin") return "salvage:locker";
@@ -434,7 +436,11 @@ export function projectGame(input: Projection): GameView {
   const crew = s.crew.map((p, seat) => {
     const id = characterIdAt(roster, seat),
       char = characters[id];
-    const signal = signals[seat];
+    const signal =
+      signals[seat] ??
+      (!online && (s.rulesVersion ?? 1) >= 26 && seat >= humans
+        ? botIntent(state, seat)
+        : null);
     const auto =
       mode === "cards" && seat >= humans
         ? p.cold + (s.swimmer === seat ? baseExposure(s) : -raftRecovery(s)) >=
@@ -460,6 +466,7 @@ export function projectGame(input: Projection): GameView {
               ? "HELM"
               : "CREW",
       signal: signal ? signalLabels[signal] : auto,
+      plan: isPlanSignal(signal) ? signal : null,
       signature: char.signature.name,
       signatureDetail: char.signature.detail,
       signaturePosition: char.signature.position,
@@ -552,6 +559,7 @@ export function projectGame(input: Projection): GameView {
     crew,
     me,
     helm,
+    courseSeat: shared?.courseSeat ?? helm,
     humans,
     online,
     swimmer: s.swimmer,

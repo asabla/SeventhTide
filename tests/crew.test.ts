@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   assistSeats,
+  botIntent,
+  courseSeat,
   botMove,
   channelScouts,
   finishBotTurns,
@@ -65,4 +67,53 @@ await test("bot assist takes an absent friend's turn once and restores old rooms
   assert.equal(resumed.phase, "board");
   const hands = play(resumed, "swim-1");
   assert.ok(seatMoves(hands, 1, 2).length);
+});
+
+await test("water decisions belong to the human swimmer, with a bot cover and archived helm rules", () => {
+  const history = [
+    "canvas",
+    "course-refuge",
+    "swim-1",
+    "lash-0",
+    "float-1",
+    "lash-2",
+  ];
+  const state = history.reduce(play, start(11, 26));
+  assert.equal(state.phase, "event");
+  assert.equal(courseSeat(state, 3), 1);
+  assert.deepEqual(seatMoves(state, 0, 3), []);
+  assert.deepEqual(seatMoves(state, 1, 3), moves(state));
+  assert.deepEqual(seatMoves(state, 2, 3), []);
+  assert.deepEqual(assistSeats(state, 0, 3), [1]);
+  assert.deepEqual(assistSeats(state, 1, 3), []);
+  assert.deepEqual(assistSeats(state, 2, 3, 2), [1]);
+  const choice = botMove(state, 1);
+  assert.ok(choice && moves(state).some((m) => m.id === choice.id));
+  assert.equal(botMove(state, 2), undefined);
+  assert.equal(courseSeat(state, 1), 0);
+  assert.deepEqual(assistSeats(state, 0, 1), []);
+  assert.deepEqual(seatMoves(state, 0, 1), moves(state));
+  const archived = history.reduce(play, start(11, 25));
+  assert.deepEqual(seatMoves(archived, 0, 3), moves(archived));
+  assert.deepEqual(seatMoves(archived, 1, 3), []);
+  assert.equal(botMove(archived, 1), undefined);
+});
+
+await test("bot plans are predictions of a legal action and disappear after acting", () => {
+  const state = ["canvas", "course-refuge", "swim-1"].reduce(
+    play,
+    start(11, 26),
+  );
+  for (const seat of [0, 1, 2]) {
+    const intent = botIntent(state, seat);
+    const choice = botMove(state, seat);
+    assert.ok(choice);
+    const next = play(state, choice.id);
+    if (intent === "repair") assert.ok(next.hull > state.hull);
+    if (intent === "guard") assert.ok(next.guard > state.guard);
+    if (intent === "warm")
+      assert.ok(next.crew.some((s, i) => s.cold < (state.crew[i]?.cold ?? 0)));
+    assert.equal(botIntent(next, seat), null);
+  }
+  assert.equal(botIntent(start(11, 26), 0), null);
 });

@@ -40,6 +40,26 @@ def can_steer(role: Role) -> Bool:
     case _:
       False{}
 
+# A swimmer owns a public choice only when the encounter delegates it and the
+# swimmer is represented by a human. The helm can cover a delegated choice.
+def delegated_course(encounter: Bool, human: Bool) -> Bool:
+  match encounter human:
+    case True{} True{}:
+      True{}
+    case _ _:
+      False{}
+
+def course_access(delegated: Bool, swimmer: Bool, role: Role) -> Access:
+  match delegated swimmer role:
+    case False{} _ HelmSeat{}:
+      Access{True{}, False{}, False{}}
+    case True{} True{} HelmSeat{}:
+      Access{True{}, False{}, False{}}
+    case True{} True{} CrewSeat{}:
+      Access{True{}, True{}, False{}}
+    case _ _ _:
+      Access{False{}, False{}, False{}}
+
 def crew_access(pending: Bool, role: Role, ready: Bool) -> Access:
   match pending role ready:
     case False{} _ _:

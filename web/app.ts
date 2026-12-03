@@ -442,7 +442,7 @@ async function recommendRoute(id: string) {
   if (
     !room ||
     turn?.phase !== "event" ||
-    turn.seat === turn.helmSeat ||
+    turn.seat === turn.courseSeat ||
     recommending
   )
     return;
@@ -795,7 +795,7 @@ function routeOption(
 ) {
   const { id, name, forecast } = route;
   const { position, commonHazards, compareRations } = view;
-  const guest = Boolean(turn && turn.seat !== turn.helmSeat);
+  const guest = Boolean(turn && turn.seat !== turn.courseSeat);
   const option = element(
     canChoose || guest ? "button" : "div",
     "",
@@ -898,9 +898,9 @@ function renderRouteRecommendations() {
       ) ?? [];
     const pressed =
       snapshot &&
-      snapshot.seat !== snapshot.helmSeat &&
+      snapshot.seat !== snapshot.courseSeat &&
       snapshot.routeRecommendations[snapshot.seat] === route;
-    if (snapshot && snapshot.seat !== snapshot.helmSeat)
+    if (snapshot && snapshot.seat !== snapshot.courseSeat)
       slot.parentElement?.setAttribute(
         "aria-pressed",
         String(Boolean(pressed)),
@@ -1247,7 +1247,7 @@ function renderAssists(
   const helmOffer =
     turn?.helmAway && turn.seat !== turn.helmSeat ? turn : undefined;
   const sailors =
-    recovering || s.acted.includes(turn?.helmSeat ?? 0)
+    recovering || s.phase === "event" || s.acted.includes(turn?.helmSeat ?? 0)
       ? (turn?.assistSeats ?? [])
       : [];
   const key = helmOffer
@@ -1255,6 +1255,14 @@ function renderAssists(
     : sailors.length
       ? `${turn?.id}:${s.tide}:${s.phase}:${sailors.join(",")}`
       : "";
+  if (
+    s.phase === "event" &&
+    !helmOffer &&
+    key &&
+    assist.dataset.view !== key &&
+    assist.dataset.view !== key + ":waiting"
+  )
+    deferredCover = key;
   const deferred = key !== "" && deferredCover === key;
   const view = deferred ? key + ":waiting" : key;
   const message = key && !deferred ? "" : status;
@@ -1277,7 +1285,9 @@ function renderAssists(
           ? cutting
             ? "Let a bot cut the gear loose?"
             : "Let a bot choose what to stow?"
-          : "Let a bot take a turn?",
+          : s.phase === "event"
+            ? "Let a bot choose the course?"
+            : "Let a bot take a turn?",
     );
     reopen.type = "button";
     reopen.addEventListener("click", () => {
@@ -1296,7 +1306,9 @@ function renderAssists(
           ? cutting
             ? `Let a bot cut the gear loose for ${sailor}?`
             : `Let a bot stow the find for ${sailor}?`
-          : `Let a bot play for ${sailor} this tide?`
+          : s.phase === "event"
+            ? `Let a bot choose the course for ${sailor}?`
+            : `Let a bot play for ${sailor} this tide?`
         : waiting.length
           ? "Should a bot cover a crewmate this tide?"
           : "Let the bots finish the tide?";
@@ -1592,7 +1604,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     instruction =
       phase === "salvage"
         ? `You’re ${s.crew[seat]?.name}. Waiting for ${helmName} to choose salvage.`
-        : `Recommend a route to ${helmName}. Select it again to withdraw.`;
+        : `Recommend a route to ${s.crew[turn.courseSeat]?.name ?? helmName}. Select it again to withdraw.`;
   }
   let turnText = "";
   if (phase === "cards") {

@@ -14,7 +14,12 @@ import {
   type Move,
   type CrewPlay,
 } from "@seventh-tide/rules";
-import { crewSignals } from "../../shared/crew-signals.ts";
+import {
+  crewSignals,
+  isPlanSignal,
+  needSignals,
+  signalMarkers,
+} from "../../shared/crew-signals.ts";
 import {
   audioSettings,
   setAudioLevel,
@@ -337,7 +342,11 @@ export class VoyageScene extends VoyageSurface {
         : "";
     if (assistKey !== this.assistKey) {
       this.assistKey = assistKey;
-      if (assistKey && assistKey !== this.waitingKey && !this.modal)
+      // The helm may still recommend a course while the swimmer decides.
+      // Do not cover the decisions with an automatic prompt.
+      if (assistKey && v.mode === "event" && !v.helmAway)
+        this.waitingKey = assistKey;
+      else if (assistKey && assistKey !== this.waitingKey && !this.modal)
         this.modal = "assist";
       else if (!assistKey && this.modal === "assist") this.modal = undefined;
     }
@@ -536,17 +545,20 @@ export class VoyageScene extends VoyageSurface {
       const tide =
         v.mode === "salvage" || v.mode === "chart" ? 0 : Math.min(v.tide, 7);
       const seals = watchSeals(v);
-      const end = 385 + (seals.length - 1) * 52;
-      g.lineStyle(2, 0x6e674d, 0.8).lineBetween(385, 31, end, 31);
+      // Reserve a fixed span for all eight seals, even with six header tools.
+      const firstSeal = 350,
+        spacing = 48;
+      const end = firstSeal + (seals.length - 1) * spacing;
+      g.lineStyle(2, 0x6e674d, 0.8).lineBetween(firstSeal, 31, end, 31);
       if (tide > 1)
         g.lineStyle(3, 0xbb9251, 0.8).lineBetween(
-          385,
+          firstSeal,
           31,
-          385 + (Math.min(v.tide, seals.length) - 1) * 52,
+          firstSeal + (Math.min(v.tide, seals.length) - 1) * spacing,
           31,
         );
       for (const { watch, label, crossing, current, done } of seals) {
-        const x = 385 + (watch - 1) * 52;
+        const x = firstSeal + (watch - 1) * spacing;
         g.fillStyle(0x061015, 0.9).fillCircle(x, 33, current ? 19 : 15);
         g.fillStyle(
           current ? 0xc8a465 : done ? 0x5d6247 : 0x173337,
@@ -598,7 +610,7 @@ export class VoyageScene extends VoyageSurface {
             ? "WAIT FOR CREW"
             : "MAKE YOUR PLAY"
           : v.mode === "event"
-            ? v.me === v.helm
+            ? v.me === v.courseSeat
               ? "CHOOSE COURSE"
               : "RECOMMEND COURSE"
             : v.mode === "board"
@@ -617,7 +629,7 @@ export class VoyageScene extends VoyageSurface {
       const phaseText = this.tag(
         p,
         `${tide ? (v.tide === 8 ? "VII · CROSSING" : v.tide === 7 && survivalRules(v) ? "VII · BREAKERS" : `TIDE ${tide} / VII`) : "PROLOGUE"} · ${phaseLabel}`,
-        (385 + end) / 2,
+        (firstSeal + end) / 2,
         54,
         470,
         ivory,
@@ -923,7 +935,11 @@ export class VoyageScene extends VoyageSurface {
     if (this.assistKey && this.waitingKey === this.assistKey)
       this.button(
         p,
-        v.helmAway ? "Take the helm?" : "Cover a sailor?",
+        v.helmAway
+          ? "Take the helm?"
+          : v.mode === "event"
+            ? "Cover the course?"
+            : "Cover a sailor?",
         40,
         910,
         238,
@@ -2740,9 +2756,11 @@ export class VoyageScene extends VoyageSurface {
           );
           this.image(
             p,
-            s.role === "BOT" || v.joinedSeats.includes(i)
-              ? "marker-anchor.webp"
-              : "marker-flag.webp",
+            s.plan
+              ? `marker-${signalMarkers[s.plan]}.webp`
+              : s.role === "BOT" || v.joinedSeats.includes(i)
+                ? "marker-anchor.webp"
+                : "marker-flag.webp",
             x - 70,
             y + h / 2 - 33,
             20,
@@ -2751,15 +2769,17 @@ export class VoyageScene extends VoyageSurface {
           );
           this.tag(
             p,
-            s.role === "BOT"
-              ? "BOT READY"
-              : v.joinedSeats.includes(i)
-                ? "CHOOSING"
-                : "AWAITING CREW",
+            s.plan
+              ? signalLabels[s.plan].toUpperCase()
+              : s.role === "BOT"
+                ? "BOT READY"
+                : v.joinedSeats.includes(i)
+                  ? "CHOOSING"
+                  : "AWAITING CREW",
             x + 13,
             y + h / 2 - 33,
             w - 50,
-            ivory,
+            s.plan ? teal : ivory,
             true,
           );
         } else {
@@ -3058,9 +3078,16 @@ export class VoyageScene extends VoyageSurface {
     }
   }
   private resolution(p: Layer, v: GameView, prior?: GameView) {
+    const owner = v.crew[v.courseSeat]?.name ?? "The helm";
+    const courseHeading =
+      v.me === v.courseSeat
+        ? v.courseSeat === v.helm
+          ? "CHOOSE THE CREW'S COURSE"
+          : "YOU HOLD THE LINE · CHOOSE THE COURSE"
+        : `RECOMMEND A COURSE TO ${owner.toUpperCase()}`;
     const heading = this.tag(
       p,
-      v.me === v.helm ? "CHOOSE THE CREW'S COURSE" : "RECOMMEND A COURSE",
+      courseHeading,
       BOARD_CENTER,
       299,
       1000,
@@ -3202,7 +3229,8 @@ export class VoyageScene extends VoyageSurface {
         );
         value.setOrigin(1, 0);
       });
-      const recommended = v.me !== v.helm && v.recommendations[v.me] === r.id;
+      const recommended =
+        v.me !== v.courseSeat && v.recommendations[v.me] === r.id;
       const note =
         danger ||
         (r.forecast.outcome === "recover"
@@ -3257,7 +3285,7 @@ export class VoyageScene extends VoyageSurface {
       } else
         this.tag(
           c,
-          v.me === v.helm
+          v.me === v.courseSeat
             ? "CHOOSE COURSE  ›"
             : recommended
               ? "WITHDRAW  ›"
@@ -3318,7 +3346,10 @@ export class VoyageScene extends VoyageSurface {
         8,
         0xe2be7b,
       ).setVisible(false);
-      if (!v.busy && (v.me !== v.helm || v.moves.some((m) => m.id === r.id)))
+      if (
+        !v.busy &&
+        (v.me !== v.courseSeat || v.moves.some((m) => m.id === r.id))
+      )
         this.zone(
           c,
           x,
@@ -3334,11 +3365,11 @@ export class VoyageScene extends VoyageSurface {
               danger ? 0xcb825e : 0xc7ab73,
               "water",
             );
-            if (v.me === v.helm && danger) {
+            if (v.me === v.courseSeat && danger) {
               this.fatalCourse = r.id;
               this.open("fatal-course");
               this.focusedName = "Reconsider";
-            } else if (v.me === v.helm) this.session.act(r.id);
+            } else if (v.me === v.courseSeat) this.session.act(r.id);
             else void this.session.recommend(r.id);
           },
           (on) => {
@@ -3353,11 +3384,7 @@ export class VoyageScene extends VoyageSurface {
             } else if (this.routePreview === r.id) {
               this.routePreview = "";
               this.showRouteForecast(v, undefined);
-              heading.setText(
-                v.me === v.helm
-                  ? "CHOOSE THE CREW'S COURSE"
-                  : "RECOMMEND A COURSE",
-              );
+              heading.setText(courseHeading);
             }
             this.tweens.killTweensOf(c);
             if (motion())
@@ -3663,55 +3690,88 @@ export class VoyageScene extends VoyageSurface {
       return;
     }
     if (modal === "signals") {
-      this.sheet(p, 350, 271, 900, 458, "SIGNAL THE CREW");
+      const plans = v.rulesVersion >= 26 && !v.acted.includes(v.me);
+      const flags = plans ? crewSignals : needSignals;
+      this.sheet(
+        p,
+        350,
+        plans ? 135 : 271,
+        900,
+        plans ? 740 : 458,
+        "SIGNAL THE CREW",
+      );
       this.label(
         p,
-        "Raise a signal for your friends. Select it again to lower it.",
+        plans
+          ? "Ask for help or announce a plan. No play is committed."
+          : "Raise a signal for your friends. Select it again to lower it.",
         800,
-        374,
+        plans ? 238 : 374,
         800,
         { center: true, size: 22, italic: true, color: muted },
       );
-      crewSignals.forEach((signal, i) => {
-        const x = 505 + i * 295;
+      if (plans) {
+        this.tag(p, "REQUESTS & OFFERS", 800, 276, 800, bronze, true);
+        this.tag(p, "TENTATIVE PLANS", 800, 561, 800, teal, true);
+      }
+      flags.forEach((signal, i) => {
+        const x = 505 + (i % 3) * 295;
+        const offset = plans ? (isPlanSignal(signal) ? 176 : -115) : 0;
         const active = v.crew[v.me]?.signal === signalLabels[signal];
-        const marker =
-          signal === "warmth"
-            ? "cold"
-            : signal === "brace"
-              ? "brace"
-              : "ration";
+        const marker = signalMarkers[signal];
         const tile = this.add.container(0, 0);
         p.add(tile);
-        this.metal(tile, x - 130, 421, 260, 252);
+        this.metal(tile, x - 130, 421 + offset, 260, 252);
         if (active)
-          this.rect(tile, x - 126, 425, 252, 244, 0x7e6845, 0.19, 6, 0xe2b972);
+          this.rect(
+            tile,
+            x - 126,
+            425 + offset,
+            252,
+            244,
+            0x7e6845,
+            0.19,
+            6,
+            0xe2b972,
+          );
         const g = this.add.graphics();
         tile.add(g);
-        g.fillStyle(0x07181a, 1).fillCircle(x, 490, 49);
-        g.lineStyle(2, 0xad8f56, 0.95).strokeCircle(x, 490, 49);
-        this.image(tile, `marker-${marker}.webp`, x - 36, 454, 72, 72, false);
-        this.label(tile, signalLabels[signal], x, 552, 235, {
+        g.fillStyle(0x07181a, 1).fillCircle(x, 490 + offset, 49);
+        g.lineStyle(2, 0xad8f56, 0.95).strokeCircle(x, 490 + offset, 49);
+        this.image(
+          tile,
+          `marker-${marker}.webp`,
+          x - 36,
+          454 + offset,
+          72,
+          72,
+          false,
+        );
+        this.label(tile, signalLabels[signal], x, 552 + offset, 235, {
           center: true,
           size: 27,
           bold: true,
           maxHeight: 60,
         });
-        this.rule(tile, x - 112, 610, 224);
+        this.rule(tile, x - 112, 610 + offset, 224);
         this.tag(
           tile,
-          active ? "LOWER FLAG" : "RAISE FLAG",
+          active
+            ? "LOWER FLAG"
+            : isPlanSignal(signal)
+              ? "ANNOUNCE PLAN"
+              : "RAISE FLAG",
           x,
-          629,
+          629 + offset,
           232,
-          active ? teal : bronze,
+          active || isPlanSignal(signal) ? teal : bronze,
           true,
         );
         if (!v.busy)
           this.zone(
             tile,
             x - 130,
-            421,
+            421 + offset,
             260,
             252,
             signalLabels[signal],
@@ -3782,7 +3842,7 @@ export class VoyageScene extends VoyageSurface {
     const legal =
       route &&
       danger &&
-      v.me === v.helm &&
+      v.me === v.courseSeat &&
       v.moves.some((m) => m.id === route.id);
     this.sheet(p, 390, 265, 820, 470, "A FATAL COURSE");
     this.image(p, "marker-warning.webp", 763, 370, 74, 74, false);
@@ -4599,7 +4659,9 @@ export class VoyageScene extends VoyageSurface {
       p,
       v.helmAway
         ? `${v.crew[v.helm]?.name ?? "The helm"} is away. Take over the voyage?`
-        : "Let a bot cover a waiting sailor, or wait for your friend.",
+        : v.mode === "event"
+          ? `Let a bot choose the course for ${v.crew[v.courseSeat]?.name}, or wait for your friend.`
+          : "Let a bot cover a waiting sailor, or wait for your friend.",
       800,
       392,
       820,
@@ -4625,7 +4687,7 @@ export class VoyageScene extends VoyageSurface {
         this.button(
           p,
           `Cover ${v.crew[seat]?.name ?? "sailor"}`,
-          450 + i * 355,
+          v.assistSeats.length === 1 ? 630 : 450 + i * 355,
           505,
           340,
           64,
