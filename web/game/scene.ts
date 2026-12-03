@@ -1517,6 +1517,8 @@ export class VoyageScene extends VoyageSurface {
         this.zone(tile, x - 155, 356, 310, 433, title, action, (on) => {
           foot.setAlpha(on ? 1 : 0.86);
           this.tweens.killTweensOf(tile);
+          // Hover can interrupt the arrival tween; never leave a tile translucent.
+          tile.setAlpha(1);
           if (motion())
             this.tweens.add({
               targets: tile,
@@ -1642,14 +1644,15 @@ export class VoyageScene extends VoyageSurface {
           });
         },
         (on) => {
-          if (motion())
-            this.tweens.add({
-              targets: layer,
-              y: place.y - (on ? 12 : 0),
-              scale: on ? 1.03 : 1,
-              duration: 150,
-              ease: "Cubic.easeOut",
-            });
+          if (this.locked || !motion()) return;
+          this.tweens.killTweensOf(layer);
+          this.tweens.add({
+            targets: layer,
+            y: place.y - (on ? 12 : 0),
+            scale: on ? 1.03 : 1,
+            duration: 150,
+            ease: "Cubic.easeOut",
+          });
         },
       );
       if (animate && motion()) {
