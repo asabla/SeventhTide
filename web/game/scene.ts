@@ -1173,8 +1173,13 @@ export class VoyageScene extends VoyageSurface {
     this.tag(p, "DECK", 387, 925, 110, muted, true);
     if (v.tools.length) {
       this.tag(p, "CREW ACTIONS", 1282, 634, 270, bronze);
+      this.label(p, "Keep your equipment", 1282, 657, 270, {
+        size: 17,
+        color: muted,
+        italic: true,
+      });
       v.tools.forEach((tool, i) =>
-        this.tool(p, tool, 1262, 665 + i * 82, 293, 74),
+        this.tool(p, tool, 1264, 685 + i * 86, 291, 78),
       );
     }
   }
@@ -1199,30 +1204,70 @@ export class VoyageScene extends VoyageSurface {
     h: number,
   ) {
     const active = this.selectedTool && this.selected === tool.key;
-    this.metal(p, x, y, w, h);
-    if (active)
-      this.rect(p, x + 4, y + 4, w - 8, h - 8, 0xdbb471, 0.17, 5, 0xefcc82);
-    this.portrait(p, tool.art, x + 7, y + 7, h - 14);
-    this.label(p, tool.name, x + 67, y + 7, w - 77, {
-      size: 20,
+    const plate = this.add.container(0, 0);
+    p.add(plate);
+    const sheen = this.rect(
+      plate,
+      x + 1,
+      y,
+      w - 2,
+      h,
+      0xe4b36c,
+      0.17,
+      10,
+      active ? 0xe1b77a : undefined,
+    ).setAlpha(active ? 1 : 0);
+    const g = this.add.graphics();
+    const cx = x + 35,
+      cy = y + h / 2;
+    g.fillStyle(0x041010, 0.85).fillCircle(cx + 2, cy + 4, 33);
+    g.fillStyle(active ? 0x967b4d : 0x4c5b4e, 1).fillCircle(cx, cy, 32);
+    g.lineStyle(2, active ? 0xf6cf83 : 0xb09b70, 0.96).strokeCircle(cx, cy, 32);
+    g.lineStyle(1, 0x342b1b, 1).strokeCircle(cx, cy, 29);
+    plate.add(g);
+    this.portrait(plate, tool.art, cx - 29, cy - 29, 58);
+    this.label(plate, tool.name, x + 76, y + 5, w - 84, {
+      size: 23,
       bold: true,
-      color: bronze,
-      maxHeight: 28,
+      color: active ? "#ffdb97" : bronze,
+      maxHeight: 30,
     });
     this.label(
-      p,
+      plate,
       [tool.effect, tool.cost].filter(Boolean).join(" "),
-      x + 67,
+      x + 76,
       y + 34,
-      w - 76,
-      { size: 17, color: ivory, maxHeight: 37 },
+      w - 85,
+      { size: 17, color: ivory, maxHeight: 39 },
     );
-    this.zone(p, x, y, w, h, tool.name, () => {
-      this.selectedTool = true;
-      this.selected = tool.key;
-      playCue("card");
-      this.dirty = true;
-    });
+    this.rule(plate, x + 74, y + h - 1, w - 84, 0x82714c, 0.45);
+    this.zone(
+      plate,
+      x,
+      y,
+      w,
+      h,
+      tool.name,
+      () => {
+        this.selectedTool = true;
+        this.selected = tool.key;
+        playCue("card");
+        this.dirty = true;
+      },
+      (on) => {
+        sheen.setAlpha(on ? 0.8 : active ? 1 : 0);
+        g.setAlpha(on ? 1 : 0.9);
+        if (motion()) {
+          this.tweens.killTweensOf(plate);
+          this.tweens.add({
+            targets: plate,
+            x: on ? -5 : 0,
+            duration: 130,
+            ease: "Sine.easeOut",
+          });
+        }
+      },
+    );
   }
   private handCard(
     p: Layer,
@@ -1385,7 +1430,7 @@ export class VoyageScene extends VoyageSurface {
       origin ??
       (sprite
         ? { x: sprite.x, y: sprite.y }
-        : { x: 1370, y: 700 + Math.max(0, index) * 82 });
+        : { x: 1299, y: 724 + Math.max(0, index) * 86 });
     sprite?.setVisible(false);
     this.locked = true;
     if (this.dialogLayer) {
