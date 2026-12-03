@@ -25,6 +25,12 @@ export const cueNames = [
   "defeat",
   "turn",
   "signal",
+  "flip",
+  "medallion",
+  "warmth",
+  "stow",
+  "cut",
+  "latch",
 ] as const;
 export type Cue = (typeof cueNames)[number];
 
@@ -36,6 +42,78 @@ export function synthesizeCue(
   delay = 0,
 ) {
   const now = ctx.currentTime + Math.max(0, delay);
+  // Each physical object has a different attack and decay.
+  if (cue === "flip" || cue === "stow") {
+    noise(now, {
+      duration: 0.15,
+      attack: 0.012,
+      volume: 0.23,
+      pitch: [3100, 900],
+      resonance: 0.65,
+    });
+    noise(now + (cue === "stow" ? 0.12 : 0.065), {
+      duration: 0.16,
+      attack: 0.004,
+      volume: 0.19,
+      pitch: [840, 160],
+      resonance: 1.3,
+    });
+    return;
+  }
+  if (cue === "medallion" || cue === "latch") {
+    noise(now, {
+      duration: 0.12,
+      attack: 0.003,
+      volume: 0.28,
+      pitch: [1900, 230],
+      resonance: 1.8,
+    });
+    for (const [pitch, length, gain] of [
+      [212, 0.19, 0.05],
+      [453, 0.25, 0.04],
+      [819, 0.13, 0.025],
+    ] as const)
+      tone(now + 0.008, pitch, length, gain);
+    if (cue === "latch")
+      noise(now + 0.09, {
+        duration: 0.075,
+        attack: 0.004,
+        volume: 0.17,
+        pitch: [650, 170],
+        resonance: 1.5,
+      });
+    return;
+  }
+  if (cue === "warmth") {
+    noise(now, {
+      duration: 0.32,
+      attack: 0.06,
+      volume: 0.13,
+      pitch: [890, 380],
+      resonance: 0.6,
+    });
+    tone(now + 0.05, 164.8, 0.42, 0.038);
+    tone(now + 0.15, 246.9, 0.4, 0.027);
+    return;
+  }
+  if (cue === "cut") {
+    noise(now, {
+      duration: 0.21,
+      attack: 0.025,
+      volume: 0.24,
+      pitch: [1950, 350],
+      resonance: 1.2,
+      rope: true,
+    });
+    noise(now + 0.16, {
+      duration: 0.58,
+      attack: 0.018,
+      volume: 0.24,
+      pitch: [1700, 130],
+      resonance: 0.8,
+    });
+    return;
+  }
   // Short, dry material sounds rather than electronic menu beeps.
   if (
     cue === "click" ||
@@ -63,7 +141,16 @@ export function synthesizeCue(
       resonance: 0.9,
       rope: cue === "page",
     });
-    if (cue === "drop") tone(now, 106, 0.11, 0.04);
+    if (cue === "drop") {
+      tone(now, 106, 0.11, 0.04);
+      noise(now + 0.03, {
+        duration: 0.1,
+        attack: 0.003,
+        volume: 0.11,
+        pitch: [1600, 270],
+        resonance: 1.4,
+      });
+    }
     if (cue === "page")
       noise(now + 0.14, {
         duration: 0.21,
@@ -150,14 +237,20 @@ export function synthesizeCue(
           : cue === "signal"
             ? [330, 440]
             : [196, 294];
-    notes.forEach((hz, i) =>
+    notes.forEach((hz, i) => {
+      const beat =
+        now + i * (cue === "victory" || cue === "defeat" ? 0.31 : 0.13);
+      if (cue === "victory" || cue === "defeat") {
+        tone(beat, hz * 2.01, 0.85, 0.019);
+        tone(beat, hz * 2.76, 0.52, 0.012);
+      }
       tone(
         now + i * (cue === "victory" || cue === "defeat" ? 0.31 : 0.13),
         hz,
         cue === "victory" || cue === "defeat" ? 1.6 : 0.37,
         0.045,
-      ),
-    );
+      );
+    });
     return;
   }
   if (cue === "approach" || cue === "reef") {
@@ -325,7 +418,7 @@ export function synthesizeCue(
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.001, start);
     gain.gain.exponentialRampToValueAtTime(volume, start + attack);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     gain.connect(destination);
     return gain;
   }

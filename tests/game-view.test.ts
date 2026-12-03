@@ -8,13 +8,19 @@ import {
   routeLines,
   equipmentCard,
 } from "../web/game/model.ts";
-import { voyageCues } from "../web/game/audio-plan.ts";
+import { buoyClueCue, voyageCues } from "../web/game/audio-plan.ts";
 import { newPublicPlay, resourceImpact } from "../web/game/motion-plan.ts";
 import {
   handPlaces,
   routePlaces,
   playSeatX,
   insidePlayArea,
+  dragGrip,
+  dragPosition,
+  BOARD_CENTER,
+  TIDE_ROW,
+  TABLEAU_WIDTH,
+  DROP_MARGIN,
   WIDTH,
   HEIGHT,
 } from "../web/game/layout.ts";
@@ -255,4 +261,82 @@ await test("motion feedback reveals only new public plays and uses confirmed res
     resourceImpact({ sailor: null, resource: "brace", amount: 2 })?.favorable,
     true,
   );
+});
+
+await test("new seat-specific foley distinguishes cards and actions and includes confirmed net-zero exchanges", () => {
+  const state = start(0);
+  const cards = view(
+    playWithBots(playWithBots(state, "spar", 1).state, "swim-2", 1).state,
+  );
+  const next = {
+    ...cards,
+    plays: [
+      {
+        actor: 1,
+        id: "lash-1",
+        name: "Lash",
+        changes: [{ sailor: null, resource: "hull", amount: 1 }],
+        markedChannel: false,
+      },
+      {
+        actor: 2,
+        id: "hook-2",
+        name: "Hook",
+        card: "hook",
+        changes: [
+          { sailor: null, resource: "hull", amount: -1 },
+          { sailor: 2, resource: "cold", amount: -1 },
+        ],
+        markedChannel: false,
+      },
+    ],
+  } satisfies typeof cards;
+  const planned = voyageCues(cards, next);
+  assert.deepEqual(
+    planned.slice(0, 2).map(({ cue, pan }) => ({ cue, pan })),
+    [
+      { cue: "medallion", pan: -0.5 },
+      { cue: "flip", pan: 0.5 },
+    ],
+  );
+  assert.ok(planned.some((p) => p.cue === "repair"));
+  assert.ok(planned.some((p) => p.cue === "hull-hit"));
+  assert.ok(planned.some((p) => p.cue === "warmth"));
+  assert.deepEqual(voyageCues(next, next), []);
+});
+
+await test("the audible buoy clue plays once when the card phase begins and not on a repeated route snapshot", () => {
+  const before = view(start(912));
+  const clue = "Bell rings → Two chain knocks";
+  const cards = {
+    ...before,
+    mode: "cards" as const,
+    title: "The bell buoy",
+    clue,
+  };
+  assert.equal(buoyClueCue(clue), "buoy-echo");
+  assert.equal(buoyClueCue("Two chain knocks → Bell rings"), "buoy-chain");
+  assert.equal(buoyClueCue("Safe channel marked"), undefined);
+  assert.ok(voyageCues(before, cards).some((cue) => cue.cue === "buoy-echo"));
+  assert.ok(
+    !voyageCues(cards, { ...cards, mode: "event" }).some(
+      (cue) => cue.cue === "buoy-echo",
+    ),
+  );
+});
+
+await test("card grip keeps a bounded offset until the pointer reaches the visible play corners", () => {
+  const grip = dragGrip({ x: 800, y: 810 }, { x: 990, y: 995 });
+  assert.deepEqual(grip, { x: -90, y: -100 });
+  const outer = {
+    x: BOARD_CENTER + TABLEAU_WIDTH / 2 + DROP_MARGIN + 1,
+    y: TIDE_ROW,
+  };
+  assert.deepEqual(dragPosition(outer, grip), {
+    x: outer.x - 90,
+    y: outer.y - 100,
+    over: false,
+  });
+  const inner = { x: outer.x - 1, y: TIDE_ROW };
+  assert.deepEqual(dragPosition(inner, grip), { ...inner, over: true });
 });

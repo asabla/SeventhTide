@@ -21,6 +21,8 @@ function mistTexture(scene: Scene) {
 export class SeaWeather {
   private readonly wake: GameObjects.Graphics;
   private readonly rain: GameObjects.Graphics;
+  private readonly light: GameObjects.Image;
+  private readonly foam: GameObjects.Graphics;
   private readonly mist: GameObjects.Image[];
   private elapsed = 0;
   private intensity = 0.5;
@@ -31,11 +33,19 @@ export class SeaWeather {
     );
     this.wake = scene.add.graphics();
     this.rain = scene.add.graphics();
+    this.foam = scene.add.graphics();
+    this.light = scene.add
+      .image(WIDTH - 150, 170, mistKey)
+      .setDisplaySize(820, 510)
+      .setTint(0xe3af64)
+      .setAlpha(0);
   }
   update(dt: number, view: GameView | undefined, animated: boolean) {
     this.rain.clear();
     this.wake.clear();
+    this.foam.clear();
     if (!animated) {
+      this.light.setAlpha(0);
       this.mist.forEach((image) => image.setAlpha(0));
       return;
     }
@@ -54,6 +64,29 @@ export class SeaWeather {
     this.intensity += (target - this.intensity) * Math.min(1, sec * 1.5);
     const t = this.elapsed,
       force = this.intensity;
+    this.light.setAlpha(
+      view?.mode === "won"
+        ? 0.28
+        : view?.mode === "lost"
+          ? 0
+          : 0.12 + 0.045 * Math.sin(t * 1.8) + 0.024 * Math.sin(t * 4.7),
+    );
+    // Broken surface foam follows the perimeter and leaves the chart still.
+    for (let i = 0; i < 14; i++) {
+      const phase = (t * 0.11 + i * 0.073) % 1;
+      const y = ((i * 109 + t * 19) % (HEIGHT + 60)) - 30;
+      const x =
+        (i % 2 ? WIDTH - 60 : 24) +
+        (i % 2 ? -1 : 1) * phase * (45 + force * 55);
+      const alpha = Math.sin(phase * Math.PI) * 0.17 * force;
+      for (let j = 0; j < 5; j++) {
+        const xx = x + j * 4;
+        const yy = y + j * 6 + Math.sin(t + j) * 3;
+        this.foam
+          .lineStyle(1.4, 0xc4d5c6, alpha * (1 - j / 6))
+          .lineBetween(xx, yy, xx + 3 + j, yy + 4);
+      }
+    }
     this.mist.forEach((image, i) => {
       const phase = (t * 0.065 + i * 0.34) % 1;
       image.setPosition(
@@ -65,7 +98,11 @@ export class SeaWeather {
     // A second wake approaches from the unoccupied outer chart, never over
     // cards. Its amplitude is a public creature-distance cue.
     const pursuit = view?.pursuit;
-    if (pursuit === "following" || pursuit === "closing") {
+    if (
+      view?.mode !== "won" &&
+      view?.mode !== "lost" &&
+      (pursuit === "following" || pursuit === "closing")
+    ) {
       const close = pursuit === "closing";
       const phase = (t * (close ? 0.17 : 0.09)) % 1;
       const x = WIDTH - 55 - phase * (close ? 210 : 100);
@@ -149,17 +186,18 @@ export class TableEffects {
     y: number,
     color = 0xc9aa72,
     kind: Impulse["kind"] = "stamp",
+    delay = 0,
   ) {
     this.add({
       from: { x, y },
       color,
-      age: 0,
+      age: -delay,
       duration: kind === "water" ? 700 : 480,
       kind,
     });
   }
-  flow(from: Point, to: Point, color: number) {
-    this.add({ from, to, color, age: 0, duration: 680, kind: "flow" });
+  flow(from: Point, to: Point, color: number, delay = 0) {
+    this.add({ from, to, color, age: -delay, duration: 680, kind: "flow" });
   }
   private add(impulse: Impulse) {
     this.impulses.push(impulse);
@@ -173,6 +211,7 @@ export class TableEffects {
     }
     for (const e of this.impulses) {
       e.age += Math.min(dt, 50);
+      if (e.age < 0) continue;
       const t = Math.min(1, e.age / e.duration);
       const fade = (1 - t) ** 2;
       if (e.kind === "flow" && e.to) {
@@ -197,13 +236,17 @@ export class TableEffects {
           g.strokeEllipse(e.from.x, e.from.y, radius * 2, radius * 0.7);
         else g.strokeCircle(e.from.x, e.from.y, radius);
       }
-      for (let i = 0; i < 9; i++) {
-        const a = (i * Math.PI * 2) / 9 + 0.4;
-        const r = radius * (0.6 + (i % 3) * 0.17);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12 + 0.4;
+        const r = radius * (0.5 + (i % 4) * 0.18);
         g.fillStyle(e.color, fade * 0.85).fillCircle(
           e.from.x + Math.cos(a) * r,
-          e.from.y + Math.sin(a) * r * (e.kind === "water" ? 0.36 : 1),
-          1.5 + (i % 3) * 0.4,
+          e.from.y +
+            Math.sin(a) *
+              r *
+              (e.kind === "water" || e.kind === "dust" ? 0.36 : 1) -
+            (e.kind === "dust" ? 22 * t : 0),
+          (1.5 + (i % 3) * 0.45) * (1 - t * 0.35),
         );
       }
     }
