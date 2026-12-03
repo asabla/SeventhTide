@@ -57,9 +57,26 @@ Rules version 26. In the grip, drifting locker and undertow encounters, a swimme
 - All 99 unit tests and 26 database tests passed. Bend and Lean verified the new authorization laws alongside 82,751 legal progress edges and 1,664 salvage decisions. All 3,860 simulated voyages completed within 44 moves and reproduced their histories, with all four ending types in each of five seat profiles.
 - Simulation rescue counts across 772 cautious and random voyages per seat profile: solo 286, two friends 256, three friends 249, friend away 237, host away 224. The plans are non-binding and do not alter deterministic voyage history.
 
+## 4. Character professions
+
+Rules version 27. Each of the twelve sailors now has a profession move with two charges per voyage, separate from the one-use signature. The move consumes a normal turn, respects the required position and printed costs, and keeps the hand.
+
+| Pass                         | Finding                                                                                                                                                | Correction                                                                                                                                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Identity and rules        | Characters differed only in their one-use signatures, and adding an unrestricted action could make a deck irrelevant.                                  | Define twelve character-specific trades with exactly two charges, role and affordability checks. Share resource application with signatures without changing their prior effects. Preserve the unconditional basic actions and old replays.                                             |
+| 2. Interaction and structure | Portraits only described the signature. Some hands could have four legal crew actions, exceeding the action rail's space.                              | Add two independent counts and effects to the portrait cards and ledger, mark professions with their resource symbols and teal title, and compact the action rail when four actions are available.                                                                                      |
+| 3. Verification              | Charges, vessel integrity, position and resource costs must agree with the same turn budget. The proof initially reused a linear hull value.           | Model the profession independently in Bend and separate repair and hull-cost paths. Compare each profession at the exact charge, resource and position boundaries. Test all twelve in TypeScript.                                                                                       |
+| 4. Balance                   | The first matched audit rarely selected Mara, Bram, Ruth and Farah. The second made Mara's cost-free brace too frequent (107 uses in 64 solo voyages). | Reduce excessive cold costs, distinguish Farah's trade from her signature and charge Mara one ration for one brace and warmth. Repeat the same 1,024-voyage audit three times. The final Mara use count is 55; all professions are used across the sampled policies.                    |
+| 5. Visual and room review    | The six roster cards were close together, the signature had no separate count and profession medallions used the signature anchor.                     | Increase the row separation, show the one-use count, use resource-specific symbols and a two-use count. Inspect all twelve roster cards, the harbour and active play. Verify a guest can pay one brace to repair one hull with Ivo, without spending his signature or replacing a card. |
+
+### Verification
+
+- Desktop browser: inspected both roster pages, corrected the spacing and the count labels, and saw them in the final build. The authenticated Ivo guest selected Pin the seam, committed the medallion and saw hull increase from 3 to 4, brace decrease from 1 to 0, and the public resource receipt. Tests verify the remaining charge, preserved signature, hand and rejoin. Phone-width and independent listening checks remain outstanding.
+- The final matched 64-deal audit compared versions 26 and 27 for four rosters and two seat profiles (1,024 voyages). Cautious solo rescues in version 27: 54, 46, 49, 47. Three-friend rescues: 47, 50, 51, 47. Several professions increase survival in the current policy; evaluate their interactions with later mechanics in step ten.
+- 103 unit and 27 database tests passed. The Bend and Lean proofs passed, including 3,456 profession cases, 83,590 progress edges and 1,728 opening decisions. The full ordered-crew audit is running.
+
 ## Remaining features
 
-4. Mechanically distinct characters.
 5. Distinct creature behaviours and encounters.
 6. Persistent raft modifications.
 7. Variable multi-stage finales.

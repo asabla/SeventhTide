@@ -3,6 +3,8 @@ import {
   characterIdAt,
   characterIds,
   characters,
+  professions,
+  professionRulesVersion,
   type CharacterId,
   type CrewRoster,
 } from "@seventh-tide/rules";
@@ -107,6 +109,14 @@ export function openRoster(
         ? [element("em", "Requires damaged hull")]
         : []),
     );
+    if (version >= professionRulesVersion) {
+      const trade = professions[id];
+      note.append(
+        element("strong", trade.name),
+        element("p", trade.detail),
+        element("em", `Two uses per voyage · ${trade.position}`),
+      );
+    }
     const control = element("div", "", "crew-seat-controls");
     const label = current
       ? "Assigned here"

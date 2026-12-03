@@ -22,6 +22,9 @@ import {
   secondWake,
   seaPursuit,
   signatureCharacter,
+  professions,
+  professionCharges,
+  professionCharacter,
   underRaft,
   wreckBellWakeEffect,
   gripLineEffect,
@@ -72,6 +75,10 @@ export interface Player {
   signatureDetail: string;
   signaturePosition: string;
   signatureUsed: boolean;
+  profession: string;
+  professionDetail: string;
+  professionPosition: string;
+  professionLeft: number | null;
 }
 export interface GameView {
   mode: Phase | "setup" | "lobby" | "join";
@@ -127,7 +134,7 @@ export function equipmentKey(id: string, water = false): string {
   return `${name}-${water ? "water" : "raft"}.${extension}`;
 }
 export function toolKey(id: string) {
-  const sig = signatureCharacter(id);
+  const sig = signatureCharacter(id) ?? professionCharacter(id);
   if (sig) return `${sig}-badge.webp`;
   const key = id.split("-")[0];
   return key === "feed"
@@ -471,6 +478,12 @@ export function projectGame(input: Projection): GameView {
       signatureDetail: char.signature.detail,
       signaturePosition: char.signature.position,
       signatureUsed: s.signaturesUsed?.includes(seat) ?? false,
+      profession: professions[id].name,
+      professionDetail: professions[id].detail,
+      professionPosition: professions[id].position,
+      professionLeft: s.professionUsed
+        ? professionCharges - (s.professionUsed[seat] ?? 0)
+        : null,
     };
   });
   const held = shared?.hands[me] ?? (online ? [] : handPreview(state.deck, me));

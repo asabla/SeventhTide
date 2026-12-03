@@ -625,3 +625,18 @@ def Laws.the_helm_can_commit_a_normal_course(swimmer):
       {==}
     case False{}:
       {==}
+
+def Laws.a_profession_has_at_most_two_uses(action, used, water, hull, brace, ration):
+  {==}
+
+def Laws.a_completed_sailor_cannot_use_a_profession(action, used, water, hull, brace, ration):
+  {==}
+
+def Laws.a_shipwright_cannot_spend_missing_brace(ration):
+  {==}
+
+def Laws.a_cargo_master_cannot_discard_the_last_hull(brace, ration):
+  {==}
+
+def Laws.a_linesman_cannot_spend_a_missing_ration(brace):
+  {==}

@@ -586,3 +586,95 @@ def pair_hull(pair: PairBonus, hull: Nat) -> Nat:
       signature_repair(hull, 1n)
     case _:
       hull
+
+# A profession is a bounded resource trade, independent of the signature.
+type Profession is Data:
+  Boatswain{}
+  Shipwright{}
+  Lookout{}
+  Rigger{}
+  Diver{}
+  Steward{}
+  Cook{}
+  Sailmaker{}
+  Linesman{}
+  Cooper{}
+  Oarsman{}
+  CargoMaster{}
+
+type ProfessionEffect is Data:
+  ProfessionEffect{water: Bool, repair: Nat, hull_cost: Nat, brace: Nat, brace_cost: Nat, cold: Nat, self_warmth: Nat, swimmer_warmth: Nat, raft_warmth: Nat, ration: Nat, ration_cost: Nat}
+
+def profession_effect(action: Profession) -> ProfessionEffect:
+  match action:
+    case Boatswain{}:
+      ProfessionEffect{True{}, 0n, 0n, 1n, 0n, 0n, 1n, 0n, 0n, 0n, 1n}
+    case Shipwright{}:
+      ProfessionEffect{False{}, 1n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n, 0n}
+    case Lookout{}:
+      ProfessionEffect{False{}, 0n, 0n, 1n, 0n, 1n, 0n, 0n, 0n, 0n, 0n}
+    case Rigger{}:
+      ProfessionEffect{False{}, 0n, 0n, 2n, 0n, 2n, 0n, 0n, 0n, 0n, 0n}
+    case Diver{}:
+      ProfessionEffect{True{}, 1n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n}
+    case Steward{}:
+      ProfessionEffect{False{}, 0n, 0n, 0n, 0n, 0n, 1n, 1n, 0n, 0n, 1n}
+    case Cook{}:
+      ProfessionEffect{False{}, 0n, 0n, 0n, 0n, 1n, 0n, 0n, 0n, 1n, 0n}
+    case Sailmaker{}:
+      ProfessionEffect{False{}, 0n, 0n, 1n, 0n, 2n, 0n, 1n, 0n, 0n, 0n}
+    case Linesman{}:
+      ProfessionEffect{True{}, 0n, 0n, 2n, 0n, 0n, 0n, 0n, 0n, 0n, 1n}
+    case Cooper{}:
+      ProfessionEffect{False{}, 1n, 0n, 1n, 0n, 1n, 0n, 0n, 0n, 0n, 1n}
+    case Oarsman{}:
+      ProfessionEffect{False{}, 0n, 1n, 2n, 0n, 0n, 0n, 0n, 0n, 0n, 0n}
+    case CargoMaster{}:
+      ProfessionEffect{True{}, 0n, 1n, 0n, 0n, 0n, 2n, 0n, 0n, 0n, 0n}
+
+def profession_position(water: Bool, required: Bool) -> Bool:
+  match water required:
+    case True{} True{}:
+      True{}
+    case False{} False{}:
+      True{}
+    case _ _:
+      False{}
+
+def profession_damaged(damage: Nat) -> Bool:
+  match damage:
+    case 0n:
+      False{}
+    case 1n+_:
+      True{}
+
+def profession_hull(repair: Nat, cost: Nat, hull: Nat) -> Bool:
+  match repair:
+    case 0n:
+      no_unpaid_cost(0n, 0n, Nat.sub(cost, Nat.sub(hull, 1n)))
+    case 1n+_:
+      profession_damaged(Nat.sub(5n, hull))
+
+def profession_checks(position: Bool, damaged: Bool, paid: Bool) -> Bool:
+  match position damaged paid:
+    case True{} True{} True{}:
+      True{}
+    case _ _ _:
+      False{}
+
+def profession_pay_effect(effect: ProfessionEffect, water: Bool, hull: Nat, brace: Nat, ration: Nat) -> Bool:
+  match effect:
+    case ProfessionEffect{required, repair, hull_cost, _, brace_cost, _, _, _, _, _, ration_cost}:
+      profession_checks(profession_position(water, required), profession_hull(repair, hull_cost, hull), no_unpaid_cost(Nat.sub(brace_cost, brace), Nat.sub(ration_cost, ration), 0n))
+
+def profession_pay(action: Profession, water: Bool, hull: Nat, brace: Nat, ration: Nat) -> Bool:
+  profession_pay_effect(profession_effect(action), water, hull, brace, ration)
+
+def profession_available(enabled: Bool, pending: Bool, used: Nat, action: Profession, water: Bool, hull: Nat, brace: Nat, ration: Nat) -> Bool:
+  match enabled pending used:
+    case True{} True{} 0n:
+      profession_pay(action, water, hull, brace, ration)
+    case True{} True{} 1n:
+      profession_pay(action, water, hull, brace, ration)
+    case _ _ _:
+      False{}

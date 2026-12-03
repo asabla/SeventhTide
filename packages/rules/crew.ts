@@ -7,6 +7,7 @@ import {
   play,
   reefPursuit,
   responsibilityRulesVersion,
+  professionCharacter,
   raftRecovery,
   lastWatch,
   survivalRules,
@@ -229,7 +230,9 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
     // Keep a signature for a later tide when an ordinary play suffices.
     const spent = signatureCharacter(move.id)
       ? lastWatch(state) - state.tide
-      : 0;
+      : professionCharacter(move.id)
+        ? (lastWatch(state) - state.tide) * 0.55
+        : 0;
     const benefit =
       next.phase === "event"
         ? routeScore(next)

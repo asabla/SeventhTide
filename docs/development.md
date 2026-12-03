@@ -84,3 +84,7 @@ Run `mise exec -- node verification/voyage/compare-survival.ts 128` to compare t
 ### Compare equipment retention
 
 Run `mise exec -- npm run audit:equipment -- 128` to compare versions 24 and 25 with the same deals and five seat profiles. The report counts retention, combinations, rescue and early losses and checks replay.
+
+### Compare professions
+
+Run `mise exec -- npm run audit:professions -- 64` to compare versions 26 and 27 across four complete rosters, solo and three-friend profiles, with matched seeds. The report counts rescues and all profession uses, validates their limits and checks deterministic replay.

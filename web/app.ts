@@ -64,6 +64,9 @@ import {
   lastWatch,
   swimmerRation,
   signatureCharacter,
+  professionCharacter,
+  professionCharges,
+  professions,
   type Voyage,
   type Move,
   type TideRoute,
@@ -682,6 +685,7 @@ function actionChoice(
 ) {
   const [effect, cost = ""] = detail.split(/(?<=\.)\s+/);
   const signature = signatureCharacter(options[0]?.id ?? "");
+  const profession = professionCharacter(options[0]?.id ?? "");
   const button = element("button", "", "crew-tool");
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
@@ -698,6 +702,14 @@ function actionChoice(
     );
   if (signature)
     copy.append(element("small", "Once per voyage", "signature-limit"));
+  if (profession) {
+    const actor = options[0]?.actor ?? 0;
+    const left =
+      professionCharges - ((turn ?? state).professionUsed?.[actor] ?? 0);
+    copy.append(
+      element("small", `${left}/2 profession uses left`, "signature-limit"),
+    );
+  }
   button.append(copy);
   button.addEventListener("click", (event) => {
     const alreadySelected = selectedTool?.button === button;
@@ -1147,6 +1159,16 @@ function boarding(s: Voyage | RoomSnapshot) {
       seat.append(note);
     }
 
+    if (s.professionUsed) {
+      const profession = professions[id];
+      seat.append(
+        element(
+          "p",
+          `${profession.name} · ${professionCharges - (s.professionUsed[i] ?? 0)}/2 · ${profession.position}. ${profession.detail}`,
+          "signature-note",
+        ),
+      );
+    }
     const controls = element("div", "", "crew-seat-controls");
     if (mySeat === (turn?.helmSeat ?? 0)) {
       const assign = element("button", "Send " + sailor.name, "assign-swimmer");
