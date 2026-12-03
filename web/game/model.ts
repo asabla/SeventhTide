@@ -1,5 +1,8 @@
 import {
   baseExposure,
+  creatureIn,
+  creaturePressure,
+  type CreatureId,
   equipmentRules,
   isTool,
   pairing,
@@ -89,6 +92,7 @@ export interface GameView {
   forecast: string;
   art: string;
   pursuit: string;
+  creature?: CreatureId;
   clue: string;
   hull: number;
   brace: number;
@@ -251,6 +255,10 @@ export function routeLines(
       ? [
           `${sailor.name} ${sailor.cold} → ${route.forecast.cold[sailor.seat]}/${coldLimit} cold`,
           `+${route.forecast.ration} ration${route.forecast.ration === 1 ? "" : "s"}`,
+          ...(route.forecast.pursuitRation
+            ? ["Lantern Mimic steals 1 held ration"]
+            : []),
+          ...(route.forecast.pursuitHull ? ["Iron Maw tears away 1 hull"] : []),
         ]
       : []),
     ...(route.forecast.raftCold !== undefined
@@ -342,6 +350,8 @@ export function recap(
       ? [raftColdText(result.raftCold, result.leeShelter)]
       : []),
     ...(result.pursuitCold ? ["Creature inflicted extra exposure"] : []),
+    ...(result.pursuitHull ? ["Iron Maw: 1 additional hull lost"] : []),
+    ...(result.pursuitRation ? ["Lantern Mimic: 1 held ration stolen"] : []),
   ];
 }
 
@@ -374,6 +384,7 @@ export function projectGame(input: Projection): GameView {
     shared?.choices ?? (online || setup ? [] : seatMoves(state, me, humans));
   const localEvent = !online ? currentEvent(state) : undefined;
   const pursuit = shared ? shared.seaPursuit : seaPursuit(state);
+  const creature = creatureIn(s);
   const wake = shared ? shared.wake : secondWake(state);
   const buoy = shared ? shared.buoy : bellBuoy(state);
   const grip = shared ? shared.underRaft : underRaft(state);
@@ -413,32 +424,34 @@ export function projectGame(input: Projection): GameView {
                       : eventTitle;
   const chartArt = chartArtwork[eventTitle];
   const art =
-    mode === "setup" || mode === "lobby" || mode === "salvage"
-      ? "first-water.jpg"
-      : mode === "chart"
+    creature && (grip || pursuit === "closing" || reef === "following")
+      ? `creature-${creature.id}.webp`
+      : mode === "setup" || mode === "lobby" || mode === "salvage"
         ? "first-water.jpg"
-        : (chartArt ??
-          (eventTitle === "The undertow" ||
-          ((mode === "recover" || mode === "lost") &&
-            s.tideResult?.route.kind === "cut-gear")
-            ? "undertow.webp"
-            : grip
-              ? "under-raft.webp"
-              : find
-                ? "drifting-locker.webp"
-                : buoy
-                  ? "bell-buoy.webp"
-                  : wake
-                    ? "second-wake.webp"
-                    : s.tide >= 7
-                      ? reef === "following"
-                        ? "creature-at-landfall.webp"
-                        : "answering-light-reef.webp"
-                      : s.tide === 6
-                        ? "answering-light.jpg"
-                        : pursuit === "following" || pursuit === "closing"
-                          ? "pursuit-at-sea.webp"
-                          : "first-water.jpg"));
+        : mode === "chart"
+          ? "first-water.jpg"
+          : (chartArt ??
+            (eventTitle === "The undertow" ||
+            ((mode === "recover" || mode === "lost") &&
+              s.tideResult?.route.kind === "cut-gear")
+              ? "undertow.webp"
+              : grip
+                ? "under-raft.webp"
+                : find
+                  ? "drifting-locker.webp"
+                  : buoy
+                    ? "bell-buoy.webp"
+                    : wake
+                      ? "second-wake.webp"
+                      : s.tide >= 7
+                        ? reef === "following"
+                          ? "creature-at-landfall.webp"
+                          : "answering-light-reef.webp"
+                        : s.tide === 6
+                          ? "answering-light.jpg"
+                          : pursuit === "following" || pursuit === "closing"
+                            ? "pursuit-at-sea.webp"
+                            : "first-water.jpg"));
   const signals = shared?.signals ?? [];
   const crew = s.crew.map((p, seat) => {
     const id = characterIdAt(roster, seat),
@@ -534,6 +547,24 @@ export function projectGame(input: Projection): GameView {
               ),
           ]
         : [];
+  const threat = creature
+    ? creaturePressure(
+        creature.id,
+        pursuit === "closing",
+        s.guard,
+        s.swimmer === null ? 0 : (s.crew[s.swimmer]?.food ?? 0),
+      )
+    : undefined;
+  const pressure =
+    mode === "event" && threat
+      ? threat.hull
+        ? "−1 HULL"
+        : threat.ration
+          ? "−1 HELD RATION"
+          : threat.cold
+            ? "+1 SWIMMER COLD"
+            : ""
+      : "";
   const clue = grip
     ? `Sounding line ${grip.line ? "SET" : "unset"} · Boathook ${grip.hook ? "SET" : "unset"}`
     : buoy
@@ -541,9 +572,13 @@ export function projectGame(input: Projection): GameView {
         ? "Two chain knocks → Bell rings"
         : "Bell rings → Two chain knocks"
       : pursuit === "closing"
-        ? "CREATURE CLOSING · Brace holds it back"
+        ? creature
+          ? `${creature.name.toUpperCase()} CLOSING · ${pressure || `${creature.brace} BRACE HOLDS IT BACK`}`
+          : "CREATURE CLOSING · Brace holds it back"
         : pursuit === "following"
-          ? "CREATURE FOLLOWING · Brace holds it back"
+          ? creature
+            ? `${creature.name.toUpperCase()} FOLLOWING · ${creature.brace} BRACE HOLDS IT BACK`
+            : "CREATURE FOLLOWING · Brace holds it back"
           : s.channelMarked
             ? "Safe channel marked"
             : "";
@@ -565,6 +600,7 @@ export function projectGame(input: Projection): GameView {
               : forecast,
     art,
     pursuit: pursuit ?? "",
+    ...(creature ? { creature: creature.id } : {}),
     clue,
     hull: s.hull,
     brace: mode === "cards" || mode === "event" ? s.guard : 0,

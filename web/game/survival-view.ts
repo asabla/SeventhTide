@@ -86,16 +86,24 @@ export function lastWatchReceipt(
         : result.raftCold > 0
           ? "Raft exposed"
           : "Cold held",
-    supply: result.ration
-      ? `+${result.ration} ration${result.ration === 1 ? "" : "s"}`
-      : "No rations",
+    supply: result.pursuitHull
+      ? result.ration
+        ? `Maw −1 hull · +${result.ration} ration`
+        : "Maw −1 hull"
+      : result.pursuitRation
+        ? result.ration
+          ? `+${result.ration} ration · 1 stolen`
+          : "Mimic −1 ration"
+        : result.ration
+          ? `+${result.ration} ration${result.ration === 1 ? "" : "s"}`
+          : "No rations",
   };
 }
 
 export function endingReadings(v: Pick<GameView, "result" | "crew">) {
   const r = v.result;
   if (!r || r.raftCold === undefined) return [];
-  const damage = "lost" in r.route ? r.route.lost : 0;
+  const damage = ("lost" in r.route ? r.route.lost : 0) + (r.pursuitHull ?? 0);
   return [
     {
       marker: "hull",

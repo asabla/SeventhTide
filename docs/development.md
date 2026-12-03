@@ -43,7 +43,7 @@ Run these commands from the repository root.
 | `mise exec -- npm run balance -- 512 1024 11`        | Plays both salvage choices on the same 512 deals from index 1,024 with rules version 11. Compares the routes offered and the choices that were the only way to survive a tide.                        |
 | `mise exec -- npm run audit:routes -- 128 1024`      | Follows each legal route from the same position, then continues with the same play policy. Reports tide survival, final rescue, and replayable examples when choices led to different endings.        |
 | `mise exec -- npm run audit:landfall -- 16 1024`     | Tries every legal final-tide sequence from the positions reached by mixed play. Checks the forecast and actual ending for each landing route.                                                         |
-| `mise exec -- npm run audit:crew -- 8`               | Checks replay and completion for every ordered crew. Requires a cautious rescue in each seat setup and rotates seat setups for mixed and random play.                                                 |
+| `mise exec -- npm run audit:crew -- 32`              | Checks replay and completion for every ordered crew. Requires a cautious rescue in each seat setup and rotates seat setups for mixed and random play.                                                 |
 | `mise exec -- node verification/landing/simulate.ts` | Compares spending and saving Sounding line across 1,024 deals. Counts landings by crews that never held the card.                                                                                     |
 
 The simulator defaults to 512 seeds. Crew setups cover solo play, two or three human players, a missing friend, and a missing host. The main simulation uses cautious and random choices. Balance runs also use a mixed policy that sometimes chooses a random legal card or crew action.
@@ -52,7 +52,7 @@ The simulation reports tides with persistent creature pursuit, closing pursuit, 
 
 Add `--all-decisions` to the route audit to include salvage, swimmer selection, card and crew actions, and equipment choices. Pass a rules version as the third argument to compare identical deals across versions. The landfall audit uses the actual bot policy and checks every legal human play sequence from each sampled entry. It records a replay when the mixed policy missed a rescue.
 
-CI runs the simulation on 384 consecutive deals plus recorded deals 1048 and 1572. Deal 1572 reaches a combined hull and cold loss in solo play under rules version 22. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each and the crew audit with up to eight deals to find a cautious rescue in each seat setup. Each ordered lineup also gets one mixed and one random run.
+CI runs the simulation on 384 consecutive deals plus recorded deals 1048 and 1572. Deal 1572 reaches a combined hull and cold loss in solo play under rules version 22. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each and the crew audit with up to 32 deals to find a cautious rescue in each seat setup. Each ordered lineup also gets one mixed and one random run.
 
 ## Verify the tide outcome laws
 
@@ -88,3 +88,5 @@ Run `mise exec -- npm run audit:equipment -- 128` to compare versions 24 and 25 
 ### Compare professions
 
 Run `mise exec -- npm run audit:professions -- 64` to compare versions 26 and 27 across four complete rosters, solo and three-friend profiles, with matched seeds. The report counts rescues and all profession uses, validates their limits and checks deterministic replay.
+
+Run `mise exec -- npm run audit:creatures -- 64` for matched deals across the three bearings, five seat profiles and rules versions 27 and 28. It reports the actual creature penalties, diversions and endings. The crew audit uses 32 deals because an ordered lineup can need more than eight deals to find a cautious rescue; the requirement to find a rescue in every seat setup remains unchanged.

@@ -640,3 +640,27 @@ def Laws.a_cargo_master_cannot_discard_the_last_hull(brace, ration):
 
 def Laws.a_linesman_cannot_spend_a_missing_ration(brace):
   {==}
+
+def Laws.distant_creatures_inflict_no_pressure(creature, brace, stock):
+  match creature:
+    case Encounter.IronMaw{}:
+      {==}
+    case Encounter.LanternMimic{}:
+      {==}
+    case Encounter.DrownedChoir{}:
+      {==}
+
+def Laws.two_brace_deflects_the_iron_maw(extra, stock):
+  {==}
+
+def Laws.one_brace_does_not_deflect_the_iron_maw(stock):
+  {==}
+
+def Laws.mimic_takes_cold_when_no_stock_is_held():
+  {==}
+
+def Laws.mimic_takes_only_one_held_ration(stock):
+  {==}
+
+def Laws.each_counter_works_only_from_the_raft(creature, card):
+  {==}

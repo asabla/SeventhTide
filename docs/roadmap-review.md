@@ -75,9 +75,26 @@ Rules version 27. Each of the twelve sailors now has a profession move with two 
 - The final matched 64-deal audit compared versions 26 and 27 for four rosters and two seat profiles (1,024 voyages). Cautious solo rescues in version 27: 54, 46, 49, 47. Three-friend rescues: 47, 50, 51, 47. Several professions increase survival in the current policy; evaluate their interactions with later mechanics in step ten.
 - 103 unit and 27 database tests passed. The Bend and Lean proofs passed, including 3,456 profession cases, 83,590 progress edges and 1,728 opening decisions. The full ordered-crew audit is running.
 
+## 5. Distinct creature behaviours
+
+Rules version 28. Each chart bearing leads to a different creature, with a distinct threat, brace threshold and equipment counter.
+
+| Pass                      | Finding                                                                                                                                         | Correction                                                                                                                                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Threat design          | The same pursuit exposure and bell response applied to every bearing.                                                                           | Give the Maw hull damage, the Mimic ration theft and the Choir exposure; require the appropriate raft equipment. Preserve archived rules.                              |
+| 2. Presentation           | A shared image and generic sound did not identify which resource the creature threatens.                                                        | Paint three distinct panoramas, add three individual foley and atmosphere cues, and use exact resource labels and receipts.                                            |
+| 3. Verification           | A counter could otherwise be confused with a water play, a combination, or supplies gained during resolution.                                   | Model threat, guard and counter positions in Bend, verify printed and retention costs, and test the shared room forecast and competing requests.                       |
+| 4. Balance                | One-brace Mimic theft occurred only twice in 320 sampled cautious voyages. One ordered crew needed more than eight deals for a cautious rescue. | Increase the Mimic threshold to two brace, tune the bot risk weights, repeat matched trials, expand the crew rescue search to 32 and split CI checks into named steps. |
+| 5. Visual and room review | The warning still offered actions during resolution, the last-watch receipt omitted gained supplies and the profession line clipped.            | Show exact pressure during settlement, both losses and gains in receipts, and move the role to the profession heading. Verify live course outcomes and card diversion. |
+
+### Verification
+
+- Desktop browser (1180 by 757): confirmed Maw hull 5 to 4 with the swimmer route, Mimic theft of one held ration and recovery of one new ration, Choir lethal exposure warning, and a Boathook drag that diverted the Maw without adding brace. Inspected the corrected portrait cards and receipt. No phone-width or independent listening claim is made.
+- The last matched audit comprised 1,920 voyages. Current-version counts across five profiles: 90 Maw hull penalties, 38 Mimic thefts and six Choir exposure penalties. Cautious solo rescues by bearing were 55, 44 and 50 of 64. Three-friend rescues were 46, 37 and 47 of 64. Revisit the differences during the final calibration.
+- All 109 unit and 28 database tests passed. Bend and Lean verified 96 creature decisions and 84,422 progress edges. The extended ordered-crew audit and full simulation are still running.
+
 ## Remaining features
 
-5. Distinct creature behaviours and encounters.
 6. Persistent raft modifications.
 7. Variable multi-stage finales.
 8. Interactive onboarding.

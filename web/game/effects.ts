@@ -100,6 +100,18 @@ export class SeaWeather {
       const x = WIDTH - 55 - phase * (close ? 210 : 100);
       const y = 485 + Math.sin(t * 0.55) * 175;
       const fade = Math.sin(phase * Math.PI) * (close ? 0.65 : 0.36);
+      const tint =
+        view?.creature === "maw"
+          ? 0xb49371
+          : view?.creature === "mimic"
+            ? 0xd3b66e
+            : view?.creature === "choir"
+              ? 0xaecbde
+              : 0xa0c1ad;
+      if (view?.creature === "mimic") {
+        this.wake.fillStyle(0xd6ab55, fade * 0.13).fillEllipse(x, y, 95, 44);
+        this.wake.fillStyle(0xffd68a, fade * 0.3).fillCircle(x, y, 8);
+      }
       for (let i = 0; i < 11; i++) {
         const ripple = i / 10;
         this.wake
@@ -119,7 +131,7 @@ export class SeaWeather {
           const next = a + 0.024;
           this.wake.lineStyle(
             1.5 - i * 0.35,
-            0xa0c1ad,
+            tint,
             fade *
               (0.44 - i * 0.1) *
               (0.45 + 0.55 * Math.sin(segment * 1.73) ** 2),

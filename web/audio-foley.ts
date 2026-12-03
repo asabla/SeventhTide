@@ -8,6 +8,9 @@ export const cueNames = [
   "wake",
   "wake-bell",
   "undertow",
+  "iron-maw",
+  "lantern-mimic",
+  "drowned-choir",
   "buoy-chain",
   "buoy-echo",
   "click",
@@ -383,6 +386,48 @@ export function synthesizeCue(
   if (cue === "channel") {
     tone(now, 392, 0.34);
     tone(now + 0.14, 587, 0.48);
+    return;
+  }
+  if (cue === "iron-maw") {
+    noise(now, {
+      duration: 0.8,
+      attack: 0.06,
+      volume: 0.27,
+      pitch: [480, 90],
+      resonance: 2.1,
+    });
+    creak(now + 0.14);
+    creak(now + 0.44);
+    tone(now + 0.23, 49, 0.65, 0.075);
+    return;
+  }
+  if (cue === "lantern-mimic") {
+    noise(now, {
+      duration: 1.05,
+      attack: 0.25,
+      volume: 0.15,
+      pitch: [1300, 420],
+      resonance: 1.4,
+    });
+    tone(now + 0.15, 376, 0.76, 0.045);
+    tone(now + 0.51, 401, 0.6, 0.035);
+    tone(now + 0.51, 193, 0.83, 0.055);
+    return;
+  }
+  if (cue === "drowned-choir") {
+    noise(now, {
+      duration: 1.2,
+      attack: 0.28,
+      volume: 0.12,
+      pitch: [870, 190],
+      resonance: 0.9,
+    });
+    for (const [pitch, offset] of [
+      [87, 0],
+      [131, 0.13],
+      [137, 0.26],
+    ] as const)
+      tone(now + offset, pitch, 1.1, 0.045);
     return;
   }
   if (cue === "wake") {

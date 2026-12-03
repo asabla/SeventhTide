@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkCreatures } from "./check-creatures.ts";
 import { checkProfessions } from "./check-professions.ts";
 import { checkEquipment } from "./check-equipment.ts";
 import { checkEncounters } from "./check-encounters.ts";
@@ -20,6 +21,7 @@ try {
   checkEncounters(encounters);
   checkEquipment(encounters);
   checkProfessions(encounters);
+  checkCreatures(encounters);
   checkProgress(progress);
   checkOpenings(openings);
 } finally {

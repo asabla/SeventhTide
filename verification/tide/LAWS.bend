@@ -728,3 +728,30 @@ law a_cargo_master_cannot_discard_the_last_hull:
 law a_linesman_cannot_spend_a_missing_ration:
   for brace: Nat
   { Encounter.profession_available(True{}, True{}, 1n, Encounter.Linesman{}, True{}, 4n, brace, 0n) == False{} : Bool }
+
+law distant_creatures_inflict_no_pressure:
+  for creature: Encounter.Creature
+  for brace: Nat
+  for stock: Nat
+  { Encounter.creature_pressure(creature, False{}, brace, stock) == Encounter.Pressure{0n, 0n, 0n} : Encounter.Pressure }
+
+law two_brace_deflects_the_iron_maw:
+  for extra: Nat
+  for stock: Nat
+  { Encounter.creature_pressure(Encounter.IronMaw{}, True{}, 2n+extra, stock) == Encounter.Pressure{0n, 0n, 0n} : Encounter.Pressure }
+
+law one_brace_does_not_deflect_the_iron_maw:
+  for stock: Nat
+  { Encounter.creature_pressure(Encounter.IronMaw{}, True{}, 1n, stock) == Encounter.Pressure{1n, 0n, 0n} : Encounter.Pressure }
+
+law mimic_takes_cold_when_no_stock_is_held:
+  { Encounter.creature_pressure(Encounter.LanternMimic{}, True{}, 0n, 0n) == Encounter.Pressure{0n, 0n, 1n} : Encounter.Pressure }
+
+law mimic_takes_only_one_held_ration:
+  for stock: Nat
+  { Encounter.creature_pressure(Encounter.LanternMimic{}, True{}, 0n, 1n+stock) == Encounter.Pressure{0n, 1n, 0n} : Encounter.Pressure }
+
+law each_counter_works_only_from_the_raft:
+  for creature: Encounter.Creature
+  for card: Encounter.Counter
+  { Encounter.creature_counter(creature, card, True{}) == False{} : Bool }

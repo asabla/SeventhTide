@@ -8,6 +8,8 @@ import {
   professions,
   professionRulesVersion,
   professionCharacter,
+  creatureRulesVersion,
+  courseCreature,
   characters,
   maxHull,
   coldLimit,
@@ -490,6 +492,7 @@ export class VoyageScene extends VoyageSurface {
             v.pursuit === "drawn-off")
           ? v.pursuit
           : undefined,
+        v.creature,
       );
     }
     if (motion() && prior) {
@@ -1016,8 +1019,10 @@ export class VoyageScene extends VoyageSurface {
           g.lineBetween(x + 4, y + 10, x + width - 4, y + 3);
         }
       }
-      if (s.seat === v.swimmer && route.forecast.ration)
-        mark(170, 451 + i * 149 + 70, 100, 34, false);
+      const rationDelta =
+        route.forecast.ration - (route.forecast.pursuitRation ?? 0);
+      if (s.seat === v.swimmer && rationDelta)
+        mark(170, 451 + i * 149 + 70, 100, 34, rationDelta < 0);
     });
   }
   private meter(
@@ -1652,8 +1657,8 @@ export class VoyageScene extends VoyageSurface {
     this.rect(c, l, t, w, h, 0x182c2d, 1, 10, select ? 0xe2be83 : 0x857454);
     this.image(c, "abyss-face.webp", l + 2, t + 2, w - 4, h - 4, false);
     if (s.professionLeft !== null) {
-      this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.37, true);
-      const top = t + h * 0.43;
+      this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.34, true);
+      const top = t + h * 0.4;
       this.rule(c, l + 17, top, w - 34, 0x5e4b30, 0.9);
       this.label(c, s.name, 0, top + 3, w - 22, {
         center: true,
@@ -1688,28 +1693,21 @@ export class VoyageScene extends VoyageSurface {
         w - 30,
         { center: true, size: 16, color: ink, maxHeight: 36 },
       );
-      this.rule(c, l + 18, sig + 64, w - 36, 0x5e4b30, 0.6);
+      this.rule(c, l + 18, sig + 61, w - 36, 0x5e4b30, 0.6);
       this.label(
         c,
-        `${s.profession} · ${s.professionLeft}/2`,
+        `${s.profession} · ${s.professionLeft}/2 · ${s.professionPosition}`,
         0,
-        sig + 70,
+        sig + 66,
         w - 26,
         { center: true, bold: true, color: "#78502e", size: 18, maxHeight: 24 },
       );
-      this.label(
-        c,
-        `${s.professionDetail} · ${s.professionPosition}`,
-        0,
-        sig + 95,
-        w - 30,
-        {
-          center: true,
-          size: 15,
-          color: ink,
-          maxHeight: Math.max(25, h - (h * 0.43 + 154)),
-        },
-      );
+      this.label(c, s.professionDetail, 0, sig + 90, w - 30, {
+        center: true,
+        size: 15,
+        color: ink,
+        maxHeight: Math.max(25, h - (h * 0.4 + 152)),
+      });
     } else {
       this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.47, true);
       this.rule(c, l + 17, t + h * 0.5, w - 34, 0x5e4b30, 0.9);
@@ -1873,9 +1871,21 @@ export class VoyageScene extends VoyageSurface {
         color: ink,
         maxHeight: 40,
       });
-      this.label(layer, course.description, point.x, y + 64, 308, {
+      const threat =
+        v.rulesVersion >= creatureRulesVersion
+          ? courseCreature(course.id)
+          : undefined;
+      const summary =
+        threat?.id === "maw"
+          ? "Hulk supplies · Iron Maw needs 2 brace"
+          : threat?.id === "mimic"
+            ? "Shoal shelter · Mimic needs 2 brace"
+            : threat?.id === "choir"
+              ? "Early channel · Choir threatens the swimmer"
+              : course.description;
+      this.label(layer, summary, point.x, y + 64, 308, {
         center: true,
-        size: 20,
+        size: threat ? 18 : 20,
         color: ink,
         maxHeight: 51,
       });
@@ -3238,7 +3248,7 @@ export class VoyageScene extends VoyageSurface {
       const raft = raftForecast(v, r);
       const rows = [
         {
-          label: "HULL",
+          label: r.forecast.pursuitHull ? "HULL · MAW −1" : "HULL",
           marker: "hull",
           value:
             r.forecast.hull === v.hull
@@ -3275,12 +3285,20 @@ export class VoyageScene extends VoyageSurface {
                   ]
                 : []),
               {
-                label: `${swimmer.name.toUpperCase()} · RATION`,
+                label: r.forecast.pursuitRation
+                  ? "RATION · MIMIC −1"
+                  : `${swimmer.name.toUpperCase()} · RATION`,
                 marker: "ration",
-                value: r.forecast.ration
-                  ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration}`
-                  : "No gain",
-                color: r.forecast.ration ? teal : muted,
+                value: r.forecast.pursuitRation
+                  ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration - 1}`
+                  : r.forecast.ration
+                    ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration}`
+                    : "No gain",
+                color: r.forecast.pursuitRation
+                  ? red
+                  : r.forecast.ration
+                    ? teal
+                    : muted,
               },
             ]
           : []),

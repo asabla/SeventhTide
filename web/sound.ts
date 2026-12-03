@@ -1,3 +1,4 @@
+import type { CreatureId } from "@seventh-tide/rules";
 import { synthesizeCue, type Cue } from "./audio-foley.ts";
 import { Soundscape, type SeaState } from "./soundscape.ts";
 export type { Cue } from "./audio-foley.ts";
@@ -107,7 +108,7 @@ function activateAudio() {
   void audio.resume().then(
     () => {
       mix();
-      setPursuitAmbiance(pursuit);
+      setPursuitAmbiance(pursuit, pursuitCreature);
       updateSea();
     },
     () => undefined,
@@ -145,11 +146,22 @@ function updateSea() {
   sea.setState(seaState);
 }
 let pursuit: "following" | "closing" | "drawn-off" | undefined;
+let pursuitCreature: CreatureId | undefined;
 let ambience: { gain: GainNode; voices: OscillatorNode[] } | undefined;
 
-export function setPursuitAmbiance(stage: typeof pursuit) {
-  if (settings.enabled && stage === pursuit && ambience) return;
+export function setPursuitAmbiance(
+  stage: typeof pursuit,
+  creature?: CreatureId,
+) {
+  if (
+    settings.enabled &&
+    stage === pursuit &&
+    creature === pursuitCreature &&
+    ambience
+  )
+    return;
   pursuit = stage;
+  pursuitCreature = creature;
   if (!audio || !atmosphere) return;
   const now = audio.currentTime;
   if (!settings.enabled || (stage !== "following" && stage !== "closing")) {
@@ -177,7 +189,22 @@ export function setPursuitAmbiance(stage: typeof pursuit) {
     }
     ambience = { gain, voices };
   }
-  const pitches = stage === "closing" ? [54, 57] : [49, 49.7];
+  const pitches =
+    creature === "maw"
+      ? stage === "closing"
+        ? [39, 42]
+        : [38, 38.7]
+      : creature === "mimic"
+        ? stage === "closing"
+          ? [82, 85]
+          : [79, 79.7]
+        : creature === "choir"
+          ? stage === "closing"
+            ? [55, 82]
+            : [49, 73.5]
+          : stage === "closing"
+            ? [54, 57]
+            : [49, 49.7];
   ambience.voices.forEach((voice, i) =>
     voice.frequency.setTargetAtTime(pitches[i] ?? 49, now, 0.45),
   );
@@ -201,7 +228,7 @@ export function toggleAudio(preview: Cue = "brace") {
     );
   } else {
     discardCues();
-    setPursuitAmbiance(pursuit);
+    setPursuitAmbiance(pursuit, pursuitCreature);
     updateSea();
   }
   return settings.enabled;

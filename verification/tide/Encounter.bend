@@ -678,3 +678,58 @@ def profession_available(enabled: Bool, pending: Bool, used: Nat, action: Profes
       profession_pay(action, water, hull, brace, ration)
     case _ _ _:
       False{}
+
+# Three course-dependent creatures. Pressure consumes held stock only.
+type Creature is Data:
+  IronMaw{}
+  LanternMimic{}
+  DrownedChoir{}
+
+type Pressure is Data:
+  Pressure{hull: Nat, ration: Nat, cold: Nat}
+
+def mimic_pressure(stock: Nat) -> Pressure:
+  match stock:
+    case 0n:
+      Pressure{0n, 0n, 1n}
+    case 1n+_:
+      Pressure{0n, 1n, 0n}
+
+def creature_pressure(creature: Creature, closing: Bool, brace: Nat, stock: Nat) -> Pressure:
+  match creature closing brace:
+    case IronMaw{} True{} 0n:
+      Pressure{1n, 0n, 0n}
+    case IronMaw{} True{} 1n:
+      Pressure{1n, 0n, 0n}
+    case LanternMimic{} True{} 0n:
+      mimic_pressure(stock)
+    case LanternMimic{} True{} 1n:
+      mimic_pressure(stock)
+    case DrownedChoir{} True{} 0n:
+      Pressure{0n, 0n, 1n}
+    case _ _ _:
+      Pressure{0n, 0n, 0n}
+
+type Counter is Data:
+  Hook{}
+  Lantern{}
+  Bell{}
+  Other{}
+
+def raft_counter(creature: Creature, card: Counter) -> Bool:
+  match creature card:
+    case IronMaw{} Hook{}:
+      True{}
+    case LanternMimic{} Lantern{}:
+      True{}
+    case DrownedChoir{} Bell{}:
+      True{}
+    case _ _:
+      False{}
+
+def creature_counter(creature: Creature, card: Counter, water: Bool) -> Bool:
+  match water:
+    case True{}:
+      False{}
+    case False{}:
+      raft_counter(creature, card)

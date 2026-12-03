@@ -49,6 +49,14 @@ export function voyageCues(
   const deltas = arrivals.flatMap((play) => play.changes);
   if (arrivals.some((play) => play.retained)) cues.push("stow");
   if (arrivals.some((play) => play.pair)) cues.push("rope");
+  if (now.creature && arrivals.some((play) => play.luredCreature))
+    cues.push(
+      now.creature === "maw"
+        ? "rope"
+        : now.creature === "mimic"
+          ? "warmth"
+          : "wake-bell",
+    );
   if (
     now.hull < previous.hull ||
     deltas.some((d) => d.resource === "hull" && d.amount < 0)
@@ -116,9 +124,18 @@ export function voyageCues(
     else if (now.mode === "lost") cues.push("defeat");
   }
   if (previous.pursuit !== now.pursuit) {
-    if (now.pursuit === "closing") cues.push("undertow");
-    else if (now.pursuit === "following") cues.push("wake");
-    else if (now.pursuit === "drawn-off") cues.push("wake-bell");
+    const creatureCue =
+      now.creature === "maw"
+        ? "iron-maw"
+        : now.creature === "mimic"
+          ? "lantern-mimic"
+          : now.creature === "choir"
+            ? "drowned-choir"
+            : undefined;
+    if (now.pursuit === "closing") cues.push(creatureCue ?? "undertow");
+    else if (now.pursuit === "following") cues.push(creatureCue ?? "wake");
+    else if (now.pursuit === "drawn-off" && !now.creature)
+      cues.push("wake-bell");
   }
   const buoy = buoyClueCue(now.clue);
   if (
