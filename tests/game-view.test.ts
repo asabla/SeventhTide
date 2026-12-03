@@ -8,6 +8,7 @@ import {
   routeLines,
   equipmentCard,
 } from "../web/game/model.ts";
+import { voyageCues } from "../web/game/audio-plan.ts";
 import {
   handPlaces,
   routePlaces,
@@ -147,6 +148,8 @@ await test("the center play slot belongs to the viewing sailor and layouts remai
   }
   assert.ok(insidePlayArea(940, 446));
   assert.ok(!insidePlayArea(790, 798));
+  assert.ok(!insidePlayArea(1070, 446));
+  assert.ok(!insidePlayArea(940, 610));
   assert.ok(!insidePlayArea(625, 446));
   assert.ok(!insidePlayArea(1255, 446));
 });
@@ -187,4 +190,27 @@ await test("salvage and equipment previews keep role details separate", () => {
     raft: held.raft,
     water: held.water,
   });
+});
+
+await test("sound reacts once to a confirmed public change, not polling or reload", () => {
+  const initial = view(start(912));
+  assert.deepEqual(voyageCues(undefined, initial), []);
+  assert.deepEqual(voyageCues({ ...initial, mode: "join" }, initial), []);
+  assert.deepEqual(voyageCues(initial, { ...initial, busy: true }), []);
+  const boarded = {
+    ...initial,
+    mode: "cards" as const,
+    hull: initial.hull - 1,
+    crew: initial.crew.map((s, i) =>
+      i === 1 ? { ...s, cold: s.cold + 1 } : s,
+    ),
+  };
+  assert.deepEqual(
+    voyageCues(initial, boarded).map((p) => p.cue),
+    ["hull-hit", "cold", "splash"],
+  );
+  assert.deepEqual(voyageCues(boarded, { ...boarded }), []);
+  const lost = { ...boarded, mode: "lost" as const, hull: 0 };
+  assert.ok(voyageCues(boarded, lost).some((p) => p.cue === "defeat"));
+  assert.deepEqual(voyageCues(lost, lost), []);
 });

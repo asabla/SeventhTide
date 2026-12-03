@@ -10,7 +10,15 @@ import {
   type CrewPlay,
 } from "@seventh-tide/rules";
 import { crewSignals } from "../../shared/crew-signals.ts";
-import { playCue, setPursuitAmbiance, toggleAudio } from "../sound.ts";
+import {
+  audioSettings,
+  setAudioLevel,
+  playCue,
+  setPursuitAmbiance,
+  setSeaAtmosphere,
+  toggleAudio,
+} from "../sound.ts";
+import { voyageCues } from "./audio-plan.ts";
 import { VoyageSession } from "./session.ts";
 import {
   projectGame,
@@ -34,6 +42,7 @@ import {
   HAND_WIDTH,
   HAND_HEIGHT,
   TABLEAU_HEIGHT,
+  TABLEAU_WIDTH,
   playSeatX,
   handPlaces,
   spread,
@@ -55,7 +64,14 @@ import {
 } from "./surface.ts";
 
 type Panel =
-  "rules" | "entries" | "invites" | "roster" | "signals" | "target" | "assist";
+  | "rules"
+  | "entries"
+  | "invites"
+  | "roster"
+  | "signals"
+  | "target"
+  | "assist"
+  | "audio";
 const blankCard: Card = {
   key: "",
   name: "",
@@ -89,13 +105,14 @@ export class VoyageScene extends VoyageSurface {
   private selectedTool = false;
   private modal: Panel | undefined;
   private page = 0;
+  private bookTurn = 0;
   private rosterSeat = 0;
   private pending: Card | undefined;
   private dirty = true;
   private dragging = false;
   private cancelDrag: (() => void) | undefined;
   private drift = 0;
-  private audioOn = false;
+  private audioOn = audioSettings().enabled;
   private waitingKey = "";
   private assistKey = "";
   private lastPhase = "";
@@ -105,6 +122,7 @@ export class VoyageScene extends VoyageSurface {
   private drawnSelection = "";
   private cardSprites = new Map<string, Layer>();
   private dropGlow: GameObjects.Graphics | undefined;
+  private playHeading: GameObjects.Text | undefined;
 
   constructor() {
     super("seventh-tide");
@@ -205,6 +223,7 @@ export class VoyageScene extends VoyageSurface {
     location.assign(url);
   }
   private open(panel: Panel) {
+    if (panel === "entries" || panel === "rules") playCue("page");
     this.modal = panel;
     this.page = 0;
     this.focusedName = "";
@@ -288,6 +307,7 @@ export class VoyageScene extends VoyageSurface {
     this.focus = -1;
     this.cardSprites.clear();
     this.dropGlow = undefined;
+    this.playHeading = undefined;
     const p = this.add.container(0, 0);
     this.stage = p;
     this.header(p, v);
@@ -360,6 +380,18 @@ export class VoyageScene extends VoyageSurface {
         ease: "Cubic.easeOut",
       });
     }
+    if (changed || prior?.pursuit !== v.pursuit)
+      setSeaAtmosphere(
+        v.mode === "won"
+          ? "shore"
+          : v.mode === "lost"
+            ? "lost"
+            : ["setup", "lobby", "join"].includes(v.mode)
+              ? "harbour"
+              : v.pursuit === "closing" || v.mode === "event"
+                ? "storm"
+                : "open",
+      );
     if (prior?.pursuit !== v.pursuit) {
       setPursuitAmbiance(
         v.pursuit === "closing" ||
@@ -368,17 +400,8 @@ export class VoyageScene extends VoyageSurface {
           ? v.pursuit
           : undefined,
       );
-      if (v.pursuit === "closing") playCue("undertow");
-      else if (v.pursuit === "following") playCue("wake");
-      else if (v.pursuit === "drawn-off") playCue("wake-bell");
     }
-    if (changed && v.mode === "event" && v.title === "The bell buoy")
-      playCue(v.clue.startsWith("Two") ? "buoy-chain" : "buoy-echo");
-    if (changed && v.mode === "cards") playCue("rope");
-    if (changed && v.mode === "board" && v.tide === 6) playCue("approach");
-    if (changed && v.mode === "event" && v.tide === 7) playCue("reef");
-    if (v.clue === "Safe channel marked" && prior?.clue !== v.clue)
-      playCue("channel");
+    for (const { cue, delay } of voyageCues(prior, v)) playCue(cue, delay);
   }
   private header(p: Layer, v: GameView) {
     this.rect(p, 0, 0, WIDTH, 82, 0x061719, 0.95, 0);
@@ -396,33 +419,71 @@ export class VoyageScene extends VoyageSurface {
     if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
       const g = this.add.graphics();
       p.add(g);
-      g.lineStyle(2, 0x8a7955, 0.65).lineBetween(385, 32, 697, 32);
+      const tide = v.mode === "salvage" ? 0 : v.tide;
+      g.lineStyle(2, 0x6e674d, 0.8).lineBetween(385, 31, 697, 31);
+      if (tide > 1)
+        g.lineStyle(3, 0xbb9251, 0.8).lineBetween(
+          385,
+          31,
+          385 + (tide - 1) * 52,
+          31,
+        );
       for (let i = 0; i < 7; i++) {
-        const x = 385 + i * 52;
-        g.fillStyle(i + 1 <= v.tide ? 0xb18b50 : 0x244246, 1).fillCircle(
-          x,
-          32,
-          i + 1 === v.tide ? 15 : 10,
-        );
-        g.lineStyle(1.7, 0xc2a575, 0.9).strokeCircle(
-          x,
-          32,
-          i + 1 === v.tide ? 15 : 10,
-        );
-        if (i + 1 === v.tide)
-          this.label(p, String(i + 1), x, 21, 26, {
-            center: true,
-            bold: true,
-            color: "#152829",
-            size: 18,
-          });
+        const x = 385 + i * 52,
+          current = i + 1 === tide && v.mode !== "won",
+          done = i + 1 < tide || (v.mode === "won" && i + 1 === tide);
+        g.fillStyle(0x061015, 0.9).fillCircle(x, 33, current ? 19 : 15);
+        g.fillStyle(
+          current ? 0xc8a465 : done ? 0x5d6247 : 0x173337,
+          1,
+        ).fillCircle(x, 31, current ? 17 : 13);
+        g.lineStyle(
+          current ? 2 : 1.3,
+          current ? 0xf4d293 : 0x88734e,
+          0.9,
+        ).strokeCircle(x, 31, current ? 18 : 14);
+        if (done) this.image(p, "marker-check.webp", x - 9, 22, 18, 18, false);
+        else
+          this.label(
+            p,
+            ["I", "II", "III", "IV", "V", "VI", "VII"][i] ?? "",
+            x,
+            20,
+            30,
+            {
+              center: true,
+              bold: true,
+              color: current ? "#182a29" : muted,
+              size: 18,
+            },
+          );
       }
+      const phaseLabel =
+        v.mode === "cards"
+          ? v.acted.includes(v.me)
+            ? "WAIT FOR CREW"
+            : "MAKE YOUR PLAY"
+          : v.mode === "event"
+            ? v.me === v.helm
+              ? "CHOOSE COURSE"
+              : "RECOMMEND COURSE"
+            : v.mode === "board"
+              ? v.me === v.helm
+                ? "CHOOSE SWIMMER"
+                : "BOARDING"
+              : v.mode === "recover"
+                ? "EQUIPMENT DECISION"
+                : v.mode === "won"
+                  ? "SAFE ASHORE"
+                  : v.mode === "lost"
+                    ? "VOYAGE LOST"
+                    : "SALVAGE";
       this.tag(
         p,
-        `${v.mode === "salvage" ? "PROLOGUE" : `TIDE ${v.tide} / VII`} · ${v.mode === "cards" ? "MAKE YOUR PLAY" : v.mode === "event" ? "CHOOSE COURSE" : v.mode === "board" ? "CHOOSE SWIMMER" : v.mode === "recover" ? "RECOVER EQUIPMENT" : v.mode.toUpperCase()}`,
-        530,
+        `${tide ? `TIDE ${tide} / VII` : "PROLOGUE"} · ${phaseLabel}`,
+        541,
         54,
-        360,
+        400,
         ivory,
         true,
       );
@@ -455,25 +516,48 @@ export class VoyageScene extends VoyageSurface {
       {
         label: this.audioOn ? "Sound on" : "Sound off",
         art: this.audioOn ? "mast-bell.webp" : "mast-bell-muted.webp",
-        fn: () => {
-          this.audioOn = toggleAudio("card");
-          this.dirty = true;
-        },
+        fn: () => this.open("audio"),
         show: true,
       },
     ].filter((t) => t.show);
-    const left = WIDTH - 20 - tools.length * 132;
+    const left = WIDTH - 22 - tools.length * 137;
     tools.forEach((tool, i) => {
-      const x = left + i * 132;
-      this.image(p, tool.art, x, 15, 43, 43, false);
-      const t = this.label(p, tool.label, x + 48, 28, 83, {
-        size: 17,
+      const x = left + i * 137;
+      const plate = this.add.container(0, 0);
+      p.add(plate);
+      const medallion = this.add.graphics();
+      plate.add(medallion);
+      const draw = (hover: boolean) => {
+        medallion.clear();
+        medallion.fillStyle(0x010b0c, 0.7).fillCircle(x + 24, 43, 27);
+        medallion
+          .fillStyle(hover ? 0x51432d : 0x152d2c, 1)
+          .fillCircle(x + 24, 39, 25);
+        medallion
+          .lineStyle(1.5, hover ? 0xe7c07c : 0x8c7851, 0.9)
+          .strokeCircle(x + 24, 39, 25);
+        medallion.lineStyle(1, 0x4d5a4b, 0.9).strokeCircle(x + 24, 39, 21);
+      };
+      draw(false);
+      this.image(plate, tool.art, x + 5, 19, 38, 38, false);
+      const t = this.label(plate, tool.label, x + 56, 26, 78, {
+        size: 19,
         bold: true,
         color: ivory,
       });
-      this.zone(p, x, 6, 132, 65, tool.label, tool.fn, (on) =>
-        t.setColor(on ? bronze : ivory),
-      );
+      const underline = this.rule(
+        plate,
+        x + 55,
+        52,
+        68,
+        0xc4a16a,
+        0.9,
+      ).setVisible(false);
+      this.zone(plate, x - 4, 7, 136, 64, tool.label, tool.fn, (on) => {
+        draw(on);
+        t.setColor(on ? bronze : ivory);
+        underline.setVisible(on);
+      });
     });
     this.label(p, "Ledger · F2", 1485, 979, 110, {
       size: 14,
@@ -487,16 +571,26 @@ export class VoyageScene extends VoyageSurface {
     this.tag(p, "RAFT INSTRUMENTS", 159, 124, 236, bronze, true);
     this.rule(p, 47, 153, 224, 0xa08a60, 0.7);
     // The hull gauge is a segmented brass instrument rather than a webpage meter.
-    this.dial(p, 159, 239, 65, v.hull, maxHull, 0xc3a976);
-    const hull = this.label(p, String(v.hull), 159, 202, 170, {
+    this.dial(
+      p,
+      159,
+      239,
+      65,
+      v.hull,
+      maxHull,
+      v.hull <= 1 ? 0xcd6e50 : 0xc3a976,
+    );
+    this.image(p, "marker-hull.webp", 145, 182, 28, 28, false);
+    const hull = this.label(p, String(v.hull), 159, 208, 170, {
       center: true,
       bold: true,
-      size: 58,
+      size: 49,
       color: v.hull <= 1 ? red : ivory,
     });
-    this.tag(p, `HULL / ${maxHull}`, 159, 254, 110, muted, true);
+    this.tag(p, `HULL / ${maxHull}`, 159, 261, 110, muted, true);
     this.rect(p, 48, 318, 222, 65, 0x081719, 0.79, 6, 0x6b7a61);
-    this.tag(p, "BRACE", 63, 338, 100, muted);
+    this.image(p, "marker-brace.webp", 61, 331, 38, 38, false);
+    this.tag(p, "BRACE", 105, 338, 100, muted);
     const brace = this.label(p, String(v.brace), 223, 325, 70, {
       center: true,
       bold: true,
@@ -513,7 +607,7 @@ export class VoyageScene extends VoyageSurface {
         37,
         y - 8,
         244,
-        139,
+        145,
         local ? 0x1d3e3a : 0x091c1d,
         local ? 0.68 : 0.43,
         6,
@@ -543,12 +637,32 @@ export class VoyageScene extends VoyageSurface {
                   ? "YOU · HELM"
                   : "HELM"
                 : s.role;
+      const statusMarker =
+        v.mode === "won"
+          ? "check"
+          : v.mode === "lost"
+            ? "warning"
+            : s.seat === v.swimmer
+              ? "water"
+              : s.seat === v.helm && v.online
+                ? "helm"
+                : undefined;
+      if (statusMarker)
+        this.image(
+          p,
+          `marker-${statusMarker}.webp`,
+          120,
+          y + 36,
+          20,
+          20,
+          false,
+        );
       this.tag(
         p,
         status,
-        121,
+        statusMarker ? 144 : 121,
         y + 36,
-        151,
+        statusMarker ? 125 : 151,
         v.mode === "won"
           ? teal
           : v.mode === "lost" && s.cold >= coldLimit
@@ -557,10 +671,12 @@ export class VoyageScene extends VoyageSurface {
               ? teal
               : muted,
       );
+      this.image(p, "marker-cold.webp", 46, y + 73, 22, 22, false);
+      this.image(p, "marker-ration.webp", 171, y + 73, 22, 22, false);
       const cold = this.label(
         p,
-        `Cold  ${s.cold}/${coldLimit}`,
-        45,
+        `Cold ${s.cold}/${coldLimit}`,
+        72,
         y + 74,
         150,
         {
@@ -569,7 +685,7 @@ export class VoyageScene extends VoyageSurface {
           bold: true,
         },
       );
-      const ration = this.label(p, `Ration ${s.ration}`, 181, y + 74, 100, {
+      const ration = this.label(p, `Ration ${s.ration}`, 195, y + 74, 80, {
         size: 18,
         color: bronze,
         bold: true,
@@ -581,7 +697,7 @@ export class VoyageScene extends VoyageSurface {
         226,
         s.cold,
         coldLimit,
-        s.cold >= 4 ? 0xd56a50 : 0x6e9a9e,
+        s.cold >= 4 ? 0xd56a50 : s.cold === 3 ? 0xbba16d : 0x6e9a9e,
       );
       const before = prior?.crew[i];
       if (before && motion()) {
@@ -589,13 +705,15 @@ export class VoyageScene extends VoyageSurface {
         if (before.ration !== s.ration)
           this.pulse(ration, s.ration - before.ration);
       }
-      if (s.signal)
-        this.label(p, "⚑ " + s.signal, 46, y + 123, 228, {
+      if (s.signal) {
+        this.image(p, "marker-flag.webp", 46, y + 117, 19, 19, false);
+        this.label(p, s.signal, 69, y + 118, 202, {
           size: 15,
           bold: true,
-          color: red,
+          color: bronze,
           maxHeight: 20,
         });
+      }
     });
     if (this.assistKey && this.waitingKey === this.assistKey)
       this.button(
@@ -644,6 +762,17 @@ export class VoyageScene extends VoyageSurface {
     p.add(g);
     g.fillStyle(0x081919, 0.93).fillCircle(x, y, radius + 9);
     g.lineStyle(2, 0x947a53, 0.95).strokeCircle(x, y, radius + 9);
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12;
+      const inner = radius + 4,
+        outer = radius + 8;
+      g.lineStyle(1, 0xceb581, i % 3 === 0 ? 0.9 : 0.35).lineBetween(
+        x + Math.cos(a) * inner,
+        y + Math.sin(a) * inner,
+        x + Math.cos(a) * outer,
+        y + Math.sin(a) * outer,
+      );
+    }
     g.lineStyle(1, 0x536c62, 0.9).strokeCircle(x, y, radius - 13);
     for (let i = 0; i < max; i++) {
       const from = -Math.PI * 0.98 + (i * Math.PI * 1.96) / max;
@@ -1005,6 +1134,8 @@ export class VoyageScene extends VoyageSurface {
     );
     v.crew.forEach((s, i) => {
       const x = PLAY_CENTERS[i] ?? 940;
+      const tile = this.add.container(0, 0);
+      p.add(tile);
       const move = v.moves.find((m) => m.id === `swim-${i}`);
       const canOffer =
         v.offerSeats.includes(i) && (!move || v.volunteers.includes(i));
@@ -1014,7 +1145,7 @@ export class VoyageScene extends VoyageSurface {
           ? "CAN MARK CHANNEL"
           : "";
       this.crewCard(
-        p,
+        tile,
         s,
         x,
         516,
@@ -1027,7 +1158,7 @@ export class VoyageScene extends VoyageSurface {
       );
       const exposure = s.cold + swimmerCold;
       this.rect(
-        p,
+        tile,
         x - 138,
         686,
         276,
@@ -1037,45 +1168,100 @@ export class VoyageScene extends VoyageSurface {
         5,
         exposure >= coldLimit ? 0xaa674a : 0x657467,
       );
+      this.image(tile, "marker-cold.webp", x - 127, 696, 23, 23, false);
       this.label(
-        p,
+        tile,
         `${s.cold} → ${exposure}/${coldLimit} cold`,
-        x - 124,
+        x - 99,
         694,
         176,
         { size: 20, bold: true, color: exposure >= coldLimit ? red : ivory },
       );
-      this.label(p, `+${swimmerRation} ration`, x + 53, 695, 80, {
+      this.image(tile, "marker-ration.webp", x + 42, 696, 20, 20, false);
+      this.label(tile, `+${swimmerRation} ration`, x + 66, 695, 72, {
         size: 17,
         color: bronze,
         bold: true,
       });
       if (what) {
-        this.rect(p, x - 132, 369, 264, 30, 0x0b1a1b, 0.92, 4, 0x7e8e71);
-        this.tag(p, what, x, 373, 250, teal, true);
+        this.rect(tile, x - 132, 369, 264, 30, 0x0b1a1b, 0.92, 4, 0x7e8e71);
+        this.tag(tile, what, x, 373, 250, teal, true);
       }
-      if (move)
-        this.button(
-          p,
-          `Send ${s.name}`,
+      const action = move
+        ? () => this.session.act(move.id)
+        : canOffer
+          ? () => void this.session.volunteer(i)
+          : undefined;
+      const title = move
+        ? `Send ${s.name}`
+        : v.volunteers.includes(i)
+          ? "Withdraw offer"
+          : canOffer
+            ? "Volunteer"
+            : "Awaiting helm";
+      const fatal = exposure >= coldLimit;
+      if (action && !v.busy && !(move && canOffer)) {
+        const foot = this.rect(
+          tile,
           x - 138,
           741,
-          canOffer ? 135 : 276,
+          276,
+          48,
+          fatal ? 0x4d2620 : 0x263831,
+          0.92,
+          5,
+          fatal ? 0xab674b : 0xb39563,
+        );
+        this.image(
+          tile,
+          fatal ? "marker-warning.webp" : "marker-water.webp",
+          x - 124,
+          750,
+          29,
+          29,
+          false,
+        );
+        this.label(tile, title, x + 10, 749, 226, {
+          center: true,
+          size: 26,
+          bold: true,
+          color: fatal ? red : bronze,
+        });
+        this.zone(tile, x - 155, 356, 310, 433, title, action, (on) => {
+          foot.setAlpha(on ? 1 : 0.86);
+          this.tweens.killTweensOf(tile);
+          if (motion())
+            this.tweens.add({
+              targets: tile,
+              y: on ? -5 : 0,
+              duration: 130,
+              ease: "Sine.easeOut",
+            });
+        });
+      } else if (move && canOffer) {
+        this.button(
+          tile,
+          title,
+          x - 138,
+          741,
+          135,
           54,
           () => this.session.act(move.id),
           { primary: true, disabled: v.busy },
         );
-      if (canOffer)
         this.button(
-          p,
+          tile,
           v.volunteers.includes(i) ? "Withdraw offer" : "Volunteer",
-          move ? x + 4 : x - 138,
+          x + 4,
           741,
-          move ? 134 : 276,
+          134,
           54,
           () => void this.session.volunteer(i),
-          { primary: true, disabled: v.busy },
+          { disabled: v.busy },
         );
+      } else {
+        this.tag(tile, title, x, 752, 276, muted, true);
+      }
     });
     this.tag(
       p,
@@ -1164,7 +1350,15 @@ export class VoyageScene extends VoyageSurface {
     return layer;
   }
   private playing(p: Layer, v: GameView, animate: boolean, prior?: GameView) {
-    this.tag(p, "THE CREW'S PLAY", BOARD_CENTER, 302, 900, bronze, true);
+    this.playHeading = this.tag(
+      p,
+      "THE CREW'S PLAY",
+      BOARD_CENTER,
+      302,
+      900,
+      bronze,
+      true,
+    );
     this.tableau(p, v, TIDE_ROW, prior, false);
     this.rule(p, 332, 616, 1210, 0x9d8861, 0.75);
     this.tag(
@@ -1176,19 +1370,46 @@ export class VoyageScene extends VoyageSurface {
       bronze,
     );
     if (!v.moves.length) {
-      this.label(p, "Your play is complete", 750, 718, 720, {
-        center: true,
-        size: 34,
-        bold: true,
-      });
+      const played =
+        v.acted.includes(v.me) || v.plays.some((play) => play.actor === v.me);
+      const waiting = v.crew
+        .filter((s) => !v.acted.includes(s.seat) && s.seat !== v.me)
+        .map((s) => s.name);
+      this.image(
+        p,
+        played ? "marker-check.webp" : "marker-anchor.webp",
+        BOARD_CENTER - 22,
+        666,
+        44,
+        44,
+        false,
+      );
       this.label(
         p,
-        "The crew is still working. Wait for the next decision.",
-        750,
-        771,
-        720,
+        played ? "Your play is on the table" : "Waiting for the crew",
+        BOARD_CENTER,
+        717,
+        850,
+        { center: true, size: 32, bold: true },
+      );
+      this.label(
+        p,
+        waiting.length
+          ? `Waiting for ${waiting.join(" and ")}`
+          : "The next decision will follow.",
+        BOARD_CENTER,
+        757,
+        850,
         { center: true, size: 23, color: muted },
       );
+      const stowed = spread(v.hand.length, BOARD_CENTER, 879, 122, 153, 18);
+      stowed.forEach((place, i) => {
+        const card = v.hand[i];
+        if (card) this.card(p, card, place, { back: true }).setAlpha(0.7);
+      });
+      if (stowed.length)
+        this.tag(p, "EQUIPMENT STOWED", BOARD_CENTER, 963, 480, muted, true);
+      this.deckStack(p, 387, 861);
       return;
     }
     const places = handPlaces(v.hand.length);
@@ -1212,16 +1433,13 @@ export class VoyageScene extends VoyageSurface {
     }
   }
   private deckStack(p: Layer, x: number, y: number) {
-    for (let i = 0; i < 3; i++)
-      this.image(
-        p,
-        "abyss-back.webp",
-        x - 38 + i * 4,
-        y - 55 - i * 4,
-        76,
-        106,
-        false,
-      );
+    this.rect(p, x - 45, y - 60, 94, 124, 0x00090a, 0.46, 8);
+    for (let i = 0; i < 4; i++) {
+      const left = x - 38 + i * 3,
+        top = y - 55 - i * 3;
+      this.rect(p, left - 1, top - 1, 78, 108, 0x574d35, 0.9, 5, 0x857553);
+      this.image(p, "abyss-back.webp", left, top, 76, 106, false);
+    }
   }
   private tool(
     p: Layer,
@@ -1254,20 +1472,38 @@ export class VoyageScene extends VoyageSurface {
     g.lineStyle(1, 0x342b1b, 1).strokeCircle(cx, cy, 29);
     plate.add(g);
     this.portrait(plate, tool.art, cx - 29, cy - 29, 58);
+    if (active || tool.art.endsWith("-badge.webp")) {
+      this.rect(plate, cx + 14, cy + 14, 25, 25, 0x122f2c, 1, 5, 0xb69b63);
+      this.image(
+        plate,
+        active ? "marker-check.webp" : "marker-anchor.webp",
+        cx + 17,
+        cy + 17,
+        19,
+        19,
+        false,
+      );
+    }
     this.label(plate, tool.name, x + 76, y + 5, w - 84, {
       size: 23,
       bold: true,
       color: active ? "#ffdb97" : bronze,
       maxHeight: 30,
     });
-    this.label(
-      plate,
-      [tool.effect, tool.cost].filter(Boolean).join(" "),
-      x + 76,
-      y + 34,
-      w - 85,
-      { size: 17, color: ivory, maxHeight: 39 },
-    );
+    this.label(plate, tool.effect, x + 76, y + 34, w - 85, {
+      size: 17,
+      color: ivory,
+      maxHeight: tool.cost ? 23 : 39,
+    });
+    if (tool.cost) {
+      this.image(plate, "marker-ration.webp", x + 76, y + 57, 16, 16, false);
+      this.label(plate, tool.cost, x + 96, y + 56, w - 104, {
+        size: 16,
+        color: bronze,
+        italic: true,
+        maxHeight: 19,
+      });
+    }
     this.rule(plate, x + 74, y + h - 1, w - 84, 0x82714c, 0.45);
     this.zone(
       plate,
@@ -1277,9 +1513,9 @@ export class VoyageScene extends VoyageSurface {
       h,
       tool.name,
       () => {
-        this.selectedTool = true;
-        this.selected = tool.key;
-        playCue("card");
+        this.selectedTool = !active;
+        this.selected = active ? "" : tool.key;
+        playCue(active ? "reject" : "lift");
         this.dirty = true;
       },
       (on) => {
@@ -1311,6 +1547,39 @@ export class VoyageScene extends VoyageSurface {
       disabled: !card.moves.length,
     });
     this.cardSprites.set(card.key, c);
+    const rim = this.rect(
+      c,
+      -place.w / 2 - 2,
+      -place.h / 2 - 2,
+      place.w + 4,
+      place.h + 4,
+      0,
+      0,
+      8,
+      0xe6c58a,
+    ).setVisible(active);
+    if (active) {
+      this.rect(
+        c,
+        -place.w / 2 + 10,
+        -place.h / 2 + 53,
+        35,
+        35,
+        0x213e37,
+        0.94,
+        5,
+        0xa48854,
+      );
+      this.image(
+        c,
+        "marker-check.webp",
+        -place.w / 2 + 15,
+        -place.h / 2 + 58,
+        25,
+        25,
+        false,
+      );
+    }
     if (
       active &&
       !animate &&
@@ -1326,13 +1595,33 @@ export class VoyageScene extends VoyageSurface {
       });
     }
     if (!card.moves.length) {
+      this.rect(
+        c,
+        -place.w / 2 + 10,
+        -place.h / 2 + 71,
+        place.w - 20,
+        32,
+        0x4b241b,
+        0.93,
+        4,
+        0xb97351,
+      );
+      this.image(
+        c,
+        "marker-warning.webp",
+        -place.w / 2 + 19,
+        -place.h / 2 + 76,
+        21,
+        21,
+        false,
+      );
       this.tag(
-        p,
+        c,
         "REQUIRES A RATION",
-        place.x,
-        place.y + place.h / 2 + 9,
-        place.w,
-        red,
+        13,
+        -place.h / 2 + 75,
+        place.w - 45,
+        "#ffe0b6",
         true,
       );
       return;
@@ -1340,7 +1629,7 @@ export class VoyageScene extends VoyageSurface {
     const select = () => {
       this.selected = active ? "" : card.key;
       this.selectedTool = false;
-      playCue("card");
+      playCue("lift");
       this.dirty = true;
     };
     const z = this.zone(
@@ -1352,7 +1641,9 @@ export class VoyageScene extends VoyageSurface {
       card.name,
       select,
       (on) => {
-        if (this.dragging || this.locked || !motion()) return;
+        if (this.dragging || this.locked) return;
+        rim.setVisible(on || active);
+        if (!motion()) return;
         this.tweens.killTweensOf(c);
         this.tweens.add({
           targets: c,
@@ -1368,12 +1659,14 @@ export class VoyageScene extends VoyageSurface {
     let cancelled = false;
     z.on("dragstart", () => {
       if (this.locked) return;
+      playCue("lift");
       this.dragging = true;
       cancelled = false;
       this.tweens.killTweensOf(c);
       p.bringToTop(c);
       c.setScale(1.05).setAngle(0);
       this.dropGlow?.setVisible(true).setAlpha(0.38);
+      this.playHeading?.setText("DRAG TO THE CENTER").setColor(bronze);
       this.cancelDrag = () => {
         cancelled = true;
         this.dragging = false;
@@ -1385,9 +1678,11 @@ export class VoyageScene extends VoyageSurface {
     z.on("drag", (pointer: Phaser.Input.Pointer) => {
       if (!cancelled && this.dragging) {
         c.setPosition(pointer.worldX, pointer.worldY);
-        this.dropGlow?.setAlpha(
-          insidePlayArea(pointer.worldX, pointer.worldY) ? 1 : 0.38,
-        );
+        const over = insidePlayArea(pointer.worldX, pointer.worldY);
+        this.dropGlow?.setAlpha(over ? 1 : 0.38);
+        this.playHeading
+          ?.setText(over ? "RELEASE TO PLAY" : "DRAG TO THE CENTER")
+          .setColor(over ? teal : bronze);
       }
     });
     z.on("dragend", (pointer: Phaser.Input.Pointer) => {
@@ -1410,6 +1705,8 @@ export class VoyageScene extends VoyageSurface {
     }
   }
   private returnCard(c: Layer, home: Place) {
+    playCue("reject");
+    this.playHeading?.setText("THE CREW'S PLAY").setColor(bronze);
     this.dropGlow?.setVisible(Boolean(this.selected)).setAlpha(1);
     this.tweens.killTweensOf(c);
     if (motion())
@@ -1447,6 +1744,7 @@ export class VoyageScene extends VoyageSurface {
     this.modal = undefined;
     this.pending = undefined;
     if (v.mode !== "cards" || !motion() || !this.stage) {
+      playCue("drop");
       this.session.act(move.id);
       this.dirty = true;
       return;
@@ -1479,7 +1777,7 @@ export class VoyageScene extends VoyageSurface {
             angle: 0,
           });
     this.stage.bringToTop(flying);
-    playCue("card");
+    playCue("drop");
     this.tweens.add({
       targets: flying,
       x,
@@ -1506,7 +1804,7 @@ export class VoyageScene extends VoyageSurface {
       const x = playSeatX(v.me, i);
       const played = v.plays.find((play) => play.actor === i);
       const h = compact ? 205 : TABLEAU_HEIGHT,
-        w = compact ? 168 : 191;
+        w = compact ? 168 : TABLEAU_WIDTH;
       if (!played) {
         const local = i === v.me;
         const selected = (this.selectedTool ? v.tools : v.hand).find(
@@ -1641,21 +1939,47 @@ export class VoyageScene extends VoyageSurface {
   ) {
     const c = this.add.container(x, y);
     p.add(c);
-    this.metal(c, -w / 2, -h / 2, w, h);
-    this.portrait(c, card.art, -39, -h / 2 + 13, 78);
-    this.label(c, card.name, 0, -h / 2 + 98, w - 18, {
+    const heading = this.label(c, card.name, 0, 0, w - 20, {
       center: true,
       bold: true,
-      size: 19,
+      size: 21,
       color: bronze,
-      maxHeight: 42,
+      maxHeight: 36,
     });
-    this.label(c, card.effect, 0, -h / 2 + 144, w - 18, {
+    const description = this.label(c, card.effect, 0, 0, w - 20, {
       center: true,
-      size: 16,
+      size: 17,
       color: ivory,
-      maxHeight: h - 151,
     });
+    // A signature can change several resources. Give its actual printed
+    // result priority over the medallion size, including on compact tableaux.
+    const disk = Math.max(
+      40,
+      Math.min(
+        w * 0.57,
+        h * 0.43,
+        h - heading.height - description.height - 47,
+      ),
+    );
+    const cy = -h / 2 + disk / 2 + 8;
+    const bezel = this.add.graphics();
+    c.add(bezel);
+    bezel.fillStyle(0x000b0b, 0.8).fillCircle(3, cy + 4, disk / 2 + 8);
+    bezel.fillStyle(0x665a3b, 1).fillCircle(0, cy, disk / 2 + 7);
+    bezel.lineStyle(2, 0xcaa66c, 0.9).strokeCircle(0, cy, disk / 2 + 7);
+    this.portrait(c, card.art, -disk / 2, cy - disk / 2, disk);
+    const plaqueY = cy + disk / 2 + 10;
+    const plaqueH = h / 2 - plaqueY - 3;
+    this.metal(c, -w / 2 + 4, plaqueY, w - 8, plaqueH);
+    heading.setY(plaqueY + 7);
+    const effectY = plaqueY + heading.height + 13;
+    this.rule(c, -w / 2 + 15, effectY - 3, w - 30, 0xa18b5e, 0.4);
+    let font = 17;
+    while (description.height > h / 2 - effectY - 8 && font > 14)
+      description.setFontSize(--font);
+    description.setY(effectY);
+    c.bringToTop(heading);
+    c.bringToTop(description);
     return c;
   }
   private publicPlay(
@@ -1687,9 +2011,29 @@ export class VoyageScene extends VoyageSurface {
       effect,
     };
     let c: Layer;
-    if (played.card)
+    if (played.card) {
       c = this.card(p, card, { x, y, w, h, angle: 0 }, { compact: true });
-    else c = this.actionToken(p, card, x, y, w, h);
+      this.rect(
+        c,
+        -w / 2 + 8,
+        -h / 2 + 45,
+        24,
+        24,
+        0x203d34,
+        0.93,
+        4,
+        0x957844,
+      );
+      this.image(
+        c,
+        "marker-check.webp",
+        -w / 2 + 11,
+        -h / 2 + 48,
+        18,
+        18,
+        false,
+      );
+    } else c = this.actionToken(p, card, x, y, w, h);
     if (
       motion() &&
       !prior?.plays.some(
@@ -1794,6 +2138,7 @@ export class VoyageScene extends VoyageSurface {
       const rows = [
         {
           label: "HULL",
+          marker: "hull",
           value:
             r.forecast.hull === v.hull
               ? `${v.hull} / ${maxHull} · holds`
@@ -1804,19 +2149,34 @@ export class VoyageScene extends VoyageSurface {
           ? [
               {
                 label: `${swimmer.name.toUpperCase()} · COLD`,
+                marker: "cold",
                 value: `${swimmer.cold} → ${r.forecast.cold[swimmer.seat]}/${coldLimit}`,
                 color:
                   (r.forecast.cold[swimmer.seat] ?? 0) >= coldLimit
                     ? red
                     : ivory,
               },
-              { label: "RATIONS", value: `+${r.forecast.ration}`, color: teal },
+              {
+                label: "RATIONS",
+                marker: "ration",
+                value: `+${r.forecast.ration}`,
+                color: teal,
+              },
             ]
           : []),
       ];
       rows.forEach((row, j) => {
         const ry = lineY + 10 + j * 29;
-        this.tag(c, row.label, x + 22, ry + 2, place.w * 0.46, muted);
+        this.image(
+          c,
+          `marker-${row.marker}.webp`,
+          x + 18,
+          ry + 2,
+          21,
+          21,
+          false,
+        );
+        this.tag(c, row.label, x + 44, ry + 2, place.w * 0.41, muted);
         const value = this.label(
           c,
           row.value,
@@ -1874,16 +2234,28 @@ export class VoyageScene extends VoyageSurface {
           4,
           0x968153,
         );
+        this.image(c, "marker-flag.webp", x + 21, y + 16, 20, 20, false);
         this.tag(
           c,
-          `⚑ ${supporters.join(" · ")}`,
-          place.x,
+          supporters.join(" · "),
+          place.x + 12,
           y + 15,
-          place.w - 38,
+          place.w - 68,
           bronze,
           true,
         );
       }
+      const courseGlow = this.rect(
+        c,
+        x + 2,
+        y + 2,
+        place.w - 4,
+        place.h - 4,
+        0,
+        0,
+        8,
+        0xe2be7b,
+      ).setVisible(false);
       if (!v.busy && (v.me !== v.helm || v.moves.some((m) => m.id === r.id)))
         this.zone(
           c,
@@ -1898,6 +2270,7 @@ export class VoyageScene extends VoyageSurface {
             else void this.session.recommend(r.id);
           },
           (on) => {
+            courseGlow.setVisible(on);
             this.tweens.killTweensOf(c);
             if (motion())
               this.tweens.add({
@@ -1970,13 +2343,30 @@ export class VoyageScene extends VoyageSurface {
       { center: true, size: 56, bold: true, color: accent },
     );
     this.rule(p, 530, 384, 820, won ? 0x98ae84 : 0x9d5e46, 0.65);
+    const seal = this.add.graphics();
+    p.add(seal);
+    seal
+      .fillStyle(won ? 0x315046 : 0x4f251c, 0.92)
+      .fillCircle(BOARD_CENTER - 265, 346, 29);
+    seal
+      .lineStyle(2, won ? 0xa9b78b : 0xbb7255, 0.95)
+      .strokeCircle(BOARD_CENTER - 265, 346, 29);
+    this.image(
+      p,
+      won ? "marker-check.webp" : "marker-warning.webp",
+      BOARD_CENTER - 285,
+      326,
+      40,
+      40,
+      false,
+    );
     v.crew.forEach((s, i) => {
       const x = PLAY_CENTERS[i] ?? 940;
-      const c = this.add.container(x, 525);
+      const c = this.add.container(x, 518);
       p.add(c);
       const lost = s.cold >= coldLimit;
-      this.rect(c, -144, -120, 288, 247, 0x041010, 0.7, 8);
-      this.image(c, "abyss-face.webp", -140, -124, 280, 246, false);
+      this.rect(c, -144, -120, 288, 267, 0x041010, 0.7, 8);
+      this.image(c, "abyss-face.webp", -140, -124, 280, 266, false);
       const portrait = this.image(
         c,
         `${s.id}.webp`,
@@ -1997,16 +2387,29 @@ export class VoyageScene extends VoyageSurface {
         c,
         won ? "ASHORE" : lost ? "LOST TO COLD" : "AT SEA",
         0,
-        82,
+        76,
         242,
         won ? "#34564a" : lost ? "#8d382c" : "#5e5240",
         true,
       );
+      this.rule(c, -116, 99, 232, 0x81643d, 0.55);
+      this.image(c, "marker-ink-cold.webp", -110, 106, 20, 20, false);
+      this.label(c, `Cold ${s.cold}/${coldLimit}`, -85, 105, 110, {
+        size: 18,
+        color: ink,
+        bold: true,
+      });
+      this.image(c, "marker-ink-ration.webp", 18, 106, 20, 20, false);
+      this.label(c, `Ration ${s.ration}`, 43, 105, 93, {
+        size: 18,
+        color: ink,
+        bold: true,
+      });
       if (motion() && this.lastEnding !== v.mode) {
-        c.setAlpha(0).setY(541);
+        c.setAlpha(0).setY(534);
         this.tweens.add({
           targets: c,
-          y: 525,
+          y: 518,
           alpha: 1,
           delay: i * 120,
           duration: 330,
@@ -2030,27 +2433,44 @@ export class VoyageScene extends VoyageSurface {
       color: ivory,
       maxHeight: 84,
     });
-    if (v.online && v.rematch)
-      this.button(
-        p,
-        "Sail again with this crew",
-        763,
-        844,
-        355,
-        66,
-        () => void this.session.rematch(),
-        { primary: true, disabled: v.busy },
-      );
-    this.button(
-      p,
-      v.online ? "Return to harbour" : "Choose your crew",
-      v.online && v.rematch ? 379 : 755,
-      844,
-      365,
-      66,
-      () => this.session.restart(),
-      { primary: !v.online, disabled: v.busy },
-    );
+    const rematch = v.online && v.rematch;
+    const actions = [
+      {
+        name: "Review final entries",
+        art: "mast-entries.webp",
+        run: () => {
+          this.open("entries");
+          this.page = Math.floor(v.log.length / 12);
+        },
+        primary: false,
+      },
+      ...(rematch
+        ? [
+            {
+              name: "Sail again with this crew",
+              art: "marker-helm.webp",
+              run: () => void this.session.rematch(),
+              primary: true,
+            },
+          ]
+        : []),
+      {
+        name: v.online ? "Return to harbour" : "Choose your crew",
+        art: "marker-anchor.webp",
+        run: () => this.session.restart(),
+        primary: !v.online,
+      },
+    ];
+    actions.forEach((action, i) => {
+      const w = rematch ? 330 : 355;
+      const x =
+        BOARD_CENTER + (i - (actions.length - 1) / 2) * (w + 25) - w / 2;
+      this.button(p, action.name, x, 844, w, 66, action.run, {
+        art: action.art,
+        primary: action.primary,
+        disabled: v.busy,
+      });
+    });
   }
   private dialog(p: Layer, v: GameView) {
     this.controls = [];
@@ -2058,6 +2478,10 @@ export class VoyageScene extends VoyageSurface {
     this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.78, 0);
     p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
     const modal = this.modal;
+    if (modal === "audio") {
+      this.audioDialog(p);
+      return;
+    }
     if (modal === "target") {
       this.targetDialog(p, v);
       return;
@@ -2071,26 +2495,74 @@ export class VoyageScene extends VoyageSurface {
       return;
     }
     if (modal === "signals") {
-      this.sheet(p, 390, 270, 820, 450, "SIGNAL THE CREW");
-      crewSignals.forEach((signal, i) =>
-        this.button(
-          p,
-          signalLabels[signal],
-          510,
-          390 + i * 84,
-          580,
-          64,
-          () => {
-            void this.session.signal(signal);
-            this.close();
-          },
-          {
-            art: "mast-pennant.webp",
-            primary: v.crew[v.me]?.signal === signalLabels[signal],
-            disabled: v.busy,
-          },
-        ),
+      this.sheet(p, 350, 271, 900, 458, "SIGNAL THE CREW");
+      this.label(
+        p,
+        "Raise a signal for your friends. Select it again to lower it.",
+        800,
+        374,
+        800,
+        { center: true, size: 22, italic: true, color: muted },
       );
+      crewSignals.forEach((signal, i) => {
+        const x = 505 + i * 295;
+        const active = v.crew[v.me]?.signal === signalLabels[signal];
+        const marker =
+          signal === "warmth"
+            ? "cold"
+            : signal === "brace"
+              ? "brace"
+              : "ration";
+        const tile = this.add.container(0, 0);
+        p.add(tile);
+        this.metal(tile, x - 130, 421, 260, 252);
+        if (active)
+          this.rect(tile, x - 126, 425, 252, 244, 0x7e6845, 0.19, 6, 0xe2b972);
+        const g = this.add.graphics();
+        tile.add(g);
+        g.fillStyle(0x07181a, 1).fillCircle(x, 490, 49);
+        g.lineStyle(2, 0xad8f56, 0.95).strokeCircle(x, 490, 49);
+        this.image(tile, `marker-${marker}.webp`, x - 36, 454, 72, 72, false);
+        this.label(tile, signalLabels[signal], x, 552, 235, {
+          center: true,
+          size: 27,
+          bold: true,
+          maxHeight: 60,
+        });
+        this.rule(tile, x - 112, 610, 224);
+        this.tag(
+          tile,
+          active ? "LOWER FLAG" : "RAISE FLAG",
+          x,
+          629,
+          232,
+          active ? teal : bronze,
+          true,
+        );
+        if (!v.busy)
+          this.zone(
+            tile,
+            x - 130,
+            421,
+            260,
+            252,
+            signalLabels[signal],
+            () => {
+              void this.session.signal(signal);
+              this.close();
+            },
+            (on) => {
+              g.setAlpha(on ? 0.7 : 1);
+              this.tweens.killTweensOf(tile);
+              if (motion())
+                this.tweens.add({
+                  targets: tile,
+                  y: on ? -5 : 0,
+                  duration: 120,
+                });
+            },
+          );
+      });
       return;
     }
     if (modal === "invites") {
@@ -2136,6 +2608,104 @@ export class VoyageScene extends VoyageSurface {
     }
     this.book(p, v, modal === "entries");
   }
+  private audioDialog(p: Layer) {
+    const settings = audioSettings();
+    this.sheet(p, 390, 242, 820, 532, "SOUND OF THE SEA");
+    this.image(
+      p,
+      settings.enabled ? "mast-bell.webp" : "mast-bell-muted.webp",
+      440,
+      342,
+      70,
+      70,
+      false,
+    );
+    this.label(
+      p,
+      settings.enabled ? "Sound is enabled" : "Sound is muted",
+      532,
+      348,
+      390,
+      { size: 30, bold: true },
+    );
+    this.label(p, "Your settings are saved on this device.", 532, 385, 390, {
+      size: 18,
+      italic: true,
+      color: muted,
+    });
+    this.button(
+      p,
+      settings.enabled ? "Mute" : "Enable sound",
+      945,
+      346,
+      210,
+      61,
+      () => {
+        this.audioOn = toggleAudio("wake-bell");
+        this.dirty = true;
+      },
+      { primary: !settings.enabled },
+    );
+    const buses = [
+      {
+        key: "effects" as const,
+        title: "Effects",
+        caption: "Cards, instruments and encounters",
+      },
+      {
+        key: "atmosphere" as const,
+        title: "Atmosphere",
+        caption: "Sea, wind and the creature",
+      },
+    ];
+    buses.forEach((bus, i) => {
+      const y = 445 + i * 119;
+      this.rule(p, 432, y - 12, 734);
+      this.label(p, bus.title, 441, y + 3, 310, {
+        size: 27,
+        bold: true,
+        color: bronze,
+      });
+      this.label(p, bus.caption, 441, y + 35, 340, { size: 18, color: muted });
+      const level = settings[bus.key];
+      this.label(p, `${Math.round(level * 100)}%`, 1138, y + 11, 100, {
+        size: 26,
+        bold: true,
+      }).setOrigin(1, 0);
+      for (let j = 0; j <= 5; j++) {
+        const x = 802 + j * 54;
+        const value = j / 5;
+        const lit = (value <= level && j > 0) || (j === 0 && level === 0);
+        const g = this.add.graphics();
+        p.add(g);
+        g.fillStyle(lit ? 0xc4a36a : 0x152f30, 1).fillCircle(x, y + 55, 19);
+        g.lineStyle(2, 0x9b8457, 0.9).strokeCircle(x, y + 55, 19);
+        g.fillStyle(lit ? 0xf5d39a : 0x526961, 1).fillCircle(x - 4, y + 50, 3);
+        this.tag(p, `${j * 20}%`, x, y + 77, 52, lit ? bronze : muted, true);
+        this.zone(
+          p,
+          x - 23,
+          y + 31,
+          46,
+          49,
+          `${bus.title} ${j * 20}%`,
+          () => {
+            setAudioLevel(bus.key, value);
+            if (bus.key === "effects") playCue("drop");
+            this.dirty = true;
+          },
+          (on) => g.setAlpha(on ? 0.75 : 1),
+          null,
+        );
+      }
+    });
+    this.label(p, "Select a brass detent to adjust the mix.", 800, 708, 680, {
+      center: true,
+      size: 19,
+      italic: true,
+      color: muted,
+    });
+  }
   private book(p: Layer, v: GameView, entries: boolean) {
     const notes = entries ? [...v.log, ...recap(v.result, v.crew)] : help;
     const perLeaf = entries ? 6 : 2;
@@ -2144,13 +2714,15 @@ export class VoyageScene extends VoyageSurface {
     this.page = Math.min(this.page, pages - 1);
     const items = notes.slice(this.page * limit, (this.page + 1) * limit);
     this.image(p, "voyage-book.webp", 162, 83, 1276, 850, false);
+    const leaves = this.add.container(0, 0);
+    p.add(leaves);
     const left = [268, 843];
     const width = 484;
     const heading = entries ? "Voyage entries" : "The voyage rules";
     for (let leaf = 0; leaf < 2; leaf++) {
       const x = left[leaf] ?? 268;
       this.tag(
-        p,
+        leaves,
         entries ? "NORTH ATLANTIC · 1898" : "SEVENTH TIDE · FIELD MANUAL",
         x,
         139,
@@ -2158,27 +2730,44 @@ export class VoyageScene extends VoyageSurface {
         "#795137",
       );
       this.label(
-        p,
+        leaves,
         leaf === 0 ? heading : entries ? "Continued" : "Seamanship",
         x,
         166,
         width,
         { size: 40, bold: true, color: ink, maxHeight: 57 },
       );
-      this.rule(p, x, 227, width, 0x785b38, 0.7);
-      items.slice(leaf * perLeaf, (leaf + 1) * perLeaf).forEach((note, i) => {
+      this.rule(leaves, x, 227, width, 0x785b38, 0.7);
+      const lines = items.slice(leaf * perLeaf, (leaf + 1) * perLeaf);
+      if (!lines.length)
+        this.label(
+          leaves,
+          entries ? "No further entries." : "End of this spread.",
+          x + 45,
+          265,
+          width - 80,
+          { size: 25, color: "#765e3e", italic: true },
+        );
+      lines.forEach((note, i) => {
         const line = i + leaf * perLeaf + this.page * limit + 1;
         const y = 251 + i * (entries ? 89 : 242);
-        this.tag(p, String(line).padStart(2, "0"), x, y + 1, 42, "#8b5839");
-        this.label(p, note, x + 45, y, width - 48, {
+        this.tag(
+          leaves,
+          String(line).padStart(2, "0"),
+          x,
+          y + 1,
+          42,
+          "#8b5839",
+        );
+        this.label(leaves, note, x + 45, y, width - 48, {
           size: entries ? 25 : 29,
           color: ink,
           maxHeight: entries ? 81 : 218,
         });
-        if (entries) this.rule(p, x, y + 82, width, 0xa08254, 0.35);
+        if (entries) this.rule(leaves, x, y + 82, width, 0xa08254, 0.35);
       });
       this.label(
-        p,
+        leaves,
         `— ${this.page * 2 + leaf + 1} —`,
         x + width / 2,
         828,
@@ -2186,14 +2775,29 @@ export class VoyageScene extends VoyageSurface {
         { center: true, size: 22, color: "#725032", italic: true },
       );
     }
+    if (this.bookTurn && motion()) {
+      leaves.setAlpha(0.52).setX(this.bookTurn * 12);
+      this.tweens.add({
+        targets: leaves,
+        x: 0,
+        alpha: 1,
+        duration: 180,
+        ease: "Sine.easeOut",
+      });
+    }
+    this.bookTurn = 0;
     if (this.page > 0)
       this.bookTab(p, "‹ Previous", 270, 824, () => {
         this.page--;
+        this.bookTurn = -1;
+        playCue("page");
         this.dirty = true;
       });
     if (this.page + 1 < pages)
       this.bookTab(p, "Next ›", 1170, 824, () => {
         this.page++;
+        this.bookTurn = 1;
+        playCue("page");
         this.dirty = true;
       });
     this.label(p, `Spread ${this.page + 1} of ${pages}`, 800, 943, 300, {
@@ -2213,13 +2817,35 @@ export class VoyageScene extends VoyageSurface {
     y: number,
     fn: () => void,
   ) {
-    const label = this.label(p, name, x, y + 8, 160, {
-      size: 22,
+    const tab = this.add.container(0, 0);
+    p.add(tab);
+    this.rect(tab, x - 5, y + 3, 172, 46, 0xa07b4a, 0.8, 3);
+    this.image(tab, "abyss-face.webp", x - 4, y, 170, 43, false);
+    this.rect(tab, x - 4, y, 170, 43, 0, 0, 3, 0x856840);
+    const fold = this.add
+      .graphics()
+      .fillStyle(0xb18b58, 0.85)
+      .fillTriangle(x + 144, y, x + 166, y, x + 166, y + 22);
+    tab.add(fold);
+    const label = this.label(tab, name, x + 79, y + 8, 145, {
+      center: true,
+      size: 23,
       bold: true,
       color: "#76492a",
     });
-    this.zone(p, x - 7, y, 168, 49, name, fn, (on) =>
-      label.setColor(on ? "#203b35" : "#76492a"),
+    this.zone(
+      tab,
+      x - 7,
+      y,
+      174,
+      48,
+      name,
+      fn,
+      (on) => {
+        label.setColor(on ? "#203b35" : "#76492a");
+        tab.setY(on ? -3 : 0);
+      },
+      null,
     );
   }
   private sheet(
@@ -2238,9 +2864,31 @@ export class VoyageScene extends VoyageSurface {
       color: bronze,
     });
     this.rule(p, x + 30, y + 88, w - 60);
-    this.button(p, "Close", x + w - 138, y + 25, 108, 46, () => this.close(), {
-      small: true,
-    });
+    const cx = x + w - 54,
+      cy = y + 48;
+    const close = this.add.graphics();
+    p.add(close);
+    close.fillStyle(0x071819, 0.95).fillCircle(cx, cy, 24);
+    close.lineStyle(2, 0xa28b5f, 0.9).strokeCircle(cx, cy, 24);
+    this.image(p, "marker-close.webp", cx - 15, cy - 15, 30, 30, false);
+    const closeLabel = this.label(p, "Close", cx - 34, cy - 10, 76, {
+      size: 20,
+      bold: true,
+      color: bronze,
+    }).setOrigin(1, 0);
+    this.zone(
+      p,
+      cx - 108,
+      cy - 27,
+      137,
+      54,
+      "Close",
+      () => this.close(),
+      (on) => {
+        closeLabel.setColor(on ? ivory : bronze);
+        close.setAlpha(on ? 0.6 : 1);
+      },
+    );
   }
   private pager(p: Layer, pages: number, y: number) {
     if (pages < 2) return;
@@ -2253,6 +2901,7 @@ export class VoyageScene extends VoyageSurface {
       51,
       () => {
         this.page--;
+        playCue("page");
         this.dirty = true;
       },
       { small: true, disabled: this.page === 0 },
@@ -2272,6 +2921,7 @@ export class VoyageScene extends VoyageSurface {
       51,
       () => {
         this.page++;
+        playCue("page");
         this.dirty = true;
       },
       { small: true, disabled: this.page + 1 >= pages },
@@ -2431,6 +3081,8 @@ export class VoyageScene extends VoyageSurface {
         size: 31,
         bold: true,
       });
+      if (sailor && card.key === "ration")
+        this.image(cardLayer, "marker-cold.webp", x - 102, 609, 24, 24, false);
       if (sailor)
         this.label(
           cardLayer,
@@ -2442,7 +3094,17 @@ export class VoyageScene extends VoyageSurface {
           215,
           { center: true, size: 21, color: sailor.cold >= 4 ? red : teal },
         );
-      this.tag(cardLayer, "CHOOSE  ›", x, 643, 215, bronze, true);
+      this.tag(
+        cardLayer,
+        card.key === "ration" && sailor?.cold === 0
+          ? "CHOOSE · NO COLD"
+          : "CHOOSE  ›",
+        x,
+        643,
+        215,
+        card.key === "ration" && sailor?.cold === 0 ? muted : bronze,
+        true,
+      );
       if (!v.busy)
         this.zone(
           cardLayer,
