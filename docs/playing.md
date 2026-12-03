@@ -73,3 +73,7 @@ Let the rope drag and let brace absorb up to two hull damage, or slip the line t
 Hold on to the gear to keep the swimmer’s cards and take one extra cold. Cut the strap to take normal exposure. If the crew survives, the swimmer privately chooses which card to cut loose and carries one card for the rest of the voyage. A bot can make this choice for an absent swimmer. The encounter can appear in tides one through six from rules version 18.
 
 </details>
+
+### Sound
+
+Select **Sound off** or **Sound on** in the desktop header to open the sound console. Enable or mute sound, and adjust effects and atmosphere independently. The game saves your settings on this device; after a reload the first interaction enables the browser audio. The narrow ledger uses a single sound toggle.
