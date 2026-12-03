@@ -39,6 +39,7 @@ export interface Card {
   effect: string;
   cost: string;
   moves: Move[];
+  positions?: { name: string; raft: string; water: string };
 }
 export interface Player {
   id: CharacterId;
@@ -154,6 +155,7 @@ export function equipmentCard(
       ? {
           flavor: "",
           effect: `On the raft · ${held.raft}\nIn the water · ${held.water}`,
+          positions: { name: held.name, raft: held.raft, water: held.water },
           cost: "",
         }
       : cardCopy(detail)),
@@ -413,11 +415,16 @@ export function projectGame(input: Projection): GameView {
           name: move.name,
           art: `salvage:${move.id}`,
           flavor: "Salvage",
-          effect:
-            move.detail +
-            ((s.rulesVersion ?? 1) >= 2
-              ? `\n${salvagePreview(move.id).name} · ${salvagePreview(move.id).raft.text} / ${salvagePreview(move.id).water.text}`
-              : ""),
+          effect: move.detail,
+          ...((s.rulesVersion ?? 1) >= 2
+            ? {
+                positions: {
+                  name: salvagePreview(move.id).name,
+                  raft: salvagePreview(move.id).raft.text,
+                  water: salvagePreview(move.id).water.text,
+                },
+              }
+            : {}),
           cost: "",
           moves: [move],
         }))

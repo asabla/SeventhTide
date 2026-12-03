@@ -436,6 +436,10 @@ export class VoyageSurface extends Scene {
     if (opts.back) this.image(c, "abyss-back.webp", l, t, w, h, false);
     else {
       this.image(c, "abyss-face.webp", l, t, w, h, false);
+      if (card.positions && card.flavor === "Salvage") {
+        this.salvageFace(c, card, w, h);
+        return c;
+      }
       const title = this.label(c, card.name, 0, t + inset, w - 2 * inset, {
         center: true,
         color: ink,
@@ -512,6 +516,57 @@ export class VoyageSurface extends Scene {
     }
     if (opts.disabled) c.setAlpha(0.73);
     return c;
+  }
+  private salvageFace(c: Layer, card: Card, w: number, h: number) {
+    const left = -w / 2 + 18,
+      top = -h / 2 + 15,
+      width = w - 36;
+    const title = this.label(c, card.name, 0, top + 4, width, {
+      center: true,
+      size: 34,
+      bold: true,
+      color: ink,
+      maxHeight: 42,
+    });
+    const artTop = top + title.height + 14;
+    this.image(c, card.art, left, artTop, width, 142, true);
+    this.rect(c, left, artTop, width, 142, 0, 0, 0, 0x625037);
+    const detail = this.label(c, card.effect, left, artTop + 154, width, {
+      size: 21,
+      bold: true,
+      color: ink,
+      maxHeight: 86,
+    });
+    const previewTop = artTop + 162 + detail.height;
+    this.rule(c, left, previewTop, width, 0x745c3e, 0.9);
+    const grant = card.positions;
+    if (!grant) return;
+    this.label(c, grant.name, 0, previewTop + 8, width, {
+      center: true,
+      size: 24,
+      bold: true,
+      color: "#37584f",
+    });
+    const rowTop = previewTop + 43;
+    const half = (width - 18) / 2;
+    for (const [i, label, description] of [
+      [0, "ON THE RAFT", grant.raft],
+      [1, "IN THE WATER", grant.water],
+    ] as const) {
+      const x = left + i * (half + 18);
+      this.tag(c, label, x, rowTop, half, "#795033");
+      this.label(c, description, x, rowTop + 22, half, {
+        size: 17,
+        color: ink,
+        maxHeight: h / 2 - rowTop - 65,
+      });
+    }
+    this.label(c, "Take this supply  ›", 0, h / 2 - 55, width, {
+      center: true,
+      color: "#795033",
+      size: 18,
+      bold: true,
+    });
   }
   protected deal(c: Layer, w: number, h: number, delay = 0) {
     if (!motion()) return;

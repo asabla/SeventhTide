@@ -910,7 +910,7 @@ export class VoyageScene extends VoyageSurface {
       bronze,
       true,
     );
-    const places = spread(v.decisions.length, BOARD_CENTER, 607, 320, 460, 60);
+    const places = spread(v.decisions.length, BOARD_CENTER, 625, 455, 540, 46);
     this.deckStack(p, 387, 861);
     v.decisions.forEach((c, i) => {
       const place = places[i];
