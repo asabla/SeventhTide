@@ -60,3 +60,13 @@ export function settlementChanges(
   });
   return changes.filter((change) => change.amount !== 0);
 }
+
+/** A practice start, retry or exit replaces the table, not its resources. */
+export function animationPrior(prior: GameView | undefined, now: GameView) {
+  if (
+    Boolean(prior?.practice) !== Boolean(now.practice) ||
+    (now.practice?.step === 1 && prior?.practice?.step !== 1)
+  )
+    return undefined;
+  return prior;
+}

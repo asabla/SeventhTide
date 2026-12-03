@@ -1,3 +1,4 @@
+import { practiceGuide, practiceStart } from "./practice.ts";
 import {
   start,
   play,
@@ -56,6 +57,7 @@ function restore(): { run: SavedRun; state: Voyage } {
 // No HTML controls or layout are involved in the game loop.
 export class VoyageSession {
   private run: SavedRun;
+  private practiceOriginal: Voyage | undefined;
   state: Voyage;
   room: Room | null;
   shared: RoomSnapshot | undefined;
@@ -78,6 +80,9 @@ export class VoyageSession {
       const restored = finishBotTurns(state, 1);
       if (restored.history.length) this.record(restored);
     }
+  }
+  get practiceActive() {
+    return Boolean(this.practiceOriginal);
   }
   get roster(): CrewRoster {
     return this.shared?.roster ?? this.run.roster ?? defaultRoster;
@@ -189,6 +194,28 @@ export class VoyageSession {
       this.changed();
     }
   }
+  beginPractice() {
+    if (this.room || !this.setup || this.practiceActive || this.busy) return;
+    this.practiceOriginal = this.state;
+    this.state = practiceStart(this.roster);
+    this.setup = false;
+    this.error = "";
+    this.changed();
+  }
+  retryPractice() {
+    if (!this.practiceActive) return;
+    this.state = practiceStart(this.roster);
+    this.error = "";
+    this.changed();
+  }
+  endPractice() {
+    if (!this.practiceOriginal) return;
+    this.state = this.practiceOriginal;
+    this.practiceOriginal = undefined;
+    this.setup = true;
+    this.error = "";
+    this.changed();
+  }
   solo() {
     if (this.room || !this.setup) return;
     this.setup = false;
@@ -197,6 +224,10 @@ export class VoyageSession {
     this.changed();
   }
   restart() {
+    if (this.practiceActive) {
+      this.endPractice();
+      return;
+    }
     if (this.room) {
       location.assign(new URL("./", location.href));
       return;
@@ -249,7 +280,11 @@ export class VoyageSession {
     return this.send("launch");
   }
   act(id: string) {
-    if (this.busy) return;
+    if (
+      this.busy ||
+      (this.practiceActive && practiceGuide(this.state).complete)
+    )
+      return;
     const s = this.shared;
     if (s) {
       if (!s.choices.some((move) => move.id === id)) return;
@@ -269,7 +304,9 @@ export class VoyageSession {
     )
       return;
     try {
-      this.record(playWithBots(this.state, id, 1));
+      const next = playWithBots(this.state, id, 1);
+      if (this.practiceActive) this.state = next.state;
+      else this.record(next);
       this.error = "";
       this.changed();
     } catch (error) {

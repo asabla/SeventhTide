@@ -1,3 +1,4 @@
+import { practiceGuide, type PracticeGuide } from "./practice.ts";
 import {
   baseExposure,
   rigs,
@@ -89,6 +90,7 @@ export interface Player {
 }
 export interface GameView {
   mode: Phase | "setup" | "lobby" | "join";
+  practice?: PracticeGuide;
   tide: number;
   course?: CourseId;
   rig?: RigId;
@@ -402,6 +404,7 @@ export function recap(
 
 export interface Projection {
   state: Voyage;
+  practiceActive?: boolean;
   shared?: RoomSnapshot | undefined;
   setup: boolean;
   online: boolean;
@@ -413,6 +416,8 @@ export interface Projection {
 export function projectGame(input: Projection): GameView {
   const { state, shared, online, setup } = input;
   const s = shared ?? state;
+  const practice =
+    input.practiceActive && !online ? practiceGuide(state) : undefined;
   const me = shared?.seat ?? 0,
     helm = shared?.helmSeat ?? 0,
     humans = shared?.players ?? 1;
@@ -425,8 +430,10 @@ export function projectGame(input: Projection): GameView {
           ? "setup"
           : s.phase;
   const roster = s.roster ?? defaultRoster;
-  const moves =
-    shared?.choices ?? (online || setup ? [] : seatMoves(state, me, humans));
+  const moves = practice?.complete
+    ? []
+    : (shared?.choices ??
+      (online || setup ? [] : seatMoves(state, me, humans)));
   const localEvent = !online ? currentEvent(state) : undefined;
   const pursuit = shared ? shared.seaPursuit : seaPursuit(state);
   const creature = creatureIn(s);
@@ -446,8 +453,9 @@ export function projectGame(input: Projection): GameView {
     localEvent?.[0] ??
     s.tideResult?.event ??
     "The open sea";
-  const title =
-    mode === "setup"
+  const title = practice?.complete
+    ? "First watch settled"
+    : mode === "setup"
       ? "Seventh Tide"
       : mode === "lobby"
         ? "Assemble your crew"
@@ -468,38 +476,43 @@ export function projectGame(input: Projection): GameView {
                     : mode === "lost"
                       ? "Lost at sea"
                       : eventTitle;
-  const chartArt = chartArtwork[eventTitle];
+  const chartArt =
+    chartArtwork[
+      practice?.complete ? (s.tideResult?.event ?? eventTitle) : eventTitle
+    ];
   const art =
-    finale && s.tide >= 7 && chartArt
+    practice?.complete && chartArt
       ? chartArt
-      : creature && (grip || pursuit === "closing" || reef === "following")
-        ? `creature-${creature.id}.webp`
-        : mode === "setup" || mode === "lobby" || mode === "salvage"
-          ? "first-water.jpg"
-          : mode === "chart"
+      : finale && s.tide >= 7 && chartArt
+        ? chartArt
+        : creature && (grip || pursuit === "closing" || reef === "following")
+          ? `creature-${creature.id}.webp`
+          : mode === "setup" || mode === "lobby" || mode === "salvage"
             ? "first-water.jpg"
-            : (chartArt ??
-              (eventTitle === "The undertow" ||
-              ((mode === "recover" || mode === "lost") &&
-                s.tideResult?.route.kind === "cut-gear")
-                ? "undertow.webp"
-                : grip
-                  ? "under-raft.webp"
-                  : find
-                    ? "drifting-locker.webp"
-                    : buoy
-                      ? "bell-buoy.webp"
-                      : wake
-                        ? "second-wake.webp"
-                        : s.tide >= 7
-                          ? reef === "following"
-                            ? "creature-at-landfall.webp"
-                            : "answering-light-reef.webp"
-                          : s.tide === 6
-                            ? "answering-light.jpg"
-                            : pursuit === "following" || pursuit === "closing"
-                              ? "pursuit-at-sea.webp"
-                              : "first-water.jpg"));
+            : mode === "chart"
+              ? "first-water.jpg"
+              : (chartArt ??
+                (eventTitle === "The undertow" ||
+                ((mode === "recover" || mode === "lost") &&
+                  s.tideResult?.route.kind === "cut-gear")
+                  ? "undertow.webp"
+                  : grip
+                    ? "under-raft.webp"
+                    : find
+                      ? "drifting-locker.webp"
+                      : buoy
+                        ? "bell-buoy.webp"
+                        : wake
+                          ? "second-wake.webp"
+                          : s.tide >= 7
+                            ? reef === "following"
+                              ? "creature-at-landfall.webp"
+                              : "answering-light-reef.webp"
+                            : s.tide === 6
+                              ? "answering-light.jpg"
+                              : pursuit === "following" || pursuit === "closing"
+                                ? "pursuit-at-sea.webp"
+                                : "first-water.jpg"));
   const signals = shared?.signals ?? [];
   const crew = s.crew.map((p, seat) => {
     const id = characterIdAt(roster, seat),
@@ -642,14 +655,16 @@ export function projectGame(input: Projection): GameView {
                   : "";
   return {
     mode,
+    ...(practice ? { practice } : {}),
     tide: s.tide,
     ...(s.course ? { course: s.course } : {}),
     ...(s.rig ? { rig: s.rig } : {}),
     ...(s.finalePrepared ? { finalePrepared: true } : {}),
     rulesVersion: s.rulesVersion ?? 1,
     title,
-    forecast:
-      mode === "salvage"
+    forecast: practice?.complete
+      ? "The drill is over. Review the settled watch before sailing in earnest."
+      : mode === "salvage"
         ? "The ship is sinking. Save one supply for the crew."
         : mode === "chart"
           ? "Three bearings lead towards the rescue cutter. The course changes the voyage."

@@ -50,6 +50,7 @@ import {
   watchSeals,
 } from "./survival-view.ts";
 import {
+  animationPrior,
   newPublicPlay,
   newTideResult,
   resourceImpact,
@@ -262,6 +263,7 @@ export class VoyageScene extends VoyageSurface {
       this.dropGlow?.setAlpha(0.65 + 0.25 * Math.sin(t / 280));
   }
   private ledger() {
+    if (this.session.practiceActive) this.session.endPractice();
     const url = new URL("ledger.html", location.href);
     url.search = location.search;
     url.hash = location.hash;
@@ -291,6 +293,7 @@ export class VoyageScene extends VoyageSurface {
     const s = this.session;
     return projectGame({
       state: s.state,
+      practiceActive: s.practiceActive,
       shared: s.shared,
       setup: s.setup,
       online: Boolean(s.room),
@@ -302,8 +305,8 @@ export class VoyageScene extends VoyageSurface {
   }
   private draw() {
     this.dirty = false;
-    const prior = this.view;
     const v = this.refreshView();
+    const prior = animationPrior(this.view, v);
     this.view = v;
     const phase = `${v.mode}:${v.tide}`;
     const changed = phase !== this.lastPhase;
@@ -388,30 +391,32 @@ export class VoyageScene extends VoyageSurface {
       this.encounter(p, v, prior);
       if (prior && prior.tide !== v.tide && v.mode === "board")
         this.tideArrival(p, v);
-      switch (v.mode) {
-        case "salvage":
-          this.salvage(content, v, changed);
-          break;
-        case "chart":
-          this.navigation(content, v, changed);
-          break;
-        case "board":
-          this.boarding(content, v, changed, prior);
-          break;
-        case "cards":
-          this.playing(content, v, changed, prior);
-          break;
-        case "event":
-          this.resolution(content, v, prior);
-          break;
-        case "recover":
-          this.recovery(content, v, changed);
-          break;
-        case "won":
-        case "lost":
-          this.ending(content, v);
-          break;
-      }
+      if (v.practice?.complete) this.practiceFinish(content, v);
+      else
+        switch (v.mode) {
+          case "salvage":
+            this.salvage(content, v, changed);
+            break;
+          case "chart":
+            this.navigation(content, v, changed);
+            break;
+          case "board":
+            this.boarding(content, v, changed, prior);
+            break;
+          case "cards":
+            this.playing(content, v, changed, prior);
+            break;
+          case "event":
+            this.resolution(content, v, prior);
+            break;
+          case "recover":
+            this.recovery(content, v, changed);
+            break;
+          case "won":
+          case "lost":
+            this.ending(content, v);
+            break;
+        }
     }
     if (v.error || v.message) {
       const message = v.error || v.message;
@@ -554,8 +559,11 @@ export class VoyageScene extends VoyageSurface {
     if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
       const g = this.add.graphics();
       p.add(g);
-      const tide =
-        v.mode === "salvage" || v.mode === "chart" ? 0 : Math.min(v.tide, 7);
+      const tide = v.practice
+        ? v.practice.step
+        : v.mode === "salvage" || v.mode === "chart"
+          ? 0
+          : Math.min(v.tide, 7);
       const seals = watchSeals(v);
       // Reserve a fixed span for all eight seals, even with six header tools.
       const firstSeal = 350,
@@ -566,7 +574,8 @@ export class VoyageScene extends VoyageSurface {
         g.lineStyle(3, 0xbb9251, 0.8).lineBetween(
           firstSeal,
           31,
-          firstSeal + (Math.min(v.tide, seals.length) - 1) * spacing,
+          firstSeal +
+            (Math.min(v.practice?.step ?? v.tide, seals.length) - 1) * spacing,
           31,
         );
       for (const { watch, label, crossing, current, done } of seals) {
@@ -640,7 +649,9 @@ export class VoyageScene extends VoyageSurface {
                       : "SALVAGE";
       const phaseText = this.tag(
         p,
-        `${tide ? (v.tide === 8 ? "VII · CROSSING" : v.tide === 7 && survivalRules(v) ? "VII · BREAKERS" : `TIDE ${tide} / VII`) : "PROLOGUE"} · ${phaseLabel}`,
+        v.practice
+          ? `PRACTICE · ${v.practice.step}/5 · ${v.practice.label}`
+          : `${tide ? (v.tide === 8 ? "VII · CROSSING" : v.tide === 7 && survivalRules(v) ? "VII · BREAKERS" : `TIDE ${tide} / VII`) : "PROLOGUE"} · ${phaseLabel}`,
         (firstSeal + end) / 2,
         54,
         470,
@@ -662,6 +673,12 @@ export class VoyageScene extends VoyageSurface {
       }
     }
     const tools = [
+      {
+        label: "Exit",
+        art: "mast-practice.webp",
+        fn: () => this.session.endPractice(),
+        show: Boolean(v.practice),
+      },
       {
         label: "Chart",
         art: "mast-chart.webp",
@@ -1217,8 +1234,9 @@ export class VoyageScene extends VoyageSurface {
     }
     this.rule(p, x + 4, y + h, w - 8, 0x8e8261, 0.53);
     const seaStage = stormStage(v);
-    const phaseTitle =
-      v.mode === "event"
+    const phaseTitle = v.practice
+      ? "SEAMANSHIP DRILL · " + v.practice.label.toUpperCase()
+      : v.mode === "event"
         ? "THE ENCOUNTER"
         : v.mode === "board"
           ? "PREPARE THE CREW"
@@ -1273,7 +1291,7 @@ export class VoyageScene extends VoyageSurface {
       color: ivory,
       maxHeight: 68,
     });
-    const receipt = lastWatchReceipt(v);
+    const receipt = v.practice?.complete ? undefined : lastWatchReceipt(v);
     if (receipt) {
       const stamp = this.add.container(0, 0);
       p.add(stamp);
@@ -1308,7 +1326,15 @@ export class VoyageScene extends VoyageSurface {
         });
       }
     }
-    if (v.clue) {
+    if (v.practice) {
+      this.image(p, "mast-practice.webp", x + 20, y + h - 36, 30, 30, false);
+      this.label(p, v.practice.hint, x + 57, y + h - 31, 820, {
+        bold: true,
+        size: 21,
+        color: teal,
+        maxHeight: 26,
+      });
+    } else if (v.clue) {
       const icon =
         v.pursuit === "closing"
           ? "warning"
@@ -1608,11 +1634,21 @@ export class VoyageScene extends VoyageSurface {
       this.tag(p, "TWO BOTS", 445, 876, 330, muted, true);
       this.tag(p, "ONE BOT", 800, 876, 330, muted, true);
       this.tag(p, "THREE HUMAN SAILORS", 1155, 876, 330, muted, true);
+      this.button(
+        p,
+        "Practice a watch",
+        v.resume ? 445 : 630,
+        925,
+        340,
+        43,
+        () => this.session.beginPractice(),
+        { small: true, art: "mast-practice.webp" },
+      );
       if (v.resume)
         this.button(
           p,
           "Resume crew room",
-          630,
+          815,
           925,
           340,
           43,
@@ -1650,6 +1686,89 @@ export class VoyageScene extends VoyageSurface {
         () => this.session.restart(),
         { small: true },
       );
+  }
+  private practiceFinish(p: Layer, v: GameView) {
+    const safe = v.mode !== "lost";
+    this.metal(p, 438, 325, 1004, 577);
+    this.image(p, "mast-practice.webp", 892, 344, 96, 96, false);
+    this.label(
+      p,
+      safe ? "Watch complete" : "A hard lesson",
+      BOARD_CENTER,
+      450,
+      900,
+      { center: true, bold: true, size: 48, color: safe ? teal : bronze },
+    );
+    this.label(
+      p,
+      v.result
+        ? v.result.event + " · " + v.result.choice
+        : "The watch is settled",
+      BOARD_CENTER,
+      515,
+      900,
+      { center: true, bold: true, size: 26, maxHeight: 36 },
+    );
+    this.rule(p, 478, 570, 924);
+    endingReadings(v).forEach((reading, i) => {
+      const x = 478 + i * 231;
+      this.image(
+        p,
+        "marker-" + reading.marker + ".webp",
+        x + 4,
+        600,
+        32,
+        32,
+        false,
+      );
+      this.tag(p, reading.title, x + 42, 593, 183, bronze);
+      this.label(p, reading.detail, x + 42, 621, 183, {
+        size: 22,
+        bold: true,
+        color: reading.adverse ? red : ivory,
+        maxHeight: 65,
+      });
+      if (i) this.rect(p, x - 10, 592, 1, 88, 0x9b8258, 0.55);
+    });
+    this.rule(p, 478, 703, 924);
+    this.label(
+      p,
+      safe
+        ? "Your crew survived the watch. Keep the hull above zero and each sailor below five cold."
+        : "At zero hull or five cold after settlement, the voyage ends.",
+      BOARD_CENTER,
+      719,
+      900,
+      { center: true, size: 22, maxHeight: 42 },
+    );
+    this.label(
+      p,
+      "Practice does not save a voyage or change your crew.",
+      BOARD_CENTER,
+      774,
+      900,
+      { center: true, italic: true, size: 21, color: muted },
+    );
+    this.button(
+      p,
+      "Try again",
+      560,
+      824,
+      280,
+      55,
+      () => this.session.retryPractice(),
+      { small: true, art: "mast-practice.webp" },
+    );
+    this.button(
+      p,
+      "Return to harbour",
+      867,
+      824,
+      425,
+      55,
+      () => this.session.endPractice(),
+      { primary: true, art: "marker-anchor.webp" },
+    );
   }
   private crewCard(
     p: Layer,
