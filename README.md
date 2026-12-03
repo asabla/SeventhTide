@@ -1,10 +1,10 @@
 # Seventh Tide
 
-Seventh Tide is a cooperative maritime horror card game for desktop browsers. Salvage what you can from a sinking ship, then keep three sailors alive for seven tides. Each tide, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose.
+Seventh Tide is a cooperative maritime horror card game for desktop browsers, built in Phaser. Salvage what you can from a sinking ship, then keep three sailors alive for seven tides. Each tide, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose.
 
 Play solo with two bots or invite one or two friends to join from their own devices.
 
-![The Bell Buoy encounter on desktop, with the Ship’s log, two route forecasts, and the crew’s played cards](docs/images/buoy-echo-after.webp)
+![The game table, with private equipment, the shared play tableau, and the raft instruments](docs/images/abyss-game.webp)
 
 ## Run locally
 
@@ -15,10 +15,10 @@ mise trust
 mise install
 mise run setup
 mise exec -- npm run build
-mise exec -- npm start
+mise exec -- env DATABASE_URL= npm start
 ```
 
-Open [127.0.0.1:4173](http://127.0.0.1:4173) and choose **Play solo**. Solo voyages save in the browser. To invite friends, start the server with PostgreSQL. [Host a crew voyage](docs/hosting.md)
+Open [127.0.0.1:4173](http://127.0.0.1:4173) and choose **Play solo**. Solo voyages save in the browser. The empty database variable ensures solo play works even if your shell has a previous multiplayer configuration. To invite friends, start the server with PostgreSQL. [Host a crew voyage](docs/hosting.md)
 
 ## Guides
 

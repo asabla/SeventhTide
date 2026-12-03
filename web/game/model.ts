@@ -1,0 +1,506 @@
+import {
+  bellBuoy,
+  characterIdAt,
+  characters,
+  coldLimit,
+  currentEvent,
+  defaultRoster,
+  handPreview,
+  lockerFind,
+  maxHull,
+  previewRoutes,
+  reefPursuit,
+  secondWake,
+  seaPursuit,
+  signatureCharacter,
+  underRaft,
+  wreckBellWakeEffect,
+  gripLineEffect,
+  gripHookEffect,
+  salvagePreview,
+  type CrewPlay,
+  type Move,
+  type TideRoute,
+  type Voyage,
+  type CharacterId,
+  type CrewRoster,
+  type TideResult,
+  type Phase,
+} from "@seventh-tide/rules";
+import { channelScouts, seatMoves } from "@seventh-tide/rules/crew";
+import type { RoomSnapshot } from "../../server/voyages.ts";
+import type { CrewSignal } from "../../shared/crew-signals.ts";
+
+export interface Card {
+  key: string;
+  name: string;
+  art: string;
+  flavor: string;
+  effect: string;
+  cost: string;
+  moves: Move[];
+}
+export interface Player {
+  id: CharacterId;
+  name: string;
+  job: string;
+  cold: number;
+  ration: number;
+  seat: number;
+  role: string;
+  signal: string;
+  signature: string;
+  signatureDetail: string;
+  signaturePosition: string;
+  signatureUsed: boolean;
+}
+export interface GameView {
+  mode: Phase | "setup" | "lobby" | "join";
+  tide: number;
+  title: string;
+  forecast: string;
+  art: string;
+  pursuit: string;
+  clue: string;
+  hull: number;
+  brace: number;
+  roster: CrewRoster;
+  crew: Player[];
+  me: number;
+  helm: number;
+  humans: number;
+  online: boolean;
+  swimmer: number | null;
+  hand: Card[];
+  tools: Card[];
+  decisions: Card[];
+  moves: Move[];
+  acted: number[];
+  plays: CrewPlay[];
+  routes: TideRoute[];
+  recommendations: (string | null)[];
+  volunteers: number[];
+  offerSeats: number[];
+  assistSeats: number[];
+  helmAway: boolean;
+  joinedSeats: number[];
+  invites: number[];
+  channelScouts: number[];
+  log: string[];
+  result: TideResult | null;
+  rematch: boolean;
+  resume: boolean;
+  busy: boolean;
+  message: string;
+  error: string;
+}
+export const signalLabels: Record<CrewSignal, string> = {
+  warmth: "Need warmth",
+  brace: "Need brace",
+  ration: "Can share a ration",
+};
+
+export function equipmentKey(id: string, water = false): string {
+  if (id === "tin") return "salvage:locker";
+  if (id === "patch") return "salvage:spar";
+  if (id === "wrap") return "salvage:canvas";
+  const name = id === "hook" ? "boathook" : id;
+  const extension = id === "hook" || id === "line" ? "jpg" : "webp";
+  return `${name}-${water ? "water" : "raft"}.${extension}`;
+}
+export function toolKey(id: string) {
+  const sig = signatureCharacter(id);
+  if (sig) return `${sig}-badge.webp`;
+  const key = id.split("-")[0];
+  return key === "feed"
+    ? "share-a-ration.webp"
+    : key === "lash"
+      ? "lash-the-timbers.webp"
+      : key === "float"
+        ? "float-on-the-line.webp"
+        : key === "haul"
+          ? "haul-the-line.jpg"
+          : key === "sound"
+            ? "sound-the-depths.jpg"
+            : "abyss-back.webp";
+}
+const isEffect = (line: string) =>
+  line === wreckBellWakeEffect ||
+  line === gripLineEffect ||
+  line === gripHookEffect ||
+  line.startsWith("Mark the safe channel");
+function cardCopy(detail: string) {
+  const [flavor = "", effect = "", ...extra] = detail.split(/(?<=\.)\s+/);
+  return {
+    flavor,
+    effect: [effect, ...extra.filter(isEffect)].filter(Boolean).join(" "),
+    cost: extra.filter((line) => !isEffect(line)).join(" ") || "Card only",
+  };
+}
+// Preserve exact move descriptions; the split is presentation only. All
+// actions retain the rules-provided move(s), including target variants.
+export function equipmentCard(
+  held: ReturnType<typeof handPreview>[number],
+  water: boolean,
+  moves: Move[],
+  both = false,
+): Card {
+  const detail = moves[0]?.detail ?? (water ? held.water : held.raft);
+  return {
+    key: held.id,
+    name: held.name,
+    art: equipmentKey(held.id, water),
+    ...(both
+      ? {
+          flavor: "",
+          effect: `On the raft · ${held.raft}\nIn the water · ${held.water}`,
+          cost: "",
+        }
+      : cardCopy(detail)),
+    moves,
+  };
+}
+export function actionCards(moves: Move[]): Card[] {
+  const groups = new Map<string, Move[]>();
+  for (const move of moves) {
+    const key = move.id.startsWith("feed-") ? "ration" : (move.card ?? move.id);
+    const group = groups.get(key) ?? [];
+    group.push(move);
+    groups.set(key, group);
+  }
+  return [...groups].flatMap(([key, choices]) => {
+    const first = choices[0];
+    if (!first) return [];
+    return [
+      {
+        key,
+        name: key === "ration" ? "Share a ration" : first.name,
+        art: first.card ? equipmentKey(first.card) : toolKey(first.id),
+        flavor: "",
+        effect:
+          key === "ration" ? "Choose a sailor to shed 2 cold." : first.detail,
+        cost: key === "ration" ? "Spend 1 ration." : "",
+        moves: choices,
+      },
+    ];
+  });
+}
+export function changeText(
+  p: { crew: { name: string }[] },
+  change: CrewPlay["changes"][number],
+) {
+  const target =
+    change.sailor === null ? "Raft" : (p.crew[change.sailor]?.name ?? "Crew");
+  return `${target} ${change.amount >= 0 ? "+" : "−"}${Math.abs(change.amount)} ${change.resource}`;
+}
+export function routeLines(
+  view: Pick<GameView, "crew" | "hull" | "swimmer">,
+  route: TideRoute,
+) {
+  const sailor = view.swimmer === null ? undefined : view.crew[view.swimmer];
+  return [
+    route.forecast.hull === view.hull
+      ? `Hull holds at ${view.hull}`
+      : `Hull ${view.hull} → ${route.forecast.hull}`,
+    ...(sailor
+      ? [
+          `${sailor.name} ${sailor.cold} → ${route.forecast.cold[sailor.seat]}/${coldLimit} cold`,
+          `+${route.forecast.ration} ration${route.forecast.ration === 1 ? "" : "s"}`,
+        ]
+      : []),
+    ...(route.forecast.outcome === "recover"
+      ? ["Equipment decision follows"]
+      : []),
+  ];
+}
+export function routeDanger(view: Pick<GameView, "crew">, route: TideRoute) {
+  const lost = view.crew
+    .filter((p) => (route.forecast.cold[p.seat] ?? 0) >= coldLimit)
+    .map((p) => p.name);
+  return [
+    route.forecast.hull === 0 ? "Raft lost" : "",
+    ...(lost.length ? [lost.join(" & ") + " lost to cold"] : []),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function routeArt(id: string, title: string) {
+  if (id === "channel") return equipmentKey("lantern");
+  if (id === "decoy" || id === "chain" || id === "echo-crossing")
+    return equipmentKey("bell", id === "chain");
+  if (id === "pry") return equipmentKey("hook");
+  if (id === "cut-gear") return "undertow-strap.webp";
+  if (id === "haul-locker") return "drifting-locker.webp";
+  if (title === "The wreck field") return equipmentKey("hatch", id === "dive");
+  return equipmentKey(
+    id === "dive" || id === "keep-gear" ? "line" : "block",
+    id === "dive",
+  );
+}
+export function recap(
+  result: TideResult | null,
+  crew: readonly { name: string }[],
+) {
+  if (!result) return [];
+  const route = result.route;
+  const details =
+    route.kind === "hull"
+      ? [
+          `${route.incoming} incoming hull damage · ${route.blocked} blocked · ${route.lost} lost`,
+        ]
+      : route.kind === "cut" || route.kind === "echo-crossing"
+        ? [`${route.lost} hull lost`]
+        : route.kind === "haul-locker"
+          ? [`Recovered ${route.find}${route.stowed ? " · stowed" : ""}`]
+          : route.kind === "cut-gear"
+            ? [route.severed ? "Gear cut loose" : "Cut the gear loose"]
+            : [];
+  return [
+    `Tide ${result.tide} · ${result.event}`,
+    result.choice,
+    ...details,
+    ...result.exposure.flatMap((cold, seat) =>
+      cold
+        ? [
+            `${crew[seat]?.name ?? "Sailor"} ${cold > 0 ? "+" : "−"}${Math.abs(cold)} cold`,
+          ]
+        : [],
+    ),
+    `${crew[result.swimmer]?.name ?? "Swimmer"} +${result.ration} ration${result.ration === 1 ? "" : "s"}`,
+    ...(result.pursuitCold ? ["Creature inflicted extra exposure"] : []),
+  ];
+}
+
+export interface Projection {
+  state: Voyage;
+  shared?: RoomSnapshot | undefined;
+  setup: boolean;
+  online: boolean;
+  resume: boolean;
+  busy: boolean;
+  error: string;
+  notice: string;
+}
+export function projectGame(input: Projection): GameView {
+  const { state, shared, online, setup } = input;
+  const s = shared ?? state;
+  const me = shared?.seat ?? 0,
+    helm = shared?.helmSeat ?? 0,
+    humans = shared?.players ?? 1;
+  const mode =
+    online && !shared
+      ? "join"
+      : shared && !shared.crewLaunched
+        ? "lobby"
+        : setup
+          ? "setup"
+          : s.phase;
+  const roster = s.roster ?? defaultRoster;
+  const moves =
+    shared?.choices ?? (online || setup ? [] : seatMoves(state, me, humans));
+  const localEvent = !online ? currentEvent(state) : undefined;
+  const pursuit = shared ? shared.seaPursuit : seaPursuit(state);
+  const wake = shared ? shared.wake : secondWake(state);
+  const buoy = shared ? shared.buoy : bellBuoy(state);
+  const grip = shared ? shared.underRaft : underRaft(state);
+  const find = shared ? shared.lockerFind : lockerFind(state);
+  const reef = shared ? shared.reefPursuit : reefPursuit(state);
+  const forecast =
+    mode === "event"
+      ? (shared?.event?.description ?? localEvent?.[2] ?? "")
+      : (shared?.forecast ?? localEvent?.[1] ?? "");
+  const eventTitle =
+    shared?.event?.title ??
+    shared?.forecastTitle ??
+    localEvent?.[0] ??
+    s.tideResult?.event ??
+    "The open sea";
+  const title =
+    mode === "setup"
+      ? "Seventh Tide"
+      : mode === "lobby"
+        ? "Assemble your crew"
+        : mode === "join"
+          ? "Joining the crew"
+          : mode === "salvage"
+            ? "What can you save?"
+            : mode === "board"
+              ? "Who takes the line?"
+              : mode === "recover"
+                ? s.tideResult?.route.kind === "cut-gear"
+                  ? "What goes overboard?"
+                  : "Stow the find"
+                : mode === "won"
+                  ? "Three souls ashore"
+                  : mode === "lost"
+                    ? "Lost at sea"
+                    : eventTitle;
+  const art =
+    mode === "setup" || mode === "lobby" || mode === "salvage"
+      ? "first-water.jpg"
+      : eventTitle === "The undertow" ||
+          ((mode === "recover" || mode === "lost") &&
+            s.tideResult?.route.kind === "cut-gear")
+        ? "undertow.webp"
+        : grip
+          ? "under-raft.webp"
+          : find
+            ? "drifting-locker.webp"
+            : buoy
+              ? "bell-buoy.webp"
+              : wake
+                ? "second-wake.webp"
+                : s.tide === 7
+                  ? reef === "following"
+                    ? "creature-at-landfall.webp"
+                    : "answering-light-reef.webp"
+                  : s.tide === 6
+                    ? "answering-light.jpg"
+                    : pursuit === "following" || pursuit === "closing"
+                      ? "pursuit-at-sea.webp"
+                      : "first-water.jpg";
+  const signals = shared?.signals ?? [];
+  const crew = s.crew.map((p, seat) => {
+    const id = characterIdAt(roster, seat),
+      char = characters[id];
+    const signal = signals[seat];
+    const auto =
+      mode === "cards" && seat >= humans
+        ? p.cold + (s.swimmer === seat ? 2 : -1) >= coldLimit
+          ? "Need warmth"
+          : s.hull <= 2 && s.guard === 0 && !s.acted.includes(seat)
+            ? "Need brace"
+            : ""
+        : "";
+    return {
+      id,
+      name: p.name,
+      job: char.job,
+      cold: p.cold,
+      ration: p.food,
+      seat,
+      role:
+        seat === me
+          ? "YOU"
+          : seat >= humans
+            ? "BOT"
+            : seat === helm
+              ? "HELM"
+              : "CREW",
+      signal: signal ? signalLabels[signal] : auto,
+      signature: char.signature.name,
+      signatureDetail: char.signature.detail,
+      signaturePosition: char.signature.position,
+      signatureUsed: s.signaturesUsed?.includes(seat) ?? false,
+    };
+  });
+  const held = shared?.hands[me] ?? (online ? [] : handPreview(state.deck, me));
+  const hand = held.map((card, index) => ({
+    ...equipmentCard(
+      card,
+      s.swimmer === me,
+      mode === "cards" ? moves.filter((move) => move.card === card.id) : [],
+      mode === "board",
+    ),
+    key: `${card.id}:${index}`,
+  }));
+  let tools = actionCards(moves.filter((move) => !move.card));
+  if (mode === "cards" && !held.length) tools = actionCards(moves);
+  const decisions: Card[] =
+    mode === "salvage"
+      ? moves.map((move) => ({
+          key: move.id,
+          name: move.name,
+          art: `salvage:${move.id}`,
+          flavor: "Salvage",
+          effect:
+            move.detail +
+            ((s.rulesVersion ?? 1) >= 2
+              ? `\n${salvagePreview(move.id).name} · ${salvagePreview(move.id).raft.text} / ${salvagePreview(move.id).water.text}`
+              : ""),
+          cost: "",
+          moves: [move],
+        }))
+      : mode === "recover"
+        ? [
+            ...(find ? [equipmentCard(find, false, [], true)] : []),
+            ...held
+              .filter((card) => moves.some((move) => move.card === card.id))
+              .map((card) =>
+                equipmentCard(
+                  card,
+                  false,
+                  moves.filter((move) => move.card === card.id),
+                  true,
+                ),
+              ),
+          ]
+        : [];
+  const clue = grip
+    ? `Sounding line ${grip.line ? "SET" : "unset"} · Boathook ${grip.hook ? "SET" : "unset"}`
+    : buoy
+      ? buoy === "chain"
+        ? "Two chain knocks → Bell rings"
+        : "Bell rings → Two chain knocks"
+      : pursuit === "closing"
+        ? "CREATURE CLOSING · Brace holds it back"
+        : pursuit === "following"
+          ? "CREATURE FOLLOWING · Brace holds it back"
+          : s.channelMarked
+            ? "Safe channel marked"
+            : "";
+  return {
+    mode,
+    tide: s.tide,
+    title,
+    forecast:
+      mode === "salvage"
+        ? "The ship is sinking. Save one supply for the crew."
+        : mode === "setup" || mode === "lobby" || mode === "join"
+          ? ""
+          : mode === "won" || mode === "lost"
+            ? (s.log.at(-1) ?? "")
+            : forecast,
+    art,
+    pursuit: pursuit ?? "",
+    clue,
+    hull: s.hull,
+    brace: mode === "cards" || mode === "event" ? s.guard : 0,
+    roster,
+    crew,
+    me,
+    helm,
+    humans,
+    online,
+    swimmer: s.swimmer,
+    hand,
+    tools,
+    decisions,
+    moves,
+    acted: s.acted,
+    plays: s.plays,
+    routes: shared?.event?.routes ?? (online ? [] : previewRoutes(state)),
+    recommendations: shared?.routeRecommendations ?? [],
+    volunteers: shared?.volunteers ?? [],
+    offerSeats: shared?.offerSeats ?? [],
+    assistSeats: shared?.assistSeats ?? [],
+    helmAway: shared?.helmAway ?? false,
+    joinedSeats: shared?.joinedSeats ?? [],
+    invites: shared?.invites.map((_, i) => i + 1) ?? [],
+    channelScouts:
+      shared?.channelScouts ?? (online ? [] : channelScouts(state)),
+    log: s.log,
+    result: s.tideResult,
+    rematch: Boolean(
+      shared &&
+      (shared.rematchId ||
+        shared.seat === 0 ||
+        shared.seat === shared.helmSeat),
+    ),
+    resume: input.resume,
+    busy: input.busy,
+    message: input.notice,
+    error: input.error,
+  };
+}
+export { maxHull, coldLimit };

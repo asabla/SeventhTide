@@ -2025,3 +2025,12 @@ void import("./sea.ts")
     paintSea = mountSea(select("scene"), select("sea"));
   })
   .catch((error: unknown) => console.warn("Sea scene unavailable", error));
+
+// Preserve the authenticated seat and local run when changing presentation.
+const gameReturn = document.getElementById("game-return");
+if (gameReturn instanceof HTMLAnchorElement) {
+  const url = new URL("./", location.href);
+  url.search = location.search;
+  url.searchParams.set("presentation", "game");
+  gameReturn.href = url.href;
+}

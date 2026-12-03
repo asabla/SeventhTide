@@ -1,5 +1,13 @@
 # Art direction
 
+## The abyss table
+
+The new Phaser table uses three original generated source plates. Runtime WebPs are in `web/assets/`. The card face and card back share a single source plate cut at the exact half. The metal surfaces are separate crops of a second atlas. All typography, rules, gauges, borders and animation are rendered by Phaser.
+
+- [Abyss table](abyss-table.png). Prompt: “Original production game background for Seventh Tide, a gritty late Victorian maritime occult horror card game. Wide 16:10, a single uninterrupted top-down impossible ocean, not a literal wooden raft. Almost-black Prussian blue and bottle-green Atlantic currents, hand-painted copperplate linework and grain, subtle spiraling swells at the upper and right outer edges, an ominous submerged leviathan silhouette, and quiet dark center for card readability. No cards, words, panels, UI or border.”
+- [Card plate](abyss-card-plate.png). Prompt: “Exactly two separate portrait panels, hard seam at halfway. Left: blank ivory bone-colored coarse vintage rag paper, salt-worn edges and a fine double-line ink perimeter. Right: dark petrol teal antique playing-card back with oxidized gold symmetric frame, central compass rosette and eye-like whirlpool, sea-wave scroll marks and tiny abstract stars. Authentic nineteenth-century copperplate lithography. No text, numbers, logos or objects outside the panels.”
+- [Metals](abyss-metals.png). Prompt: “Two equal panels side by side. Left: distressed blackened bronze and dark verdigris lacquer, subtle scratches and salt pitting. Right: old burnt copper and brass, deep copper umber with golden scuffing and aged patina. Quiet even hand-painted surfaces suitable for instrument dials and action plaques. No text, engravings, shadows or objects.”
+
 ## Crew portraits
 
 Each sailor has a scene crop for the picker, lobby, and boarding portrait. The signature and ration markers use a square close crop of the same illustration. The card crops retain the face, working gesture, and enough of the setting to tell the scenes apart.

@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#171c18" />
+    <title>Seventh Tide</title>
+    <link rel="stylesheet" href="./hand.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body class="voyage">
+    <header class="mast">
+      <a class="wordmark" id="game-return" href="./"
+        >Seventh Tide · Game view</a
+      >
+      <ol id="phase-rope" aria-label="Voyage phases" hidden>
+        <li data-phase="salvage">Salvage</li>
+        <li data-phase="board">Choose swimmer</li>
+        <li data-phase="cards">Play cards</li>
+        <li data-phase="event">Resolve tide</li>
+        <li data-phase="end">Voyage end</li>
+      </ol>
+      <div class="mast-actions">
+        <button
+          id="open-entries"
+          class="mast-tool"
+          type="button"
+          aria-label="Voyage entries"
+          aria-haspopup="dialog"
+          title="Voyage entries"
+          hidden
+        >
+          <img
+            class="mast-icon"
+            src="./assets/mast-entries.webp"
+            width="48"
+            height="48"
+            alt=""
+          />
+          <span aria-hidden="true">Entries</span>
+        </button>
+        <button
+          id="open-rules"
+          class="mast-tool"
+          type="button"
+          aria-label="Voyage rules"
+          aria-haspopup="dialog"
+          title="Voyage rules"
+          hidden
+        >
+          <img
+            class="mast-icon"
+            src="./assets/mast-rules.webp"
+            width="48"
+            height="48"
+            alt=""
+          />
+          <span aria-hidden="true">Rules</span>
+        </button>
+        <button
+          id="open-invites"
+          class="mast-tool"
+          type="button"
+          aria-label="Crew invites"
+          aria-haspopup="dialog"
+          title="Crew invites"
+          hidden
+        >
+          <img
+            class="mast-icon"
+            src="./assets/mast-invites.webp"
+            width="48"
+            height="48"
+            alt=""
+          />
+          <span aria-hidden="true">Invites</span>
+        </button>
+        <button
+          id="sound-toggle"
+          class="mast-tool"
+          type="button"
+          aria-label="Sound"
+          aria-pressed="false"
+          title="Sound"
+        >
+          <img
+            class="mast-icon bell"
+            src="./assets/mast-bell.webp"
+            width="48"
+            height="48"
+            alt=""
+          />
+          <img
+            class="mast-icon bell-muted"
+            src="./assets/mast-bell-muted.webp"
+            width="48"
+            height="48"
+            alt=""
+          />
+          <span aria-hidden="true"
+            >Sound <small id="sound-state">off</small></span
+          >
+        </button>
+        <details id="signal-station" hidden>
+          <summary
+            id="signal-flag"
+            class="mast-tool"
+            aria-label="Crew signals"
+            title="Crew signals"
+          >
+            <img
+              class="mast-icon"
+              src="./assets/mast-pennant.webp"
+              width="48"
+              height="48"
+              alt=""
+            />
+            <span aria-hidden="true">Signals</span>
+          </summary>
+          <div id="signal-options" role="group" aria-label="Signal crew">
+            <p id="signal-help" class="signal-announcement">
+              Select your raised signal again to lower it.
+            </p>
+            <p id="signal-status" role="status"></p>
+          </div>
+        </details>
+      </div>
+    </header>
+    <div class="scene" id="scene" hidden>
+      <img
+        id="approach-art"
+        src="./assets/answering-light.jpg"
+        alt="The rescue cutter carries a steady amber lamp. A pale light rides the swell with no vessel beneath it."
+        hidden
+      />
+      <img
+        id="landing-art"
+        src="./assets/answering-light-reef.webp"
+        alt="The cutter's amber lamp lights a gap through the reef. The pale light drifts over the breakers."
+        hidden
+      />
+      <img
+        id="pursuit-art"
+        src="./assets/creature-at-landfall.webp"
+        alt="The creature’s webbed hand sweeps across the rescue cutter’s lantern light."
+        hidden
+      />
+      <img
+        id="sea-pursuit-art"
+        src="./assets/pursuit-at-sea.webp"
+        alt="A vast webbed ridge runs beneath the moonlit swell alongside the raft."
+        hidden
+      />
+      <img
+        id="wake-art"
+        src="./assets/second-wake.webp"
+        alt="A pale wake curls around a tethered swimmer. A vast shadow lies under the foam."
+        hidden
+      />
+      <img
+        id="buoy-art"
+        src="./assets/bell-buoy.webp"
+        alt="A bronze bell buoy leans into the swell. Its chain leads toward the raft."
+        hidden
+      />
+      <img
+        id="undertow-art"
+        src="./assets/undertow.webp"
+        alt="A fin below the swell pulls on the swimmer’s gear strap beside the raft."
+        hidden
+      />
+      <div id="sea" aria-hidden="true">
+        <div id="lantern-glows" hidden>
+          <span class="cutter-glow"></span>
+          <span class="drifting-glow"></span>
+        </div>
+        <div id="wake-motion" hidden><span></span></div>
+        <div id="pursuit-motion" hidden><span></span></div>
+      </div>
+      <img
+        id="grip-art"
+        src="./assets/under-raft.webp"
+        alt="A huge webbed hand grips a broken timber beside the tethered swimmer."
+        hidden
+      />
+      <img
+        id="locker-art"
+        src="./assets/drifting-locker.webp"
+        alt="A tethered swimmer reaches for an ironbound locker in the swell."
+        hidden
+      />
+    </div>
+    <main class="board voyage-board">
+      <section class="forecast" aria-labelledby="heading">
+        <p class="kicker" id="step"></p>
+        <h1 tabindex="-1" id="heading">Seventh Tide</h1>
+        <p id="forecast" hidden></p>
+      </section>
+      <aside class="log" id="ship-log" aria-labelledby="log-heading">
+        <h2 id="log-heading">
+          <span>Ship’s log</span>
+          <button
+            id="compact-log"
+            type="button"
+            aria-expanded="false"
+            aria-controls="log-page"
+          >
+            <span>Ship’s log</span>
+            <span id="raft-condition"></span>
+          </button>
+        </h2>
+        <ul id="compact-signals" aria-label="Active crew signals" hidden></ul>
+        <div id="log-page">
+          <dl>
+            <div>
+              <dt>Hull</dt>
+              <dd id="hull"></dd>
+            </div>
+            <div>
+              <dt>Brace</dt>
+              <dd id="brace"></dd>
+            </div>
+          </dl>
+          <table class="crew-totals" aria-label="Crew condition">
+            <thead>
+              <tr>
+                <th scope="col">Crew</th>
+                <th scope="col">Cold</th>
+                <th scope="col">Rations</th>
+              </tr>
+            </thead>
+            <tbody id="crew"></tbody>
+          </table>
+        </div>
+      </aside>
+      <section
+        class="table voyage-table"
+        id="raft-table"
+        aria-label="Raft table"
+      >
+        <p id="room-status" role="status"></p>
+        <p id="instruction" aria-live="polite"></p>
+        <div
+          id="grip-tools"
+          role="status"
+          aria-label="Equipment to pry it loose"
+          hidden
+        >
+          <span class="grip-tool" id="grip-line"></span>
+          <span class="grip-tool" id="grip-hook"></span>
+        </div>
+        <p id="seat-notice" role="status"></p>
+        <section
+          id="mode-panel"
+          class="mode-panel"
+          aria-label="Voyage setup"
+          hidden
+        >
+          <ul id="start-crew" class="crew-manifest" aria-label="The crew"></ul>
+          <div class="voyage-options">
+            <div>
+              <button
+                id="start-solo"
+                class="clasp-control"
+                type="button"
+                aria-describedby="solo-crew"
+              >
+                Play solo
+              </button>
+              <p id="solo-crew">Two bots</p>
+            </div>
+            <div>
+              <button
+                id="host-two"
+                class="clasp-control"
+                type="button"
+                aria-describedby="pair-crew"
+              >
+                Invite one friend
+              </button>
+              <p id="pair-crew">One bot</p>
+            </div>
+            <div>
+              <button
+                id="host-three"
+                class="clasp-control"
+                type="button"
+                aria-describedby="full-crew"
+              >
+                Invite two friends
+              </button>
+              <p id="full-crew">All human crew</p>
+            </div>
+          </div>
+          <button id="resume-room" class="resume-room" type="button" hidden>
+            Resume voyage with friends
+          </button>
+        </section>
+        <section
+          class="crew-lobby"
+          id="crew-lobby"
+          aria-label="Crew seats"
+          hidden
+        >
+          <ul id="lobby-seats" class="crew-manifest"></ul>
+          <div class="lobby-controls">
+            <a href="./" class="crew-lobby-back">Back to Seventh Tide</a>
+            <button
+              id="launch-voyage"
+              class="clasp-control"
+              type="button"
+              hidden
+            >
+              Begin voyage
+            </button>
+          </div>
+          <p id="lobby-copy-status" role="status"></p>
+        </section>
+        <section id="tide-plays" aria-labelledby="tide-plays-heading" hidden>
+          <h2 id="tide-plays-heading">Played this tide</h2>
+          <ol id="crew-plays" aria-live="polite"></ol>
+        </section>
+        <p id="turn-feedback" role="status"></p>
+        <section
+          id="crew-assist"
+          aria-label="Waiting for crew"
+          hidden
+        ></section>
+        <div id="tide-result" hidden>
+          <div id="tide-result-detail" aria-live="polite"></div>
+          <div id="voyage-closeout" aria-live="polite" hidden>
+            <a id="leave-voyage" class="crew-return" href="./" hidden
+              >Leave voyage</a
+            >
+            <button
+              id="rematch-voyage"
+              class="crew-return"
+              type="button"
+              hidden
+            >
+              Sail again with this crew
+            </button>
+            <button id="choose-crew" class="crew-return" type="button" hidden>
+              Choose your crew
+            </button>
+          </div>
+        </div>
+        <div id="play-space">
+          <div id="personal-tray" class="play-area" hidden>
+            <button
+              id="place-card"
+              class="drop-surface"
+              type="button"
+              aria-label="Play selected move"
+              aria-describedby="tray-note"
+              disabled
+            ></button>
+            <span class="water" aria-hidden="true"><i></i><i></i></span>
+            <span class="tray-slot" aria-hidden="true"></span>
+            <div class="play-note">
+              <h2>Make your play</h2>
+              <p id="tray-note" role="status">
+                Drag a card here, or select a card and use this tray.
+              </p>
+            </div>
+          </div>
+          <div id="choices"></div>
+        </div>
+        <div id="deck-side" hidden></div>
+      </section>
+    </main>
+    <dialog
+      class="voyage-dialog crew-roster"
+      id="crew-roster"
+      aria-labelledby="roster-heading"
+      aria-describedby="roster-note"
+    >
+      <div class="roster-heading">
+        <form method="dialog" class="dialog-heading">
+          <div>
+            <h2 id="roster-heading">Choose a sailor</h2>
+            <p id="roster-note">Each signature can be used once per voyage.</p>
+          </div>
+          <div
+            id="roster-positions"
+            role="group"
+            aria-label="Signature position"
+          >
+            <button
+              type="button"
+              data-position="raft"
+              aria-controls="roster-sailors"
+              aria-pressed="false"
+            >
+              From the raft
+            </button>
+            <button
+              type="button"
+              data-position="water"
+              aria-controls="roster-sailors"
+              aria-pressed="false"
+            >
+              From the water
+            </button>
+          </div>
+          <button type="submit" autofocus>Close</button>
+        </form>
+        <p id="roster-status" role="status"></p>
+      </div>
+      <ul id="roster-sailors" class="crew-manifest"></ul>
+    </dialog>
+    <dialog
+      class="voyage-dialog"
+      id="voyage-entries"
+      aria-labelledby="entries-heading"
+    >
+      <form method="dialog" class="dialog-heading">
+        <h2 id="entries-heading">Voyage entries</h2>
+        <button type="submit">Close</button>
+      </form>
+      <section id="last-tide" aria-label="Latest tide result" hidden></section>
+      <p id="empty-entries">No entries yet.</p>
+      <ol id="entries"></ol>
+    </dialog>
+    <p id="signal-announcement" class="signal-announcement" role="status"></p>
+    <p id="route-announcement" class="signal-announcement" role="status"></p>
+    <dialog
+      class="voyage-dialog"
+      id="voyage-rules"
+      aria-labelledby="rules-heading"
+    >
+      <form method="dialog" class="dialog-heading">
+        <h2 id="rules-heading">Voyage rules</h2>
+        <button type="submit">Close</button>
+      </form>
+      <p>
+        Assign one swimmer and play one move per sailor in any order. The
+        swimmer gains 2 cold and recovers 1 ration. Each sailor on the raft
+        sheds 1 cold.
+      </p>
+      <p>
+        Spend a ration to remove 2 cold from anyone. Each brace blocks 1 hull
+        damage this tide. The voyage ends if any sailor reaches 5 cold or the
+        raft reaches 0 hull after the tide resolves.
+      </p>
+      <p id="deck-rules" hidden>
+        Salvage adds two cards to the shared deck. Each sailor starts with two.
+        Play a card and draw its replacement. A crew action like Lash the
+        timbers lets you keep both equipment cards. When the draw pile runs out,
+        shuffle the discard pile.
+      </p>
+      <p id="landing-rules" hidden>
+        On tide six, the swimmer can play Sounding line to mark a safe channel.
+        On tide seven, follow the marked channel to spare the hull. The swimmer
+        takes 2 cold from exposure. Force a landing to take 4 hull damage before
+        brace, or scout the reef to spare the hull and take 4 cold in all.
+      </p>
+      <p id="wake-rules" hidden>
+        During The second wake, a sailor on the raft can ring the Wreck bell.
+        Haul in on the echo to spare the hull and give the swimmer only 1 cold
+        from exposure. The swimmer still recovers 1 ration.
+      </p>
+      <p id="buoy-rules" hidden>
+        At The bell buoy, brace to feel the chain. Two knocks before the bell
+        mark the true chain. Following it costs 1 extra cold and recovers extra
+        rations. If the bell rings first, following it costs
+        <span id="false-bell-cold"></span> extra cold and recovers 1 ration.
+        This cold is in addition to normal exposure.
+      </p>
+      <p id="grip-rules" hidden>
+        When something takes hold of the raft, play Sounding line from the water
+        and Boathook from the raft during the same tide. Then pry it loose
+        without damaging the hull or taking extra cold. Cutting a timber costs
+        <span id="grip-cut-damage"></span> hull even with brace. Hauling the
+        swimmer through spares the hull and costs extra cold. Check the route
+        forecast to see how much cold the swimmer takes.
+      </p>
+      <p id="pursuit-rules" hidden>
+        If the creature follows the raft to the reef, ring the Wreck bell from
+        the raft to lure it away. That play adds no brace. Crossing on the echo
+        costs 1 hull even with brace. The swimmer takes normal exposure.
+      </p>
+      <p id="sea-pursuit-rules" hidden>
+        If the creature escapes the grip encounter, it follows the raft on later
+        tides. End a tide with at least 1 brace to keep it at a distance.
+        Without brace it closes in, and on the next tide the swimmer takes 1
+        extra exposure cold unless the crew gains brace. Ring the Wreck bell
+        from the raft to draw it away permanently. The bell gives no brace
+        during that play. Cutting the gear strap at The undertow also draws it
+        away and avoids the extra exposure.
+      </p>
+      <p id="locker-rules" hidden>
+        At The drifting locker, haul it aboard to give the swimmer the option to
+        swap one equipment card for the find. The haul costs 1 extra cold. Cut
+        it loose to keep the hand and take normal exposure.
+      </p>
+      <p id="undertow-rules" hidden>
+        In The undertow, hold on to the gear to keep the swimmer’s equipment and
+        take 1 extra cold. Cut the strap to take normal exposure. If the voyage
+        continues, the swimmer must cut one card from their own hand. That card
+        stays out of the deck and the swimmer carries one card for the rest of
+        the voyage.
+      </p>
+      <p id="signature-rules" hidden>
+        Each sailor can use their signature once per voyage. It uses their turn
+        and keeps their cards. Check the sailor’s portrait to see whether the
+        signature is available from the water or from the raft.
+      </p>
+    </dialog>
+    <dialog
+      class="voyage-dialog"
+      id="crew-invites"
+      aria-labelledby="invites-heading"
+    >
+      <form method="dialog" class="dialog-heading">
+        <h2 id="invites-heading">Crew invites</h2>
+        <button type="submit">Close</button>
+      </form>
+      <p>Send each private link to the player who will control that sailor.</p>
+      <div id="invite-links"></div>
+      <p id="invite-status" role="status"></p>
+    </dialog>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

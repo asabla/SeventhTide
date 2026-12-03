@@ -1,5 +1,7 @@
 # Playing Seventh Tide
 
+The desktop game is a Phaser table. Use Tab and Shift+Tab to focus controls, Enter or Space to activate, Escape to cancel a prompt or selection, and F2 to open the semantic ledger.
+
 Keep the raft afloat and all three sailors warm until the end of tide seven. At tide resolution, the voyage ends if the raft has zero hull or any sailor has at least five cold.
 
 ## Start a voyage
@@ -17,7 +19,7 @@ Use the [local quick start](../README.md#run-locally) for solo play or [start th
 
 At the start of the voyage, the helm chooses one salvage option. The ration locker adds Pass the Tin, spare timber adds Emergency Patch, and dry canvas adds Canvas Sling. Two copies of that card join the shared deck of 23 cards.
 
-Each sailor starts with two equipment cards. A card can have different effects on the raft and in the water. During boarding, open a card to compare both effects. To play it, drag it to the tray or select the card and activate the tray. A sailor must have a ration to play a face that spends one. Playing equipment discards it and draws a replacement. Crew actions such as **Lash the timbers** and **Share a ration** use your turn and keep your equipment. The crew reshuffles the discard pile when the draw pile runs out.
+Each sailor starts with two equipment cards. A card can have different effects on the raft and in the water. During boarding, compare both effects in the equipment preview. Drag a card into the central play area or select it and use **Commit play**. The local sailor always occupies the center of the public tableau. A sailor must have a ration to play a face that spends one. Playing equipment discards it and draws a replacement. Crew actions such as **Lash the timbers** and **Share a ration** use your turn and keep your equipment. The crew reshuffles the discard pile when the draw pile runs out.
 
 Each player sees their own hand and the crew’s public plays. During card play, open **Signals** to ask for warmth or brace, or offer a ration. Select an active flag again to lower it. The Ship’s log shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves.
 
