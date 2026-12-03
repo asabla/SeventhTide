@@ -33,6 +33,7 @@ import {
   TIDE_ROW,
   HAND_WIDTH,
   HAND_HEIGHT,
+  TABLEAU_HEIGHT,
   playSeatX,
   handPlaces,
   spread,
@@ -98,6 +99,7 @@ export class VoyageScene extends VoyageSurface {
   private waitingKey = "";
   private assistKey = "";
   private lastPhase = "";
+  private lastEnding = "";
   private playOrigin: { x: number; y: number; key: string } | undefined;
   private focusedName = "";
   private drawnSelection = "";
@@ -237,6 +239,7 @@ export class VoyageScene extends VoyageSurface {
     const changed = phase !== this.lastPhase;
     this.lastPhase = phase;
     if (changed) {
+      if (v.mode !== "won" && v.mode !== "lost") this.lastEnding = "";
       this.selected = "";
       this.selectedTool = false;
       this.pending = undefined;
@@ -288,30 +291,32 @@ export class VoyageScene extends VoyageSurface {
     const p = this.add.container(0, 0);
     this.stage = p;
     this.header(p, v);
-    if (v.mode === "join") this.join(p, v);
-    else if (v.mode === "setup" || v.mode === "lobby") this.muster(p, v);
+    const content = this.add.container(0, 0);
+    p.add(content);
+    if (v.mode === "join") this.join(content, v);
+    else if (v.mode === "setup" || v.mode === "lobby") this.muster(content, v);
     else {
       this.instruments(p, v, prior);
       this.encounter(p, v);
       switch (v.mode) {
         case "salvage":
-          this.salvage(p, v, changed);
+          this.salvage(content, v, changed);
           break;
         case "board":
-          this.boarding(p, v);
+          this.boarding(content, v);
           break;
         case "cards":
-          this.playing(p, v, changed, prior);
+          this.playing(content, v, changed, prior);
           break;
         case "event":
-          this.resolution(p, v, prior);
+          this.resolution(content, v, prior);
           break;
         case "recover":
-          this.recovery(p, v, changed);
+          this.recovery(content, v, changed);
           break;
         case "won":
         case "lost":
-          this.ending(p, v);
+          this.ending(content, v);
           break;
       }
     }
@@ -346,12 +351,13 @@ export class VoyageScene extends VoyageSurface {
     this.drawFocus();
     this.drawnSelection = this.selected;
     if (changed && motion() && v.mode !== "cards") {
-      p.setAlpha(0.45);
+      content.setAlpha(0.55).setY(9);
       this.tweens.add({
-        targets: p,
+        targets: content,
         alpha: 1,
-        duration: 210,
-        ease: "Quad.easeOut",
+        y: 0,
+        duration: 270,
+        ease: "Cubic.easeOut",
       });
     }
     if (prior?.pursuit !== v.pursuit) {
@@ -377,12 +383,16 @@ export class VoyageScene extends VoyageSurface {
   private header(p: Layer, v: GameView) {
     this.rect(p, 0, 0, WIDTH, 82, 0x061719, 0.95, 0);
     this.rule(p, 0, 80, WIDTH, 0x9c845a, 0.8);
-    this.label(p, "SEVENTH TIDE", 29, 17, 295, {
-      bold: true,
-      size: 30,
-      color: bronze,
-    });
-    this.tag(p, "North Atlantic · 1898", 32, 54, 270, muted);
+    if (v.mode === "setup") {
+      this.tag(p, "North Atlantic · 1898", 34, 34, 270, bronze);
+    } else {
+      this.label(p, "SEVENTH TIDE", 29, 17, 295, {
+        bold: true,
+        size: 30,
+        color: bronze,
+      });
+      this.tag(p, "North Atlantic · 1898", 32, 54, 270, muted);
+    }
     if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
       const g = this.add.graphics();
       p.add(g);
@@ -516,22 +526,36 @@ export class VoyageScene extends VoyageSurface {
         maxHeight: 31,
       });
       const status =
-        s.seat === v.swimmer
-          ? s.seat === v.me
-            ? "YOU · WATER"
-            : "IN WATER"
-          : s.seat === v.helm && v.online
-            ? s.seat === v.me
-              ? "YOU · HELM"
-              : "HELM"
-            : s.role;
+        v.mode === "won"
+          ? local
+            ? "YOU · ASHORE"
+            : "ASHORE"
+          : v.mode === "lost"
+            ? s.cold >= coldLimit
+              ? "LOST TO COLD"
+              : "AT SEA"
+            : s.seat === v.swimmer
+              ? s.seat === v.me
+                ? "YOU · WATER"
+                : "IN WATER"
+              : s.seat === v.helm && v.online
+                ? s.seat === v.me
+                  ? "YOU · HELM"
+                  : "HELM"
+                : s.role;
       this.tag(
         p,
         status,
         121,
         y + 36,
         151,
-        s.seat === v.swimmer ? teal : muted,
+        v.mode === "won"
+          ? teal
+          : v.mode === "lost" && s.cold >= coldLimit
+            ? red
+            : s.seat === v.swimmer
+              ? teal
+              : muted,
       );
       const cold = this.label(
         p,
@@ -721,9 +745,14 @@ export class VoyageScene extends VoyageSurface {
       p,
       v.mode === "setup" ? "SEVENTH TIDE" : "ASSEMBLE YOUR CREW",
       800,
-      126,
+      108,
       1150,
-      { center: true, bold: true, size: 62, color: ivory },
+      {
+        center: true,
+        bold: true,
+        size: v.mode === "setup" ? 80 : 61,
+        color: ivory,
+      },
     );
     this.label(
       p,
@@ -731,7 +760,7 @@ export class VoyageScene extends VoyageSurface {
         ? "Three souls. Seven tides. One raft."
         : `The helm belongs to ${v.crew[v.helm]?.name ?? "the host"}.`,
       800,
-      210,
+      208,
       1000,
       { center: true, italic: true, size: 28, color: bronze },
     );
@@ -1456,7 +1485,7 @@ export class VoyageScene extends VoyageSurface {
       x,
       y: TIDE_ROW,
       angle: 0,
-      scale: 0.78,
+      scale: index >= 0 ? 0.78 : TABLEAU_HEIGHT / HAND_HEIGHT,
       duration: 275,
       ease: "Cubic.easeInOut",
       onComplete: () => {
@@ -1476,7 +1505,7 @@ export class VoyageScene extends VoyageSurface {
     v.crew.forEach((s, i) => {
       const x = playSeatX(v.me, i);
       const played = v.plays.find((play) => play.actor === i);
-      const h = compact ? 205 : 229,
+      const h = compact ? 205 : TABLEAU_HEIGHT,
         w = compact ? 168 : 191;
       if (!played) {
         const local = i === v.me;
@@ -1897,7 +1926,7 @@ export class VoyageScene extends VoyageSurface {
       1100,
       { center: true, size: 24 },
     );
-    const places = spread(v.decisions.length, BOARD_CENTER, 612, 280, 405, 36);
+    const places = spread(v.decisions.length, BOARD_CENTER, 615, 310, 435, 32);
     this.deckStack(p, 387, 861);
     v.decisions.forEach((c, i) => {
       const place = places[i];
@@ -1931,52 +1960,76 @@ export class VoyageScene extends VoyageSurface {
   }
   private ending(p: Layer, v: GameView) {
     const won = v.mode === "won";
-    this.rect(
-      p,
-      330,
-      326,
-      1218,
-      613,
-      0x092125,
-      0.92,
-      13,
-      won ? 0x9cc6a7 : 0xb97459,
-    );
+    const accent = won ? teal : red;
     this.label(
       p,
-      won ? "ALL THREE SURVIVED" : "THE SEA CLAIMED THE VOYAGE",
+      won ? "All three survived" : "The voyage is lost",
       BOARD_CENTER,
-      351,
-      1110,
-      { center: true, size: 35, bold: true, color: won ? teal : red },
+      316,
+      1100,
+      { center: true, size: 56, bold: true, color: accent },
     );
+    this.rule(p, 530, 384, 820, won ? 0x98ae84 : 0x9d5e46, 0.65);
     v.crew.forEach((s, i) => {
       const x = PLAY_CENTERS[i] ?? 940;
-      this.portrait(p, `${s.id}-badge.webp`, x - 57, 424, 114);
-      this.label(p, s.name, x, 549, 300, {
-        center: true,
-        size: 25,
-        bold: true,
-      });
-      this.tag(
-        p,
-        won ? "ASHORE" : s.cold >= coldLimit ? "LOST TO COLD" : "AT SEA",
-        x,
-        580,
-        300,
-        won ? teal : s.cold >= coldLimit ? red : muted,
+      const c = this.add.container(x, 525);
+      p.add(c);
+      const lost = s.cold >= coldLimit;
+      this.rect(c, -144, -120, 288, 247, 0x041010, 0.7, 8);
+      this.image(c, "abyss-face.webp", -140, -124, 280, 246, false);
+      const portrait = this.image(
+        c,
+        `${s.id}.webp`,
+        -124,
+        -109,
+        248,
+        144,
         true,
       );
+      if (!won && lost) portrait.setTint(0x969b91);
+      this.label(c, s.name, 0, 39, 240, {
+        center: true,
+        size: 32,
+        bold: true,
+        color: ink,
+      });
+      this.tag(
+        c,
+        won ? "ASHORE" : lost ? "LOST TO COLD" : "AT SEA",
+        0,
+        82,
+        242,
+        won ? "#34564a" : lost ? "#8d382c" : "#5e5240",
+        true,
+      );
+      if (motion() && this.lastEnding !== v.mode) {
+        c.setAlpha(0).setY(541);
+        this.tweens.add({
+          targets: c,
+          y: 525,
+          alpha: 1,
+          delay: i * 120,
+          duration: 330,
+          ease: "Cubic.easeOut",
+        });
+      }
     });
-    this.rule(p, 380, 619, 1110);
-    this.label(
-      p,
-      [v.log.at(-1) ?? "", ...recap(v.result, v.crew)].join("\n"),
-      BOARD_CENTER,
-      641,
-      1000,
-      { center: true, size: 23, maxHeight: 175, color: ivory },
-    );
+    this.lastEnding = v.mode;
+    this.tag(p, "FINAL ENTRY", BOARD_CENTER, 668, 960, bronze, true);
+    const details = recap(v.result, v.crew);
+    const headline = details.slice(0, 2).join("  ·  ");
+    this.label(p, headline || (v.log.at(-1) ?? ""), BOARD_CENTER, 694, 1050, {
+      center: true,
+      size: 25,
+      bold: true,
+      maxHeight: 40,
+    });
+    this.label(p, details.slice(2).join("  ·  "), BOARD_CENTER, 734, 1020, {
+      center: true,
+      size: 23,
+      color: ivory,
+      maxHeight: 84,
+    });
     if (v.online && v.rematch)
       this.button(
         p,
@@ -2245,56 +2298,92 @@ export class VoyageScene extends VoyageSurface {
       const allowed = !current && (!v.online || !occupied);
       const w = 385,
         h = 272;
+      const left = x - w / 2,
+        top = y - h / 2;
+      const tile = this.add.container(0, 0);
+      p.add(tile);
+      this.rect(tile, left + 5, top + 8, w, h, 0x020909, 0.65, 9);
       this.rect(
-        p,
-        x - w / 2,
-        y - h / 2,
-        w,
-        h,
-        0x17383a,
+        tile,
+        left - 3,
+        top - 3,
+        w + 6,
+        h + 6,
+        current ? 0xd6af70 : 0x5f5d41,
         1,
-        9,
-        current ? 0xe9c578 : 0x7f8c72,
+        8,
+        current ? 0xf8d695 : 0x8e7750,
       );
-      this.image(p, `${id}.webp`, x - w / 2 + 8, y - h / 2 + 8, 174, 218, true);
-      this.label(p, char.name, x - 1, y - h / 2 + 12, 175, {
+      this.image(tile, "abyss-face.webp", left, top, w, h, false);
+      this.image(tile, `${id}.webp`, left + 15, top + 17, 155, 155, true);
+      this.rect(tile, left + 15, top + 17, 155, 155, 0, 0, 0, 0x775a37);
+      this.label(tile, char.name, left + 184, top + 14, 184, {
         bold: true,
-        size: 30,
+        size: 32,
+        color: ink,
+        maxHeight: 40,
       });
-      this.tag(p, char.job, x - 1, y - h / 2 + 50, 175, bronze);
-      this.label(p, char.signature.name, x - 1, y - h / 2 + 83, 172, {
+      this.tag(tile, char.job, left + 184, top + 53, 184, "#795033");
+      this.label(tile, char.signature.name, left + 184, top + 80, 184, {
         bold: true,
-        color: teal,
-        size: 18,
-        maxHeight: 47,
+        color: "#34584c",
+        size: 21,
+        maxHeight: 43,
       });
-      this.label(
-        p,
-        `${char.signature.detail}\n${char.signature.position}`,
-        x - 1,
-        y - h / 2 + 133,
-        173,
-        { size: 16, maxHeight: 84 },
+      this.label(tile, char.signature.detail, left + 184, top + 126, 183, {
+        color: ink,
+        size: 17,
+        maxHeight: 81,
+      });
+      this.tag(
+        tile,
+        char.signature.position,
+        left + 15,
+        top + 182,
+        155,
+        "#795033",
       );
-      this.button(
-        p,
-        current
-          ? "Assigned"
-          : occupied && !v.online
-            ? "Swap seats"
-            : occupied
-              ? "Already aboard"
-              : "Assign sailor",
-        x - w / 2 + 10,
-        y + h / 2 - 49,
-        w - 20,
-        41,
-        () => {
-          void this.session.chooseCharacter(this.rosterSeat, id);
-          this.close();
-        },
-        { small: true, primary: allowed, disabled: !allowed || v.busy },
+      this.rule(tile, left + 16, top + 217, w - 32, 0x785e40, 0.65);
+      const prompt = current
+        ? "ASSIGNED"
+        : occupied && !v.online
+          ? "SWAP SEATS  ›"
+          : occupied
+            ? "ALREADY ABOARD"
+            : "ASSIGN SAILOR  ›";
+      this.tag(
+        tile,
+        prompt,
+        x,
+        top + 229,
+        w - 36,
+        current ? "#37584f" : allowed ? "#795033" : "#665e4e",
+        true,
       );
+      if (allowed && !v.busy)
+        this.zone(
+          tile,
+          left,
+          top,
+          w,
+          h,
+          `${prompt} ${char.name}`,
+          () => {
+            void this.session.chooseCharacter(this.rosterSeat, id);
+            this.close();
+          },
+          (on) => {
+            if (motion()) {
+              this.tweens.killTweensOf(tile);
+              this.tweens.add({
+                targets: tile,
+                y: on ? -6 : 0,
+                duration: 120,
+                ease: "Sine.easeOut",
+              });
+            }
+          },
+        );
     });
     this.pager(p, pages, 867);
   }
@@ -2304,23 +2393,67 @@ export class VoyageScene extends VoyageSurface {
       this.close();
       return;
     }
-    this.sheet(p, 360, 295, 880, 410, card.name.toUpperCase());
-    this.label(p, "Choose a sailor", 800, 400, 800, { center: true, size: 30 });
+    this.sheet(p, 350, 260, 900, 472, card.name.toUpperCase());
+    this.label(
+      p,
+      card.key === "ration" ? "Who needs warmth?" : "Choose a sailor",
+      800,
+      364,
+      800,
+      { center: true, size: 33, bold: true },
+    );
     card.moves.forEach((move, i) => {
       const seat = Number(move.id.split("-").at(-1));
       const sailor = v.crew[seat];
       const x = 800 + (i - (card.moves.length - 1) / 2) * 280;
-      this.portrait(p, `${sailor?.id ?? "mara"}-badge.webp`, x - 50, 463, 100);
-      this.button(
-        p,
-        sailor?.name ?? move.name,
-        x - 105,
-        585,
-        210,
-        63,
-        () => this.playMove(move, card),
-        { primary: true, disabled: v.busy },
+      const cardLayer = this.add.container(0, 0);
+      p.add(cardLayer);
+      const frame = this.rect(
+        cardLayer,
+        x - 119,
+        426,
+        238,
+        245,
+        0x101d1c,
+        0.55,
+        7,
+        0x8d7651,
       );
+      this.portrait(
+        cardLayer,
+        `${sailor?.id ?? "mara"}-badge.webp`,
+        x - 59,
+        442,
+        118,
+      );
+      this.label(cardLayer, sailor?.name ?? move.name, x, 565, 215, {
+        center: true,
+        size: 31,
+        bold: true,
+      });
+      if (sailor)
+        this.label(
+          cardLayer,
+          card.key === "ration"
+            ? `Cold ${sailor.cold} → ${Math.max(0, sailor.cold - 2)}/${coldLimit}`
+            : `Cold ${sailor.cold}/${coldLimit} · ${sailor.ration} ration`,
+          x,
+          607,
+          215,
+          { center: true, size: 21, color: sailor.cold >= 4 ? red : teal },
+        );
+      this.tag(cardLayer, "CHOOSE  ›", x, 643, 215, bronze, true);
+      if (!v.busy)
+        this.zone(
+          cardLayer,
+          x - 119,
+          426,
+          238,
+          245,
+          sailor?.name ?? move.name,
+          () => this.playMove(move, card),
+          (on) => frame.setAlpha(on ? 1 : 0.75),
+        );
     });
   }
   private assistDialog(p: Layer, v: GameView) {
