@@ -56,7 +56,9 @@ export function raftForecast(
           : "RAFT −1 COLD"
         : shelter > 0
           ? "RAFT +1 COLD"
-          : "RAFT COLD HOLDS",
+          : route.forecast.rigUsed === "screen"
+            ? "LEE SCREEN · HOLDS"
+            : "RAFT COLD HOLDS",
     sailors,
   };
 }
@@ -79,24 +81,33 @@ export function lastWatchReceipt(
           ? "exposed"
           : "brace",
     exposure:
-      result.raftCold < 0
-        ? result.leeShelter
-          ? "Shoal sheltered the raft"
-          : "Raft sheltered"
-        : result.raftCold > 0
-          ? "Raft exposed"
-          : "Cold held",
-    supply: result.pursuitHull
-      ? result.ration
-        ? `Maw −1 hull · +${result.ration} ration`
-        : "Maw −1 hull"
-      : result.pursuitRation
-        ? result.ration
-          ? `+${result.ration} ration · 1 stolen`
-          : "Mimic −1 ration"
-        : result.ration
-          ? `+${result.ration} ration${result.ration === 1 ? "" : "s"}`
-          : "No rations",
+      result.route.kind === "haul-locker" && result.route.rigFitted
+        ? "Rig fitted"
+        : result.raftCold < 0
+          ? result.leeShelter
+            ? "Shoal sheltered the raft"
+            : "Raft sheltered"
+          : result.raftCold > 0
+            ? "Raft exposed"
+            : result.rigUsed === "screen"
+              ? "Lee screen held the cold"
+              : result.rigUsed === "ribs"
+                ? "Copper ribs absorbed 1"
+                : "Cold held",
+    supply:
+      result.route.kind === "haul-locker" && result.route.rigFitted
+        ? `+${result.ration} ration · 1 spent`
+        : result.pursuitHull
+          ? result.ration
+            ? `Maw −1 hull · +${result.ration} ration`
+            : "Maw −1 hull"
+          : result.pursuitRation
+            ? result.ration
+              ? `+${result.ration} ration · 1 stolen`
+              : "Mimic −1 ration"
+            : result.ration
+              ? `+${result.ration} ration${result.ration === 1 ? "" : "s"}`
+              : "No rations",
   };
 }
 
@@ -125,7 +136,9 @@ export function endingReadings(v: Pick<GameView, "result" | "crew">) {
           ? "Sheltered"
           : r.raftCold > 0
             ? "+1 cold each"
-            : "Cold held",
+            : r.rigUsed === "screen"
+              ? "Lee screen held the cold"
+              : "Cold held",
       adverse: r.raftCold > 0,
     },
     {

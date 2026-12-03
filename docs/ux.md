@@ -46,3 +46,5 @@ Use short, purposeful animations. Keep sea mist and creature wakes below the pla
 Record browser viewport checks as such. Test results and simulation runs verify logic. The review images and exercised browser flow verify the player experience.
 
 A pursuing creature has a distinct painted cut-in, resource warning, and audio cue. The event forecast and last-watch receipt identify hull damage, held-ration theft, or cold as applicable. The counter appears on the equipment card and its confirmed public receipt.
+
+Keep raft fittings separate from equipment cards. Show the original material on an engraved plate with the complete effect and the single held-ration cost. Place the installed fitting on the raft instruments and include triggered effects and the installation cost in confirmed receipts. Compact dual-position equipment faces must preserve both printed roles.

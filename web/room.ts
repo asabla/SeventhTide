@@ -1,6 +1,7 @@
 import {
   defaultRoster,
   courses,
+  isRig,
   isCrewRoster,
   type CrewRoster,
   type CharacterId,
@@ -70,6 +71,7 @@ function isRouteForecast(value: unknown) {
     typeof value.ration === "number" &&
     (value.pursuitHull === undefined || value.pursuitHull === 1) &&
     (value.pursuitRation === undefined || value.pursuitRation === 1) &&
+    (value.rigUsed === undefined || isRig(value.rigUsed)) &&
     (value.leeShelter === undefined || value.leeShelter === true) &&
     (value.raftCold === undefined ||
       value.raftCold === -1 ||
@@ -132,6 +134,7 @@ function isTideResult(value: unknown) {
     (value.pursuitCold === undefined || value.pursuitCold === 1) &&
     (value.pursuitHull === undefined || value.pursuitHull === 1) &&
     (value.pursuitRation === undefined || value.pursuitRation === 1) &&
+    (value.rigUsed === undefined || isRig(value.rigUsed)) &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
     (value.route.kind === "channel" ||
@@ -146,6 +149,7 @@ function isTideResult(value: unknown) {
       (value.route.kind === "haul-locker" &&
         typeof value.route.cold === "number" &&
         typeof value.route.find === "string" &&
+        (value.route.rigFitted === undefined || isRig(value.route.rigFitted)) &&
         (value.route.stowed === undefined ||
           typeof value.route.stowed === "boolean")) ||
       (value.route.kind === "cut" && typeof value.route.lost === "number") ||
@@ -200,6 +204,7 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     (value.course === undefined ||
       courses.some(({ id }) => id === value.course)) &&
     typeof value.tide === "number" &&
+    (value.rig === undefined || isRig(value.rig)) &&
     (value.professionUsed === undefined ||
       (Array.isArray(value.professionUsed) &&
         value.professionUsed.length === 3 &&

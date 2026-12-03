@@ -733,3 +733,34 @@ def creature_counter(creature: Creature, card: Counter, water: Bool) -> Bool:
       False{}
     case False{}:
       raft_counter(creature, card)
+
+# A rig consumes a single recovery decision and one held ration.
+type Rig is Data:
+  NoRig{}
+  CopperRibs{}
+  LeeScreen{}
+  SalvageCradle{}
+
+type RigBenefit is Data:
+  RigBenefit{hull: Nat, shelter: Nat, ration: Nat}
+
+def rig_eligible(stock: Nat, rig: Rig, missing: Nat) -> Bool:
+  match stock rig missing:
+    case 1n+_ NoRig{} 0n:
+      True{}
+    case _ _ _:
+      False{}
+
+def rig_available(version: Nat, rig: Rig, stock: Nat) -> Bool:
+  rig_eligible(stock, rig, Nat.sub(29n, version))
+
+def rig_benefit(rig: Rig, damage: Nat, exposed: Bool, ration: Nat) -> RigBenefit:
+  match rig damage exposed ration:
+    case CopperRibs{} 1n+_ _ _:
+      RigBenefit{1n, 0n, 0n}
+    case LeeScreen{} _ True{} _:
+      RigBenefit{0n, 1n, 0n}
+    case SalvageCradle{} _ _ 1n+_:
+      RigBenefit{0n, 0n, 1n}
+    case _ _ _ _:
+      RigBenefit{0n, 0n, 0n}

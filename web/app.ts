@@ -1067,6 +1067,16 @@ function recoverEquipment(seat: number, find: LockerGear, options: Move[]) {
   recovery.append(lockerPrize(find));
   const hand = equipmentChoices(seat, options);
   if (hand.childElementCount) recovery.append(hand);
+  for (const option of options.filter(({ id }) => id.startsWith("rig-"))) {
+    const fit = element(
+      "button",
+      option.name + " — " + option.detail,
+      "locker-keep",
+    );
+    fit.type = "button";
+    fit.addEventListener("click", () => act(option.id));
+    recovery.append(fit);
+  }
   const keepChoice = options.find(({ id }) => id === "keep-hand");
   if (keepChoice) {
     const keep = element("button", keepChoice.name, "locker-keep");

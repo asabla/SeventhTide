@@ -2527,3 +2527,72 @@ await test("a creature's ration theft is public in every route forecast and sett
   assert.equal(after.tideResult?.pursuitRation, 1);
   assert.deepEqual((await read(room.token)).tideResult, after.tideResult);
 });
+
+await test("the recovering swimmer alone can fit one persistent raft rig and every seat sees the result", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const host = room.token;
+  const guest: unknown = room.invites[0];
+  assert.ok(typeof guest === "string");
+  const history =
+    "spar course-wreck swim-0 comb-2 hook-1 mitts-0 dive swim-2 cask-0 lash-1 feed-2-0 keep-gear swim-0 lantern-1 craftmara-0 lull-2 dive swim-1 feed-0-0 anchor-1 patch-2 haul-locker".split(
+      " ",
+    );
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  await pool.query(
+    "UPDATE voyages SET seed=$1, moves=$2, rules_version=29 WHERE id=$3",
+    [1013904226, history, room.id],
+  );
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const fit = (token: string, moveId: string) =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expectedRevision: history.length, moveId }),
+    });
+  const before = await read(guest);
+  assert.ok(isSnapshot(before));
+  assert.equal(before.phase, "recover");
+  assert.equal(before.swimmer, 1);
+  assert.ok(before.choices.some((m) => m.id === "rig-screen"));
+  assert.equal((await fit(host, "rig-screen")).status, 422);
+  const [a, b] = await Promise.all([
+    fit(guest, "rig-screen"),
+    fit(guest, "rig-ribs"),
+  ]);
+  assert.deepEqual(
+    [a.status, b.status].toSorted((left, right) => left - right),
+    [200, 409],
+  );
+  const after = await read(guest),
+    publicView = await read(host);
+  assert.ok(isSnapshot(after) && isSnapshot(publicView));
+  assert.ok(after.rig && publicView.rig === after.rig);
+  assert.equal(after.phase, "board");
+  assert.equal(after.tide, before.tide + 1);
+  assert.deepEqual(after.hands[1], before.hands[1]);
+  assert.deepEqual(publicView.hands[1], []);
+  assert.equal(after.crew[1]?.food, (before.crew[1]?.food ?? 0) - 1);
+});

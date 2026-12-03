@@ -649,17 +649,18 @@ export class VoyageSurface extends Scene {
     return c;
   }
   private roleFace(c: Layer, card: Card, w: number, h: number) {
-    const left = -w / 2 + 20,
-      top = -h / 2 + 16,
-      width = w - 40;
+    const scale = Math.min(1, h / 435);
+    const left = -w / 2 + 20 * scale,
+      top = -h / 2 + 16 * scale,
+      width = w - 40 * scale;
     this.label(c, card.name, 0, top, width, {
       center: true,
-      size: 31,
+      size: Math.round(31 * scale),
       color: ink,
       bold: true,
-      maxHeight: 55,
+      maxHeight: 55 * scale,
     });
-    this.image(c, card.art, left, top + 54, width, 110, true);
+    this.image(c, card.art, left, top + 54 * scale, width, 110 * scale, true);
     const grant = card.positions;
     if (!grant) return;
     const rows = [
@@ -667,14 +668,19 @@ export class VoyageSurface extends Scene {
       ["IN THE WATER", grant.water],
     ] as const;
     rows.forEach(([heading, detail], i) => {
-      const y = top + 175 + i * 106;
-      this.tag(c, heading, left, y, width, i ? "#34584c" : "#795033");
-      this.label(c, detail, left, y + 26, width, {
-        size: 20,
-        color: ink,
-        maxHeight: 73,
+      const y = top + (175 + i * 106) * scale;
+      this.label(c, heading, left, y, width, {
+        size: Math.round(16 * scale),
+        sans: true,
+        bold: true,
+        color: i ? "#34584c" : "#795033",
       });
-      this.rule(c, left, y + 99, width, 0x967c55, 0.55);
+      this.label(c, detail, left, y + 25 * scale, width, {
+        size: Math.round(20 * scale),
+        color: ink,
+        maxHeight: 73 * scale,
+      });
+      this.rule(c, left, y + 99 * scale, width, 0x967c55, 0.55);
     });
   }
   private salvageFace(c: Layer, card: Card, w: number, h: number) {

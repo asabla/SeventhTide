@@ -1,6 +1,9 @@
 import { GameObjects } from "phaser";
 import {
   characterIds,
+  rigs,
+  rigRulesVersion,
+  isRig,
   courses,
   courseInfo,
   navigationRulesVersion,
@@ -784,7 +787,10 @@ export class VoyageScene extends VoyageSurface {
       size: 44,
       color: teal,
     });
-    this.rule(p, 44, 396, 230);
+    if (v.rig) {
+      this.image(p, "rig-" + v.rig + ".webp", 45, 392, 23, 23, true);
+      this.tag(p, rigs[v.rig].name.toUpperCase(), 76, 394, 192, teal);
+    } else this.rule(p, 44, 396, 230);
     this.tag(p, "THE CREW", 45, 416, 230);
     v.crew.forEach((s, i) => {
       const y = 451 + i * 149;
@@ -1951,7 +1957,12 @@ export class VoyageScene extends VoyageSurface {
         },
         {
           icon: v.tide >= 5 ? "exposed" : "shelter",
-          text: v.tide >= 5 ? "Exposed raft +1 cold" : "Spare brace shelters",
+          text:
+            v.tide >= 5
+              ? v.rig === "screen"
+                ? "Lee screen holds cold"
+                : "Exposed raft +1 cold"
+              : "Spare brace shelters",
           color: v.tide >= 5 ? bronze : teal,
         },
         { icon: "ration", text: "Rations by course", color: ivory },
@@ -3248,7 +3259,11 @@ export class VoyageScene extends VoyageSurface {
       const raft = raftForecast(v, r);
       const rows = [
         {
-          label: r.forecast.pursuitHull ? "HULL · MAW −1" : "HULL",
+          label: r.forecast.pursuitHull
+            ? "HULL · MAW −1"
+            : r.forecast.rigUsed === "ribs"
+              ? "HULL · RIBS +1"
+              : "HULL",
           marker: "hull",
           value:
             r.forecast.hull === v.hull
@@ -3287,7 +3302,9 @@ export class VoyageScene extends VoyageSurface {
               {
                 label: r.forecast.pursuitRation
                   ? "RATION · MIMIC −1"
-                  : `${swimmer.name.toUpperCase()} · RATION`,
+                  : r.forecast.rigUsed === "basket"
+                    ? "RATION · CRADLE +1"
+                    : `${swimmer.name.toUpperCase()} · RATION`,
                 marker: "ration",
                 value: r.forecast.pursuitRation
                   ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration - 1}`
@@ -3508,11 +3525,14 @@ export class VoyageScene extends VoyageSurface {
   }
   private recovery(p: Layer, v: GameView, animate: boolean) {
     const keep = v.moves.find((m) => m.id === "keep-hand");
+    const build = v.rigMoves;
     this.label(
       p,
       v.moves.length
         ? v.title === "Stow the find"
-          ? "Choose which equipment to replace, or keep your hand."
+          ? build.length
+            ? "Swap a tool, fit the find to the raft, or leave it."
+            : "Choose which equipment to replace, or keep your hand."
           : "Choose one card to sacrifice for the voyage."
         : `${v.crew[v.swimmer ?? -1]?.name ?? "The swimmer"} is making the equipment decision.`,
       BOARD_CENTER,
@@ -3520,8 +3540,15 @@ export class VoyageScene extends VoyageSurface {
       1100,
       { center: true, size: 24 },
     );
-    const places = spread(v.decisions.length, BOARD_CENTER, 615, 310, 435, 32);
-    this.deckStack(p, 387, 861);
+    const places = spread(
+      v.decisions.length,
+      BOARD_CENTER,
+      build.length ? 540 : 615,
+      build.length ? 235 : 310,
+      build.length ? 330 : 435,
+      32,
+    );
+    if (!build.length) this.deckStack(p, 387, 861);
     v.decisions.forEach((c, i) => {
       const place = places[i];
       if (!place) return;
@@ -3540,12 +3567,46 @@ export class VoyageScene extends VoyageSurface {
         true,
       );
     });
+    if (build.length) {
+      this.rule(p, 365, 725, 1140);
+      this.tag(
+        p,
+        "FIT TO THE RAFT · 1 HELD RATION",
+        BOARD_CENTER,
+        734,
+        1000,
+        bronze,
+        true,
+      );
+      build.forEach((move, i) => {
+        const id = move.id.slice(4);
+        if (!isRig(id)) return;
+        const x = 372 + i * 382;
+        this.metal(p, x, 760, 365, 125);
+        this.image(p, "rig-" + id + ".webp", x + 8, 768, 108, 108, true);
+        this.label(p, rigs[id].name, x + 128, 773, 228, {
+          bold: true,
+          size: 24,
+          maxHeight: 28,
+        });
+        this.label(p, rigs[id].detail, x + 128, 804, 228, {
+          size: 17,
+          color: teal,
+          maxHeight: 45,
+        });
+        this.tag(p, "FIT FOR THE VOYAGE ›", x + 128, 849, 228, bronze);
+        if (!v.busy)
+          this.zone(p, x, 760, 365, 125, move.name + ". " + move.detail, () =>
+            this.session.act(move.id),
+          );
+      });
+    }
     if (keep)
       this.button(
         p,
-        "Keep your equipment",
+        build.length ? "Leave the find" : "Keep your equipment",
         760,
-        864,
+        build.length ? 900 : 864,
         360,
         63,
         () => this.session.act(keep.id),
@@ -4237,6 +4298,10 @@ export class VoyageScene extends VoyageSurface {
     if (!entries && v.rulesVersion >= equipmentRulesVersion)
       notes.push(
         "A tool can be refitted for one extra ration instead of drawing a replacement. The guided line links a swimmer's Sounding line with a raft Storm lantern for one additional brace. A swimmer's Boathook and a raft Snatch block form the salvage rig for one additional hull. The order of the two plays does not matter.",
+      );
+    if (!entries && v.rulesVersion >= rigRulesVersion)
+      notes.push(
+        "After hauling the drifting locker, the swimmer can use the find and spend one held ration to fit one permanent raft modification instead of swapping a card. Copper ribs reduce ordinary hull damage by one, the lee screen prevents late raft exposure, and the cradle adds a ration to routes which recover supplies.",
       );
     const perLeaf = entries ? 6 : 2;
     const limit = perLeaf * 2;
