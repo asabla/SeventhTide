@@ -338,17 +338,18 @@ export class VoyageSurface extends Scene {
     // equipment cards. No browser buttons are overlaid on the scene.
     const c = this.add.container(x, y);
     p.add(c);
-    this.rect(c, 3, 7, w, h, 0x02090a, 0.88, 6);
+    this.rect(c, 5, 11, w, h, 0x02090a, 0.3, 8);
+    this.rect(c, 3, 6, w, h, 0x02090a, 0.83, 6);
     this.rect(
       c,
       0,
       0,
       w,
       h,
-      opts.primary ? 0xb77c47 : 0x526c60,
+      opts.primary ? 0x8f643e : 0x435b52,
       1,
       6,
-      opts.primary ? 0xe5bc79 : 0xa58c61,
+      opts.primary ? 0xc2a06b : 0x8b7956,
     );
     this.image(
       c,
@@ -359,7 +360,18 @@ export class VoyageSurface extends Scene {
       h - 10,
       false,
     );
-    this.rule(c, 10, 7, w - 20, 0xf4d8a0, 0.46);
+    this.rect(
+      c,
+      6,
+      6,
+      w - 12,
+      h - 12,
+      0x091414,
+      opts.primary ? 0.13 : 0.26,
+      4,
+      0x746148,
+    );
+    this.rule(c, 10, 7, w - 20, 0xf4d8a0, 0.32);
     const rivets = this.add.graphics();
     for (const rx of [8, w - 8])
       for (const ry of [8, h - 8]) {
