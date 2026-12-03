@@ -4,7 +4,9 @@ export const BOARD_LEFT = 310;
 export const BOARD_RIGHT = 1570;
 export const BOARD_CENTER = 940;
 export const TIDE_ROW = 446;
-export const HAND_ROW = 798;
+export const HAND_ROW = 805;
+export const HAND_WIDTH = 270;
+export const HAND_HEIGHT = 330;
 export const PLAY_CENTERS = [550, 940, 1330] as const;
 export interface Place {
   x: number;
@@ -17,16 +19,16 @@ export interface Place {
 // All placements use world coordinates, not HTML layout. The slight fan is
 // bounded so a hand of two never obscures either card’s effect or cost.
 export function handPlaces(count: number): Place[] {
-  const w = Math.min(245, 630 / Math.max(1, count));
-  const gap = count > 2 ? 8 : 22;
+  const w = Math.min(HAND_WIDTH, 590 / Math.max(1, count));
+  const gap = count > 2 ? 8 : 28;
   return Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
     return {
-      x: 790 + offset * (w + gap),
+      x: BOARD_CENTER + offset * (w + gap),
       y: HAND_ROW + Math.abs(offset) * 12,
       w,
-      h: 315,
-      angle: offset * 6,
+      h: HAND_HEIGHT,
+      angle: offset * 9,
     };
   });
 }

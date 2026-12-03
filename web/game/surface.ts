@@ -9,8 +9,8 @@ export const muted = "#9aaea8";
 export const red = "#ff9b80";
 export const teal = "#91d0b8";
 export const ink = "#242c28";
-const serif = "Georgia, Times New Roman, serif";
-const sans = "Arial, sans-serif";
+const serif = "Alegreya, Georgia, serif";
+const sans = "Barlow Condensed, Arial, sans-serif";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 export const motion = () => !reduced.matches;
 interface TextOptions {
@@ -107,7 +107,7 @@ export class VoyageSurface extends Scene {
   ) {
     return this.label(p, value.toUpperCase(), x, y, w, {
       color,
-      size: 16,
+      size: 18,
       bold: true,
       sans: true,
       center,
@@ -421,7 +421,8 @@ export class VoyageSurface extends Scene {
     const l = -w / 2,
       t = -h / 2,
       inset = Math.max(12, w * 0.065);
-    this.rect(c, l + 6, t + 8, w, h, 0x000909, 0.78, 8);
+    this.rect(c, l + 10, t + 14, w, h, 0x000909, 0.24, 11);
+    this.rect(c, l + 6, t + 8, w, h, 0x000909, 0.66, 8);
     this.rect(
       c,
       l - 3,
@@ -444,7 +445,7 @@ export class VoyageSurface extends Scene {
         center: true,
         color: ink,
         bold: true,
-        size: opts.compact ? 19 : 28,
+        size: opts.compact ? 22 : 31,
         maxHeight: opts.compact ? 40 : 53,
       });
       const at = t + inset + title.height + 7;
@@ -453,18 +454,18 @@ export class VoyageSurface extends Scene {
         ? this.label(c, card.flavor, l + inset, 0, width, {
             color: "#65503a",
             italic: true,
-            size: opts.compact ? 15 : 18,
+            size: opts.compact ? 16 : 20,
           })
         : undefined;
       const effect = this.label(c, card.effect, l + inset, 0, width, {
         color: ink,
         bold: true,
         sans: true,
-        size: opts.compact ? 16 : 21,
+        size: opts.compact ? 19 : 24,
       });
       const cost = card.cost
         ? this.label(c, card.cost, l + inset, 0, width, {
-            size: opts.compact ? 14 : 16,
+            size: opts.compact ? 15 : 18,
             color: "#76442e",
             bold: true,
             sans: true,
@@ -479,9 +480,9 @@ export class VoyageSurface extends Scene {
         9;
       // Keep the illustration and the printed move readable. Long acquired
       // card descriptions claim more paper instead of overlapping the cost.
-      let effectSize = opts.compact ? 16 : 21,
-        flavorSize = opts.compact ? 15 : 18,
-        costSize = opts.compact ? 14 : 16;
+      let effectSize = opts.compact ? 19 : 24,
+        flavorSize = opts.compact ? 16 : 20,
+        costSize = opts.compact ? 15 : 18;
       while (
         bodyHeight() > room - 44 &&
         (effectSize > 14 || flavorSize > 13 || costSize > 13)
@@ -495,7 +496,7 @@ export class VoyageSurface extends Scene {
       const artH = Math.max(
         34,
         Math.min(
-          h * (opts.compact ? 0.36 : 0.41),
+          h * (opts.compact ? 0.37 : 0.44),
           w * 0.76,
           room - bodyHeight(),
         ),
@@ -510,17 +511,29 @@ export class VoyageSurface extends Scene {
       effect.setY(bodyY);
       if (cost) {
         const costY = bottom - cost.height;
+        const free = card.cost === "Card only";
+        this.rect(
+          c,
+          l + inset - 3,
+          costY - 5,
+          width + 6,
+          cost.height + 10,
+          free ? 0x49644a : 0x75432f,
+          0.1,
+          2,
+        );
         this.rule(c, l + inset, costY - 5, width, 0x736248, 0.85);
-        cost.setY(costY);
+        cost.setY(costY).setColor(free ? "#34564a" : "#76442e");
+        c.bringToTop(cost);
       }
     }
     if (opts.disabled) c.setAlpha(0.73);
     return c;
   }
   private salvageFace(c: Layer, card: Card, w: number, h: number) {
-    const left = -w / 2 + 18,
+    const left = -w / 2 + 23,
       top = -h / 2 + 15,
-      width = w - 36;
+      width = w - 46;
     const title = this.label(c, card.name, 0, top + 4, width, {
       center: true,
       size: 34,

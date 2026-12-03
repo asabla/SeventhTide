@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@fontsource/alegreya": "5.3.0",
+    "@fontsource/barlow-condensed": "5.3.0",
     "@seventh-tide/rules": "*",
     "phaser": "4.2.1"
   }
