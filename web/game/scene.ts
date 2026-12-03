@@ -383,6 +383,7 @@ export class VoyageScene extends VoyageSurface {
     if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
       const g = this.add.graphics();
       p.add(g);
+      g.lineStyle(2, 0x8a7955, 0.65).lineBetween(385, 32, 697, 32);
       for (let i = 0; i < 7; i++) {
         const x = 385 + i * 52;
         g.fillStyle(i + 1 <= v.tide ? 0xb18b50 : 0x244246, 1).fillCircle(
@@ -405,7 +406,7 @@ export class VoyageScene extends VoyageSurface {
       }
       this.tag(
         p,
-        `${v.mode === "salvage" ? "PROLOGUE" : `TIDE ${v.tide} / VII`} · ${v.mode === "cards" ? "PLAY" : v.mode === "event" ? "RESOLVE" : v.mode === "board" ? "BOARD" : v.mode.toUpperCase()}`,
+        `${v.mode === "salvage" ? "PROLOGUE" : `TIDE ${v.tide} / VII`} · ${v.mode === "cards" ? "MAKE YOUR PLAY" : v.mode === "event" ? "CHOOSE COURSE" : v.mode === "board" ? "CHOOSE SWIMMER" : v.mode === "recover" ? "RECOVER EQUIPMENT" : v.mode.toUpperCase()}`,
         530,
         54,
         360,
@@ -470,27 +471,41 @@ export class VoyageScene extends VoyageSurface {
   }
   private instruments(p: Layer, v: GameView, prior?: GameView) {
     this.metal(p, 24, 103, 270, 862);
-    this.tag(p, "RAFT CONDITION", 45, 123, 236, bronze);
-    this.rule(p, 44, 153, 230);
-    this.tag(p, "HULL", 47, 176, 100, muted);
-    const hull = this.label(p, `${v.hull} / ${maxHull}`, 158, 191, 226, {
+    this.tag(p, "RAFT INSTRUMENTS", 159, 124, 236, bronze, true);
+    this.rule(p, 47, 153, 224, 0xa08a60, 0.7);
+    // The hull gauge is a segmented brass instrument rather than a webpage meter.
+    this.dial(p, 159, 239, 65, v.hull, maxHull, 0xc3a976);
+    const hull = this.label(p, String(v.hull), 159, 202, 170, {
       center: true,
       bold: true,
       size: 58,
       color: v.hull <= 1 ? red : ivory,
     });
-    this.meter(p, 46, 267, 226, v.hull, maxHull, 0xbcb17e);
-    this.tag(p, "BRACE", 47, 305, 100, muted);
-    const brace = this.label(p, String(v.brace), 159, 324, 220, {
+    this.tag(p, `HULL / ${maxHull}`, 159, 254, 110, muted, true);
+    this.rect(p, 48, 318, 222, 65, 0x081719, 0.79, 6, 0x6b7a61);
+    this.tag(p, "BRACE", 63, 338, 100, muted);
+    const brace = this.label(p, String(v.brace), 223, 325, 70, {
       center: true,
       bold: true,
-      size: 54,
+      size: 44,
       color: teal,
     });
     this.rule(p, 44, 396, 230);
     this.tag(p, "THE CREW", 45, 416, 230);
     v.crew.forEach((s, i) => {
       const y = 451 + i * 149;
+      const local = s.seat === v.me;
+      this.rect(
+        p,
+        37,
+        y - 8,
+        244,
+        139,
+        local ? 0x1d3e3a : 0x091c1d,
+        local ? 0.68 : 0.43,
+        6,
+        local ? 0x9a9c74 : undefined,
+      );
       this.portrait(p, `${s.id}-badge.webp`, 43, y, 66);
       this.label(p, s.name, 121, y + 2, 147, {
         bold: true,
@@ -582,18 +597,41 @@ export class VoyageScene extends VoyageSurface {
   ) {
     const gap = 5,
       bw = (w - (max - 1) * gap) / max;
-    for (let i = 0; i < max; i++)
-      this.rect(
-        p,
-        x + i * (bw + gap),
-        y,
-        bw,
-        13,
-        i < num ? color : 0x173b40,
-        i < num ? 1 : 0.85,
-        3,
-        0x6a7d73,
-      );
+    this.rect(p, x - 3, y - 3, w + 6, 19, 0x060f10, 0.85, 4, 0x425951);
+    for (let i = 0; i < max; i++) {
+      const left = x + i * (bw + gap);
+      this.rect(p, left, y, bw, 13, i < num ? color : 0x173135, 1, 2, 0x536c65);
+      if (i < num) this.rule(p, left + 2, y + 2, bw - 4, 0xf4e7b5, 0.27);
+    }
+  }
+  private dial(
+    p: Layer,
+    x: number,
+    y: number,
+    radius: number,
+    value: number,
+    max: number,
+    color: number,
+  ) {
+    const g = this.add.graphics();
+    p.add(g);
+    g.fillStyle(0x081919, 0.93).fillCircle(x, y, radius + 9);
+    g.lineStyle(2, 0x947a53, 0.95).strokeCircle(x, y, radius + 9);
+    g.lineStyle(1, 0x536c62, 0.9).strokeCircle(x, y, radius - 13);
+    for (let i = 0; i < max; i++) {
+      const from = -Math.PI * 0.98 + (i * Math.PI * 1.96) / max;
+      const to = from + (Math.PI * 1.96) / max - 0.1;
+      g.lineStyle(11, i < value ? color : 0x233d3d, 1);
+      g.beginPath();
+      g.arc(x, y, radius - 2, from, to);
+      g.strokePath();
+      if (i < value) {
+        g.lineStyle(2, 0xf3d5a0, 0.58);
+        g.beginPath();
+        g.arc(x, y, radius + 2, from, to);
+        g.strokePath();
+      }
+    }
   }
   private pulse(label: GameObjects.Text, delta: number) {
     const color = label.style.color;
