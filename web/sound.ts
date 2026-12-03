@@ -1,28 +1,201 @@
-type Cue =
-  | "card"
-  | "rope"
-  | "brace"
-  | "channel"
-  | "approach"
-  | "reef"
-  | "wake"
-  | "wake-bell"
-  | "undertow"
-  | "buoy-chain"
-  | "buoy-echo";
+import { synthesizeCue, type Cue } from "./audio-foley.ts";
+export type { Cue } from "./audio-foley.ts";
 
 let audio: AudioContext | undefined;
 let output: GainNode | undefined;
-let enabled = false;
+const preferenceKey = "seventh-tide-audio-v1";
+export interface AudioSettings {
+  enabled: boolean;
+  effects: number;
+  atmosphere: number;
+}
+const defaults: AudioSettings = {
+  enabled: false,
+  effects: 0.8,
+  atmosphere: 0.6,
+};
+function level(value: unknown, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.min(1, value))
+    : fallback;
+}
+function loadSettings(): AudioSettings {
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(preferenceKey) ?? "{}",
+    );
+    if (!saved || typeof saved !== "object") return { ...defaults };
+    return {
+      enabled: "enabled" in saved && saved.enabled === true,
+      effects: level(
+        "effects" in saved ? saved.effects : undefined,
+        defaults.effects,
+      ),
+      atmosphere: level(
+        "atmosphere" in saved ? saved.atmosphere : undefined,
+        defaults.atmosphere,
+      ),
+    };
+  } catch {
+    return { ...defaults };
+  }
+}
+let settings = loadSettings();
+let effects: GainNode | undefined;
+let atmosphere: GainNode | undefined;
+export function audioSettings() {
+  return { ...settings };
+}
+function persist() {
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify(settings));
+  } catch {
+    /* Audio remains available without storage. */
+  }
+}
+function mix() {
+  if (!audio || !output || !effects || !atmosphere) return;
+  const now = audio.currentTime;
+  output.gain.setTargetAtTime(settings.enabled ? 0.85 : 0, now, 0.05);
+  effects.gain.setTargetAtTime(settings.effects, now, 0.06);
+  atmosphere.gain.setTargetAtTime(settings.atmosphere, now, 0.12);
+}
+export function setAudioLevel(bus: "effects" | "atmosphere", value: number) {
+  settings = { ...settings, [bus]: level(value, settings[bus]) };
+  persist();
+  mix();
+}
+function activateAudio() {
+  if (!settings.enabled || !window.AudioContext) return;
+  if (!audio) {
+    audio = new AudioContext();
+    output = audio.createGain();
+    effects = audio.createGain();
+    atmosphere = audio.createGain();
+    const limiter = audio.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.ratio.value = 5;
+    output.gain.value = 0;
+    effects.connect(output);
+    atmosphere.connect(output);
+    output.connect(limiter).connect(audio.destination);
+    mix();
+  }
+  void audio.resume().then(
+    () => {
+      mix();
+      setPursuitAmbiance(pursuit);
+      updateSea();
+    },
+    () => undefined,
+  );
+}
+if (typeof window !== "undefined") {
+  // Resume a saved preference only after a trusted user gesture.
+  const unlock = () => {
+    if (settings.enabled && audio?.state !== "running") activateAudio();
+  };
+  window.addEventListener("pointerdown", unlock, { passive: true });
+  window.addEventListener("keydown", unlock);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) void audio?.suspend().catch(() => undefined);
+    else if (settings.enabled && audio) activateAudio();
+  });
+}
+// Two seamless filtered-noise voices give the sea a continuous sense of depth.
+type SeaState = "harbour" | "open" | "storm" | "shore" | "lost";
+let seaState: SeaState = "harbour";
+let sea:
+  | {
+      source: AudioBufferSourceNode;
+      gain: GainNode;
+      filter: BiquadFilterNode;
+      swell: OscillatorNode;
+      depth: GainNode;
+    }
+  | undefined;
+export function setSeaAtmosphere(state: SeaState) {
+  seaState = state;
+  updateSea();
+}
+function updateSea() {
+  if (!audio || !atmosphere) return;
+  const ctx = audio;
+  if (!settings.enabled) {
+    if (sea) {
+      const old = sea;
+      old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      old.source.stop(ctx.currentTime + 0.6);
+      old.swell.stop(ctx.currentTime + 0.6);
+      old.source.addEventListener(
+        "ended",
+        () => {
+          old.source.disconnect();
+          old.filter.disconnect();
+          old.gain.disconnect();
+          old.swell.disconnect();
+          old.depth.disconnect();
+        },
+        { once: true },
+      );
+      sea = undefined;
+    }
+    return;
+  }
+  if (!sea) {
+    const buffer = ctx.createBuffer(2, ctx.sampleRate * 12, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const samples = buffer.getChannelData(c);
+      let last = 0;
+      for (let i = 0; i < samples.length; i++) {
+        last = last * 0.965 + (Math.random() * 2 - 1) * 0.035;
+        // Crossfade the loop seam by tapering just the last 40 ms.
+        const edge = ctx.sampleRate * 0.04;
+        const fade = Math.min(1, i / edge, (samples.length - 1 - i) / edge);
+        samples[i] = last * fade;
+      }
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 0.45;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const swell = ctx.createOscillator();
+    swell.frequency.value = 0.19;
+    const depth = ctx.createGain();
+    depth.gain.value = 0;
+    swell.connect(depth).connect(gain.gain);
+    source.connect(filter).connect(gain).connect(atmosphere);
+    source.start();
+    swell.start();
+    sea = { source, gain, filter, swell, depth };
+  }
+  const profiles = {
+    harbour: [0.24, 530, 0.12],
+    open: [0.48, 980, 0.19],
+    storm: [0.66, 1650, 0.27],
+    shore: [0.2, 600, 0.12],
+    lost: [0.11, 230, 0.08],
+  } as const;
+  const [volume, cutoff, rate] = profiles[seaState];
+  const now = ctx.currentTime;
+  sea.gain.gain.setTargetAtTime(volume, now, 0.7);
+  sea.filter.frequency.setTargetAtTime(cutoff, now, 0.9);
+  sea.swell.frequency.setTargetAtTime(rate, now, 0.9);
+  sea.depth.gain.setTargetAtTime(volume * 0.36, now, 0.9);
+}
 let pursuit: "following" | "closing" | "drawn-off" | undefined;
 let ambience: { gain: GainNode; voices: OscillatorNode[] } | undefined;
 
 export function setPursuitAmbiance(stage: typeof pursuit) {
-  if (enabled && stage === pursuit && ambience) return;
+  if (settings.enabled && stage === pursuit && ambience) return;
   pursuit = stage;
-  if (!audio || !output) return;
+  if (!audio || !atmosphere) return;
   const now = audio.currentTime;
-  if (!enabled || (stage !== "following" && stage !== "closing")) {
+  if (!settings.enabled || (stage !== "following" && stage !== "closing")) {
     if (ambience) {
       const { gain, voices } = ambience;
       gain.gain.setTargetAtTime(0, now, 0.1);
@@ -38,7 +211,7 @@ export function setPursuitAmbiance(stage: typeof pursuit) {
     const ctx = audio;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(output);
+    gain.connect(atmosphere);
     const voices = [0, 1].map(() => ctx.createOscillator());
     for (const voice of voices) {
       voice.type = "sine";
@@ -60,26 +233,20 @@ export function setPursuitAmbiance(stage: typeof pursuit) {
 
 export function toggleAudio(preview: Cue = "brace") {
   if (!window.AudioContext) return false;
-  enabled = !enabled;
-  if (audio && output)
-    output.gain.setTargetAtTime(enabled ? 1 : 0, audio.currentTime, 0.025);
-  if (!enabled) {
+  settings = { ...settings, enabled: !settings.enabled };
+  persist();
+  mix();
+  if (settings.enabled) {
+    activateAudio();
+    void audio?.resume().then(
+      () => playCue(preview),
+      () => undefined,
+    );
+  } else {
     setPursuitAmbiance(pursuit);
-    return false;
+    updateSea();
   }
-  if (!audio) {
-    audio = new AudioContext();
-    output = audio.createGain();
-    output.connect(audio.destination);
-  }
-  void audio.resume().then(
-    () => {
-      setPursuitAmbiance(pursuit);
-      playCue(preview);
-    },
-    () => undefined,
-  );
-  return true;
+  return settings.enabled;
 }
 export function soundToggle(
   button: HTMLElement,
@@ -90,6 +257,8 @@ export function soundToggle(
     button.hidden = true;
     return;
   }
+  button.setAttribute("aria-pressed", String(settings.enabled));
+  indicator.textContent = settings.enabled ? "on" : "off";
   button.addEventListener("click", () => {
     const on = toggleAudio(preview());
     button.setAttribute("aria-pressed", String(on));
@@ -97,185 +266,14 @@ export function soundToggle(
   });
 }
 
-export function playCue(cue: Cue) {
-  if (!enabled || !audio || audio.state !== "running") return;
-  const ctx = audio;
-  const now = ctx.currentTime;
-  if (cue === "approach" || cue === "reef") {
-    const nearer = cue === "reef";
-    tone(ctx, now, 147, 0.58, nearer ? 0.14 : 0.09);
-    tone(ctx, now, 294, 0.42, 0.035);
-    const answer = now + (nearer ? 0.75 : 0.48);
-    tone(ctx, answer, 156, 0.47, 0.065);
-    tone(ctx, answer, 269, 0.36, 0.033);
+export function playCue(cue: Cue, delay = 0) {
+  if (
+    !settings.enabled ||
+    !audio ||
+    !effects ||
+    audio.state !== "running" ||
+    document.hidden
+  )
     return;
-  }
-  if (cue === "buoy-chain" || cue === "buoy-echo") {
-    const chainFirst = cue === "buoy-chain";
-    const chain = now + (chainFirst ? 0 : 0.55);
-    const bell = now + (chainFirst ? 0.55 : 0);
-    for (const beat of [chain, chain + 0.19])
-      noise(ctx, beat, {
-        duration: 0.16,
-        attack: 0.007,
-        volume: 0.35,
-        pitch: [550, 180],
-        resonance: 2.2,
-      });
-    tone(ctx, bell, 205, 0.68, 0.09);
-    tone(ctx, bell, chainFirst ? 342 : 319, 0.48, 0.065);
-    tone(ctx, bell, 527, 0.23, 0.035);
-    return;
-  }
-  if (cue === "channel") {
-    tone(ctx, now, 392, 0.34);
-    tone(ctx, now + 0.14, 587, 0.48);
-    return;
-  }
-  if (cue === "wake") {
-    noise(ctx, now, {
-      duration: 0.78,
-      attack: 0.12,
-      volume: 0.15,
-      pitch: [610, 140],
-      resonance: 0.7,
-    });
-    creak(ctx, now + 0.14);
-    // The surf falls away before the knock under the raft.
-    noise(ctx, now + 1.02, {
-      duration: 0.35,
-      attack: 0.006,
-      volume: 0.42,
-      pitch: [280, 80],
-      resonance: 2,
-    });
-    tone(ctx, now + 1.02, 91, 0.27, 0.1);
-    return;
-  }
-  if (cue === "wake-bell") {
-    for (const [pitch, duration, volume] of [
-      [186, 1.5, 0.09],
-      [311, 0.85, 0.065],
-      [435, 0.42, 0.04],
-    ] as const)
-      tone(ctx, now, pitch, duration, volume);
-    tone(ctx, now + 0.54, 311, 0.7, 0.018);
-    return;
-  }
-  if (cue === "undertow") {
-    noise(ctx, now, {
-      duration: 0.92,
-      attack: 0.2,
-      volume: 0.31,
-      pitch: [270, 83],
-      resonance: 1.9,
-    });
-    creak(ctx, now + 0.31);
-    tone(ctx, now + 0.17, 59, 0.66, 0.09);
-    return;
-  }
-  if (cue === "card") {
-    noise(ctx, now, {
-      duration: 0.09,
-      attack: 0.005,
-      volume: 0.22,
-      pitch: [1100, 330],
-      resonance: 1.1,
-    });
-    return;
-  }
-  if (cue === "rope") {
-    creak(ctx, now);
-    return;
-  }
-  noise(ctx, now, {
-    duration: 0.14,
-    attack: 0.006,
-    volume: 0.34,
-    pitch: [340, 85],
-    resonance: 1.5,
-  });
-  tone(ctx, now, 122, 0.1);
-}
-
-function creak(ctx: AudioContext, start: number) {
-  noise(ctx, start, {
-    duration: 0.4,
-    attack: 0.09,
-    volume: 0.23,
-    pitch: [580, 190],
-    resonance: 3,
-    rope: true,
-  });
-}
-
-function noise(
-  ctx: AudioContext,
-  start: number,
-  {
-    duration,
-    attack,
-    volume,
-    pitch,
-    resonance,
-    rope,
-  }: {
-    duration: number;
-    attack: number;
-    volume: number;
-    pitch: [number, number];
-    resonance: number;
-    rope?: boolean;
-  },
-) {
-  const buffer = ctx.createBuffer(
-    1,
-    Math.ceil(ctx.sampleRate * duration),
-    ctx.sampleRate,
-  );
-  const samples = buffer.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) {
-    const friction = rope ? 0.55 + 0.45 * Math.sin(i / 170) : 1;
-    samples[i] = (2 * Math.random() - 1) * friction;
-  }
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.Q.value = resonance;
-  filter.frequency.setValueAtTime(pitch[0], start);
-  filter.frequency.exponentialRampToValueAtTime(pitch[1], start + duration);
-  source
-    .connect(filter)
-    .connect(envelope(ctx, start, attack, duration, volume));
-  source.start(start);
-}
-
-function envelope(
-  ctx: AudioContext,
-  start: number,
-  attack: number,
-  duration: number,
-  volume: number,
-) {
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, start + attack);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-  if (output) gain.connect(output);
-  return gain;
-}
-
-function tone(
-  ctx: AudioContext,
-  start: number,
-  pitch: number,
-  duration: number,
-  volume = 0.075,
-) {
-  const sound = ctx.createOscillator();
-  sound.frequency.value = pitch;
-  sound.connect(envelope(ctx, start, 0.006, duration, volume));
-  sound.start(start);
-  sound.stop(start + duration);
+  synthesizeCue(audio, effects, cue, delay);
 }
