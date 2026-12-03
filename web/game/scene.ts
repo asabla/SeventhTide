@@ -985,13 +985,40 @@ export class VoyageScene extends VoyageSurface {
         p,
         s,
         x,
-        544,
+        516,
         310,
-        338,
+        320,
         undefined,
-        `Cold ${s.cold} → ${s.cold + swimmerCold}/${coldLimit} · ${s.signatureUsed ? "Signature spent" : `${s.signaturePosition}: ${s.signatureDetail}`}`,
+        s.signatureUsed
+          ? "Signature spent"
+          : `${s.signatureDetail} · ${s.signaturePosition}`,
       );
-      if (what) this.tag(p, what, x, 715, 300, teal, true);
+      const exposure = s.cold + swimmerCold;
+      this.rect(
+        p,
+        x - 138,
+        686,
+        276,
+        43,
+        0x091b1c,
+        0.87,
+        5,
+        exposure >= coldLimit ? 0xaa674a : 0x657467,
+      );
+      this.label(
+        p,
+        `${s.cold} → ${exposure}/${coldLimit} cold`,
+        x - 124,
+        694,
+        176,
+        { size: 20, bold: true, color: exposure >= coldLimit ? red : ivory },
+      );
+      this.label(p, `+${swimmerRation} ration`, x + 53, 695, 80, {
+        size: 17,
+        color: bronze,
+        bold: true,
+      });
+      if (what) this.tag(p, what, x, 661, 300, teal, true);
       if (move)
         this.button(
           p,
@@ -1024,24 +1051,42 @@ export class VoyageScene extends VoyageSurface {
       muted,
       true,
     );
-    const cards = spread(v.hand.length, BOARD_CENTER, 909, 435, 110, 26);
+    const cards = spread(v.hand.length, BOARD_CENTER, 907, 520, 124, 26);
     v.hand.forEach((c, i) => {
       const box = cards[i];
       if (!box) return;
       const x = box.x - box.w / 2,
         y = box.y - box.h / 2;
-      this.rect(p, x, y, box.w, box.h, 0x142d30, 0.95, 8, 0x7c7659);
-      this.image(p, c.art, x + 5, y + 5, 112, 100, true);
-      this.label(p, c.name, x + 127, y + 7, box.w - 139, {
+      this.metal(p, x, y, box.w, box.h);
+      this.image(p, c.art, x + 10, y + 10, 110, 104, true);
+      this.label(p, c.name, x + 131, y + 11, box.w - 144, {
         bold: true,
         size: 23,
-        maxHeight: 30,
+        color: bronze,
+        maxHeight: 29,
       });
-      this.label(p, `${c.effect}\n${c.cost}`, x + 127, y + 41, box.w - 139, {
-        size: 16,
-        color: ivory,
-        maxHeight: 63,
-      });
+      if (c.positions) {
+        this.label(p, "RAFT", x + 131, y + 42, 64, {
+          size: 15,
+          bold: true,
+          sans: true,
+          color: bronze,
+        });
+        this.label(p, c.positions.raft, x + 198, y + 40, box.w - 210, {
+          size: 16,
+          maxHeight: 37,
+        });
+        this.label(p, "WATER", x + 131, y + 81, 64, {
+          size: 15,
+          bold: true,
+          sans: true,
+          color: teal,
+        });
+        this.label(p, c.positions.water, x + 198, y + 79, box.w - 210, {
+          size: 16,
+          maxHeight: 37,
+        });
+      }
     });
   }
   private choiceCard(
