@@ -106,6 +106,7 @@ export function voyageCues(
     else if (
       now.mode === "board" ||
       now.mode === "salvage" ||
+      now.mode === "chart" ||
       now.mode === "recover"
     )
       cues.push("turn");

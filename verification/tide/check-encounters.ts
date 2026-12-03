@@ -26,7 +26,9 @@ import {
   moves,
   play,
   previewRoutes,
-  rulesVersion,
+  survivalRulesVersion,
+  navigationRulesVersion,
+  courses,
   seaPursuit,
   start,
   undertowTitle,
@@ -233,13 +235,27 @@ function checkResolution(
     ),
     context,
   );
-  const adjusted = call(
+  const baseAdjusted = call(
     "survival_effect",
     baseEffect,
     modelRoute,
     state.rulesVersion ?? 1,
     state.tide,
     state.tide === lastWatch(state),
+  );
+  const navigation =
+    water[0] === "The broken hulk"
+      ? "Hulk"
+      : water[0] === "The sheltered shoal"
+        ? "Shoal"
+        : water[0] === "The Atlantic squall"
+          ? "Squall"
+          : "Ordinary";
+  const adjusted = call(
+    "chart_effect",
+    tag(navigation),
+    modelRoute,
+    baseAdjusted,
   );
   const effect = call(
     "pursue",
@@ -249,13 +265,19 @@ function checkResolution(
     modelRoute,
   );
   record(effect);
-  const weather = call(
+  const baseWeather = call(
     "raft_weather",
     state.rulesVersion ?? 1,
     state.tide,
     modelRoute,
     state.guard,
     incoming,
+  );
+  const weather = call(
+    "chart_weather",
+    tag(navigation),
+    modelRoute,
+    baseWeather,
   );
   record(weather);
   const resolution = call(
@@ -678,7 +700,10 @@ export function checkEncounters(call: BendCall) {
         });
     }
   }
-  const bellState = play(play(start(456, rulesVersion), "locker"), "swim-1");
+  const bellState = play(
+    play(start(456, survivalRulesVersion), "locker"),
+    "swim-1",
+  );
   bellState.creatureFollowing = true;
   bellState.creatureClosing = true;
   const drawn = ["bell-0", "float-1", "lash-2"].reduce(play, bellState);
@@ -691,10 +716,10 @@ export function checkEncounters(call: BendCall) {
 
   const survival = replay(
     456,
-    rulesVersion,
+    survivalRulesVersion,
     "locker swim-1 lash-0 float-1 lash-2",
   );
-  assert.equal(call("final_watch", rulesVersion), lastWatch(survival));
+  assert.equal(call("final_watch", survivalRulesVersion), lastWatch(survival));
   for (let tide = 1; tide <= lastWatch(survival); tide++) {
     const state = { ...survival, tide };
     fixtures.push({
@@ -705,12 +730,20 @@ export function checkEncounters(call: BendCall) {
   }
   fixtures.push({
     name: "survival / true chain",
-    state: replay(256, rulesVersion, "locker swim-1 mitts-0 float-1 lash-2"),
+    state: replay(
+      256,
+      survivalRulesVersion,
+      "locker swim-1 mitts-0 float-1 lash-2",
+    ),
     water: "BellBuoy",
   });
   fixtures.push({
     name: "survival / unbraced chain",
-    state: replay(256, rulesVersion, "locker swim-1 lash-0 float-1 lash-2"),
+    state: replay(
+      256,
+      survivalRulesVersion,
+      "locker swim-1 lash-0 float-1 lash-2",
+    ),
     water: "BellBuoy",
   });
   const markedFinal = {
@@ -724,6 +757,18 @@ export function checkEncounters(call: BendCall) {
     water: "Landing",
   });
 
+  for (const course of courses) {
+    const initial = start(456, navigationRulesVersion);
+    const chart = play(initial, "locker");
+    const board = play(chart, course.id);
+    const ready = ["swim-1", "lash-0", "float-1", "lash-2"].reduce(play, board);
+    for (const [title] of course.encounters) {
+      const tide = ready.events.findIndex(([name]) => name === title) + 1;
+      assert.ok(tide > 0);
+      const state = { ...ready, tide };
+      fixtures.push({ name: "chart / " + title, state, water: "OpenWater" });
+    }
+  }
   let checked = 0;
   for (const { name, state, water } of fixtures) {
     assert.equal(waterAt(state), water, name);
@@ -775,12 +820,12 @@ function checkSignatures(call: BendCall) {
     { version: 18, roster: defaultRoster, actions: original },
     { version: 19, roster: defaultRoster, actions: original },
     {
-      version: rulesVersion,
+      version: survivalRulesVersion,
       roster: ["nell", "mara", "ivo"],
       actions: [original[2], original[0], original[1]],
     },
     {
-      version: rulesVersion,
+      version: survivalRulesVersion,
       roster: ["signe", "ada", "bram"],
       actions: [alternate[2], alternate[0], alternate[1]],
     },
@@ -790,7 +835,7 @@ function checkSignatures(call: BendCall) {
       actions: alternate,
     },
     {
-      version: rulesVersion,
+      version: survivalRulesVersion,
       roster: ["yara", "tomas", "ruth"],
       actions: [
         ["oilskin", "StretchOilskin"],
@@ -799,7 +844,7 @@ function checkSignatures(call: BendCall) {
       ],
     },
     {
-      version: rulesVersion,
+      version: survivalRulesVersion,
       roster: ["farah", "ewan", "leif"],
       actions: [
         ["jettison", "CutDrag"],
@@ -984,6 +1029,36 @@ function checkChannelMarking(call: BendCall) {
         }
       }
     }
+  }
+  for (let seed = 0; seed < 8; seed++) {
+    const startState = start(seed, navigationRulesVersion);
+    const opening = startState.salvage[0];
+    assert.ok(opening);
+    const chart = play(play(startState, opening.id), "course-open");
+    const glass =
+      chart.events.findIndex(([name]) => name === "The glass sea") + 1;
+    assert.ok(glass > 0 && glass < 6);
+    for (const channelMarked of [false, true])
+      for (const seat of [0, 1, 2]) {
+        const state = play(
+          { ...chart, tide: glass, channelMarked },
+          "swim-" + seat,
+        );
+        for (const move of moves(state)) {
+          const mark = call(
+            "marks_chart_channel",
+            glass,
+            true,
+            move.card === "line",
+            move.actor === seat,
+            channelMarked,
+          );
+          const next = play(state, move.id);
+          assert.equal(next.plays[0]?.markedChannel, mark);
+          assert.equal(next.channelMarked, channelMarked || mark);
+          checked++;
+        }
+      }
   }
   console.log(
     `${checked} card plays agree with Bend on whether the channel is marked.`,

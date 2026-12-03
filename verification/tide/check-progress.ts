@@ -1,3 +1,4 @@
+import { sail, profiles } from "../voyage/sail.ts";
 import assert from "node:assert/strict";
 import {
   assistSeats,
@@ -9,6 +10,8 @@ import {
   moves,
   play,
   rulesVersion,
+  navigationRulesVersion,
+  courses,
   lastWatch,
   start,
   undertowTitle,
@@ -140,7 +143,13 @@ const laterTides = (state: Voyage) => lastWatch(state) - state.tide;
 function stageOf(state: Voyage) {
   switch (state.phase) {
     case "salvage":
-      return tag("Salvage");
+      return tag(
+        (state.rulesVersion ?? 1) >= navigationRulesVersion
+          ? "ChartSalvage"
+          : "Salvage",
+      );
+    case "chart":
+      return tag("Chart");
     case "board":
       return tag("Boarding");
     case "cards": {
@@ -215,6 +224,14 @@ function checkFallback(
       assert.deepEqual(fallback, tag("TakeSalvage"), context);
       assert.ok(
         legal.some(({ id }) => state.salvage.some((item) => item.id === id)),
+        context,
+      );
+      break;
+    case "chart":
+      assert.deepEqual(fallback, tag("SetCourse"), context);
+      assert.deepEqual(
+        ids(legal),
+        courses.map(({ id }) => id),
         context,
       );
       break;
@@ -421,7 +438,15 @@ function checkEdge(
   const remainingReserve = reserved - Number(equipmentDecision);
   const budget = call("voyage_remaining", stage, later, reserved);
   assert.ok(typeof budget === "number", context);
-  assert.ok(budget >= 1 && budget <= 1 + lastWatch(before) * 5 + 2, context);
+  assert.ok(
+    budget >= 1 &&
+      budget <=
+        1 +
+          lastWatch(before) * 5 +
+          2 +
+          Number((before.rulesVersion ?? 1) >= navigationRulesVersion),
+    context,
+  );
   const remaining = call("budget_after", next);
   assert.ok(typeof remaining === "number", context);
   assert.equal(
@@ -460,7 +485,7 @@ function checkEdge(
 export function checkProgress(call: BendCall) {
   assert.deepEqual(
     replays.flatMap(({ versions }) => versions),
-    Array.from({ length: rulesVersion }, (_, index) => index + 1),
+    Array.from({ length: navigationRulesVersion - 1 }, (_, index) => index + 1),
   );
 
   let edges = 0;
@@ -501,6 +526,28 @@ export function checkProgress(call: BendCall) {
       }
       assert.equal(checkpoint.tide, lastWatch(checkpoint));
     }
+  }
+  // Each chart course has a real deterministic full replay. Verify the
+  // introduced public phase, its seat permissions and every subsequent edge.
+  for (const course of courses) {
+    let seed = 0;
+    let voyage = sail(seed, profiles[0], "cautious", {
+      version: rulesVersion,
+      course: course.id,
+    });
+    while (voyage.state.phase !== "won" && seed < 32) {
+      voyage = sail(++seed, profiles[0], "cautious", {
+        version: rulesVersion,
+        course: course.id,
+      });
+    }
+    assert.equal(voyage.state.phase, "won", course.id);
+    let state = start(seed, rulesVersion);
+    for (const id of voyage.history) {
+      checkState(state, rulesVersion);
+      state = play(state, id);
+    }
+    assert.deepEqual(state, voyage.state);
   }
   console.log(
     `${edges} legal moves agree with Bend on progress across all rules versions, tides, swimmers, and crew turn orders.`,

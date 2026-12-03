@@ -39,7 +39,7 @@ assert.ok(
 assert.ok(isRulesVersion(version), "Use a supported rules version.");
 
 const phases: Voyage["phase"][] = values["all-decisions"]
-  ? ["salvage", "board", "cards", "event", "recover"]
+  ? ["salvage", "chart", "board", "cards", "event", "recover"]
   : ["event"];
 
 function emptyChoice() {
@@ -75,6 +75,8 @@ function decisionName(position: Voyage, chosen: Move) {
   switch (position.phase) {
     case "salvage":
       return "Salvage";
+    case "chart":
+      return "Chart course";
     case "board":
       return `Choose swimmer · ${encounter}`;
     case "cards":

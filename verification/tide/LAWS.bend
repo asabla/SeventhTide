@@ -623,3 +623,29 @@ law survival_raft_exposure_increases:
 law survival_approach_not_final:
   for since: Nat
   { Encounter.final_watch(23n+since) == 8n : Nat }
+
+law chart_choice_advances_once:
+  for later: Nat
+  { Progress.advance(Progress.Chart{}, later, Tide.VoyageAdrift{}) == Progress.Continue{Progress.Boarding{}, later} : Progress.Step }
+
+law charted_voyage_start_budget:
+  { Progress.voyage_remaining(Progress.ChartSalvage{}, 7n, 2n) == 44n : Nat }
+
+law hulk_dive_recovers_two_rations:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  for supplies: Nat
+  { Encounter.chart_effect(Encounter.Hulk{}, Encounter.Dive{}, Encounter.Effects{damage, extra, exposure, supplies}) == Encounter.Effects{damage, extra, exposure, 2n} : Encounter.Effects }
+
+law lee_shelters_without_spare_brace:
+  for weather: Encounter.RaftWeather
+  { Encounter.chart_weather(Encounter.Shoal{}, Encounter.Hull{}, weather) == Encounter.Sheltered{} : Encounter.RaftWeather }
+
+law glass_sea_can_mark_early:
+  for tide: Nat
+  { Encounter.marks_chart_channel(tide, True{}, True{}, True{}, False{}) == True{} : Bool }
+
+law glass_sea_requires_swimmer:
+  for tide: Nat
+  { Encounter.marks_chart_channel(tide, True{}, True{}, False{}, False{}) == False{} : Bool }

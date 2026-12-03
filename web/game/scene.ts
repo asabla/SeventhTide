@@ -1,6 +1,9 @@
 import { GameObjects } from "phaser";
 import {
   characterIds,
+  courses,
+  courseInfo,
+  navigationRulesVersion,
   characters,
   maxHull,
   coldLimit,
@@ -86,6 +89,7 @@ import {
 } from "./surface.ts";
 
 type Panel =
+  | "chart"
   | "rules"
   | "entries"
   | "invites"
@@ -248,7 +252,8 @@ export class VoyageScene extends VoyageSurface {
     location.assign(url);
   }
   private open(panel: Panel) {
-    if (panel === "entries" || panel === "rules") playCue("page");
+    if (panel === "entries" || panel === "rules" || panel === "chart")
+      playCue("page");
     if (!this.modal) this.returnFocus = this.focusedName;
     this.modal = panel;
     this.page = 0;
@@ -365,6 +370,9 @@ export class VoyageScene extends VoyageSurface {
       switch (v.mode) {
         case "salvage":
           this.salvage(content, v, changed);
+          break;
+        case "chart":
+          this.navigation(content, v, changed);
           break;
         case "board":
           this.boarding(content, v, changed, prior);
@@ -524,7 +532,8 @@ export class VoyageScene extends VoyageSurface {
     if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
       const g = this.add.graphics();
       p.add(g);
-      const tide = v.mode === "salvage" ? 0 : Math.min(v.tide, 7);
+      const tide =
+        v.mode === "salvage" || v.mode === "chart" ? 0 : Math.min(v.tide, 7);
       const seals = watchSeals(v);
       const end = 385 + (seals.length - 1) * 52;
       g.lineStyle(2, 0x6e674d, 0.8).lineBetween(385, 31, end, 31);
@@ -601,7 +610,9 @@ export class VoyageScene extends VoyageSurface {
                   ? "SAFE ASHORE"
                   : v.mode === "lost"
                     ? "VOYAGE LOST"
-                    : "SALVAGE";
+                    : v.mode === "chart"
+                      ? "CHART COURSE"
+                      : "SALVAGE";
       const phaseText = this.tag(
         p,
         `${tide ? (v.tide === 8 ? "VII · CROSSING" : v.tide === 7 && survivalRules(v) ? "VII · BREAKERS" : `TIDE ${tide} / VII`) : "PROLOGUE"} · ${phaseLabel}`,
@@ -626,6 +637,12 @@ export class VoyageScene extends VoyageSurface {
       }
     }
     const tools = [
+      {
+        label: "Chart",
+        art: "mast-chart.webp",
+        fn: () => this.open("chart"),
+        show: Boolean(v.course),
+      },
       {
         label: "Entries",
         art: "mast-entries.webp",
@@ -1174,11 +1191,14 @@ export class VoyageScene extends VoyageSurface {
               ? "THE AFTERMATH"
               : v.mode === "salvage"
                 ? "THE WRECK"
-                : "VOYAGE REPORT";
+                : v.mode === "chart"
+                  ? "NAVIGATION"
+                  : "VOYAGE REPORT";
     this.tag(
       p,
       [
         phaseTitle,
+        ...(v.course ? [courseInfo(v.course)?.name ?? ""] : []),
         ...(seaStage !== "open" && ["board", "cards", "event"].includes(v.mode)
           ? [
               seaStage === "storm"
@@ -1677,6 +1697,158 @@ export class VoyageScene extends VoyageSurface {
         1000,
         { center: true, size: 32, color: muted },
       );
+  }
+  private navigation(p: Layer, v: GameView, animate: boolean) {
+    const helm = v.me === v.helm;
+    const title = v.course
+      ? `${courseInfo(v.course)?.name ?? "Voyage"} · Watch ${v.tide} of 8`
+      : helm
+        ? "Mark a bearing · the current will carry you onward"
+        : `${v.crew[v.helm]?.name ?? "The helm"} is plotting a bearing`;
+    this.tag(p, title, BOARD_CENTER, 308, 1100, bronze, true);
+    const chart = this.add.container(0, 0);
+    p.add(chart);
+    this.rect(chart, 332, 342, 1216, 631, 0x071114, 0.7, 5);
+    this.image(chart, "voyage-chart.webp", 337, 336, 1206, 636);
+    const origin = { x: BOARD_CENTER, y: 883 };
+    const destination = { x: BOARD_CENTER, y: 479 };
+    const points = [
+      { x: 560, y: 709 },
+      { x: 940, y: 709 },
+      { x: 1320, y: 709 },
+    ];
+    courses.forEach((course, i) => {
+      const point = points[i];
+      if (!point) return;
+      const x = point.x - 168,
+        y = 736;
+      const layer = this.add.container(0, 0);
+      const line = this.add.graphics();
+      chart.add([line, layer]);
+      const trace = (active: boolean) => {
+        line
+          .clear()
+          .lineStyle(
+            active ? 3 : 2,
+            active ? 0x8d442c : 0x695b39,
+            active ? 1 : 0.77,
+          );
+        // Plot dashed bearings in ink on the physical chart, with an empty
+        // margin around each engraved landmark instead of hiding the art.
+        for (const [from, to] of [
+          [origin, point],
+          [point, destination],
+        ] as const) {
+          for (let step = 0; step < 18; step += 2) {
+            const f = step / 18,
+              t = (step + 1) / 18;
+            line.lineBetween(
+              from.x + (to.x - from.x) * f,
+              from.y + (to.y - from.y) * f,
+              from.x + (to.x - from.x) * t,
+              from.y + (to.y - from.y) * t,
+            );
+          }
+        }
+        line.fillStyle(0xdbc198, 1).fillCircle(point.x, point.y, 11);
+        line
+          .lineStyle(3, active ? 0x8d442c : 0x695b39)
+          .strokeCircle(point.x, point.y, 11);
+      };
+      const selected = v.course === course.id;
+      trace(selected);
+      if (v.course && !selected) line.setAlpha(0.4);
+      if (selected) {
+        // The vessel token shows progress along the committed bearing. It
+        // conveys watch progress, not a promise about hidden encounter order.
+        const progress = Math.min(
+          1,
+          (v.tide - 1 + Number(v.mode === "won")) / 8,
+        );
+        // The bearing is chosen in the prologue, so move the pin between
+        // the selected landmark and the cutter, clear of the chart labels.
+        const tokenX = point.x + (destination.x - point.x) * progress;
+        const tokenY = point.y + (destination.y - point.y) * progress;
+        const pin = this.add.graphics();
+        chart.add(pin);
+        pin.fillStyle(0x76402d, 1).fillCircle(tokenX, tokenY, 15);
+        pin.lineStyle(2, 0xf3d8a1, 1).strokeCircle(tokenX, tokenY, 15);
+        this.image(
+          chart,
+          "marker-anchor.webp",
+          tokenX - 9,
+          tokenY - 9,
+          18,
+          18,
+          false,
+        );
+      }
+      this.rect(layer, x, y, 336, 145, 0xe7d0a9, 0.88, 3);
+      this.tag(layer, course.bearing, point.x, y + 4, 316, "#684a32", true);
+      this.label(layer, course.name, point.x, y + 26, 324, {
+        center: true,
+        bold: true,
+        size: 29,
+        color: ink,
+        maxHeight: 40,
+      });
+      this.label(layer, course.description, point.x, y + 64, 308, {
+        center: true,
+        size: 20,
+        color: ink,
+        maxHeight: 51,
+      });
+      if (v.course) {
+        this.tag(
+          layer,
+          selected ? "BEARING SET" : "NOT TAKEN",
+          point.x,
+          y + 120,
+          300,
+          selected ? "#743c28" : "#685944",
+          true,
+        );
+      }
+      const move =
+        v.mode === "chart"
+          ? v.moves.find(({ id }) => id === course.id)
+          : undefined;
+      if (move && !v.busy) {
+        this.tag(
+          layer,
+          "SET COURSE  ›",
+          point.x,
+          y + 120,
+          300,
+          "#743c28",
+          true,
+        );
+        this.zone(
+          layer,
+          x,
+          530,
+          336,
+          351,
+          course.name,
+          () => {
+            this.session.act(move.id);
+          },
+          trace,
+        );
+      }
+    });
+    this.tag(chart, "RESCUE CUTTER", destination.x, 387, 250, ink, true);
+    this.tag(chart, "THE WRECK", origin.x, 931, 250, ink, true);
+    if (animate && motion()) {
+      chart.setAlpha(0).setY(18);
+      this.tweens.add({
+        targets: chart,
+        alpha: 1,
+        y: 0,
+        duration: 440,
+        ease: "Sine.easeOut",
+      });
+    }
   }
   private boarding(p: Layer, v: GameView, changed: boolean, prior?: GameView) {
     if (survivalRules(v)) {
@@ -3020,7 +3192,9 @@ export class VoyageScene extends VoyageSurface {
       const note =
         danger ||
         (r.forecast.outcome === "recover"
-          ? "Equipment decision follows"
+          ? r.id === "cut-gear"
+            ? "Lose one card for the voyage"
+            : "Equipment swap follows"
           : r.forecast.outcome === "won"
             ? "Reach the rescue vessel"
             : v.tide === 7 && survivalRules(v) && r.forecast.outcome === "board"
@@ -3445,6 +3619,15 @@ export class VoyageScene extends VoyageSurface {
     this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.78, 0);
     p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
     const modal = this.modal;
+    if (modal === "chart") {
+      const map = this.add.container(-140, -138);
+      p.add(map);
+      this.navigation(map, v, false);
+      this.button(p, "Close chart", 1240, 142, 185, 50, () => this.close(), {
+        small: true,
+      });
+      return;
+    }
     if (modal === "fatal-course") {
       this.fatalCourseDialog(p, v);
       return;
@@ -3867,6 +4050,10 @@ export class VoyageScene extends VoyageSurface {
                 : note,
           )
         : help;
+    if (!entries && v.rulesVersion >= navigationRulesVersion)
+      notes.push(
+        "After salvage, mark a bearing on the chart. The hulk offers extra rations at a structural risk, the shoal offers shelter, and the open Atlantic offers an early chance to sound the channel. A committed bearing stays with the crew for the voyage.",
+      );
     const perLeaf = entries ? 6 : 2;
     const limit = perLeaf * 2;
     const pages = pageCount(notes.length, limit);

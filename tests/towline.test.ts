@@ -8,7 +8,9 @@ import {
 } from "./fixtures/towline.ts";
 
 await test("a warm swimmer can slip the towline and spare the hull", () => {
-  const state = towlineV16History.split(" ").reduce(play, start(towlineSeed));
+  const state = towlineV16History
+    .split(" ")
+    .reduce(play, start(towlineSeed, 23));
   assert.equal(currentEvent(state)[0], "The towline");
   assert.deepEqual([state.hull, state.guard, state.crew[0]?.cold], [4, 1, 1]);
   const routes = previewRoutes(state).map(({ name, forecast }) => [

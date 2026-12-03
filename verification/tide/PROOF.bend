@@ -107,6 +107,10 @@ def Laws.each_stage_has_a_move(stage):
   match stage:
     case Progress.Salvage{}:
       {==}
+    case Progress.ChartSalvage{}:
+      {==}
+    case Progress.Chart{}:
+      {==}
     case Progress.Boarding{}:
       {==}
     case Progress.ThreePlays{}:
@@ -145,6 +149,10 @@ def Laws.completed_seat_cannot_act(role, ready):
 def Laws.accepted_move_spends_one(stage, later, verdict):
   match stage:
     case Progress.Salvage{}:
+      {==}
+    case Progress.ChartSalvage{}:
+      {==}
+    case Progress.Chart{}:
       {==}
     case Progress.Boarding{}:
       {==}
@@ -543,4 +551,22 @@ def Laws.survival_raft_exposure_increases(cold):
   {==}
 
 def Laws.survival_approach_not_final(since):
+  {==}
+
+def Laws.chart_choice_advances_once(later):
+  {==}
+
+def Laws.charted_voyage_start_budget():
+  {==}
+
+def Laws.hulk_dive_recovers_two_rations(damage, extra, exposure, supplies):
+  {==}
+
+def Laws.lee_shelters_without_spare_brace(weather):
+  {==}
+
+def Laws.glass_sea_can_mark_early(tide):
+  {==}
+
+def Laws.glass_sea_requires_swimmer(tide):
   {==}

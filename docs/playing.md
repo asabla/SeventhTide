@@ -6,10 +6,20 @@ Keep the raft afloat and all three sailors warm through the outer breakers and f
 
 ## Start a voyage
 
-- **Play solo** gives you Mara’s seat and two bot crewmates. The browser saves your voyage on the device.
-- **Invite one friend** gives your friend Ivo’s seat, with Nell as a bot. **Invite two friends** gives each friend a seat. Share the private links in the crew lobby. A seat shows **Joined** when its player opens the link. You can start with open seats and friends can still join later.
+- **Play solo** gives you your selected sailor’s seat and two bot crewmates. The browser saves your voyage on the device.
+- **Invite one friend** gives your friend the second seat, with the third sailor as a bot. **Invite two friends** gives each friend a seat. Share the private links in the crew lobby. A seat shows **Joined** when its player opens the link. You can start with open seats and friends can still join later.
 
 Use the [local quick start](../README.md#run-locally) for solo play or [start the multiplayer server](hosting.md) to play with friends.
+
+## Chart the voyage (version 24)
+
+After salvage, choose a bearing on the physical chart. The choice changes two encounters before the final two watches and remains with the crew. The three bearings use the same starting resources and equipment draw.
+
+- **The wreckage field:** salvage the broken hulk to recover two rations at the cost of extra swimmer cold. Its ribs threaten the hull.
+- **The lantern shoal:** take the lee of the shoal to warm both raft sailors without spare brace. There are no rations at the shoal.
+- **The open Atlantic:** use Sounding line as the swimmer in the glass sea to mark the final channel early. The Atlantic squall offers no supplies.
+
+The helm commits the bearing. Friends see the same map and the selected course. Voyages saved under version 23 and earlier do not require a chart move.
 
 ## Play a tide
 
@@ -31,7 +41,7 @@ From rules version 19, each sailor has a signature action. It uses their turn, k
 
 Open **Rules** to look up the encounter rules for your voyage. Open **Entries** to read the crew’s previous plays and tide results.
 
-## Survival rules (version 23)
+## Survival rules (version 23 and later)
 
 New voyages use eight watches across the seven tides. Tide VII has two full watches: the outer breakers and the final crossing. The first watch does not rescue the crew. All equipment, supplies, cold, hull, and creature pursuit carry into the crossing. Each sailor gets another turn, and the helm chooses a new swimmer.
 

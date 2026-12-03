@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import test, { type TestContext } from "node:test";
 import { Pool } from "pg";
+import { isSnapshot } from "../../web/room.ts";
 import {
   start,
   play,
@@ -194,10 +195,10 @@ await test("the Second Wake route is public after the bell and only the host can
       await pool.end();
     }
   });
-  await pool.query("UPDATE voyages SET seed=456, moves=$1 WHERE id=$2", [
-    ["locker", "swim-1"],
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed=456, moves=$1, rules_version=23 WHERE id=$2",
+    [["locker", "swim-1"], room.id],
+  );
   const read = (token: string) =>
     fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
       readSnapshot,
@@ -261,10 +262,10 @@ await test("the crew hears the same buoy cadence and the host settles the chain 
     }
   });
   const history = ["locker", "swim-1", "mitts-0", "float-1", "lash-2"];
-  await pool.query("UPDATE voyages SET seed=256, moves=$1 WHERE id=$2", [
-    history,
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed=256, moves=$1, rules_version=23 WHERE id=$2",
+    [history, room.id],
+  );
   const read = (token: string) =>
     fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
       readSnapshot,
@@ -366,10 +367,10 @@ await test("guests can recommend, change, and withdraw routes until the host set
   assert.equal((await recommend(ivo, 0, "hull")).status, 409);
   assert.equal((await recommend("", 0, "hull")).status, 401);
   const history = ["locker", "swim-1", "mitts-0", "float-1", "lash-2"];
-  await pool.query("UPDATE voyages SET seed=256, moves=$1 WHERE id=$2", [
-    history,
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed=256, moves=$1, rules_version=23 WHERE id=$2",
+    [history, room.id],
+  );
   const revision = history.length;
   assert.equal((await recommend(host, revision, "chain")).status, 403);
   assert.equal((await recommend(nell, revision - 1, "hull")).status, 409);
@@ -448,10 +449,10 @@ await test("friends see the tools set by each seat and the host commits the unlo
       await pool.end();
     }
   });
-  await pool.query("UPDATE voyages SET seed=96, moves=$1 WHERE id=$2", [
-    ["spar", "swim-0"],
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed=96, moves=$1, rules_version=23 WHERE id=$2",
+    [["spar", "swim-0"], room.id],
+  );
   const url = base + "/" + room.id;
   const read = (token: string) =>
     fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
@@ -1019,9 +1020,15 @@ await test(
       voyage.choices[writes.findIndex((r) => r.status === 200)]?.id;
     assert.ok(accepted);
     assert.equal((await post(accepted, 0)).status, 409);
-    assert.equal((await post("swim-1", 1)).status, 200);
+    assert.equal((await post("swim-1", 1)).status, 422);
+    const chart = await read();
+    assert.equal(chart.phase, "chart");
+    assert.equal(chart.revision, 1);
+    assert.equal((await post("course-open", 1)).status, 200);
+    assert.equal((await post("swim-1", 2)).status, 200);
     const before = await read();
-    assert.equal(before.revision, 2);
+    assert.equal(before.revision, 3);
+    assert.equal(before.course, "course-open");
     assert.equal(before.token, undefined);
     const {
       rows: [row],
@@ -1034,7 +1041,7 @@ await test(
     ]);
     assert.ok(row);
     assert.equal(row.rules_version, rulesVersion);
-    assert.deepEqual(row.moves, [accepted, "swim-1"]);
+    assert.deepEqual(row.moves, [accepted, "course-open", "swim-1"]);
     const expected = row.moves.reduce(play, start(Number(row.seed)));
     assert.deepEqual(before.crew, expected.crew);
     assert.deepEqual(before.choices, seatMoves(expected, 0, 1));
@@ -1047,7 +1054,7 @@ await test(
     const continued = await post(nextChoice.id, before.revision);
     assert.equal(continued.status, 200);
     const next = await readSnapshot(continued);
-    assert.equal(next.revision, 5);
+    assert.equal(next.revision, 6);
     const advanced = playWithBots(expected, nextChoice.id, 1);
     assert.equal(next.phase, "event");
     assert.deepEqual(next.plays, advanced.state.plays);
@@ -1087,10 +1094,10 @@ for (const { players, seed, encounter } of [
           await pool.end();
         }
       });
-      await pool.query("UPDATE voyages SET seed=$1 WHERE id=$2", [
-        seed,
-        room.id,
-      ]);
+      await pool.query(
+        "UPDATE voyages SET seed=$1, rules_version=23 WHERE id=$2",
+        [seed, room.id],
+      );
       assert.equal(room.players, players);
       const host = room.token;
       assert.ok(typeof host === "string");
@@ -1291,10 +1298,10 @@ await test("one returning crewmate can take an empty helm and finish a tide", as
     }
   });
   const seed = 256;
-  await pool.query("UPDATE voyages SET seed = $1 WHERE id = $2", [
-    seed,
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed = $1, rules_version=23 WHERE id = $2",
+    [seed, room.id],
+  );
   const url = base + "/" + room.id;
   const get = (token: string) =>
     fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
@@ -1646,7 +1653,10 @@ await test("prepare a crew, launch with an open seat, and restore a covered turn
       await pool.end();
     }
   });
-  await pool.query("UPDATE voyages SET seed = 318 WHERE id = $1", [room.id]);
+  await pool.query(
+    "UPDATE voyages SET seed = 318, rules_version=23 WHERE id = $1",
+    [room.id],
+  );
   const url = base + "/" + room.id;
   const read = async (token: string) =>
     readSnapshot(
@@ -1767,11 +1777,10 @@ await test("crew signals stay with their authenticated seats and clear when the 
   assert.deepEqual(room.signals, [null, null, null]);
   assert.equal((await signal(guest, 1, "warmth")).status, 409);
   assert.equal((await signal("", 1, "brace")).status, 401);
-  await pool.query("UPDATE voyages SET seed=$1, moves=$2 WHERE id=$3", [
-    318,
-    ["locker", "swim-0"],
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed=$1, moves=$2, rules_version=23 WHERE id=$3",
+    [318, ["locker", "swim-0"], room.id],
+  );
   assert.equal((await signal(guest, 1, "invalid")).status, 400);
   const outputs = await Promise.all([
     signal(guest, 1, "warmth"),
@@ -1852,11 +1861,10 @@ await test("assistance and a returning friend cannot both play the same turn", a
   });
   const seed = 318;
   const history = ["locker", "swim-0", "line-0"];
-  await pool.query("UPDATE voyages SET seed=$1, moves=$2 WHERE id=$3", [
-    seed,
-    history,
-    room.id,
-  ]);
+  await pool.query(
+    "UPDATE voyages SET seed=$1, moves=$2, rules_version=23 WHERE id=$3",
+    [seed, history, room.id],
+  );
   assert.deepEqual((await read(host)).assistSeats, [1]);
   assert.deepEqual((await read(guest)).assistSeats, []);
   assert.equal((await response(guest, { assistSailor: 1 })).status, 422);
@@ -1884,7 +1892,7 @@ await test("assistance and a returning friend cannot both play the same turn", a
   const recorded = rows[0]?.moves;
   assert.ok(recorded);
   assert.equal(recorded.length, 5);
-  assert.deepEqual(next.crew, recorded.reduce(play, start(seed)).crew);
+  assert.deepEqual(next.crew, recorded.reduce(play, start(seed, 23)).crew);
 
   // An older two-player room can stop here before its host plays the third hand.
   await pool.query("UPDATE voyages SET moves=$1 WHERE id=$2", [
@@ -2032,6 +2040,93 @@ await test("sailor choices are private to seats, conflict-safe, and retained thr
   assert.deepEqual(next.roster, latest.roster);
   assert.equal(next.seat, 1);
   assert.equal(next.crewLaunched, false);
+});
+
+await test("a charted course is a single public helm decision and survives rejoin", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  const host = room.token;
+  assert.ok(typeof host === "string" && Array.isArray(room.invites));
+  const [ivo, nell] = room.invites as unknown[];
+  assert.ok(typeof ivo === "string" && typeof nell === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const act = (token: string, moveId: string, expectedRevision: number) =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ moveId, expectedRevision }),
+    });
+  const opening = room.choices[0];
+  assert.ok(opening);
+  const chart = await readSnapshot(await act(host, opening.id, 0));
+  assert.equal(chart.phase, "chart");
+  assert.ok(isSnapshot(chart));
+  assert.deepEqual(
+    chart.choices.map(({ id }) => id),
+    ["course-wreck", "course-refuge", "course-open"],
+  );
+  for (const guest of [ivo, nell]) {
+    const pending = await read(guest);
+    assert.equal(pending.phase, "chart");
+    assert.ok(isSnapshot(pending));
+    assert.deepEqual(pending.choices, []);
+    assert.equal("events" in pending, false);
+    assert.equal("deck" in pending, false);
+    assert.equal((await act(guest, "course-open", 1)).status, 422);
+  }
+  const competing = await Promise.all([
+    act(host, "course-open", 1),
+    act(host, "course-refuge", 1),
+  ]);
+  assert.deepEqual(
+    competing.map(({ status }) => status).toSorted((a, b) => a - b),
+    [200, 409],
+  );
+  const board = await read(host);
+  assert.ok(board.course === "course-open" || board.course === "course-refuge");
+  assert.equal(board.phase, "board");
+  assert.equal(board.revision, 2);
+  for (const guest of [ivo, nell]) {
+    const view = await read(guest);
+    assert.equal(view.course, board.course);
+    assert.ok(isSnapshot(view));
+    assert.equal(view.phase, "board");
+    assert.deepEqual(view.choices, []);
+  }
+  assert.equal((await act(host, "course-wreck", 2)).status, 422);
+  const row = (
+    await pool.query<{ seed: string; moves: string[] }>(
+      "SELECT seed, moves FROM voyages WHERE id=$1",
+      [room.id],
+    )
+  ).rows[0];
+  assert.ok(row);
+  assert.deepEqual(row.moves, [opening.id, board.course]);
+  const expected = row.moves.reduce(play, start(Number(row.seed)));
+  assert.equal(expected.course, board.course);
+  assert.deepEqual(expected.crew, board.crew);
 });
 
 await test("the outer breakers lead to a distinct final crossing shared by all three seats", async (t) => {

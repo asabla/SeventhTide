@@ -1,5 +1,6 @@
 import {
   baseExposure,
+  type CourseId,
   raftRecovery,
   bellBuoy,
   characterIdAt,
@@ -61,6 +62,7 @@ export interface Player {
 export interface GameView {
   mode: Phase | "setup" | "lobby" | "join";
   tide: number;
+  course?: CourseId;
   rulesVersion: number;
   title: string;
   forecast: string;
@@ -199,9 +201,11 @@ export function changeText(
     change.sailor === null ? "Raft" : (p.crew[change.sailor]?.name ?? "Crew");
   return `${target} ${change.amount >= 0 ? "+" : "−"}${Math.abs(change.amount)} ${change.resource}`;
 }
-export function raftColdText(cold: -1 | 0 | 1) {
+export function raftColdText(cold: -1 | 0 | 1, lee = false) {
   return cold < 0
-    ? "Spare brace · warmth"
+    ? lee
+      ? "Shoal shelter · warmth"
+      : "Spare brace · warmth"
     : cold > 0
       ? "Exposed raft · +1 cold each"
       : "No shelter · cold holds";
@@ -222,10 +226,14 @@ export function routeLines(
         ]
       : []),
     ...(route.forecast.raftCold !== undefined
-      ? [raftColdText(route.forecast.raftCold)]
+      ? [raftColdText(route.forecast.raftCold, route.forecast.leeShelter)]
       : []),
     ...(route.forecast.outcome === "recover"
-      ? ["Equipment decision follows"]
+      ? [
+          route.id === "cut-gear"
+            ? "Lose one card for the voyage"
+            : "Equipment swap follows",
+        ]
       : []),
   ];
 }
@@ -240,7 +248,22 @@ export function routeDanger(view: Pick<GameView, "crew">, route: TideRoute) {
     .filter(Boolean)
     .join(" · ");
 }
+const chartArtwork: Record<string, string> = {
+  "The broken hulk": "broken-hulk.webp",
+  "The sheltered shoal": "sheltered-shoal.webp",
+  "The glass sea": "glass-sea.webp",
+  "The iron graveyard": "iron-graveyard.webp",
+  "The abandoned station": "abandoned-station.webp",
+  "The Atlantic squall": "atlantic-squall.webp",
+};
 export function routeArt(id: string, title: string) {
+  const chart = chartArtwork[title];
+  if (chart)
+    return id === "hull"
+      ? chart
+      : title === "The broken hulk"
+        ? equipmentKey("tin", true)
+        : equipmentKey("line", true);
   if (id === "channel") return equipmentKey("lantern");
   if (id === "decoy" || id === "chain" || id === "echo-crossing")
     return equipmentKey("bell", id === "chain");
@@ -287,7 +310,9 @@ export function recap(
     result.ration === 0
       ? "No rations recovered"
       : `${crew[result.swimmer]?.name ?? "Swimmer"} +${result.ration} ration${result.ration === 1 ? "" : "s"}`,
-    ...(result.raftCold !== undefined ? [raftColdText(result.raftCold)] : []),
+    ...(result.raftCold !== undefined
+      ? [raftColdText(result.raftCold, result.leeShelter)]
+      : []),
     ...(result.pursuitCold ? ["Creature inflicted extra exposure"] : []),
   ];
 }
@@ -345,41 +370,47 @@ export function projectGame(input: Projection): GameView {
           ? "Joining the crew"
           : mode === "salvage"
             ? "What can you save?"
-            : mode === "board"
-              ? "Who takes the line?"
-              : mode === "recover"
-                ? s.tideResult?.route.kind === "cut-gear"
-                  ? "What goes overboard?"
-                  : "Stow the find"
-                : mode === "won"
-                  ? "Three souls ashore"
-                  : mode === "lost"
-                    ? "Lost at sea"
-                    : eventTitle;
+            : mode === "chart"
+              ? "Chart the voyage"
+              : mode === "board"
+                ? "Who takes the line?"
+                : mode === "recover"
+                  ? s.tideResult?.route.kind === "cut-gear"
+                    ? "What goes overboard?"
+                    : "Stow the find"
+                  : mode === "won"
+                    ? "Three souls ashore"
+                    : mode === "lost"
+                      ? "Lost at sea"
+                      : eventTitle;
+  const chartArt = chartArtwork[eventTitle];
   const art =
     mode === "setup" || mode === "lobby" || mode === "salvage"
       ? "first-water.jpg"
-      : eventTitle === "The undertow" ||
+      : mode === "chart"
+        ? "first-water.jpg"
+        : (chartArt ??
+          (eventTitle === "The undertow" ||
           ((mode === "recover" || mode === "lost") &&
             s.tideResult?.route.kind === "cut-gear")
-        ? "undertow.webp"
-        : grip
-          ? "under-raft.webp"
-          : find
-            ? "drifting-locker.webp"
-            : buoy
-              ? "bell-buoy.webp"
-              : wake
-                ? "second-wake.webp"
-                : s.tide >= 7
-                  ? reef === "following"
-                    ? "creature-at-landfall.webp"
-                    : "answering-light-reef.webp"
-                  : s.tide === 6
-                    ? "answering-light.jpg"
-                    : pursuit === "following" || pursuit === "closing"
-                      ? "pursuit-at-sea.webp"
-                      : "first-water.jpg";
+            ? "undertow.webp"
+            : grip
+              ? "under-raft.webp"
+              : find
+                ? "drifting-locker.webp"
+                : buoy
+                  ? "bell-buoy.webp"
+                  : wake
+                    ? "second-wake.webp"
+                    : s.tide >= 7
+                      ? reef === "following"
+                        ? "creature-at-landfall.webp"
+                        : "answering-light-reef.webp"
+                      : s.tide === 6
+                        ? "answering-light.jpg"
+                        : pursuit === "following" || pursuit === "closing"
+                          ? "pursuit-at-sea.webp"
+                          : "first-water.jpg"));
   const signals = shared?.signals ?? [];
   const crew = s.crew.map((p, seat) => {
     const id = characterIdAt(roster, seat),
@@ -479,16 +510,19 @@ export function projectGame(input: Projection): GameView {
   return {
     mode,
     tide: s.tide,
+    ...(s.course ? { course: s.course } : {}),
     rulesVersion: s.rulesVersion ?? 1,
     title,
     forecast:
       mode === "salvage"
         ? "The ship is sinking. Save one supply for the crew."
-        : mode === "setup" || mode === "lobby" || mode === "join"
-          ? ""
-          : mode === "won" || mode === "lost"
-            ? (s.log.at(-1) ?? "")
-            : forecast,
+        : mode === "chart"
+          ? "Three bearings lead towards the rescue cutter. The course changes the voyage."
+          : mode === "setup" || mode === "lobby" || mode === "join"
+            ? ""
+            : mode === "won" || mode === "lost"
+              ? (s.log.at(-1) ?? "")
+              : forecast,
     art,
     pursuit: pursuit ?? "",
     clue,

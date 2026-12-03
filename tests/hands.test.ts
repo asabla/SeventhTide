@@ -36,8 +36,8 @@ await test("salvage changes the deck and only the played card is replaced", () =
   const effects = new Set<string>();
   for (let n = 0; n < 64; n++) {
     const seed = Math.imul(n, 2654435761) >>> 0;
-    for (const salvage of moves(start(seed))) {
-      const board = play(start(seed), salvage.id);
+    for (const salvage of moves(start(seed, 23))) {
+      const board = play(start(seed, 23), salvage.id);
       const deck = board.deck;
       assert.ok(deck);
       assert.deepEqual(
@@ -309,7 +309,10 @@ await test("all ten equipment cards apply their raft and water effects to the co
   ];
   for (const { seed, id, raft, water } of examples) {
     for (const swimmer of [0, 1]) {
-      const before = ["locker", "swim-" + swimmer].reduce(play, start(seed));
+      const before = ["locker", "swim-" + swimmer].reduce(
+        play,
+        start(seed, 23),
+      );
       before.hull = 2;
       before.crew.forEach((p) => {
         p.cold = 2;

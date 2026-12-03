@@ -10,7 +10,7 @@ import {
 } from "@seventh-tide/rules/crew";
 import { moves, play, start } from "@seventh-tide/rules";
 
-const board = play(start(318), "locker");
+const board = play(start(318, 23), "locker");
 
 await test("each device can act for one sailor and the host can board a bot alongside volunteers", () => {
   assert.deepEqual(seatMoves(board, 1, 2), []);

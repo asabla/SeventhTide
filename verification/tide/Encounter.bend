@@ -517,3 +517,35 @@ def resolve_weather(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: N
       resolve_pair(effect, hull, swim, first, second, last)
     case Exposed{}:
       resolve_pair(effect, hull, swim, 1n+first, 1n+second, last)
+
+# Chart hazards specialize only their own course and retain normal fallback routes.
+type ChartHazard is Data:
+  Ordinary{}
+  Hulk{}
+  Shoal{}
+  Squall{}
+
+def chart_effect(hazard: ChartHazard, route: Route, effect: Effects) -> Effects:
+  match hazard route effect:
+    case Hulk{} Dive{} Effects{damage, extra, exposure, _}:
+      Effects{damage, extra, exposure, 2n}
+    case Shoal{} Dive{} Effects{damage, extra, exposure, _}:
+      Effects{damage, extra, exposure, 0n}
+    case Squall{} Dive{} Effects{damage, extra, exposure, _}:
+      Effects{damage, extra, exposure, 0n}
+    case _ _ _:
+      effect
+
+def chart_weather(hazard: ChartHazard, route: Route, weather: RaftWeather) -> RaftWeather:
+  match hazard route:
+    case Shoal{} Hull{}:
+      Sheltered{}
+    case _ _:
+      weather
+
+def marks_chart_channel(tide: Nat, glass: Bool, line: Bool, swimmer: Bool, marked: Bool) -> Bool:
+  match glass:
+    case True{}:
+      marks_channel(6n, line, swimmer, marked)
+    case False{}:
+      marks_channel(tide, line, swimmer, marked)

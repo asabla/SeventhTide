@@ -1,5 +1,6 @@
 import {
   coldLimit,
+  channelWindow,
   currentEvent,
   lockerFind,
   moves,
@@ -38,7 +39,7 @@ export function seatMoves(
 }
 
 export function channelScouts(state: Voyage) {
-  if (state.tide !== 6 || state.channelMarked !== false) return [];
+  if (!channelWindow(state) || state.channelMarked !== false) return [];
   return state.crew.flatMap((_, i) =>
     state.deck?.hands[i]?.includes("line") ? [i] : [],
   );
