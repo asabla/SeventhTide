@@ -1,5 +1,7 @@
 # Playing Seventh Tide
 
+The desktop game runs in a Phaser scene. Drag a card to the tray, or select it and activate the tray. Tab and Shift+Tab move between controls, Enter or Space activates one, and Escape dismisses a prompt or clears the card selection. F2 opens the semantic ledger view, which also supports narrower browser screens. Both views use the same voyage.
+
 Keep the raft afloat and all three sailors warm until the end of tide seven. At tide resolution, the voyage ends if the raft has zero hull or any sailor has at least five cold.
 
 ## Start a voyage

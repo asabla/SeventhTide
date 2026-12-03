@@ -14,3 +14,8 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className;
   return node;
 }
+
+export function openDialog(dialog: HTMLDialogElement) {
+  if (document.body.classList.contains("engine-active")) dialog.show();
+  else dialog.showModal();
+}

@@ -19,7 +19,7 @@ import {
   equipmentArt,
   salvageArt,
 } from "./equipment-art.ts";
-import { element, select } from "./dom.ts";
+import { element, openDialog, select } from "./dom.ts";
 import {
   changeSailor,
   closeRoster,
@@ -247,6 +247,7 @@ function playSelection() {
 }
 
 placeCard.addEventListener("click", playSelection);
+window.addEventListener("clear-card-selection", clearSelection);
 
 function selectMove(
   button: HTMLButtonElement,
@@ -1722,6 +1723,17 @@ function renderSetupCrew() {
   list.replaceChildren(
     ...roster.map((id, seat) => {
       const row = crewSeat("li", id, seat === 0 ? "You" : "");
+      const signature = characters[id].signature;
+      const note = element("div", "", "roster-signature");
+      note.append(
+        element("strong", signature.name),
+        element("p", signature.detail),
+        element(
+          "em",
+          signature.position === "water" ? "From the water" : "From the raft",
+        ),
+      );
+      row.append(note);
       const controls = element("div", "", "crew-seat-controls");
       controls.append(
         changeSailor(characters[id].name, () =>
@@ -1817,7 +1829,7 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
         copy.addEventListener("click", () =>
           copyInvite(field, copyStatus, () => {
             const dialog = select("crew-invites");
-            if (dialog instanceof HTMLDialogElement) dialog.showModal();
+            if (dialog instanceof HTMLDialogElement) openDialog(dialog);
             field.focus();
             return select("invite-status");
           }),
@@ -1887,8 +1899,17 @@ function copyInvite(
 ) {
   const selectLink = () => {
     const fallbackStatus = fallback();
-    field.select();
-    (fallbackStatus ?? status).textContent = "Copy the selected invite link.";
+    const manual = fallbackStatus ?? status;
+    if (document.body.classList.contains("engine-active")) {
+      manual.textContent =
+        "Clipboard unavailable. Use Ledger view to copy the private link manually.";
+      document
+        .querySelector<HTMLCanvasElement>("#game-root canvas")
+        ?.focus({ preventScroll: true });
+    } else {
+      field.select();
+      manual.textContent = "Copy the selected invite link.";
+    }
   };
   if (!navigator.clipboard) {
     selectLink();
@@ -1930,7 +1951,7 @@ for (const [button, id] of [
   const dialog = select(id);
   if (!(dialog instanceof HTMLDialogElement))
     throw new Error("Missing voyage dialog: " + id);
-  button.addEventListener("click", () => dialog.showModal());
+  button.addEventListener("click", () => openDialog(dialog));
 }
 
 soundToggle(select("sound-toggle"), select("sound-state"), () => {
@@ -2019,9 +2040,29 @@ if (room) {
   render();
 }
 
-// The crew controls are ready before the presentation engine finishes loading.
-void import("./sea.ts")
-  .then(({ mountSea }) => {
-    paintSea = mountSea(select("scene"), select("sea"));
-  })
-  .catch((error: unknown) => console.warn("Sea scene unavailable", error));
+// The semantic ledger remains available as a keyboard and narrow-screen view.
+const presentation = new URLSearchParams(location.search).get("presentation");
+const useCanvas =
+  presentation !== "ledger" && (presentation === "game" || innerWidth >= 760);
+function mountLedger() {
+  document.body.classList.remove("engine-loading", "engine-active");
+  select("game-view-link").hidden = false;
+  select("game-view-link").addEventListener("click", () => {
+    const url = new URL(location.href);
+    url.searchParams.set("presentation", "game");
+    location.assign(url);
+  });
+  void import("./sea.ts")
+    .then(({ mountSea }) => {
+      paintSea = mountSea(select("scene"), select("sea"));
+    })
+    .catch((error: unknown) => console.warn("Sea scene unavailable", error));
+}
+if (useCanvas) {
+  void import("./engine/index.ts")
+    .then(({ mountTable }) => mountTable())
+    .catch((error: unknown) => {
+      console.warn("Game surface unavailable", error);
+      mountLedger();
+    });
+} else mountLedger();

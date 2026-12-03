@@ -6,7 +6,7 @@ import {
   type CharacterId,
   type CrewRoster,
 } from "@seventh-tide/rules";
-import { element, select } from "./dom.ts";
+import { element, openDialog, select } from "./dom.ts";
 import { crewPortrait } from "./equipment-art.ts";
 
 export function crewSeat(
@@ -148,5 +148,5 @@ export function openRoster(
   showRosterPosition(active ?? assigned.signature.position);
   select("roster-heading").textContent =
     "Choose a sailor to replace " + assigned.name;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) openDialog(dialog);
 }

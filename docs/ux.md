@@ -2,7 +2,11 @@
 
 Seventh Tide is a game for friends playing from separate screens and for one player with bots. Each player sees their own hand, the crew’s public condition, and the cards played this tide. Review from the seat affected by the change. Use a guest seat as well as the host when a change affects what friends see or do.
 
-Design the table for a desktop monitor. Use narrow browser checks to catch regressions in the supported layout.
+Design the Phaser table for a desktop monitor. Use a fixed world scaled to the window. The separate semantic ledger is the narrow-screen and accessible alternative. Review both whenever the shared interaction changes.
+
+## Engine presentation
+
+Use sprites, textures, canvas text, pointer hit areas and tweens inside the game scene. Do not position HTML over the game surface. Retain the semantic ledger as the alternate view, wired to the same action callbacks. Use a single world-coordinate layout for the table and keep the log, hand, tray, crew tools and played cards separate. Move and turn over the cards when dealing, raise them when selected, and return invalid drops to the hand. Use restrained wave and rain movement and follow the reduced-motion preference.
 
 ## Design from the raft
 
@@ -15,7 +19,7 @@ Start from the latest design the user approved. Open the matching state in the r
 | Ship’s log            | Use ruled paper, ledger typography, and ink annotations. Keep condition and crew callouts here. Retain the same materials and hierarchy at narrow widths. |
 | Header tools          | Use the illustrated objects beside the wordmark for secondary interactions such as entries, rules, and signals.                                           |
 
-Give the tool rail its own space beside the hand. Use crew portraits when the player chooses who receives a ration. Carry the same tool marker into the public play. When the sailor at the helm has played and a friend is still waiting to act, ask whether to wait or let a bot cover that turn.
+Give the tool rail its own space beside the hand. Use round crew portrait tokens when the player chooses who receives a ration. Give Cancel the same readable type and hit area as other prompt controls. Distinguish card flavor text, rules effects, costs, and unavailable warnings. Carry the same tool marker into the public play. When the sailor at the helm has played and a friend is still waiting to act, ask whether to wait or let a bot cover that turn.
 
 Keep each sailor’s pose, tools, and setting visible in their portrait card. Use a close crop of the same artwork for the ration and signature markers. Show the signature’s required position and spent state on the boarding portrait.
 
@@ -31,7 +35,7 @@ Print crew actions on the card below a ruled line. Let players select the portra
 
 Keep the final encounter’s illustration visible behind a loss. The final entry explains what happened. After a multiplayer voyage, put the clasp for sailing again on the final entry. The host or current helm can prepare the next voyage and leads it. Other friends can join from the final entry. Keep the result visible until each player chooses to leave or join.
 
-If the sailor at the helm is away, ask the remaining crew whether to take the helm or keep waiting. Use the same prompt surface as bot cover. After a handoff, indicate who has the helm in the Ship’s log.
+If the sailor at the helm is away, ask the remaining crew whether to take the helm or keep waiting. Use the same prompt surface as bot cover in all active phases, including salvage, boarding, and route resolution. If the player chooses to wait, leave the table playable and place the reopen control below the Ship’s log. After a handoff, indicate who has the helm in the Ship’s log.
 
 Reuse the closest approved surface before making a new one. Inspect illustrations at the actual rendered size against the nearby card art. A new asset must read clearly in its crop and depict the action it represents.
 
