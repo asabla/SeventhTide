@@ -1,4 +1,9 @@
-import { coldLimit, swimmerCold, type Voyage } from "@seventh-tide/rules";
+import {
+  coldLimit,
+  baseExposure,
+  raftRecovery,
+  type Voyage,
+} from "@seventh-tide/rules";
 import { crewSignals, type CrewSignal } from "../shared/crew-signals.ts";
 import { element, select } from "./dom.ts";
 
@@ -10,7 +15,14 @@ const labels: Record<CrewSignal, string> = {
 
 type SignalState = Pick<
   Voyage,
-  "phase" | "crew" | "swimmer" | "hull" | "guard" | "acted"
+  | "phase"
+  | "crew"
+  | "swimmer"
+  | "hull"
+  | "guard"
+  | "acted"
+  | "tide"
+  | "rulesVersion"
 >;
 
 function currentSignals(
@@ -22,8 +34,8 @@ function currentSignals(
   if (s.phase === "event") return manual;
   const needWarmth = s.crew.map(
     ({ cold }, seat) =>
-      cold + (seat === s.swimmer ? swimmerCold : -1) >= coldLimit ||
-      manual[seat] === "warmth",
+      cold + (seat === s.swimmer ? baseExposure(s) : -raftRecovery(s)) >=
+        coldLimit || manual[seat] === "warmth",
   );
   const braceSeat =
     s.hull <= 2 && s.guard === 0 && !manual.includes("brace")

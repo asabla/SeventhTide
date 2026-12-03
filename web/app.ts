@@ -56,7 +56,9 @@ import {
   type CrewRoster,
   maxHull,
   coldLimit,
-  swimmerCold,
+  baseExposure,
+  survivalRules,
+  lastWatch,
   swimmerRation,
   signatureCharacter,
   type Voyage,
@@ -109,9 +111,9 @@ function seaPursuitIn(voyage: Voyage | RoomSnapshot) {
   return "events" in voyage ? seaPursuit(voyage) : voyage.seaPursuit;
 }
 
-function landingAt({ tide, channelMarked }: Voyage | RoomSnapshot) {
-  if (channelMarked === undefined || tide < 6) return undefined;
-  return tide === 6 ? "approach" : "reef";
+function landingAt(s: Voyage | RoomSnapshot) {
+  if (s.channelMarked === undefined || s.tide < 6) return undefined;
+  return s.tide < lastWatch(s) ? "approach" : "reef";
 }
 
 function lostEncounter({
@@ -795,6 +797,17 @@ function routeOption(
         `+${forecast.ration} ${forecast.ration === 1 ? "ration" : "rations"} for ${sailor.name}.`,
       ),
     );
+  if (forecast.raftCold !== undefined)
+    cost.append(
+      element(
+        "span",
+        forecast.raftCold < 0
+          ? "Raft sheltered: each raft sailor sheds 1 cold."
+          : forecast.raftCold > 0
+            ? "Exposed raft: each raft sailor takes 1 cold."
+            : "No spare brace: no raft recovery.",
+      ),
+    );
   if (id === "keep-gear" && sailor)
     cost.append(element("span", `${sailor.name} keeps their equipment.`));
   if (id === "cut-gear" && forecast.outcome === "recover")
@@ -1061,7 +1074,7 @@ function boarding(s: Voyage | RoomSnapshot) {
     );
     const offered = element("span", "Volunteered", "volunteer-mark");
     offered.hidden = true;
-    const projected = sailor.cold + swimmerCold;
+    const projected = sailor.cold + baseExposure(s);
     const cold = element("p", "", "boarding-cold");
     const reading = element(
       "span",
@@ -1126,7 +1139,9 @@ function boarding(s: Voyage | RoomSnapshot) {
   board.append(
     element(
       "p",
-      `The swimmer takes ${swimmerCold} cold and recovers ${swimmerRation} ration.`,
+      survivalRules(s)
+        ? `The swimmer takes ${baseExposure(s)} cold. Rations depend on the route. Spare brace shelters the raft.`
+        : `The swimmer takes ${baseExposure(s)} cold and recovers ${swimmerRation} ration.`,
       "boarding-scale",
     ),
     crew,
@@ -1451,6 +1466,13 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("undertow-art").hidden = !seaUndertow;
   renderGrip(grip, phase === "cards");
   table.toggleAttribute("data-routes", phase === "event");
+  select("legacy-weather-rules").hidden = survivalRules(s);
+  select("survival-rules").hidden = !survivalRules(s);
+  select("legacy-landing-exposure").hidden = survivalRules(s);
+  select("legacy-wake-exposure").hidden = survivalRules(s);
+  select("false-bell-rations").textContent = survivalRules(s)
+    ? "no rations"
+    : "1 ration";
   select("landing-rules").hidden = s.channelMarked === undefined;
   select("wake-rules").hidden = (s.rulesVersion ?? 1) < 6;
   select("buoy-rules").hidden = (s.rulesVersion ?? 1) < 7;
@@ -1512,7 +1534,11 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     ? ""
     : phase === "salvage"
       ? "Prologue"
-      : `Tide ${numerals[s.tide]} of VII`;
+      : s.tide === 8
+        ? "Tide VII · Final crossing"
+        : s.tide === 7 && survivalRules(s)
+          ? "Tide VII · Outer breakers"
+          : `Tide ${numerals[s.tide]} of VII`;
   select("heading").textContent = showLobby ? "Choose your crew" : heads[phase];
   select("heading").classList.toggle(
     "event-arrival",
@@ -1580,9 +1606,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     const commonHazards = (hazards[0] ?? []).filter((reason) =>
       hazards.every((route) => route.includes(reason)),
     );
-    const compareRations = routes.some(
-      (route) => route.forecast.ration !== swimmerRation,
-    );
+    const compareRations =
+      survivalRules(s) ||
+      routes.some((route) => route.forecast.ration !== swimmerRation);
     const view = { position: s, commonHazards, compareRations };
     if (buoy) choiceArea.append(buoyCadence(buoy));
     if (commonHazards.length) {

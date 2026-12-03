@@ -20,6 +20,9 @@ import {
   type CrewRoster,
   currentEvent,
   maxHull,
+  lastWatch,
+  survivalRules,
+  pursuitRulesVersion,
   moves,
   play,
   previewRoutes,
@@ -127,7 +130,7 @@ function checkRoutes(call: BendCall, state: Voyage, context: string) {
           tag(waterAt(state)),
           state.rulesVersion ?? 1,
           tag(ring),
-          state.tide === 7 && state.channelMarked === true,
+          state.tide === lastWatch(state) && state.channelMarked === true,
           state.plays.some(
             ({ card, actor }) =>
               card === "line" &&
@@ -180,7 +183,7 @@ function checkResolution(
   assert.equal(currentEvent(state)[4], diveCold, context);
   const kind: TideResult["route"]["kind"] =
     id === "hull" ? (locker ? "leave-locker" : grip ? "cut" : "hull") : id;
-  if (state.channelMarked !== undefined && state.tide === 7)
+  if (state.channelMarked !== undefined && state.tide === lastWatch(state))
     assert.deepEqual([incoming, diveCold], [4, 2], context);
   const modelRoute = tag(
     kind === "leave-locker"
@@ -230,22 +233,40 @@ function checkResolution(
     ),
     context,
   );
+  const adjusted = call(
+    "survival_effect",
+    baseEffect,
+    modelRoute,
+    state.rulesVersion ?? 1,
+    state.tide,
+    state.tide === lastWatch(state),
+  );
   const effect = call(
     "pursue",
-    sheltered ? call("shelter", baseEffect) : baseEffect,
+    sheltered ? call("shelter", adjusted) : adjusted,
     modeledPursuit,
     state.guard,
     modelRoute,
   );
   record(effect);
+  const weather = call(
+    "raft_weather",
+    state.rulesVersion ?? 1,
+    state.tide,
+    modelRoute,
+    state.guard,
+    incoming,
+  );
+  record(weather);
   const resolution = call(
-    "resolve",
+    "resolve_weather",
     effect,
     state.hull,
     crewMember(state, swimmer).cold,
     crewMember(state, first).cold,
     crewMember(state, second).cold,
-    state.tide === 7,
+    state.tide === lastWatch(state),
+    weather,
   );
 
   const after = play(state, id);
@@ -301,13 +322,19 @@ function checkResolution(
   assert.equal(forecast.cold[first], resolution.first_cold, context);
   assert.equal(forecast.cold[second], resolution.second_cold, context);
   assert.equal(forecast.ration, resolution.rations, context);
+  if (survivalRules(state)) {
+    const cold =
+      weather.$ === "Sheltered" ? -1 : weather.$ === "Exposed" ? 1 : 0;
+    assert.equal(result.raftCold, cold, context);
+    assert.equal(forecast.raftCold, cold, context);
+  } else assert.equal(result.raftCold, undefined, context);
   assert.deepEqual(
     tag(outcomes[forecast.outcome]),
     resolution.outcome,
     context,
   );
   assert.equal(forecast.outcome, after.phase, context);
-  if (state.channelMarked !== undefined && state.tide === 7) {
+  if (state.channelMarked !== undefined && state.tide === lastWatch(state)) {
     const previous = crewMember(state, swimmer);
     const echo = kind === "echo-crossing";
     const cold = crewMember(after, swimmer).cold;
@@ -444,7 +471,7 @@ export function checkEncounters(call: BendCall) {
   checkSignatures(call);
   const quietWake = replay(
     456,
-    rulesVersion,
+    pursuitRulesVersion,
     "locker swim-1 lash-0 float-1 lash-2",
   );
   const fixtures = [
@@ -460,12 +487,20 @@ export function checkEncounters(call: BendCall) {
     },
     {
       name: "wake / raft bell",
-      state: replay(456, rulesVersion, "locker swim-1 bell-0 float-1 lash-2"),
+      state: replay(
+        456,
+        pursuitRulesVersion,
+        "locker swim-1 bell-0 float-1 lash-2",
+      ),
       water: "SecondWake",
     },
     {
       name: "wake / underwater bell",
-      state: replay(456, rulesVersion, "locker swim-0 bell-0 lash-1 lash-2"),
+      state: replay(
+        456,
+        pursuitRulesVersion,
+        "locker swim-0 bell-0 lash-1 lash-2",
+      ),
       water: "SecondWake",
     },
     {
@@ -475,7 +510,11 @@ export function checkEncounters(call: BendCall) {
     },
     {
       name: "buoy / bare raft",
-      state: replay(256, rulesVersion, "locker swim-1 lash-0 float-1 lash-2"),
+      state: replay(
+        256,
+        pursuitRulesVersion,
+        "locker swim-1 lash-0 float-1 lash-2",
+      ),
       water: "BellBuoy",
     },
     {
@@ -485,7 +524,11 @@ export function checkEncounters(call: BendCall) {
     },
     {
       name: "buoy / brace",
-      state: replay(256, rulesVersion, "locker swim-1 mitts-0 float-1 lash-2"),
+      state: replay(
+        256,
+        pursuitRulesVersion,
+        "locker swim-1 mitts-0 float-1 lash-2",
+      ),
       water: "BellBuoy",
     },
     {
@@ -509,7 +552,7 @@ export function checkEncounters(call: BendCall) {
   ])
     fixtures.push({
       name: "raft grip / " + name,
-      state: replay(96, rulesVersion, "spar " + history),
+      state: replay(96, pursuitRulesVersion, "spar " + history),
       water: "RaftGrip",
     });
   fixtures.push(
@@ -552,7 +595,7 @@ export function checkEncounters(call: BendCall) {
     state: echo,
     water: "SecondWake",
   });
-  for (const version of [13, 14, 15, rulesVersion])
+  for (const version of [13, 14, 15, pursuitRulesVersion])
     fixtures.push({
       name: `towline / version ${version}`,
       state: replay(
@@ -562,7 +605,7 @@ export function checkEncounters(call: BendCall) {
       ),
       water: "OpenWater",
     });
-  for (const version of [13, 14, 15, rulesVersion])
+  for (const version of [13, 14, 15, pursuitRulesVersion])
     fixtures.push({
       name: `raft grip / one brace / version ${version}`,
       state: replay(1013904226, version, "canvas swim-1 lash-0 line-1 lash-2"),
@@ -609,7 +652,7 @@ export function checkEncounters(call: BendCall) {
   for (let tide = 1; tide <= quietWake.events.length; tide++) {
     const state = { ...quietWake, tide };
     const water = waterAt(state);
-    if (tide < 7 && water !== "RaftGrip") {
+    if (tide < lastWatch(state) && water !== "RaftGrip") {
       for (const closing of [false, true]) {
         const pursued: Voyage = {
           ...state,
@@ -644,6 +687,41 @@ export function checkEncounters(call: BendCall) {
     name: "wake / creature drawn off",
     state: drawn,
     water: "SecondWake",
+  });
+
+  const survival = replay(
+    456,
+    rulesVersion,
+    "locker swim-1 lash-0 float-1 lash-2",
+  );
+  assert.equal(call("final_watch", rulesVersion), lastWatch(survival));
+  for (let tide = 1; tide <= lastWatch(survival); tide++) {
+    const state = { ...survival, tide };
+    fixtures.push({
+      name: "survival / watch " + tide,
+      state,
+      water: waterAt(state),
+    });
+  }
+  fixtures.push({
+    name: "survival / true chain",
+    state: replay(256, rulesVersion, "locker swim-1 mitts-0 float-1 lash-2"),
+    water: "BellBuoy",
+  });
+  fixtures.push({
+    name: "survival / unbraced chain",
+    state: replay(256, rulesVersion, "locker swim-1 lash-0 float-1 lash-2"),
+    water: "BellBuoy",
+  });
+  const markedFinal = {
+    ...survival,
+    tide: lastWatch(survival),
+    channelMarked: true,
+  };
+  fixtures.push({
+    name: "survival / marked final",
+    state: markedFinal,
+    water: "Landing",
   });
 
   let checked = 0;

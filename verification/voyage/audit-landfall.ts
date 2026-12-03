@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   coldLimit,
+  lastWatch,
   crewMember,
   moves,
   play,
@@ -20,7 +21,7 @@ function exploreLandfall(entry: Voyage, { players, absent, helm }: Profile) {
   const history: string[] = [];
 
   function explore(state: Voyage) {
-    assert.equal(state.tide, 7);
+    assert.equal(state.tide, lastWatch(state));
     if (state.phase === "event") {
       assert.equal(history.length, finalTideMoves - 1);
       const routes = previewRoutes(state);
@@ -45,6 +46,9 @@ function exploreLandfall(entry: Voyage, { players, absent, helm }: Profile) {
           cold,
           ration:
             crewMember(next, swimmer).food - crewMember(state, swimmer).food,
+          ...(next.tideResult?.raftCold !== undefined
+            ? { raftCold: next.tideResult.raftCold }
+            : {}),
           outcome: ending,
         });
         if (ending === "won") {
@@ -116,7 +120,7 @@ const crewReports = profiles.map((profile) => {
         decisions: {
           phases: ["board"],
           observe(state) {
-            if (state.tide === 7) entry = state;
+            if (state.tide === lastWatch(state)) entry = state;
           },
         },
       });

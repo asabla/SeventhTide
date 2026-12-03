@@ -114,7 +114,7 @@ export function voyageCues(
   )
     cues.push(buoy);
   if (changed && now.mode === "board" && now.tide === 6) cues.push("approach");
-  if (changed && now.mode === "event" && now.tide === 7) cues.push("reef");
+  if (changed && now.mode === "event" && now.tide >= 7) cues.push("reef");
   if (now.clue === "Safe channel marked" && previous.clue !== now.clue)
     cues.push("channel");
   const start = heard.length ? 0.58 : 0;

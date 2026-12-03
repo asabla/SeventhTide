@@ -9,6 +9,7 @@ import {
   moves,
   play,
   rulesVersion,
+  lastWatch,
   start,
   undertowTitle,
   type Move,
@@ -109,6 +110,20 @@ const replays = [
       "swim-0 feed-2-1 mitts-0 feed-1-2 cut-gear sever-wrap",
     ],
   },
+  {
+    versions: [23],
+    seed: 0,
+    history: [
+      "spar",
+      "swim-0 lantern-0 line-1 line-2 chain",
+      "swim-1 feed-0-0 patch-1 lull-2 dive",
+      "swim-0 feed-0-1 glass-1 patch-2 haul-locker stow-hook",
+      "swim-2 feed-0-0 hook-1 iron-2 keep-gear",
+      "swim-0 anchor-0 block-1 net-2 dive",
+      "swim-1 feed-0-0 float-1 hook-2 dive",
+      "swim-0 cask-0 seam-1 hatch-2 hull",
+    ],
+  },
 ];
 
 const seats = [0, 1, 2];
@@ -120,7 +135,7 @@ const playOrders = [
   [2, 0, 1],
   [2, 1, 0],
 ];
-const laterTides = (state: Voyage) => 7 - state.tide;
+const laterTides = (state: Voyage) => lastWatch(state) - state.tide;
 
 function stageOf(state: Voyage) {
   switch (state.phase) {
@@ -406,7 +421,7 @@ function checkEdge(
   const remainingReserve = reserved - Number(equipmentDecision);
   const budget = call("voyage_remaining", stage, later, reserved);
   assert.ok(typeof budget === "number", context);
-  assert.ok(budget >= 1 && budget <= 38, context);
+  assert.ok(budget >= 1 && budget <= 1 + lastWatch(before) * 5 + 2, context);
   const remaining = call("budget_after", next);
   assert.ok(typeof remaining === "number", context);
   assert.equal(
@@ -484,7 +499,7 @@ export function checkProgress(call: BendCall) {
           }
         }
       }
-      assert.equal(checkpoint.tide, 7);
+      assert.equal(checkpoint.tide, lastWatch(checkpoint));
     }
   }
   console.log(

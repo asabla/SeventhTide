@@ -11,7 +11,7 @@ import {
   underRaft,
 } from "@seventh-tide/rules";
 
-const board = play(start(96), "spar");
+const board = play(start(96, 22), "spar");
 const atGrip = play(board, "swim-0");
 
 await test("the swimmer's line and the raft's hook can be set in either order", () => {
@@ -76,7 +76,7 @@ await test("hauling trades one extra cold for the timber and preserves earlier r
   assert.equal(earlier.phase, "lost");
   assert.deepEqual(earlier.tideResult?.route, { kind: "dive", cold: 2 });
 
-  const current = history.reduce(play, start(seed));
+  const current = history.reduce(play, start(seed, 22));
   assert.equal(current.guard, 2);
   const forecasts = previewRoutes(current);
   assert.deepEqual(
@@ -101,7 +101,7 @@ await test("hauling trades one extra cold for the timber and preserves earlier r
   assert.equal(archived.crew[1]?.cold, 5);
   assert.deepEqual(archived.tideResult?.route, { kind: "dive", cold: 2 });
 
-  const oneBrace = lightBrace.reduce(play, start(seed));
+  const oneBrace = lightBrace.reduce(play, start(seed, 22));
   assert.equal(oneBrace.guard, 1);
   const archivedCut = play(lightBrace.reduce(play, start(seed, 15)), "hull");
   assert.equal(archivedCut.hull, 4);
@@ -135,7 +135,7 @@ await test("solo bots consider both positions when Mara plays part of the pair",
   const line = playWithBots(atGrip, "line-0", 1);
   assert.ok(line.history.includes("hook-1"));
   assert.equal(moves(line.state)[0]?.id, "pry");
-  const raft = ["locker", "swim-1"].reduce(play, start(511));
+  const raft = ["locker", "swim-1"].reduce(play, start(511, 22));
   const hook = playWithBots(raft, "hook-0", 1);
   assert.ok(hook.history.includes("line-1"));
   assert.equal(moves(hook.state)[0]?.id, "pry");

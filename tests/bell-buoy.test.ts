@@ -14,9 +14,9 @@ const unbraced = [...deck, "lash-0", "float-1", "lash-2"];
 const braced = [...deck, "mitts-0", "float-1", "lash-2"];
 
 await test("the true chain rewards bracing and reduces the cost of following it", () => {
-  const cards = deck.reduce(play, start(256));
+  const cards = deck.reduce(play, start(256, 22));
   assert.match(currentEvent(cards)[1], /Brace to feel the chain/);
-  const event = braced.reduce(play, start(256));
+  const event = braced.reduce(play, start(256, 22));
   assert.equal(bellBuoy(event), "chain");
   assert.match(currentEvent(event)[2], /knocks before the bell/);
   assert.deepEqual(
@@ -51,7 +51,7 @@ await test("a saved version-eleven voyage keeps its original chain reward", () =
 });
 
 await test("following the false bell trades one extra cold for the hull", () => {
-  const event = unbraced.reduce(play, start(256));
+  const event = unbraced.reduce(play, start(256, 22));
   assert.equal(bellBuoy(event), "echo");
   assert.match(currentEvent(event)[2], /bell calls first/);
   assert.match(moves(event)[1]?.detail ?? "", /3 cold and recovers 1 ration\./);
@@ -66,9 +66,9 @@ await test("following the false bell trades one extra cold for the hull", () => 
   assert.equal(leave.phase, "board");
 });
 
-await test("a swimmer at one cold can follow the false bell in a new voyage", () => {
+await test("a swimmer at one cold can follow the false bell in a version-twenty-two voyage", () => {
   const history = ["spar", "swim-0", "mitts-0", "lash-1", "lash-2"];
-  const event = history.reduce(play, start(256));
+  const event = history.reduce(play, start(256, 22));
   const archived = history.reduce(play, start(256, 16));
   assert.equal(bellBuoy(event), "echo");
   assert.equal(event.crew[0]?.cold, 1);

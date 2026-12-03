@@ -5,6 +5,9 @@ import {
   moves,
   play,
   reefPursuit,
+  raftRecovery,
+  lastWatch,
+  survivalRules,
   seaPursuit,
   secondWake,
   signatureCharacter,
@@ -83,7 +86,7 @@ export function recoveryGain(state: Voyage, move: Move) {
   if (state.phase !== "recover" || !move.card || state.swimmer === null)
     return 0;
   if (state.tideResult?.route.kind === "cut-gear") {
-    const remainingTides = 7 - state.tide;
+    const remainingTides = lastWatch(state) - state.tide;
     return (
       -3 -
       remainingTides * 2 -
@@ -129,7 +132,11 @@ function conditionScore(
     threat +
     state.crew.reduce((score, sailor, i) => {
       const cold = exposure
-        ? Math.max(0, sailor.cold + (i === state.swimmer ? exposureCost : -1))
+        ? Math.max(
+            0,
+            sailor.cold +
+              (i === state.swimmer ? exposureCost : -raftRecovery(state)),
+          )
         : sailor.cold;
       return (
         score +
@@ -168,6 +175,7 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   const [event, , , damage] = currentEvent(state);
   const pursuit = seaPursuit(state);
   const checkLastPlay =
+    survivalRules(state) ||
     grip ||
     event === undertowTitle ||
     reefPursuit(state) === "following" ||
@@ -179,7 +187,9 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   for (const move of seatMoves(state, sailor, state.crew.length)) {
     const next = play(state, move.id);
     // Keep a signature for a later tide when an ordinary play suffices.
-    const spent = signatureCharacter(move.id) ? 7 - state.tide : 0;
+    const spent = signatureCharacter(move.id)
+      ? lastWatch(state) - state.tide
+      : 0;
     const benefit =
       next.phase === "event"
         ? routeScore(next)

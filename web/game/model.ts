@@ -1,8 +1,11 @@
 import {
+  baseExposure,
+  raftRecovery,
   bellBuoy,
   characterIdAt,
   characters,
   coldLimit,
+  tideName,
   currentEvent,
   defaultRoster,
   handPreview,
@@ -58,6 +61,7 @@ export interface Player {
 export interface GameView {
   mode: Phase | "setup" | "lobby" | "join";
   tide: number;
+  rulesVersion: number;
   title: string;
   forecast: string;
   art: string;
@@ -195,6 +199,13 @@ export function changeText(
     change.sailor === null ? "Raft" : (p.crew[change.sailor]?.name ?? "Crew");
   return `${target} ${change.amount >= 0 ? "+" : "−"}${Math.abs(change.amount)} ${change.resource}`;
 }
+export function raftColdText(cold: -1 | 0 | 1) {
+  return cold < 0
+    ? "Spare brace · warmth"
+    : cold > 0
+      ? "Exposed raft · +1 cold each"
+      : "No shelter · cold holds";
+}
 export function routeLines(
   view: Pick<GameView, "crew" | "hull" | "swimmer">,
   route: TideRoute,
@@ -209,6 +220,9 @@ export function routeLines(
           `${sailor.name} ${sailor.cold} → ${route.forecast.cold[sailor.seat]}/${coldLimit} cold`,
           `+${route.forecast.ration} ration${route.forecast.ration === 1 ? "" : "s"}`,
         ]
+      : []),
+    ...(route.forecast.raftCold !== undefined
+      ? [raftColdText(route.forecast.raftCold)]
       : []),
     ...(route.forecast.outcome === "recover"
       ? ["Equipment decision follows"]
@@ -233,6 +247,8 @@ export function routeArt(id: string, title: string) {
   if (id === "pry") return equipmentKey("hook");
   if (id === "cut-gear") return "undertow-strap.webp";
   if (id === "haul-locker") return "drifting-locker.webp";
+  if (title === "The outer breakers")
+    return equipmentKey("anchor", id === "dive");
   if (title === "The wreck field") return equipmentKey("hatch", id === "dive");
   return equipmentKey(
     id === "dive" || id === "keep-gear" ? "line" : "block",
@@ -258,7 +274,7 @@ export function recap(
             ? [route.severed ? "Gear cut loose" : "Cut the gear loose"]
             : [];
   return [
-    `Tide ${result.tide} · ${result.event}`,
+    `${tideName(result.tide)} · ${result.event}`,
     result.choice,
     ...details,
     ...result.exposure.flatMap((cold, seat) =>
@@ -268,7 +284,10 @@ export function recap(
           ]
         : [],
     ),
-    `${crew[result.swimmer]?.name ?? "Swimmer"} +${result.ration} ration${result.ration === 1 ? "" : "s"}`,
+    result.ration === 0
+      ? "No rations recovered"
+      : `${crew[result.swimmer]?.name ?? "Swimmer"} +${result.ration} ration${result.ration === 1 ? "" : "s"}`,
+    ...(result.raftCold !== undefined ? [raftColdText(result.raftCold)] : []),
     ...(result.pursuitCold ? ["Creature inflicted extra exposure"] : []),
   ];
 }
@@ -352,7 +371,7 @@ export function projectGame(input: Projection): GameView {
               ? "bell-buoy.webp"
               : wake
                 ? "second-wake.webp"
-                : s.tide === 7
+                : s.tide >= 7
                   ? reef === "following"
                     ? "creature-at-landfall.webp"
                     : "answering-light-reef.webp"
@@ -368,7 +387,8 @@ export function projectGame(input: Projection): GameView {
     const signal = signals[seat];
     const auto =
       mode === "cards" && seat >= humans
-        ? p.cold + (s.swimmer === seat ? 2 : -1) >= coldLimit
+        ? p.cold + (s.swimmer === seat ? baseExposure(s) : -raftRecovery(s)) >=
+          coldLimit
           ? "Need warmth"
           : s.hull <= 2 && s.guard === 0 && !s.acted.includes(seat)
             ? "Need brace"
@@ -459,6 +479,7 @@ export function projectGame(input: Projection): GameView {
   return {
     mode,
     tide: s.tide,
+    rulesVersion: s.rulesVersion ?? 1,
     title,
     forecast:
       mode === "salvage"
