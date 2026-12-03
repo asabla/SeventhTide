@@ -6,7 +6,7 @@ import {
   playWithBots,
   recoveryGain,
   seatMoves,
-} from "@seventh-tide/rules/crew";
+} from "../../packages/rules/crew.ts";
 import {
   coldLimit,
   lastWatch,
@@ -17,7 +17,7 @@ import {
   type CrewRoster,
   type Move,
   type Voyage,
-} from "@seventh-tide/rules";
+} from "../../packages/rules/voyage.ts";
 import { nextSeed } from "../../packages/rules/random.ts";
 
 export const profiles = [
