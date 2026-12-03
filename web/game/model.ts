@@ -1,6 +1,8 @@
 import {
   baseExposure,
   rigs,
+  finaleIn,
+  finales,
   type RigId,
   creatureIn,
   creaturePressure,
@@ -90,6 +92,7 @@ export interface GameView {
   tide: number;
   course?: CourseId;
   rig?: RigId;
+  finalePrepared?: true;
   rulesVersion: number;
   title: string;
   forecast: string;
@@ -247,7 +250,7 @@ export function raftColdText(cold: -1 | 0 | 1, lee = false) {
       : "No shelter · cold holds";
 }
 export function routeLines(
-  view: Pick<GameView, "crew" | "hull" | "swimmer">,
+  view: Pick<GameView, "crew" | "hull" | "swimmer" | "course">,
   route: TideRoute,
 ) {
   const sailor = view.swimmer === null ? undefined : view.crew[view.swimmer];
@@ -259,11 +262,17 @@ export function routeLines(
       ? [
           `${sailor.name} ${sailor.cold} → ${route.forecast.cold[sailor.seat]}/${coldLimit} cold`,
           `+${route.forecast.ration} ration${route.forecast.ration === 1 ? "" : "s"}`,
+          ...(route.forecast.rationSpent
+            ? ["Spend " + route.forecast.rationSpent + " held ration"]
+            : []),
           ...(route.forecast.pursuitRation
             ? ["Lantern Mimic steals 1 held ration"]
             : []),
           ...(route.forecast.pursuitHull ? ["Iron Maw tears away 1 hull"] : []),
         ]
+      : []),
+    ...(route.forecast.finalePrepared && view.course
+      ? [finales[view.course].ready]
       : []),
     ...(route.forecast.rigUsed
       ? [
@@ -302,17 +311,33 @@ const chartArtwork: Record<string, string> = {
   "The iron graveyard": "iron-graveyard.webp",
   "The abandoned station": "abandoned-station.webp",
   "The Atlantic squall": "atlantic-squall.webp",
+  "The iron breakwater": "finale-breakwater.webp",
+  "The false light": "finale-false-light.webp",
+  "The long swell": "finale-long-swell.webp",
+  "The tow cable": "finale-tow-cable.webp",
+  "The cutter's signal": "finale-cutter-signal.webp",
+  "The final current": "finale-current.webp",
 };
 export function routeArt(id: string, title: string) {
   const chart = chartArtwork[title];
+  if (id === "finale" && chart) return chart;
+  if (id === "channel") return equipmentKey("lantern");
+  if (id === "echo-crossing") return equipmentKey("bell");
+  if (
+    chart?.startsWith("finale-") &&
+    id === "hull" &&
+    ["The tow cable", "The cutter's signal", "The final current"].includes(
+      title,
+    )
+  )
+    return equipmentKey("anchor");
   if (chart)
     return id === "hull"
       ? chart
       : title === "The broken hulk"
         ? equipmentKey("tin", true)
         : equipmentKey("line", true);
-  if (id === "channel") return equipmentKey("lantern");
-  if (id === "decoy" || id === "chain" || id === "echo-crossing")
+  if (id === "decoy" || id === "chain")
     return equipmentKey("bell", id === "chain");
   if (id === "pry") return equipmentKey("hook");
   if (id === "cut-gear") return "undertow-strap.webp";
@@ -336,21 +361,25 @@ export function recap(
       ? [
           `${route.incoming} incoming hull damage · ${route.blocked} blocked · ${route.lost} lost`,
         ]
-      : route.kind === "cut" || route.kind === "echo-crossing"
-        ? [`${route.lost} hull lost`]
-        : route.kind === "haul-locker"
-          ? [
-              `Recovered ${route.find}${route.rigFitted ? " · fitted " + rigs[route.rigFitted].name : route.stowed ? " · stowed" : ""}`,
-            ]
-          : route.kind === "cut-gear"
-            ? [route.severed ? "Gear cut loose" : "Cut the gear loose"]
-            : [];
+      : route.kind === "finale"
+        ? [
+            `Prepared crossing · ${route.lost} hull lost · ${route.rationSpent} ration spent · ${route.braceUsed} brace used · ${route.relief} less exposure`,
+          ]
+        : route.kind === "cut" || route.kind === "echo-crossing"
+          ? [`${route.lost} hull lost`]
+          : route.kind === "haul-locker"
+            ? [
+                `Recovered ${route.find}${route.rigFitted ? " · fitted " + rigs[route.rigFitted].name : route.stowed ? " · stowed" : ""}`,
+              ]
+            : route.kind === "cut-gear"
+              ? [route.severed ? "Gear cut loose" : "Cut the gear loose"]
+              : [];
   return [
     `${tideName(result.tide)} · ${result.event}`,
+    result.choice,
     ...(result.rigUsed
       ? [rigs[result.rigUsed].name + " · " + rigs[result.rigUsed].short]
       : []),
-    result.choice,
     ...details,
     ...result.exposure.flatMap((cold, seat) =>
       cold
@@ -401,6 +430,7 @@ export function projectGame(input: Projection): GameView {
   const localEvent = !online ? currentEvent(state) : undefined;
   const pursuit = shared ? shared.seaPursuit : seaPursuit(state);
   const creature = creatureIn(s);
+  const finale = finaleIn(s);
   const wake = shared ? shared.wake : secondWake(state);
   const buoy = shared ? shared.buoy : bellBuoy(state);
   const grip = shared ? shared.underRaft : underRaft(state);
@@ -440,34 +470,36 @@ export function projectGame(input: Projection): GameView {
                       : eventTitle;
   const chartArt = chartArtwork[eventTitle];
   const art =
-    creature && (grip || pursuit === "closing" || reef === "following")
-      ? `creature-${creature.id}.webp`
-      : mode === "setup" || mode === "lobby" || mode === "salvage"
-        ? "first-water.jpg"
-        : mode === "chart"
+    finale && s.tide >= 7 && chartArt
+      ? chartArt
+      : creature && (grip || pursuit === "closing" || reef === "following")
+        ? `creature-${creature.id}.webp`
+        : mode === "setup" || mode === "lobby" || mode === "salvage"
           ? "first-water.jpg"
-          : (chartArt ??
-            (eventTitle === "The undertow" ||
-            ((mode === "recover" || mode === "lost") &&
-              s.tideResult?.route.kind === "cut-gear")
-              ? "undertow.webp"
-              : grip
-                ? "under-raft.webp"
-                : find
-                  ? "drifting-locker.webp"
-                  : buoy
-                    ? "bell-buoy.webp"
-                    : wake
-                      ? "second-wake.webp"
-                      : s.tide >= 7
-                        ? reef === "following"
-                          ? "creature-at-landfall.webp"
-                          : "answering-light-reef.webp"
-                        : s.tide === 6
-                          ? "answering-light.jpg"
-                          : pursuit === "following" || pursuit === "closing"
-                            ? "pursuit-at-sea.webp"
-                            : "first-water.jpg"));
+          : mode === "chart"
+            ? "first-water.jpg"
+            : (chartArt ??
+              (eventTitle === "The undertow" ||
+              ((mode === "recover" || mode === "lost") &&
+                s.tideResult?.route.kind === "cut-gear")
+                ? "undertow.webp"
+                : grip
+                  ? "under-raft.webp"
+                  : find
+                    ? "drifting-locker.webp"
+                    : buoy
+                      ? "bell-buoy.webp"
+                      : wake
+                        ? "second-wake.webp"
+                        : s.tide >= 7
+                          ? reef === "following"
+                            ? "creature-at-landfall.webp"
+                            : "answering-light-reef.webp"
+                          : s.tide === 6
+                            ? "answering-light.jpg"
+                            : pursuit === "following" || pursuit === "closing"
+                              ? "pursuit-at-sea.webp"
+                              : "first-water.jpg"));
   const signals = shared?.signals ?? [];
   const crew = s.crew.map((p, seat) => {
     const id = characterIdAt(roster, seat),
@@ -581,28 +613,39 @@ export function projectGame(input: Projection): GameView {
             ? "+1 SWIMMER COLD"
             : ""
       : "";
-  const clue = grip
-    ? `Sounding line ${grip.line ? "SET" : "unset"} · Boathook ${grip.hook ? "SET" : "unset"}`
-    : buoy
-      ? buoy === "chain"
-        ? "Two chain knocks → Bell rings"
-        : "Bell rings → Two chain knocks"
-      : pursuit === "closing"
-        ? creature
-          ? `${creature.name.toUpperCase()} CLOSING · ${pressure || `${creature.brace} BRACE HOLDS IT BACK`}`
-          : "CREATURE CLOSING · Brace holds it back"
-        : pursuit === "following"
-          ? creature
-            ? `${creature.name.toUpperCase()} FOLLOWING · ${creature.brace} BRACE HOLDS IT BACK`
-            : "CREATURE FOLLOWING · Brace holds it back"
-          : s.channelMarked
-            ? "Safe channel marked"
-            : "";
+  const clue =
+    mode === "won" || mode === "lost"
+      ? ""
+      : s.tide === 8 && s.finalePrepared && finale
+        ? finale.ready.toUpperCase() +
+          (reef === "following" && creature
+            ? " · " + creature.name.toUpperCase() + " AT THE CROSSING"
+            : s.channelMarked
+              ? " · CHANNEL MARKED"
+              : "")
+        : grip
+          ? `Sounding line ${grip.line ? "SET" : "unset"} · Boathook ${grip.hook ? "SET" : "unset"}`
+          : buoy
+            ? buoy === "chain"
+              ? "Two chain knocks → Bell rings"
+              : "Bell rings → Two chain knocks"
+            : pursuit === "closing"
+              ? creature
+                ? `${creature.name.toUpperCase()} CLOSING · ${pressure || `${creature.brace} BRACE HOLDS IT BACK`}`
+                : "CREATURE CLOSING · Brace holds it back"
+              : pursuit === "following"
+                ? creature
+                  ? `${creature.name.toUpperCase()} FOLLOWING · ${creature.brace} BRACE HOLDS IT BACK`
+                  : "CREATURE FOLLOWING · Brace holds it back"
+                : s.channelMarked
+                  ? "Safe channel marked"
+                  : "";
   return {
     mode,
     tide: s.tide,
     ...(s.course ? { course: s.course } : {}),
     ...(s.rig ? { rig: s.rig } : {}),
+    ...(s.finalePrepared ? { finalePrepared: true } : {}),
     rulesVersion: s.rulesVersion ?? 1,
     title,
     forecast:

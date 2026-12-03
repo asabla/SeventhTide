@@ -10,6 +10,7 @@ import {
 } from "../../packages/rules/crew.ts";
 import {
   coldLimit,
+  finaleIn,
   lastWatch,
   moves,
   play,
@@ -42,9 +43,11 @@ export function voyageEnding(state: Voyage) {
 }
 
 function positionScore(s: Voyage) {
-  if (s.phase === "won") return 1_000;
+  if (s.phase === "won" && !finaleIn(s)) return 1_000;
   if (s.phase === "lost") return -1_000;
   return (
+    (s.phase === "won" ? 1000 : 0) +
+    (s.finalePrepared ? 5 : 0) +
     s.hull * 7 +
     s.crew.reduce(
       (sum, sailor) => sum + Math.min(3, sailor.food) * 4 - sailor.cold ** 2,

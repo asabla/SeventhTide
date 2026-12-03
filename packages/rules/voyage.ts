@@ -1,4 +1,11 @@
 import {
+  finaleRulesVersion,
+  finaleIn,
+  preparesFinale,
+  finaleAvailable,
+} from "./finale.ts";
+export * from "./finale.ts";
+import {
   rigRulesVersion,
   rigs,
   rigIds,
@@ -69,7 +76,7 @@ export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
-export const rulesVersion = rigRulesVersion;
+export const rulesVersion = finaleRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -99,7 +106,8 @@ export type RulesVersion =
   | typeof responsibilityRulesVersion
   | typeof professionRulesVersion
   | typeof creatureRulesVersion
-  | typeof rigRulesVersion;
+  | typeof rigRulesVersion
+  | typeof finaleRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -171,13 +179,23 @@ export interface TideResult {
     | { kind: "keep-gear"; cold: number }
     | { kind: "cut-gear"; severed?: true }
     | { kind: "echo-crossing"; lost: number }
-    | { kind: "channel" };
+    | { kind: "channel" }
+    | {
+        kind: "finale";
+        lost: number;
+        rationSpent: number;
+        braceUsed: number;
+        relief: number;
+      };
   exposure: number[];
   swimmerSheltered?: true;
   pursuitCold?: 1;
   pursuitHull?: 1;
   pursuitRation?: 1;
   rigUsed?: RigId;
+  finalePrepared?: true;
+  rationSpent?: number;
+  braceUsed?: number;
   ration: number;
   /** Coast exposure on the raft before clamping each sailor at zero. */
   raftCold?: -1 | 0 | 1;
@@ -189,6 +207,7 @@ export interface Voyage {
   channelMarked?: boolean;
   course?: CourseId;
   rig?: RigId | undefined;
+  finalePrepared?: true;
   creatureFollowing?: boolean;
   creatureClosing?: true;
   signaturesUsed?: number[];
@@ -236,6 +255,8 @@ export function routeRations(
 ) {
   if (!survivalRules(state)) return legacy;
   const event = state.events?.[state.tide - 1]?.[0];
+  if ((state.rulesVersion ?? 1) >= finaleRulesVersion && state.tide === 7)
+    return 0;
   if (route === "dive" && event === "The broken hulk") return 2;
   if (
     route === "dive" &&
@@ -685,9 +706,16 @@ function encounterEvent(voyage: Voyage): TideEvent {
     ] satisfies TideEvent;
   }
   if (voyage.channelMarked !== undefined && voyage.tide === lastWatch(voyage)) {
-    const route = voyage.channelMarked
-      ? "The marked channel leads to the cutter."
-      : "The crew reaches the reef without a marked channel.";
+    const finale = finaleIn(voyage);
+    const preparation = finale
+      ? voyage.finalePrepared
+        ? " " + finale.ready + ". " + finale.detail
+        : " The approach was not prepared."
+      : "";
+    const route =
+      (voyage.channelMarked
+        ? "The marked channel leads to the cutter."
+        : "The crew reaches the reef without a marked channel.") + preparation;
     const pursuit = reefPursuit(voyage);
     const creature = creatureIn(voyage);
     if (pursuit && creature)
@@ -695,7 +723,7 @@ function encounterEvent(voyage: Voyage): TideEvent {
         event[0],
         pursuit === "drawn-off"
           ? `${creature.name} is distracted. ${route}`
-          : `${creature.name} crosses the cutter’s light. Use ${creature.counterName} from the raft to divert it.`,
+          : `${creature.name} crosses the cutter’s light. Use ${creature.counterName} from the raft to divert it.${preparation}`,
         pursuit === "drawn-off"
           ? "The creature turns aside. A gap opens across the reef."
           : `${creature.name} bars the crossing. ${route}`,
@@ -720,8 +748,9 @@ function encounterEvent(voyage: Voyage): TideEvent {
       event[0],
       route + " " + event[1],
       voyage.channelMarked
-        ? "The pale light crosses the reef. The marked channel leads to the cutter."
-        : event[2],
+        ? "The pale light crosses the reef. The marked channel leads to the cutter." +
+          preparation
+        : event[2] + preparation,
       event[3],
       event[4],
     ] satisfies TideEvent;
@@ -994,7 +1023,12 @@ function landingMoves(s: Voyage, swimmer: number): Move[] {
     const cold = sailor.cold + swimmerExposure(s) + extra;
     return `${sailor.name} ${sailor.cold} → ${cold}/${coldLimit} cold${warn && cold >= coldLimit ? " (fatal)" : ""}.`;
   };
+  const finale = finaleIn(s);
   return [
+    ...(finale &&
+    finaleAvailable(s.course, !!s.finalePrepared, s.guard, sailor.food)
+      ? [{ id: "finale", name: finale.route, detail: finale.detail }]
+      : []),
     ...(s.channelMarked
       ? [
           {
@@ -1278,6 +1312,32 @@ export function moves(s: Voyage): Move[] {
         },
       ];
     }
+    const finale = finaleIn(s);
+    if (finale && s.tide === 7) {
+      return [
+        {
+          id: "hull",
+          name:
+            s.course === "course-wreck"
+              ? "Brace through the iron"
+              : "Hold the raft",
+          detail:
+            "Brace against the approach. " +
+            (preparesFinale(s.course, "hull", s.guard)
+              ? finale.ready
+              : "No preparation."),
+        },
+        {
+          id: "dive",
+          name: s.course === "course-wreck" ? "Bypass the iron" : finale.method,
+          detail:
+            "Take extra swimmer cold. " +
+            (preparesFinale(s.course, "dive", s.guard)
+              ? finale.ready
+              : "No preparation."),
+        },
+      ];
+    }
     const wake = secondWake(s);
     const [event, , , incoming, diveCold] = currentEvent(s);
     const towline = event === towlineTitle && (s.rulesVersion ?? 1) >= 14;
@@ -1370,6 +1430,9 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   let ration = swimmerRation;
   let hull = state.hull;
   let swimmerColdCost = 0;
+  let rationSpent = 0;
+  let relief = 0;
+  let braceUsed = 0;
   const find = lockerFind(state);
   const grip = underRaft(state);
   if (move.id === "keep-gear") {
@@ -1404,6 +1467,21 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     swimmerColdCost = cost.cold;
     ration = cost.ration;
     route = { kind: "chain", cold: cost.cold };
+  } else if (move.id === "finale") {
+    const finale = finaleIn(state);
+    if (!finale) throw new Error("No finale.");
+    const cost = finale.cost;
+    hull = Math.max(0, hull - cost.hull);
+    rationSpent = cost.ration;
+    relief = cost.relief;
+    braceUsed = cost.brace;
+    route = {
+      kind: "finale",
+      lost: state.hull - hull,
+      rationSpent,
+      braceUsed,
+      relief,
+    };
   } else if (move.id === "channel") {
     route = { kind: "channel" };
   } else {
@@ -1413,7 +1491,10 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   const leeShelter = event === "The sheltered shoal" && route.kind === "hull";
   let rest = leeShelter
     ? 1
-    : ordinaryRaftRecovery(state, route.kind === "hull" ? route.blocked : 0);
+    : ordinaryRaftRecovery(
+        state,
+        route.kind === "hull" ? route.blocked : braceUsed,
+      );
   const rig = installedRig(state);
   const benefit = rigBenefit(
     rig,
@@ -1440,10 +1521,9 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   const pursuitHull = Math.min(hull, pressure.hull);
   hull -= pursuitHull;
   const pursuitCold: 0 | 1 = pressure.cold ? 1 : 0;
-  const exposureCost = swimmerExposure(
-    state,
-    route.kind === "decoy",
-    pursuitCold,
+  const exposureCost = Math.max(
+    0,
+    swimmerExposure(state, route.kind === "decoy", pursuitCold) - relief,
   );
   const exposure: number[] = [];
   const crew = state.crew.map((sailor, i) => {
@@ -1454,7 +1534,8 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     return {
       ...sailor,
       cold,
-      food: sailor.food + (inWater ? ration - pressure.ration : 0),
+      food:
+        sailor.food + (inWater ? ration - pressure.ration - rationSpent : 0),
     };
   });
   const lost = crew.filter((sailor) => sailor.cold >= coldLimit);
@@ -1466,6 +1547,12 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
         : route.kind === "haul-locker" || route.kind === "cut-gear"
           ? "recover"
           : "board";
+  const prepared = Boolean(
+    finaleIn(state) &&
+    state.tide === 7 &&
+    outcome === "board" &&
+    preparesFinale(state.course, move.id, state.guard),
+  );
   const result: TideResult = {
     tide: state.tide,
     event,
@@ -1480,6 +1567,9 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     ...(survivalRules(state) ? { raftCold } : {}),
     ...(leeShelter ? { leeShelter: true } : {}),
     ...(rigUsed ? { rigUsed } : {}),
+    ...(prepared ? { finalePrepared: true as const } : {}),
+    ...(rationSpent ? { rationSpent } : {}),
+    ...(braceUsed ? { braceUsed } : {}),
     ration,
   };
   return { hull, crew, lost, outcome, result };
@@ -1492,6 +1582,9 @@ export interface RouteForecast {
   pursuitHull?: 1;
   pursuitRation?: 1;
   rigUsed?: RigId;
+  finalePrepared?: true;
+  rationSpent?: number;
+  braceUsed?: number;
   raftCold?: -1 | 0 | 1;
   leeShelter?: true;
   outcome: "lost" | "won" | "recover" | "board";
@@ -1521,6 +1614,9 @@ export function previewRoutes(state: Voyage): TideRoute[] {
         ...(result.raftCold !== undefined ? { raftCold: result.raftCold } : {}),
         ...(result.leeShelter ? { leeShelter: true } : {}),
         ...(result.rigUsed ? { rigUsed: result.rigUsed } : {}),
+        ...(result.finalePrepared ? { finalePrepared: true } : {}),
+        ...(result.rationSpent ? { rationSpent: result.rationSpent } : {}),
+        ...(result.braceUsed ? { braceUsed: result.braceUsed } : {}),
         outcome,
       },
     };
@@ -1553,6 +1649,11 @@ export function play(state: Voyage, moveId: string): Voyage {
     if (!course) throw new Error("Unknown course.");
     s.course = course.id;
     s.events = chartEvents(s.events, course.id);
+    const finale = finaleIn(s);
+    if (finale) {
+      s.events[6] = [...finale.approach];
+      s.events[7] = [...finale.crossing];
+    }
     s.log.push(
       "Charted a course towards " +
         courseInfo(s.course)?.name.toLowerCase() +
@@ -1675,6 +1776,12 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.hull = projected.hull;
     s.crew = projected.crew;
     s.tideResult = result;
+    if (result.finalePrepared) {
+      s.finalePrepared = true;
+      s.log.push(finaleIn(s)?.ready ?? "Final approach prepared.");
+    }
+    if (result.route.kind === "finale")
+      s.log.push(finaleIn(s)?.detail ?? "Prepared crossing.");
     s.log.push(
       move.name +
         ". " +

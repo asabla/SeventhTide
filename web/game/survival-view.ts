@@ -1,5 +1,6 @@
 import {
   baseExposure,
+  finaleIn,
   coldLimit,
   lastWatch,
   survivalRules,
@@ -64,7 +65,7 @@ export function raftForecast(
 }
 
 export function lastWatchReceipt(
-  v: Pick<GameView, "result" | "tide" | "mode">,
+  v: Pick<GameView, "result" | "tide" | "mode" | "course" | "rulesVersion">,
 ) {
   const result = v.result;
   if (
@@ -80,8 +81,9 @@ export function lastWatchReceipt(
         : result.raftCold > 0
           ? "exposed"
           : "brace",
-    exposure:
-      result.route.kind === "haul-locker" && result.route.rigFitted
+    exposure: result.finalePrepared
+      ? (finaleIn(v)?.ready ?? "Approach prepared")
+      : result.route.kind === "haul-locker" && result.route.rigFitted
         ? "Rig fitted"
         : result.raftCold < 0
           ? result.leeShelter
@@ -94,8 +96,17 @@ export function lastWatchReceipt(
               : result.rigUsed === "ribs"
                 ? "Copper ribs absorbed 1"
                 : "Cold held",
-    supply:
-      result.route.kind === "haul-locker" && result.route.rigFitted
+    supply: result.finalePrepared
+      ? result.pursuitHull
+        ? "Maw −1 hull"
+        : result.pursuitRation
+          ? "Mimic −1 ration"
+          : result.raftCold < 0
+            ? "Raft sheltered"
+            : result.raftCold > 0
+              ? "Raft exposed"
+              : "Raft cold held"
+      : result.route.kind === "haul-locker" && result.route.rigFitted
         ? `+${result.ration} ration · 1 spent`
         : result.pursuitHull
           ? result.ration
@@ -144,10 +155,12 @@ export function endingReadings(v: Pick<GameView, "result" | "crew">) {
     {
       marker: "ration",
       title: "SUPPLIES",
-      detail: r.ration
-        ? `${v.crew[r.swimmer]?.name ?? "Swimmer"} +${r.ration}`
-        : "None recovered",
-      adverse: false,
+      detail: r.rationSpent
+        ? "1 ration spent on crossing"
+        : r.ration
+          ? `${v.crew[r.swimmer]?.name ?? "Swimmer"} +${r.ration}`
+          : "None recovered",
+      adverse: Boolean(r.rationSpent),
     },
   ];
 }

@@ -307,6 +307,13 @@ function routeBeats(
         `The bell drew it off · ${route.lost} hull lost on the reef`,
       ),
     ];
+  if (route.kind === "finale")
+    return [
+      element(
+        "li",
+        `Prepared crossing · ${route.lost} hull lost · ${route.rationSpent} ration spent · ${route.braceUsed} brace used · ${route.relief} less exposure`,
+      ),
+    ];
   if (route.kind === "leave-locker")
     return [element("li", "The locker drifted away · No extra cold")];
   if (route.kind === "keep-gear")

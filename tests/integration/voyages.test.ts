@@ -2596,3 +2596,76 @@ await test("the recovering swimmer alone can fit one persistent raft rig and eve
   assert.deepEqual(publicView.hands[1], []);
   assert.equal(after.crew[1]?.food, (before.crew[1]?.food ?? 0) - 1);
 });
+
+await test("the prepared signal crossing is public, paid by the swimmer, and resolved once by the helm", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const host = room.token,
+    guest: unknown = room.invites[0];
+  assert.ok(typeof guest === "string");
+  const history =
+    "locker course-refuge swim-0 hook-1 lash-2 mitts-0 hull swim-1 lantern-2 lash-0 feed-1-0 chain swim-2 feed-2-1 line-0-keep hook-1 dive swim-2 feed-1-2 feed-2-0 line-0 dive swim-0 belt-0 bell-2 feed-1-2 haul-locker rig-basket swim-1 float-1 hatch-0 cask-2 dive swim-2 feed-2-1 feed-1-2 hook-0 dive swim-0 feed-1-0 tin-0 craftnell-2".split(
+      " ",
+    );
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  await pool.query(
+    "UPDATE voyages SET seed=$1,moves=$2,rules_version=30 WHERE id=$3",
+    [387276917, history, room.id],
+  );
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const move = (token: string) =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        expectedRevision: history.length,
+        moveId: "finale",
+      }),
+    });
+  const before = await read(host),
+    aboard = await read(guest);
+  assert.ok(isSnapshot(before) && isSnapshot(aboard));
+  assert.equal(before.finalePrepared, true);
+  assert.ok(
+    before.event?.routes.some(
+      (r) =>
+        r.id === "finale" &&
+        r.forecast.rationSpent === 1 &&
+        r.forecast.outcome === "won",
+    ),
+  );
+  assert.deepEqual(aboard.event?.routes, before.event?.routes);
+  assert.equal((await move(guest)).status, 422);
+  const results = await Promise.all([move(host), move(host)]);
+  assert.deepEqual(
+    results.map((r) => r.status).toSorted((left, right) => left - right),
+    [200, 409],
+  );
+  const after = await read(guest);
+  assert.ok(isSnapshot(after));
+  assert.equal(after.phase, "won");
+  assert.equal(after.crew[0]?.food, (before.crew[0]?.food ?? 0) - 1);
+  assert.equal(after.tideResult?.route.kind, "finale");
+});

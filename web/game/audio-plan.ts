@@ -1,3 +1,4 @@
+import { finaleIn } from "@seventh-tide/rules";
 import type { Cue } from "../sound.ts";
 import type { GameView } from "./model.ts";
 import { newPublicPlay, newTideResult } from "./motion-plan.ts";
@@ -97,6 +98,7 @@ export function voyageCues(
   )
     cues.push("ration-spent");
   const settled = newTideResult(previous, now);
+  if (settled?.finalePrepared) cues.push("signal");
   if (now.rig && now.rig !== previous.rig) cues.push("repair", "stow");
   if (settled?.rigUsed)
     cues.push(
@@ -162,6 +164,14 @@ export function voyageCues(
       cues.push("storm-rise");
     if (stage === "breakers") cues.push("breaker-swell");
     if (stage === "crossing") cues.push("crossing-bell");
+    if ((stage === "crossing" || stage === "breakers") && finaleIn(now))
+      cues.push(
+        now.course === "course-wreck"
+          ? "finale-cable"
+          : now.course === "course-refuge"
+            ? "finale-signal"
+            : "finale-current",
+      );
   }
   if (changed && now.mode === "event" && now.tide >= 7 && stage !== "breakers")
     cues.push("reef");

@@ -780,3 +780,24 @@ law a_lee_screen_does_not_create_warmth:
   for damage: Nat
   for ration: Nat
   { Encounter.rig_benefit(Encounter.LeeScreen{}, damage, False{}, ration) == Encounter.RigBenefit{0n, 0n, 0n} : Encounter.RigBenefit }
+
+law a_crossing_requires_the_approach:
+  for course: Encounter.Finale
+  for brace: Nat
+  for ration: Nat
+  { Encounter.finale_available(False{}, course, brace, ration) == False{} : Bool }
+
+law a_tow_cable_requires_two_brace:
+  { Encounter.finale_prepares(Encounter.Iron{}, True{}, 1n) == False{} : Bool }
+
+law a_true_signal_requires_held_ration:
+  for brace: Nat
+  { Encounter.finale_available(True{}, Encounter.Signal{}, brace, 0n) == False{} : Bool }
+
+law a_current_requires_two_brace:
+  for ration: Nat
+  { Encounter.finale_available(True{}, Encounter.Current{}, 1n, ration) == False{} : Bool }
+
+law an_open_swell_can_be_timed_from_the_water:
+  for brace: Nat
+  { Encounter.finale_prepares(Encounter.Current{}, False{}, brace) == True{} : Bool }

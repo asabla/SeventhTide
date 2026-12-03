@@ -683,3 +683,18 @@ def Laws.a_cradle_cannot_create_rations_without_recovery(exposed, damage):
 
 def Laws.a_lee_screen_does_not_create_warmth(damage, ration):
   {==}
+
+def Laws.a_crossing_requires_the_approach(course, brace, ration):
+  {==}
+
+def Laws.a_tow_cable_requires_two_brace():
+  {==}
+
+def Laws.a_true_signal_requires_held_ration(brace):
+  {==}
+
+def Laws.a_current_requires_two_brace(ration):
+  {==}
+
+def Laws.an_open_swell_can_be_timed_from_the_water(brace):
+  {==}

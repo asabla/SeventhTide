@@ -764,3 +764,43 @@ def rig_benefit(rig: Rig, damage: Nat, exposed: Bool, ration: Nat) -> RigBenefit
       RigBenefit{0n, 0n, 1n}
     case _ _ _ _:
       RigBenefit{0n, 0n, 0n}
+
+# The two final watches share the ordinary progress budget.
+type Finale is Data:
+  Iron{}
+  Signal{}
+  Current{}
+
+type CrossingCost is Data:
+  CrossingCost{hull: Nat, ration: Nat, brace: Nat, relief: Nat}
+
+def finale_prepares(course: Finale, hull_route: Bool, brace: Nat) -> Bool:
+  match course hull_route brace:
+    case Iron{} True{} 2n+_:
+      True{}
+    case Signal{} False{} 1n+_:
+      True{}
+    case Current{} False{} _:
+      True{}
+    case _ _ _:
+      False{}
+
+def finale_cost(course: Finale) -> CrossingCost:
+  match course:
+    case Iron{}:
+      CrossingCost{1n, 0n, 0n, 1n}
+    case Signal{}:
+      CrossingCost{0n, 1n, 0n, 2n}
+    case Current{}:
+      CrossingCost{0n, 0n, 2n, 1n}
+
+def finale_available(prepared: Bool, course: Finale, brace: Nat, ration: Nat) -> Bool:
+  match prepared course brace ration:
+    case True{} Iron{} _ _:
+      True{}
+    case True{} Signal{} _ 1n+_:
+      True{}
+    case True{} Current{} 2n+_ _:
+      True{}
+    case _ _ _ _:
+      False{}

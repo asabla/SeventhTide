@@ -37,6 +37,9 @@ export const cueNames = [
   "storm-rise",
   "breaker-swell",
   "crossing-bell",
+  "finale-cable",
+  "finale-signal",
+  "finale-current",
   "shelter",
   "exposed",
   "blocked",
@@ -82,6 +85,42 @@ export function synthesizeCue(
       tone(now, pitch, length, gain);
       tone(now + 0.62, pitch * 1.015, length * 0.72, gain * 0.38);
     }
+    return;
+  }
+  if (cue === "finale-cable") {
+    noise(now, {
+      duration: 0.65,
+      attack: 0.1,
+      volume: 0.18,
+      pitch: [1300, 330],
+      resonance: 2.2,
+      rope: true,
+    });
+    creak(now + 0.12);
+    tone(now + 0.35, 93, 0.62, 0.045);
+    return;
+  }
+  if (cue === "finale-signal") {
+    tone(now, 330, 0.75, 0.085);
+    tone(now + 0.38, 440, 0.95, 0.06);
+    tone(now + 0.38, 668, 0.8, 0.028);
+    return;
+  }
+  if (cue === "finale-current") {
+    noise(now, {
+      duration: 1.05,
+      attack: 0.26,
+      volume: 0.24,
+      pitch: [350, 1550],
+      resonance: 0.8,
+    });
+    noise(now + 0.4, {
+      duration: 0.6,
+      attack: 0.05,
+      volume: 0.12,
+      pitch: [2150, 450],
+      resonance: 0.6,
+    });
     return;
   }
   if (cue === "shelter") {
