@@ -649,3 +649,34 @@ law glass_sea_can_mark_early:
 law glass_sea_requires_swimmer:
   for tide: Nat
   { Encounter.marks_chart_channel(tide, True{}, True{}, False{}, False{}) == False{} : Bool }
+
+law a_refit_pays_both_costs:
+  for stock: Nat
+  { Encounter.refit_rations(2n+stock, 1n) == stock : Nat }
+
+law a_refit_pays_one_extra_ration:
+  for stock: Nat
+  { Encounter.refit_rations(1n+stock, 0n) == stock : Nat }
+
+law no_refit_without_extra_ration:
+  { Encounter.refit_allowed(25n, True{}, 1n, 1n) == False{} : Bool }
+
+law archived_tools_cannot_refit:
+  for stock: Nat
+  for cost: Nat
+  { Encounter.refit_allowed(24n, True{}, stock, cost) == False{} : Bool }
+
+law a_pair_requires_opposite_positions:
+  for pair: Encounter.PairBonus
+  { Encounter.pair_bonus(25n, False{}, True{}, False{}, pair) == Encounter.NoPair{} : Encounter.PairBonus }
+
+law a_pair_cannot_repeat:
+  for pair: Encounter.PairBonus
+  { Encounter.pair_bonus(25n, True{}, True{}, True{}, pair) == Encounter.NoPair{} : Encounter.PairBonus }
+
+law guided_line_adds_one_brace:
+  for brace: Nat
+  { Encounter.pair_brace(Encounter.GuidedLine{}, brace) == 1n+brace : Nat }
+
+law salvage_rig_respects_full_hull:
+  { Encounter.pair_hull(Encounter.SalvageRig{}, 5n) == 5n : Nat }

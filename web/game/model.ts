@@ -1,5 +1,9 @@
 import {
   baseExposure,
+  equipmentRules,
+  isTool,
+  pairing,
+  equipmentPreview,
   type CourseId,
   raftRecovery,
   bellBuoy,
@@ -13,6 +17,7 @@ import {
   lockerFind,
   maxHull,
   previewRoutes,
+  previewActions,
   reefPursuit,
   secondWake,
   seaPursuit,
@@ -23,6 +28,7 @@ import {
   gripHookEffect,
   salvagePreview,
   type CrewPlay,
+  type ResourceChange,
   type Move,
   type TideRoute,
   type Voyage,
@@ -44,6 +50,8 @@ export interface Card {
   cost: string;
   moves: Move[];
   positions?: { name: string; raft: string; water: string };
+  tool?: boolean;
+  pairHint?: string;
 }
 export interface Player {
   id: CharacterId;
@@ -82,6 +90,7 @@ export interface GameView {
   tools: Card[];
   decisions: Card[];
   moves: Move[];
+  actionPreviews: Record<string, ResourceChange[]>;
   acted: number[];
   plays: CrewPlay[];
   routes: TideRoute[];
@@ -135,7 +144,9 @@ const isEffect = (line: string) =>
   line === wreckBellWakeEffect ||
   line === gripLineEffect ||
   line === gripHookEffect ||
-  line.startsWith("Mark the safe channel");
+  line.startsWith("Mark the safe channel") ||
+  line.startsWith("Guided line:") ||
+  line.startsWith("Salvage rig:");
 function cardCopy(detail: string) {
   const [flavor = "", effect = "", ...extra] = detail.split(/(?<=\.)\s+/);
   return {
@@ -151,12 +162,20 @@ export function equipmentCard(
   water: boolean,
   moves: Move[],
   both = false,
+  reusable = false,
 ): Card {
   const detail = moves[0]?.detail ?? (water ? held.water : held.raft);
+  const pair = reusable ? pairing(held.id, water) : undefined;
   return {
     key: held.id,
     name: held.name,
     art: equipmentKey(held.id, water),
+    ...(reusable && isTool(held.id) ? { tool: true } : {}),
+    ...(pair && !both && !moves.some((move) => move.pair)
+      ? {
+          pairHint: `${water ? "Raft" : "Water"} ${equipmentPreview(water ? pair.raft : pair.water).name}: ${pair.brace ? "+1 brace" : "+1 hull"}`,
+        }
+      : {}),
     ...(both
       ? {
           flavor: "",
@@ -454,6 +473,7 @@ export function projectGame(input: Projection): GameView {
       s.swimmer === me,
       mode === "cards" ? moves.filter((move) => move.card === card.id) : [],
       mode === "board",
+      equipmentRules(s),
     ),
     key: `${card.id}:${index}`,
   }));
@@ -539,6 +559,9 @@ export function projectGame(input: Projection): GameView {
     tools,
     decisions,
     moves,
+    actionPreviews:
+      shared?.actionPreviews ??
+      (online || setup ? {} : previewActions(state, moves)),
     acted: s.acted,
     plays: s.plays,
     routes: shared?.event?.routes ?? (online ? [] : previewRoutes(state)),

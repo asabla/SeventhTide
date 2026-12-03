@@ -21,9 +21,26 @@ Rules version 24. A committed bearing changes two optional encounters while reta
 - The tide-law comparison verified 710 channel decisions, 6,048 signature decisions, 53,583 tide settlements, 81,121 legal progress edges and 1,536 salvage decisions. The branch adds exactly one recorded move to the bound of 44.
 - Full simulation exercised 3,860 voyages across the current seat profiles, including both cautious and random policies and the explicit regression deals. It checked all ending types and deterministic replay.
 
+## 2. Equipment retention and combinations
+
+Rules version 25. Spend one additional ration to retain an eligible tool instead of drawing a replacement. The guided line and salvage rig reward complementary raft and swimmer roles.
+
+| Pass                  | Finding                                                                                                                       | Correction                                                                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Rules and deck     | Disposable tools made saving valuable equipment impossible.                                                                   | Added a priced retention move, tool classification and role-specific combinations without changing the hand size, turn count or archived replay.                                                   |
+| 2. Table interaction  | The initial tool annotation compressed the art and the player could not see the full cost.                                    | Separated the engraved combination hint and made the refit decision a physical card prompt with the exact remaining ration stock.                                                                  |
+| 3. Laws and forecasts | A lantern could obtain a ration and use it to pay for its own retention. Target forecasts omitted secondary resource changes. | Require the entire cost from current stock; model spending and pair completion in Bend, and show every actual resource change in the authorized forecast.                                          |
+| 4. Balance            | Preserving every tool would cost supplies that are necessary for survival.                                                    | Give the cautious policy a preference for preserving useful tools only when supplies permit, and measure retention and combinations in an explicit matched-deal audit.                             |
+| 5. Room integration   | Target previews must not expose another hand; the public receipt must explain the additional effect.                          | Project only legal seat previews, validate room snapshots, add a distinct pair receipt, retention cue and feedback, and test the authenticated guest play and the retained hand on the next watch. |
+
+### Verification
+
+- Desktop browser: dragged a tool, chose retention, checked the ration charge and retained hand on watch two. An authenticated guest dragged Storm lantern after the swimmer played Sounding line; the public card reported Guided line, +2 brace and -1 swimmer cold. The brace instrument increased from 1 to 3. The target preview has automated coverage; phone-width and independent listening checks remain outstanding.
+- The matched audit used 128 deals per version and each of five seat profiles (1,280 voyages). Version 25 cautious rescue counts: solo 102, two friends 78, three friends 79, friend away 79, host away 88. The respective retention counts were 61, 62, 68, 60 and 57; completed pairs were 14, 19, 11, 10 and 10. These choices are optional and have a meaningful cost. Calibrate all features together in step ten.
+- All 97 unit tests and 25 database tests passed. Bend and Lean verified the formal laws, including 152 equipment comparisons and 81,936 progress edges.
+
 ## Remaining features
 
-2. Equipment retention and combinations.
 3. Multiplayer planning and meaningful individual responsibilities.
 4. Mechanically distinct characters.
 5. Distinct creature behaviours and encounters.

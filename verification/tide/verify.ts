@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkEquipment } from "./check-equipment.ts";
 import { checkEncounters } from "./check-encounters.ts";
 import { checkProgress } from "./check-progress.ts";
 import { checkOpenings } from "./check-openings.ts";
@@ -16,6 +17,7 @@ try {
     compileReference(directory, "Opening"),
   ]);
   checkEncounters(encounters);
+  checkEquipment(encounters);
   checkProgress(progress);
   checkOpenings(openings);
 } finally {

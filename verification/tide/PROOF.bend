@@ -570,3 +570,35 @@ def Laws.glass_sea_can_mark_early(tide):
 
 def Laws.glass_sea_requires_swimmer(tide):
   {==}
+
+def Laws.a_refit_pays_both_costs(stock):
+  match stock:
+    case 0n:
+      {==}
+    case 1n+rest:
+      {==}
+
+def Laws.a_refit_pays_one_extra_ration(stock):
+  match stock:
+    case 0n:
+      {==}
+    case 1n+rest:
+      {==}
+
+def Laws.no_refit_without_extra_ration():
+  {==}
+
+def Laws.archived_tools_cannot_refit(stock, cost):
+  {==}
+
+def Laws.a_pair_requires_opposite_positions(pair):
+  {==}
+
+def Laws.a_pair_cannot_repeat(pair):
+  {==}
+
+def Laws.guided_line_adds_one_brace(brace):
+  {==}
+
+def Laws.salvage_rig_respects_full_hull():
+  {==}

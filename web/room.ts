@@ -91,6 +91,10 @@ function isCrewPlay(value: unknown) {
     typeof value.name === "string" &&
     (value.card === undefined || typeof value.card === "string") &&
     typeof value.markedChannel === "boolean" &&
+    (value.retained === undefined || value.retained === true) &&
+    (value.pair === undefined ||
+      value.pair === "guided-line" ||
+      value.pair === "salvage-rig") &&
     (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     (value.luredCreature === undefined ||
       typeof value.luredCreature === "boolean") &&
@@ -249,6 +253,20 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     value.hands.every(
       (hand: unknown) => Array.isArray(hand) && hand.every(isEquipmentPreview),
     ) &&
+    record(value.actionPreviews) &&
+    Object.values(value.actionPreviews).every(
+      (preview: unknown) =>
+        Array.isArray(preview) &&
+        preview.every(
+          (change: unknown) =>
+            record(change) &&
+            typeof change.amount === "number" &&
+            (change.sailor === null
+              ? change.resource === "hull" || change.resource === "brace"
+              : sailor(change.sailor) &&
+                (change.resource === "cold" || change.resource === "ration")),
+        ),
+    ) &&
     Array.isArray(value.choices) &&
     value.choices.every(
       (p: unknown) =>
@@ -256,6 +274,10 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
         typeof p.id === "string" &&
         typeof p.name === "string" &&
         typeof p.detail === "string" &&
+        (p.retain === undefined || p.retain === true) &&
+        (p.pair === undefined ||
+          p.pair === "guided-line" ||
+          p.pair === "salvage-rig") &&
         (p.actor === undefined || typeof p.actor === "number"),
     ) &&
     Array.isArray(value.log) &&

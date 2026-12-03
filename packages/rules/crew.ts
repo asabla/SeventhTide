@@ -197,7 +197,14 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
         : checkLastPlay && next.acted.length === next.crew.length - 1
           ? Math.max(...moves(next).map(({ id }) => routeScore(play(next, id))))
           : conditionScore(next, true) + Math.min(incoming, next.guard) * 4;
-    const score = benefit - spent;
+    const retainedValue =
+      move.retain && move.card
+        ? Math.min(3, (lastWatch(state) - state.tide) * 0.5) +
+          (move.card === "line" && !state.channelMarked && state.tide < 6
+            ? 2
+            : 0)
+        : 0;
+    const score = benefit - spent + retainedValue;
     if (score > bestScore) {
       best = move;
       bestScore = score;

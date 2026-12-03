@@ -47,6 +47,8 @@ export function voyageCues(
     });
   // Include confirmed net-zero exchanges that occurred within one bot batch.
   const deltas = arrivals.flatMap((play) => play.changes);
+  if (arrivals.some((play) => play.retained)) cues.push("stow");
+  if (arrivals.some((play) => play.pair)) cues.push("rope");
   if (
     now.hull < previous.hull ||
     deltas.some((d) => d.resource === "hull" && d.amount < 0)

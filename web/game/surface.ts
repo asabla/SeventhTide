@@ -512,7 +512,21 @@ export class VoyageSurface extends Scene {
         size: opts.compact ? 22 : 31,
         maxHeight: opts.compact ? 40 : 53,
       });
-      const at = t + inset + title.height + 7;
+      let at = t + inset + title.height + 7;
+      if (card.tool && !opts.compact) {
+        const tool = this.tag(
+          c,
+          card.moves.some((move) => move.retain)
+            ? "TOOL · REFIT AVAILABLE"
+            : "TOOL",
+          0,
+          at - 2,
+          w - 2 * inset,
+          "#526b55",
+          true,
+        );
+        at += tool.height + 1;
+      }
       const width = w - 2 * inset;
       const flavor = card.flavor
         ? this.label(c, card.flavor, l + inset, 0, width, {
@@ -527,6 +541,16 @@ export class VoyageSurface extends Scene {
         sans: true,
         size: opts.compact ? 19 : 24,
       });
+      const link =
+        card.pairHint && !opts.compact
+          ? this.label(c, card.pairHint, l + inset, 0, width, {
+              color: "#48614b",
+              size: 16,
+              sans: true,
+              bold: true,
+              maxHeight: 25,
+            })
+          : undefined;
       const costMarker =
         card.cost === "Card only"
           ? "card"
@@ -558,6 +582,7 @@ export class VoyageSurface extends Scene {
       const bodyHeight = () =>
         effect.height +
         (flavor ? flavor.height + 4 : 0) +
+        (link ? link.height + 3 : 0) +
         (cost ? cost.height + 11 : 0) +
         9;
       // Keep the illustration and the printed move readable. Long acquired
@@ -591,6 +616,7 @@ export class VoyageSurface extends Scene {
         bodyY += flavor.height + 4;
       }
       effect.setY(bodyY);
+      if (link) link.setY(bodyY + effect.height + 3);
       if (cost) {
         const costY = bottom - cost.height;
         const free = card.cost === "Card only";

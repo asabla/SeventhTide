@@ -549,3 +549,40 @@ def marks_chart_channel(tide: Nat, glass: Bool, line: Bool, swimmer: Bool, marke
       marks_channel(6n, line, swimmer, marked)
     case False{}:
       marks_channel(tide, line, swimmer, marked)
+
+# Version 25 tools spend one extra ration instead of drawing. Both costs must be payable.
+def refit_allowed(version: Nat, tool: Bool, stock: Nat, printed_cost: Nat) -> Bool:
+  match version tool:
+    case 25n+_ True{}:
+      no_unpaid_cost(Nat.sub(1n+printed_cost, stock), 0n, 0n)
+    case _ _:
+      False{}
+
+def refit_rations(stock: Nat, printed_cost: Nat) -> Nat:
+  Nat.sub(stock, 1n+printed_cost)
+
+type PairBonus is Data:
+  NoPair{}
+  GuidedLine{}
+  SalvageRig{}
+
+def pair_bonus(version: Nat, opposite: Bool, partner_played: Bool, spent: Bool, pair: PairBonus) -> PairBonus:
+  match version opposite partner_played spent:
+    case 25n+_ True{} True{} False{}:
+      pair
+    case _ _ _ _:
+      NoPair{}
+
+def pair_brace(pair: PairBonus, brace: Nat) -> Nat:
+  match pair:
+    case GuidedLine{}:
+      1n+brace
+    case _:
+      brace
+
+def pair_hull(pair: PairBonus, hull: Nat) -> Nat:
+  match pair:
+    case SalvageRig{}:
+      signature_repair(hull, 1n)
+    case _:
+      hull

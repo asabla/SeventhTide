@@ -41,6 +41,12 @@ From rules version 19, each sailor has a signature action. It uses their turn, k
 
 Open **Rules** to look up the encounter rules for your voyage. Open **Entries** to read the crew’s previous plays and tide results.
 
+## Retain and combine equipment (version 25)
+
+Sounding line, Boathook, Caulking iron, Tackle block and Storm lantern are tools. Play a tool normally to replace it, or spend one additional ration from your current stock to retain it. The refit prompt shows both choices. The turn and printed costs still apply.
+
+The swimmer's Sounding line and a raft sailor's Storm lantern form a guided line for one additional brace. The swimmer's Boathook and a raft sailor's Tackle block form a salvage rig for one additional hull, up to the hull limit. The second matching play completes the pair, in either order. The public card records the actual bonus.
+
 ## Survival rules (version 23 and later)
 
 New voyages use eight watches across the seven tides. Tide VII has two full watches: the outer breakers and the final crossing. The first watch does not rescue the crew. All equipment, supplies, cold, hull, and creature pursuit carry into the crossing. Each sailor gets another turn, and the helm chooses a new swimmer.
