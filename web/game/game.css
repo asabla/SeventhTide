@@ -1,0 +1,26 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #081619;
+  color: #efdfbb;
+  font-family: Georgia, serif;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+}
+
+#game canvas:focus-visible {
+  outline: none;
+}
+
+#loading {
+  position: fixed;
+  inset: 45% 0 auto;
+  text-align: center;
+  pointer-events: none;
+}

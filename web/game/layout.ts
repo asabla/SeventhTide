@@ -1,0 +1,73 @@
+export const WIDTH = 1600;
+export const HEIGHT = 1000;
+export const BOARD_LEFT = 310;
+export const BOARD_RIGHT = 1570;
+export const BOARD_CENTER = 940;
+export const TIDE_ROW = 446;
+export const HAND_ROW = 798;
+export const PLAY_CENTERS = [550, 940, 1330] as const;
+export interface Place {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  angle: number;
+}
+
+// All placements use world coordinates, not HTML layout. The slight fan is
+// bounded so a hand of two never obscures either card’s effect or cost.
+export function handPlaces(count: number): Place[] {
+  const w = Math.min(245, 630 / Math.max(1, count));
+  const gap = count > 2 ? 8 : 22;
+  return Array.from({ length: count }, (_, i) => {
+    const offset = i - (count - 1) / 2;
+    return {
+      x: 790 + offset * (w + gap),
+      y: HAND_ROW + Math.abs(offset) * 12,
+      w,
+      h: 315,
+      angle: offset * 6,
+    };
+  });
+}
+export function spread(
+  count: number,
+  center: number,
+  y: number,
+  w: number,
+  h: number,
+  gap: number,
+): Place[] {
+  return Array.from({ length: count }, (_, i) => ({
+    x: center + (i - (count - 1) / 2) * (w + gap),
+    y,
+    w,
+    h,
+    angle: 0,
+  }));
+}
+export function routePlaces(count: number): Place[] {
+  return spread(
+    count,
+    BOARD_CENTER,
+    495,
+    Math.min(305, 1150 / Math.max(1, count) - 35),
+    340,
+    28,
+  );
+}
+export function insidePlayArea(x: number, y: number) {
+  return (
+    x >= BOARD_CENTER - 155 && x <= BOARD_CENTER + 155 && y >= 310 && y < 630
+  );
+}
+export function pageCount(count: number, limit: number) {
+  return Math.max(1, Math.ceil(count / limit));
+}
+
+// Local play always owns the center of the public tableau, regardless of seat.
+export function playSeatX(local: number, seat: number) {
+  if (seat === local) return BOARD_CENTER;
+  const others = [0, 1, 2].filter((candidate) => candidate !== local);
+  return seat === others[0] ? 625 : 1255;
+}

@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { start, rulesVersion, type Voyage } from "@seventh-tide/rules";
+import { botMove, playWithBots, seatMoves } from "@seventh-tide/rules/crew";
+import {
+  projectGame,
+  routeDanger,
+  routeLines,
+  equipmentCard,
+} from "../web/game/model.ts";
+import {
+  handPlaces,
+  routePlaces,
+  playSeatX,
+  insidePlayArea,
+  WIDTH,
+  HEIGHT,
+} from "../web/game/layout.ts";
+
+function view(state: Voyage) {
+  return projectGame({
+    state,
+    setup: false,
+    online: false,
+    resume: false,
+    busy: false,
+    error: "",
+    notice: "",
+  });
+}
+function sorted(ids: string[]) {
+  return [...new Set(ids)].toSorted();
+}
+
+await test("the canvas view exposes every legal move at every phase without using HTML", () => {
+  const modes = new Set<string>();
+  for (const version of [1, 2, 6, 11, 18, rulesVersion])
+    for (let seed = 0; seed < 24; seed++) {
+      let state = start(seed * 7123 + 123, version);
+      let steps = 0;
+      while (state.phase !== "won" && state.phase !== "lost") {
+        const projection = view(state);
+        modes.add(projection.mode);
+        const choices = seatMoves(state, 0, 1);
+        assert.deepEqual(projection.moves, choices);
+        if (state.phase === "cards")
+          assert.deepEqual(
+            sorted(
+              [...projection.hand, ...projection.tools].flatMap((c) =>
+                c.moves.map((m) => m.id),
+              ),
+            ),
+            sorted(choices.map((m) => m.id)),
+          );
+        if (state.phase === "salvage")
+          assert.deepEqual(
+            sorted(
+              projection.decisions.flatMap((c) => c.moves.map((m) => m.id)),
+            ),
+            sorted(choices.map((m) => m.id)),
+          );
+        if (state.phase === "recover")
+          assert.deepEqual(
+            sorted([
+              ...projection.decisions.flatMap((c) => c.moves.map((m) => m.id)),
+              ...choices.filter((m) => m.id === "keep-hand").map((m) => m.id),
+            ]),
+            sorted(choices.map((m) => m.id)),
+          );
+        if (state.phase === "event") {
+          assert.deepEqual(
+            sorted(projection.routes.map((r) => r.id)),
+            sorted(choices.map((m) => m.id)),
+          );
+          for (const route of projection.routes) {
+            assert.ok(routeLines(projection, route).length);
+            assert.equal(
+              Boolean(routeDanger(projection, route)),
+              route.forecast.outcome === "lost",
+            );
+          }
+        }
+        assert.equal(
+          new Set(projection.hand.map((c) => c.key)).size,
+          projection.hand.length,
+        );
+        const move =
+          state.phase === "cards" || state.phase === "recover"
+            ? (botMove(state, 0) ?? choices[0])
+            : state.phase === "event"
+              ? (choices.find(
+                  (m) =>
+                    projection.routes.find((r) => r.id === m.id)?.forecast
+                      .outcome === "recover",
+                ) ??
+                choices.find(
+                  (m) =>
+                    projection.routes.find((r) => r.id === m.id)?.forecast
+                      .outcome !== "lost",
+                ) ??
+                choices[0])
+              : state.phase === "board" && seed % 3 === 0
+                ? (choices.find((m) => m.id === "swim-0") ?? choices[0])
+                : choices[steps % choices.length];
+        assert.ok(move);
+        state = playWithBots(state, move.id, 1).state;
+        assert.ok(++steps <= 38);
+      }
+      assert.equal(view(state).mode, state.phase);
+    }
+  for (const mode of ["salvage", "board", "cards", "event", "recover"])
+    assert.ok(modes.has(mode), mode);
+});
+await test("an equipment face retains dynamic effects, costs, and target variants", () => {
+  const held = {
+    id: "bell" as const,
+    name: "Wreck bell",
+    raft: "Ring the bell. Gain 2 brace. Take 1 cold.",
+    water: "Lower the bell. Gain 1 brace.",
+  };
+  const move = {
+    id: "bell-0",
+    name: held.name,
+    detail: "Ring the bell. Gain 2 brace. Take 1 cold. Draw the wake away.",
+    card: held.id,
+    actor: 0,
+  };
+  const card = equipmentCard(held, false, [move]);
+  assert.equal(card.flavor, "Ring the bell.");
+  assert.equal(card.effect, "Gain 2 brace. Draw the wake away.");
+  assert.equal(card.cost, "Take 1 cold.");
+  assert.deepEqual(card.moves, [move]);
+});
+await test("the center play slot belongs to the viewing sailor and layouts remain inside the scene", () => {
+  for (let local = 0; local < 3; local++) {
+    assert.equal(playSeatX(local, local), 940);
+    assert.equal(
+      new Set([0, 1, 2].map((seat) => playSeatX(local, seat))).size,
+      3,
+    );
+  }
+  for (const place of [...handPlaces(2), ...routePlaces(3)]) {
+    assert.ok(place.x - place.w / 2 > 310);
+    assert.ok(place.x + place.w / 2 < WIDTH);
+    assert.ok(place.y - place.h / 2 > 0);
+    assert.ok(place.y + place.h / 2 < HEIGHT);
+  }
+  assert.ok(insidePlayArea(940, 446));
+  assert.ok(!insidePlayArea(790, 798));
+  assert.ok(!insidePlayArea(625, 446));
+  assert.ok(!insidePlayArea(1255, 446));
+});

@@ -1,0 +1,2103 @@
+import { GameObjects } from "phaser";
+import {
+  characterIds,
+  characters,
+  maxHull,
+  coldLimit,
+  swimmerCold,
+  swimmerRation,
+  type Move,
+  type CrewPlay,
+} from "@seventh-tide/rules";
+import { crewSignals } from "../../shared/crew-signals.ts";
+import { playCue, setPursuitAmbiance, toggleAudio } from "../sound.ts";
+import { VoyageSession } from "./session.ts";
+import {
+  projectGame,
+  routeLines,
+  routeDanger,
+  routeArt,
+  changeText,
+  equipmentKey,
+  toolKey,
+  recap,
+  signalLabels,
+  type GameView,
+  type Card,
+  type Player,
+} from "./model.ts";
+import {
+  WIDTH,
+  HEIGHT,
+  BOARD_CENTER,
+  PLAY_CENTERS,
+  TIDE_ROW,
+  playSeatX,
+  handPlaces,
+  spread,
+  routePlaces,
+  insidePlayArea,
+  pageCount,
+  type Place,
+} from "./layout.ts";
+import {
+  VoyageSurface,
+  type Layer,
+  ivory,
+  bronze,
+  muted,
+  teal,
+  red,
+  ink,
+  motion,
+} from "./surface.ts";
+
+type Panel =
+  "rules" | "entries" | "invites" | "roster" | "signals" | "target" | "assist";
+const blankCard: Card = {
+  key: "",
+  name: "",
+  art: "abyss-back.webp",
+  flavor: "",
+  effect: "",
+  cost: "",
+  moves: [],
+};
+const help = [
+  "Survive seven tides with all three sailors. Losing every hull point or reaching five cold on any sailor ends the voyage.",
+  "Salvage one supply as a crew. The helm chooses a swimmer each tide. The swimmer recovers a ration and normally takes two cold; the others recover one cold.",
+  "Play one equipment card or one crew action per sailor each tide. Select a card and commit it, or drag it to the crew's play area. Equipment effects depend on your position.",
+  "Crew actions keep your equipment. A signature can be used once per voyage in its stated position. A ration can warm any sailor.",
+  "Brace protects the raft. Route cards show the resulting hull, swimmer cold, rations and dangerous outcomes. The helm decides; friends can recommend a route.",
+  "The bell buoy's sequence matters. In a grip, the swimmer sets the Sounding line and a sailor on the raft sets the Boathook to pry free.",
+  "The creature may follow the raft between tides. Brace holds it back; the Wreck bell from the raft or sacrificed equipment can draw it away.",
+  "During the sixth tide, a swimmer with the Sounding line can mark the landing channel. Use the route forecasts to choose a safe landing.",
+  "In a shared voyage, the helm can let bots cover waiting sailors. If the helm is away, a joined friend can take the helm. Your own hand remains private.",
+  "Tab or Shift+Tab moves between controls. Enter or Space activates a control. Escape cancels a prompt or selected card. F2 opens the alternate ledger presentation.",
+];
+
+export class VoyageScene extends VoyageSurface {
+  private session!: VoyageSession;
+  private world!: Layer;
+  private stage: Layer | undefined;
+  private dialogLayer: Layer | undefined;
+  private weather!: GameObjects.Graphics;
+  private view: GameView | undefined;
+  private selected = "";
+  private selectedTool = false;
+  private modal: Panel | undefined;
+  private page = 0;
+  private rosterSeat = 0;
+  private pending: Card | undefined;
+  private dirty = true;
+  private dragging = false;
+  private cancelDrag: (() => void) | undefined;
+  private drift = 0;
+  private audioOn = false;
+  private waitingKey = "";
+  private assistKey = "";
+  private lastPhase = "";
+  private playOrigin: { x: number; y: number; key: string } | undefined;
+  private focusedName = "";
+  private drawnSelection = "";
+  private cardSprites = new Map<string, Layer>();
+
+  constructor() {
+    super("seventh-tide");
+  }
+  preload() {
+    this.loadArt();
+  }
+  create() {
+    document.getElementById("loading")?.remove();
+    this.world = this.add.container(0, 0);
+    this.image(this.world, "abyss-table.webp", 0, 0, WIDTH, HEIGHT, false);
+    this.weather = this.add.graphics();
+    this.session = new VoyageSession();
+    this.session.subscribe(() => {
+      this.dirty = true;
+    });
+    this.input.dragDistanceThreshold = 7;
+    const canvas = this.game.canvas;
+    canvas.tabIndex = 0;
+    canvas.setAttribute(
+      "aria-label",
+      "Seventh Tide. Press F2 for the accessible ledger.",
+    );
+    canvas.focus();
+    this.input.keyboard?.on("keydown-TAB", (e: KeyboardEvent) => {
+      e.preventDefault();
+      const n = this.controls.length;
+      if (!n) return;
+      this.focus =
+        this.focus < 0
+          ? e.shiftKey
+            ? n - 1
+            : 0
+          : (this.focus + (e.shiftKey ? -1 : 1) + n) % n;
+      this.focusedName = this.controls[this.focus]?.name ?? "";
+      this.drawFocus();
+    });
+    const key = (e: KeyboardEvent) => {
+      e.preventDefault();
+      if (!e.repeat) this.controls[this.focus]?.activate();
+    };
+    this.input.keyboard?.on("keydown-ENTER", key);
+    this.input.keyboard?.on("keydown-SPACE", key);
+    this.input.keyboard?.on("keydown-ESC", () => {
+      if (this.cancelDrag) {
+        this.cancelDrag();
+        return;
+      }
+      if (this.modal) {
+        this.close();
+        return;
+      }
+      this.selected = "";
+      this.selectedTool = false;
+      this.dirty = true;
+    });
+    this.input.keyboard?.on("keydown-F2", () => this.ledger());
+    const cancel = () => this.cancelDrag?.();
+    window.addEventListener("blur", cancel);
+    canvas.addEventListener("pointercancel", cancel);
+    this.events.once("shutdown", () => {
+      this.session.dispose();
+      window.removeEventListener("blur", cancel);
+      canvas.removeEventListener("pointercancel", cancel);
+    });
+    this.draw();
+  }
+  override update(_t: number, dt: number) {
+    if (this.dirty && !this.dragging && !this.locked) this.draw();
+    this.weather.clear();
+    if (!motion()) return;
+    this.drift += Math.min(dt, 50) / 1000;
+    const closing = this.view?.pursuit === "closing";
+    for (let i = 0; i < (closing ? 54 : 32); i++) {
+      const x =
+        (((i * 137.9 - this.drift * 15 + 6400) % WIDTH) + WIDTH) % WIDTH;
+      const y = (i * 89.7 + this.drift * (closing ? 95 : 47)) % HEIGHT;
+      this.weather
+        .lineStyle(1, 0xb1dac8, 0.055 + (i % 3) * 0.025)
+        .lineBetween(x, y, x - 9, y + 19);
+    }
+    // Moving, low-contrast current lines travel behind the stage.
+    this.weather.lineStyle(2, 0x529b92, 0.07);
+    for (let i = 0; i < 4; i++) {
+      const y = 310 + i * 145 + Math.sin(this.drift * 0.35 + i) * 20;
+      this.weather.beginPath();
+      this.weather.moveTo(310, y);
+      for (let j = 0; j < 15; j++)
+        this.weather.lineTo(
+          310 + j * 90,
+          y + Math.sin(j * 0.65 + this.drift * 0.42 + i) * 14,
+        );
+      this.weather.strokePath();
+    }
+  }
+  private ledger() {
+    const url = new URL("ledger.html", location.href);
+    url.search = location.search;
+    url.hash = location.hash;
+    url.searchParams.set("presentation", "ledger");
+    location.assign(url);
+  }
+  private open(panel: Panel) {
+    this.modal = panel;
+    this.page = 0;
+    this.focusedName = "";
+    this.dirty = true;
+  }
+  private close() {
+    if (this.modal === "assist") this.waitingKey = this.assistKey;
+    this.modal = undefined;
+    this.pending = undefined;
+    this.focusedName = "";
+    this.dirty = true;
+  }
+  private refreshView() {
+    const s = this.session;
+    return projectGame({
+      state: s.state,
+      shared: s.shared,
+      setup: s.setup,
+      online: Boolean(s.room),
+      resume: s.resumeAvailable,
+      busy: s.busy,
+      error: s.error,
+      notice: s.notice,
+    });
+  }
+  private draw() {
+    this.dirty = false;
+    const prior = this.view;
+    const v = this.refreshView();
+    this.view = v;
+    const phase = `${v.mode}:${v.tide}`;
+    const changed = phase !== this.lastPhase;
+    this.lastPhase = phase;
+    if (changed) {
+      this.selected = "";
+      this.selectedTool = false;
+      this.pending = undefined;
+      if (
+        this.modal === "target" ||
+        this.modal === "assist" ||
+        this.modal === "signals" ||
+        this.modal === "roster"
+      )
+        this.modal = undefined;
+    }
+    if (
+      v.mode !== "cards" ||
+      ![...v.hand, ...v.tools].some(
+        (c) => c.key === this.selected && c.moves.length,
+      )
+    ) {
+      this.selected = "";
+      this.selectedTool = false;
+    }
+    if (this.pending) {
+      const current = [...v.hand, ...v.tools].find(
+        (card) => card.key === this.pending?.key,
+      );
+      if (!current?.moves.length) {
+        this.pending = undefined;
+        if (this.modal === "target") this.modal = undefined;
+      } else this.pending = current;
+    }
+    const assistKey = v.helmAway
+      ? `helm:${v.helm}`
+      : v.assistSeats.length && (!v.moves.length || v.mode === "recover")
+        ? `${v.mode}:${v.tide}:${v.assistSeats.join()}`
+        : "";
+    if (assistKey !== this.assistKey) {
+      this.assistKey = assistKey;
+      if (assistKey && assistKey !== this.waitingKey && !this.modal)
+        this.modal = "assist";
+      else if (!assistKey && this.modal === "assist") this.modal = undefined;
+    }
+    if (this.stage) {
+      this.stopTweens(this.stage);
+      this.stage.destroy(true);
+    }
+    this.controls = [];
+    this.focus = -1;
+    this.cardSprites.clear();
+    const p = this.add.container(0, 0);
+    this.stage = p;
+    this.header(p, v);
+    if (v.mode === "join") this.join(p, v);
+    else if (v.mode === "setup" || v.mode === "lobby") this.muster(p, v);
+    else {
+      this.instruments(p, v, prior);
+      this.encounter(p, v);
+      switch (v.mode) {
+        case "salvage":
+          this.salvage(p, v, changed);
+          break;
+        case "board":
+          this.boarding(p, v);
+          break;
+        case "cards":
+          this.playing(p, v, changed, prior);
+          break;
+        case "event":
+          this.resolution(p, v, prior);
+          break;
+        case "recover":
+          this.recovery(p, v, changed);
+          break;
+        case "won":
+        case "lost":
+          this.ending(p, v);
+          break;
+      }
+    }
+    if (v.error || v.message) {
+      const message = v.error || v.message;
+      this.rect(
+        p,
+        320,
+        83,
+        1230,
+        44,
+        0x271c1a,
+        0.97,
+        6,
+        v.error ? 0xc56c50 : 0x927d50,
+      );
+      this.label(p, message, 935, 92, 1190, {
+        center: true,
+        size: 20,
+        color: v.error ? red : ivory,
+        maxHeight: 36,
+      });
+    }
+    if (v.busy) this.tag(p, "Sending…", 1542, 965, 200, muted, true);
+    this.dialogLayer = undefined;
+    if (this.modal) {
+      this.dialogLayer = this.add.container(0, 0);
+      p.add(this.dialogLayer);
+      this.dialog(this.dialogLayer, v);
+    }
+    this.focus = this.controls.findIndex((c) => c.name === this.focusedName);
+    this.drawFocus();
+    this.drawnSelection = this.selected;
+    if (changed && motion() && v.mode !== "cards") {
+      p.setAlpha(0.45);
+      this.tweens.add({
+        targets: p,
+        alpha: 1,
+        duration: 210,
+        ease: "Quad.easeOut",
+      });
+    }
+    if (prior?.pursuit !== v.pursuit) {
+      setPursuitAmbiance(
+        v.pursuit === "closing" ||
+          v.pursuit === "following" ||
+          v.pursuit === "drawn-off"
+          ? v.pursuit
+          : undefined,
+      );
+      if (v.pursuit === "closing") playCue("undertow");
+      else if (v.pursuit === "following") playCue("wake");
+      else if (v.pursuit === "drawn-off") playCue("wake-bell");
+    }
+    if (changed && v.mode === "event" && v.title === "The bell buoy")
+      playCue(v.clue.startsWith("Two") ? "buoy-chain" : "buoy-echo");
+    if (changed && v.mode === "cards") playCue("rope");
+    if (changed && v.mode === "board" && v.tide === 6) playCue("approach");
+    if (changed && v.mode === "event" && v.tide === 7) playCue("reef");
+    if (v.clue === "Safe channel marked" && prior?.clue !== v.clue)
+      playCue("channel");
+  }
+  private header(p: Layer, v: GameView) {
+    this.rect(p, 0, 0, WIDTH, 82, 0x061719, 0.95, 0);
+    this.rule(p, 0, 80, WIDTH, 0x9c845a, 0.8);
+    this.label(p, "SEVENTH TIDE", 29, 17, 295, {
+      bold: true,
+      size: 30,
+      color: bronze,
+    });
+    this.tag(p, "North Atlantic · 1898", 32, 54, 270, muted);
+    if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
+      const g = this.add.graphics();
+      p.add(g);
+      for (let i = 0; i < 7; i++) {
+        const x = 385 + i * 52;
+        g.fillStyle(i + 1 <= v.tide ? 0xb18b50 : 0x244246, 1).fillCircle(
+          x,
+          32,
+          i + 1 === v.tide ? 15 : 10,
+        );
+        g.lineStyle(1.7, 0xc2a575, 0.9).strokeCircle(
+          x,
+          32,
+          i + 1 === v.tide ? 15 : 10,
+        );
+        if (i + 1 === v.tide)
+          this.label(p, String(i + 1), x, 21, 26, {
+            center: true,
+            bold: true,
+            color: "#152829",
+            size: 18,
+          });
+      }
+      this.tag(
+        p,
+        `${v.mode === "salvage" ? "PROLOGUE" : `TIDE ${v.tide} / VII`} · ${v.mode === "cards" ? "PLAY" : v.mode === "event" ? "RESOLVE" : v.mode === "board" ? "BOARD" : v.mode.toUpperCase()}`,
+        530,
+        54,
+        360,
+        ivory,
+        true,
+      );
+    }
+    const tools = [
+      {
+        label: "Entries",
+        art: "mast-entries.webp",
+        fn: () => this.open("entries"),
+        show: v.mode !== "setup" && v.mode !== "join",
+      },
+      {
+        label: "Rules",
+        art: "mast-rules.webp",
+        fn: () => this.open("rules"),
+        show: true,
+      },
+      {
+        label: "Invites",
+        art: "mast-invites.webp",
+        fn: () => this.open("invites"),
+        show: v.invites.length > 0,
+      },
+      {
+        label: "Signals",
+        art: "mast-pennant.webp",
+        fn: () => this.open("signals"),
+        show: v.online && v.mode === "cards",
+      },
+      {
+        label: this.audioOn ? "Sound on" : "Sound off",
+        art: this.audioOn ? "mast-bell.webp" : "mast-bell-muted.webp",
+        fn: () => {
+          this.audioOn = toggleAudio("card");
+          this.dirty = true;
+        },
+        show: true,
+      },
+    ].filter((t) => t.show);
+    const left = WIDTH - 20 - tools.length * 132;
+    tools.forEach((tool, i) => {
+      const x = left + i * 132;
+      this.image(p, tool.art, x, 15, 43, 43, false);
+      const t = this.label(p, tool.label, x + 48, 28, 83, {
+        size: 17,
+        bold: true,
+        color: ivory,
+      });
+      this.zone(p, x, 6, 132, 65, tool.label, tool.fn, (on) =>
+        t.setColor(on ? bronze : ivory),
+      );
+    });
+    this.label(p, "Ledger · F2", 1485, 979, 110, {
+      size: 14,
+      color: muted,
+      center: true,
+    });
+    this.zone(p, 1418, 965, 178, 35, "Ledger view", () => this.ledger());
+  }
+  private instruments(p: Layer, v: GameView, prior?: GameView) {
+    this.metal(p, 24, 103, 270, 862);
+    this.tag(p, "RAFT CONDITION", 45, 123, 236, bronze);
+    this.rule(p, 44, 153, 230);
+    this.tag(p, "HULL", 47, 176, 100, muted);
+    const hull = this.label(p, `${v.hull} / ${maxHull}`, 158, 191, 226, {
+      center: true,
+      bold: true,
+      size: 58,
+      color: v.hull <= 1 ? red : ivory,
+    });
+    this.meter(p, 46, 267, 226, v.hull, maxHull, 0xbcb17e);
+    this.tag(p, "BRACE", 47, 305, 100, muted);
+    const brace = this.label(p, String(v.brace), 159, 324, 220, {
+      center: true,
+      bold: true,
+      size: 54,
+      color: teal,
+    });
+    this.rule(p, 44, 396, 230);
+    this.tag(p, "THE CREW", 45, 416, 230);
+    v.crew.forEach((s, i) => {
+      const y = 451 + i * 149;
+      this.portrait(p, `${s.id}-badge.webp`, 43, y, 66);
+      this.label(p, s.name, 121, y + 2, 147, {
+        bold: true,
+        size: 26,
+        maxHeight: 31,
+      });
+      const status =
+        s.seat === v.swimmer
+          ? s.seat === v.me
+            ? "YOU · WATER"
+            : "IN WATER"
+          : s.seat === v.helm && v.online
+            ? s.seat === v.me
+              ? "YOU · HELM"
+              : "HELM"
+            : s.role;
+      this.tag(
+        p,
+        status,
+        121,
+        y + 36,
+        151,
+        s.seat === v.swimmer ? teal : muted,
+      );
+      const cold = this.label(
+        p,
+        `Cold  ${s.cold}/${coldLimit}`,
+        45,
+        y + 74,
+        150,
+        {
+          size: 18,
+          color: s.cold >= 4 ? red : ivory,
+          bold: true,
+        },
+      );
+      const ration = this.label(p, `Ration ${s.ration}`, 181, y + 74, 100, {
+        size: 18,
+        color: bronze,
+        bold: true,
+      });
+      this.meter(
+        p,
+        46,
+        y + 102,
+        226,
+        s.cold,
+        coldLimit,
+        s.cold >= 4 ? 0xd56a50 : 0x6e9a9e,
+      );
+      const before = prior?.crew[i];
+      if (before && motion()) {
+        if (before.cold !== s.cold) this.pulse(cold, before.cold - s.cold);
+        if (before.ration !== s.ration)
+          this.pulse(ration, s.ration - before.ration);
+      }
+      if (s.signal)
+        this.label(p, "⚑ " + s.signal, 46, y + 123, 228, {
+          size: 15,
+          bold: true,
+          color: red,
+          maxHeight: 20,
+        });
+    });
+    if (this.assistKey && this.waitingKey === this.assistKey)
+      this.button(
+        p,
+        v.helmAway ? "Take the helm?" : "Cover a sailor?",
+        40,
+        910,
+        238,
+        44,
+        () => this.open("assist"),
+        { small: true },
+      );
+    if (prior && motion()) {
+      if (prior.hull !== v.hull) this.pulse(hull, v.hull - prior.hull);
+      if (prior.brace !== v.brace) this.pulse(brace, v.brace - prior.brace);
+    }
+  }
+  private meter(
+    p: Layer,
+    x: number,
+    y: number,
+    w: number,
+    num: number,
+    max: number,
+    color: number,
+  ) {
+    const gap = 5,
+      bw = (w - (max - 1) * gap) / max;
+    for (let i = 0; i < max; i++)
+      this.rect(
+        p,
+        x + i * (bw + gap),
+        y,
+        bw,
+        13,
+        i < num ? color : 0x173b40,
+        i < num ? 1 : 0.85,
+        3,
+        0x6a7d73,
+      );
+  }
+  private pulse(label: GameObjects.Text, delta: number) {
+    const color = label.style.color;
+    label.setScale(1.14).setColor(delta > 0 ? teal : red);
+    this.tweens.add({
+      targets: label,
+      scale: 1,
+      duration: 380,
+      ease: "Back.easeOut",
+      onComplete: () => {
+        if (label.active) label.setColor(color);
+      },
+    });
+  }
+  private encounter(p: Layer, v: GameView) {
+    // One encounter stage. The scene is a painted cut-in, not a web page header.
+    const x = 320,
+      y = 103,
+      w = 1235,
+      h = 194;
+    this.fadedArt(p, v.art, x + 470, y - 7, 785, h + 20, true);
+    this.rule(p, x + 4, y + h, w - 8, 0x8e8261, 0.53);
+    this.tag(
+      p,
+      v.mode === "event"
+        ? "THE ENCOUNTER"
+        : v.mode === "board"
+          ? "PREPARE THE CREW"
+          : v.mode === "cards"
+            ? "THE NEXT SWELL"
+            : v.mode === "recover"
+              ? "THE AFTERMATH"
+              : v.mode === "salvage"
+                ? "THE WRECK"
+                : "VOYAGE REPORT",
+      x + 24,
+      y + 18,
+      700,
+      bronze,
+    );
+    const title = this.label(p, v.title, x + 24, y + 43, 800, {
+      size: 43,
+      bold: true,
+      maxHeight: 58,
+    });
+    this.label(p, v.forecast, x + 26, y + 49 + title.height, 720, {
+      size: 21,
+      italic: true,
+      color: ivory,
+      maxHeight: 68,
+    });
+    if (v.clue)
+      this.tag(
+        p,
+        v.clue,
+        x + 25,
+        y + h - 29,
+        900,
+        v.pursuit === "closing" ? red : teal,
+      );
+  }
+  private join(p: Layer, v: GameView) {
+    this.image(p, "first-water.jpg", 400, 180, 800, 340);
+    this.label(p, v.title, 800, 565, 900, {
+      center: true,
+      bold: true,
+      size: 54,
+    });
+    this.label(p, v.error || "Waiting for the crew…", 800, 642, 900, {
+      center: true,
+      size: 28,
+      color: muted,
+    });
+    if (v.error)
+      this.button(p, "Return to harbour", 635, 740, 330, 60, () =>
+        this.session.restart(),
+      );
+  }
+  private muster(p: Layer, v: GameView) {
+    this.fadedArt(p, "first-water.jpg", 290, 87, 1020, 205, true).setAlpha(
+      0.67,
+    );
+    this.label(
+      p,
+      v.mode === "setup" ? "SEVENTH TIDE" : "ASSEMBLE YOUR CREW",
+      800,
+      126,
+      1150,
+      { center: true, bold: true, size: 62, color: ivory },
+    );
+    this.label(
+      p,
+      v.mode === "setup"
+        ? "Three souls. Seven tides. One raft."
+        : `The helm belongs to ${v.crew[v.helm]?.name ?? "the host"}.`,
+      800,
+      210,
+      1000,
+      { center: true, italic: true, size: 28, color: bronze },
+    );
+    const centers = [410, 800, 1190];
+    v.crew.forEach((s, i) => {
+      const x = centers[i] ?? 800;
+      this.crewCard(
+        p,
+        s,
+        x,
+        480,
+        310,
+        365,
+        v.mode === "setup"
+          ? () => {
+              this.rosterSeat = i;
+              this.open("roster");
+            }
+          : undefined,
+      );
+      if (v.mode === "lobby") {
+        this.tag(
+          p,
+          i >= v.humans
+            ? "BOT"
+            : v.joinedSeats.includes(i)
+              ? "JOINED"
+              : "INVITE PENDING",
+          x,
+          673,
+          310,
+          v.joinedSeats.includes(i) ? teal : bronze,
+          true,
+        );
+        if (i === v.me || (v.me === 0 && i >= v.humans))
+          this.button(
+            p,
+            "Change sailor",
+            x - 132,
+            704,
+            264,
+            46,
+            () => {
+              this.rosterSeat = i;
+              this.open("roster");
+            },
+            { small: true, disabled: v.busy },
+          );
+        if (v.invites.includes(i))
+          this.button(
+            p,
+            `Copy ${s.name}'s link`,
+            x - 132,
+            756,
+            264,
+            48,
+            () => void this.session.invite(i),
+            { small: true, art: "mast-invites.webp" },
+          );
+      } else
+        this.tag(
+          p,
+          i === 0
+            ? "YOUR SAILOR · SELECT TO CHANGE"
+            : "CREWMATE · SELECT TO CHANGE",
+          x,
+          674,
+          310,
+          muted,
+          true,
+        );
+    });
+    if (v.mode === "setup") {
+      this.button(
+        p,
+        "Play solo",
+        280,
+        790,
+        330,
+        71,
+        () => this.session.solo(),
+        { primary: true, disabled: v.busy },
+      );
+      this.button(
+        p,
+        "Invite one friend",
+        635,
+        790,
+        330,
+        71,
+        () => void this.session.host(2),
+        { disabled: v.busy },
+      );
+      this.button(
+        p,
+        "Invite two friends",
+        990,
+        790,
+        330,
+        71,
+        () => void this.session.host(3),
+        { disabled: v.busy },
+      );
+      this.tag(p, "TWO BOTS", 445, 876, 330, muted, true);
+      this.tag(p, "ONE BOT", 800, 876, 330, muted, true);
+      this.tag(p, "THREE HUMAN SAILORS", 1155, 876, 330, muted, true);
+      if (v.resume)
+        this.button(
+          p,
+          "Resume crew room",
+          630,
+          925,
+          340,
+          43,
+          () => this.session.resume(),
+          { small: true },
+        );
+    } else if (v.me === 0 || v.me === v.helm)
+      this.button(
+        p,
+        v.joinedSeats.length < v.humans ? "Begin with open seats" : "Set sail",
+        610,
+        855,
+        380,
+        70,
+        () => void this.session.launch(),
+        { primary: true, disabled: v.busy },
+      );
+    else
+      this.label(
+        p,
+        "Waiting for the helm to launch the voyage.",
+        800,
+        864,
+        1050,
+        { center: true, size: 25, color: muted },
+      );
+    if (v.mode === "lobby")
+      this.button(
+        p,
+        "Return to harbour",
+        60,
+        915,
+        300,
+        45,
+        () => this.session.restart(),
+        { small: true },
+      );
+  }
+  private crewCard(
+    p: Layer,
+    s: Player,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    select?: () => void,
+    subtitle = "",
+  ) {
+    const c = this.add.container(x, y);
+    p.add(c);
+    const l = -w / 2,
+      t = -h / 2;
+    this.rect(c, l + 5, t + 9, w, h, 0x020c0d, 0.8, 10);
+    this.rect(c, l, t, w, h, 0x182c2d, 1, 10, select ? 0xe2be83 : 0x857454);
+    this.image(c, "abyss-face.webp", l + 2, t + 2, w - 4, h - 4, false);
+    this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.47, true);
+    this.rule(c, l + 17, t + h * 0.5, w - 34, 0x5e4b30, 0.9);
+    this.label(c, s.name, 0, t + h * 0.5 + 8, w - 22, {
+      center: true,
+      size: 30,
+      bold: true,
+      color: ink,
+      maxHeight: 38,
+    });
+    this.tag(c, s.job, 0, t + h * 0.5 + 45, w - 24, "#78502e", true);
+    const top = t + h * 0.5 + 70;
+    this.label(c, s.signature, 0, top, w - 26, {
+      center: true,
+      bold: true,
+      size: 19,
+      color: "#29594c",
+      maxHeight: 32,
+    });
+    this.label(
+      c,
+      subtitle || `${s.signatureDetail} · ${s.signaturePosition}`,
+      0,
+      top + 32,
+      w - 30,
+      { center: true, size: 17, color: ink, maxHeight: h * 0.5 - 110 },
+    );
+    if (select)
+      this.zone(c, l, t, w, h, `Choose ${s.name}`, select, (on) => {
+        this.tweens.killTweensOf(c);
+        if (motion())
+          this.tweens.add({
+            targets: c,
+            y: y - (on ? 10 : 0),
+            scale: on ? 1.027 : 1,
+            duration: 140,
+            ease: "Cubic.easeOut",
+          });
+      });
+    return c;
+  }
+  private salvage(p: Layer, v: GameView, animate: boolean) {
+    this.tag(
+      p,
+      v.moves.length ? "CHOOSE ONE SALVAGE CARD" : "WAITING FOR THE HELM",
+      BOARD_CENTER,
+      327,
+      900,
+      bronze,
+      true,
+    );
+    const places = spread(v.decisions.length, BOARD_CENTER, 607, 320, 460, 60);
+    this.deckStack(p, 387, 861);
+    v.decisions.forEach((c, i) => {
+      const place = places[i];
+      if (!place) return;
+      this.choiceCard(p, c, place, () => this.commit(c), animate, i);
+    });
+    if (!v.decisions.length)
+      this.label(
+        p,
+        `${v.crew[v.helm]?.name ?? "The helm"} is choosing salvage.`,
+        BOARD_CENTER,
+        520,
+        1000,
+        { center: true, size: 32, color: muted },
+      );
+  }
+  private boarding(p: Layer, v: GameView) {
+    this.label(
+      p,
+      `Swimmer: +${swimmerCold} cold, +${swimmerRation} ration. Other sailors recover warmth.`,
+      BOARD_CENTER,
+      321,
+      1100,
+      { center: true, size: 23, color: ivory },
+    );
+    v.crew.forEach((s, i) => {
+      const x = PLAY_CENTERS[i] ?? 940;
+      const move = v.moves.find((m) => m.id === `swim-${i}`);
+      const canOffer =
+        v.offerSeats.includes(i) && (!move || v.volunteers.includes(i));
+      const what = v.volunteers.includes(i)
+        ? "VOLUNTEERED"
+        : v.channelScouts.includes(i)
+          ? "CAN MARK CHANNEL"
+          : "";
+      this.crewCard(
+        p,
+        s,
+        x,
+        544,
+        310,
+        338,
+        undefined,
+        `Cold ${s.cold} → ${s.cold + swimmerCold}/${coldLimit} · ${s.signatureUsed ? "Signature spent" : `${s.signaturePosition}: ${s.signatureDetail}`}`,
+      );
+      if (what) this.tag(p, what, x, 715, 300, teal, true);
+      if (move)
+        this.button(
+          p,
+          `Send ${s.name}`,
+          x - 138,
+          741,
+          canOffer ? 135 : 276,
+          54,
+          () => this.session.act(move.id),
+          { primary: true, disabled: v.busy },
+        );
+      if (canOffer)
+        this.button(
+          p,
+          v.volunteers.includes(i) ? "Withdraw offer" : "Volunteer",
+          move ? x + 4 : x - 138,
+          741,
+          move ? 134 : 276,
+          54,
+          () => void this.session.volunteer(i),
+          { primary: true, disabled: v.busy },
+        );
+    });
+    this.tag(
+      p,
+      "YOUR EQUIPMENT · RAFT / WATER",
+      BOARD_CENTER,
+      816,
+      1000,
+      muted,
+      true,
+    );
+    const cards = spread(v.hand.length, BOARD_CENTER, 909, 435, 110, 26);
+    v.hand.forEach((c, i) => {
+      const box = cards[i];
+      if (!box) return;
+      const x = box.x - box.w / 2,
+        y = box.y - box.h / 2;
+      this.rect(p, x, y, box.w, box.h, 0x142d30, 0.95, 8, 0x7c7659);
+      this.image(p, c.art, x + 5, y + 5, 112, 100, true);
+      this.label(p, c.name, x + 127, y + 7, box.w - 139, {
+        bold: true,
+        size: 23,
+        maxHeight: 30,
+      });
+      this.label(p, `${c.effect}\n${c.cost}`, x + 127, y + 41, box.w - 139, {
+        size: 16,
+        color: ivory,
+        maxHeight: 63,
+      });
+    });
+  }
+  private choiceCard(
+    p: Layer,
+    c: Card,
+    place: Place,
+    fn: () => void,
+    animate = false,
+    i = 0,
+  ) {
+    const layer = this.card(p, c, place);
+    if (c.moves.length && !this.view?.busy) {
+      const zone = this.zone(
+        layer,
+        -place.w / 2,
+        -place.h / 2,
+        place.w,
+        place.h,
+        c.name,
+        fn,
+        (on) => {
+          if (motion())
+            this.tweens.add({
+              targets: layer,
+              y: place.y - (on ? 12 : 0),
+              scale: on ? 1.03 : 1,
+              duration: 150,
+              ease: "Cubic.easeOut",
+            });
+        },
+      );
+      if (animate && motion()) {
+        zone.disableInteractive();
+        this.time.delayedCall(690 + i * 110, () => {
+          if (zone.active) zone.setInteractive();
+        });
+      }
+    }
+    if (animate) this.deal(layer, place.w, place.h, i * 110);
+    return layer;
+  }
+  private playing(p: Layer, v: GameView, animate: boolean, prior?: GameView) {
+    this.tag(p, "THE CREW'S PLAY", BOARD_CENTER, 302, 900, bronze, true);
+    this.tableau(p, v, TIDE_ROW, prior, false);
+    this.rule(p, 332, 616, 1210, 0x9d8861, 0.75);
+    this.tag(
+      p,
+      `${v.crew[v.me]?.name ?? "Your"} · ${v.swimmer === v.me ? "IN THE WATER" : "ON THE RAFT"}`,
+      355,
+      631,
+      700,
+      bronze,
+    );
+    if (!v.moves.length) {
+      this.label(p, "Your play is complete", 750, 718, 720, {
+        center: true,
+        size: 34,
+        bold: true,
+      });
+      this.label(
+        p,
+        "The crew is still working. Wait for the next decision.",
+        750,
+        771,
+        720,
+        { center: true, size: 23, color: muted },
+      );
+      return;
+    }
+    const places = handPlaces(v.hand.length);
+    v.hand.forEach((c, i) => {
+      const place = places[i];
+      if (!place) return;
+      this.handCard(p, c, place, animate, i);
+    });
+    this.deckStack(p, 387, 861);
+    this.tag(p, "DECK", 387, 925, 110, muted, true);
+    const selected = (this.selectedTool ? v.tools : v.hand).find(
+      (c) => c.key === this.selected,
+    );
+    this.button(
+      p,
+      selected ? "COMMIT PLAY" : "PLAY SELECTED",
+      1060,
+      788,
+      190,
+      62,
+      () => {
+        if (selected) this.commit(selected);
+      },
+      { primary: true, disabled: !selected || v.busy },
+    );
+    this.label(
+      p,
+      selected
+        ? selected.name
+        : v.hand.length
+          ? "Select or drag a card"
+          : "Select a crew action",
+      1155,
+      863,
+      210,
+      {
+        center: true,
+        color: selected ? bronze : muted,
+        size: 17,
+        bold: Boolean(selected),
+        maxHeight: 48,
+      },
+    );
+    if (v.tools.length) {
+      this.tag(p, "CREW ACTIONS", 1282, 634, 270, bronze);
+      v.tools.forEach((tool, i) =>
+        this.tool(p, tool, 1262, 665 + i * 82, 293, 74),
+      );
+    }
+  }
+  private deckStack(p: Layer, x: number, y: number) {
+    for (let i = 0; i < 3; i++)
+      this.image(
+        p,
+        "abyss-back.webp",
+        x - 38 + i * 4,
+        y - 55 - i * 4,
+        76,
+        106,
+        false,
+      );
+  }
+  private tool(
+    p: Layer,
+    tool: Card,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) {
+    const active = this.selectedTool && this.selected === tool.key;
+    this.metal(p, x, y, w, h);
+    if (active)
+      this.rect(p, x + 4, y + 4, w - 8, h - 8, 0xdbb471, 0.17, 5, 0xefcc82);
+    this.portrait(p, tool.art, x + 7, y + 7, h - 14);
+    this.label(p, tool.name, x + 67, y + 7, w - 77, {
+      size: 20,
+      bold: true,
+      color: bronze,
+      maxHeight: 28,
+    });
+    this.label(
+      p,
+      [tool.effect, tool.cost].filter(Boolean).join(" "),
+      x + 67,
+      y + 34,
+      w - 76,
+      { size: 17, color: ivory, maxHeight: 37 },
+    );
+    this.zone(p, x, y, w, h, tool.name, () => {
+      this.selectedTool = true;
+      this.selected = tool.key;
+      playCue("card");
+      this.dirty = true;
+    });
+  }
+  private handCard(
+    p: Layer,
+    card: Card,
+    place: Place,
+    animate: boolean,
+    index: number,
+  ) {
+    const active = !this.selectedTool && this.selected === card.key;
+    const home = { ...place, y: place.y - (active ? 22 : 0) };
+    const c = this.card(p, card, home, {
+      selected: active,
+      disabled: !card.moves.length,
+    });
+    this.cardSprites.set(card.key, c);
+    if (
+      active &&
+      !animate &&
+      motion() &&
+      this.drawnSelection !== this.selected
+    ) {
+      c.setY(place.y);
+      this.tweens.add({
+        targets: c,
+        y: home.y,
+        duration: 140,
+        ease: "Back.easeOut",
+      });
+    }
+    if (!card.moves.length) {
+      this.tag(
+        p,
+        "REQUIRES A RATION",
+        place.x,
+        place.y + place.h / 2 + 9,
+        place.w,
+        red,
+        true,
+      );
+      return;
+    }
+    const select = () => {
+      this.selected = active ? "" : card.key;
+      this.selectedTool = false;
+      playCue("card");
+      this.dirty = true;
+    };
+    const z = this.zone(
+      c,
+      -place.w / 2,
+      -place.h / 2,
+      place.w,
+      place.h,
+      card.name,
+      select,
+      (on) => {
+        if (this.dragging || this.locked || !motion()) return;
+        this.tweens.killTweensOf(c);
+        this.tweens.add({
+          targets: c,
+          y: home.y - (on ? 13 : 0),
+          angle: on ? 0 : home.angle,
+          scale: on ? 1.065 : 1,
+          duration: 120,
+          ease: "Cubic.easeOut",
+        });
+      },
+    );
+    this.input.setDraggable(z, true);
+    let cancelled = false;
+    z.on("dragstart", () => {
+      if (this.locked) return;
+      this.dragging = true;
+      cancelled = false;
+      this.tweens.killTweensOf(c);
+      p.bringToTop(c);
+      c.setScale(1.05).setAngle(0);
+      this.cancelDrag = () => {
+        cancelled = true;
+        this.dragging = false;
+        this.cancelDrag = undefined;
+        this.returnCard(c, home);
+      };
+    });
+    z.on("drag", (pointer: Phaser.Input.Pointer) => {
+      if (!cancelled && this.dragging)
+        c.setPosition(pointer.worldX, pointer.worldY);
+    });
+    z.on("dragend", (pointer: Phaser.Input.Pointer) => {
+      if (cancelled || !this.dragging) return;
+      this.dragging = false;
+      this.cancelDrag = undefined;
+      if (insidePlayArea(pointer.worldX, pointer.worldY)) {
+        this.selected = card.key;
+        this.selectedTool = false;
+        this.commit(card, { x: c.x, y: c.y });
+      } else this.returnCard(c, home);
+    });
+    if (animate) {
+      this.deal(c, place.w, place.h, index * 100);
+      z.disableInteractive();
+      this.time.delayedCall(650 + index * 100, () => {
+        if (z.active) z.setInteractive();
+      });
+    }
+  }
+  private returnCard(c: Layer, home: Place) {
+    this.tweens.killTweensOf(c);
+    if (motion())
+      this.tweens.add({
+        targets: c,
+        x: home.x,
+        y: home.y,
+        angle: home.angle,
+        scale: 1,
+        duration: 210,
+        ease: "Back.easeOut",
+      });
+    else c.setPosition(home.x, home.y).setAngle(home.angle).setScale(1);
+  }
+  private commit(card: Card, origin?: { x: number; y: number }) {
+    if (!card.moves.length || this.session.busy || this.locked) return;
+    if (card.moves.length > 1) {
+      this.pending = card;
+      this.open("target");
+      return;
+    }
+    const move = card.moves[0];
+    if (!move) return;
+    this.playMove(move, card, origin);
+  }
+  private playMove(move: Move, card: Card, origin?: { x: number; y: number }) {
+    const v = this.view;
+    if (
+      !v ||
+      this.locked ||
+      this.session.busy ||
+      !v.moves.some((m) => m.id === move.id)
+    )
+      return;
+    this.modal = undefined;
+    this.pending = undefined;
+    if (v.mode !== "cards" || !motion() || !this.stage) {
+      this.session.act(move.id);
+      this.dirty = true;
+      return;
+    }
+    const x = playSeatX(v.me, v.me);
+    const sprite = this.cardSprites.get(card.key);
+    const index = v.tools.findIndex((tool) => tool.key === card.key);
+    const src =
+      origin ??
+      (sprite
+        ? { x: sprite.x, y: sprite.y }
+        : { x: 1370, y: 700 + Math.max(0, index) * 82 });
+    sprite?.setVisible(false);
+    this.locked = true;
+    if (this.dialogLayer) {
+      this.stopTweens(this.dialogLayer);
+      this.dialogLayer.destroy(true);
+      this.dialogLayer = undefined;
+      this.controls = [];
+    }
+    this.playOrigin = { x, y: TIDE_ROW, key: move.id };
+    const flying =
+      index >= 0
+        ? this.actionToken(this.stage, card, src.x, src.y, 245, 275)
+        : this.card(this.stage, card, {
+            x: src.x,
+            y: src.y,
+            w: 245,
+            h: 315,
+            angle: 0,
+          });
+    this.stage.bringToTop(flying);
+    playCue("card");
+    this.tweens.add({
+      targets: flying,
+      x,
+      y: TIDE_ROW,
+      angle: 0,
+      scale: 0.78,
+      duration: 275,
+      ease: "Cubic.easeInOut",
+      onComplete: () => {
+        this.locked = false;
+        this.session.act(move.id);
+        this.dirty = true;
+      },
+    });
+  }
+  private tableau(
+    p: Layer,
+    v: GameView,
+    y: number,
+    prior: GameView | undefined,
+    compact: boolean,
+  ) {
+    v.crew.forEach((s, i) => {
+      const x = playSeatX(v.me, i);
+      const played = v.plays.find((play) => play.actor === i);
+      const h = compact ? 205 : 229,
+        w = compact ? 168 : 191;
+      if (!played) {
+        this.rect(
+          p,
+          x - w / 2,
+          y - h / 2,
+          w,
+          h,
+          0x102b2c,
+          0.73,
+          9,
+          i === v.me ? 0xd3ad69 : 0x56736a,
+        );
+        if (i !== v.me) {
+          this.image(
+            p,
+            "abyss-back.webp",
+            x - w / 2 + 8,
+            y - h / 2 + 8,
+            w - 16,
+            h - 16,
+            false,
+          ).setAlpha(0.57);
+          this.tag(
+            p,
+            s.role === "BOT" ? "BOT READY" : "WAITING",
+            x,
+            y + h / 2 - 27,
+            w,
+            ivory,
+            true,
+          );
+        } else {
+          this.label(p, "YOUR PLAY", x, y - 17, w - 15, {
+            center: true,
+            size: 22,
+            color: bronze,
+            bold: true,
+          });
+          this.label(p, "Drag a card here", x, y + 20, w - 20, {
+            center: true,
+            size: 16,
+            color: muted,
+          });
+          const selected = (this.selectedTool ? v.tools : v.hand).find(
+            (c) => c.key === this.selected,
+          );
+          if (selected)
+            this.zone(
+              p,
+              x - w / 2,
+              y - h / 2,
+              w,
+              h,
+              "Commit selected play",
+              () => this.commit(selected),
+            );
+        }
+      } else this.publicPlay(p, v, played, x, y, w, h, prior, compact);
+      this.portrait(p, `${s.id}-badge.webp`, x - 97, y + h / 2 + 11, 42);
+      this.label(p, s.name, x - 42, y + h / 2 + 12, 145, {
+        size: 22,
+        bold: true,
+        color: ivory,
+      });
+      this.tag(
+        p,
+        s.seat === v.me ? "YOU" : s.role,
+        x - 42,
+        y + h / 2 + 39,
+        145,
+        muted,
+      );
+    });
+  }
+  private actionToken(
+    p: Layer,
+    card: Card,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) {
+    const c = this.add.container(x, y);
+    p.add(c);
+    this.metal(c, -w / 2, -h / 2, w, h);
+    this.portrait(c, card.art, -39, -h / 2 + 13, 78);
+    this.label(c, card.name, 0, -h / 2 + 98, w - 18, {
+      center: true,
+      bold: true,
+      size: 19,
+      color: bronze,
+      maxHeight: 42,
+    });
+    this.label(c, card.effect, 0, -h / 2 + 144, w - 18, {
+      center: true,
+      size: 16,
+      color: ivory,
+      maxHeight: h - 151,
+    });
+    return c;
+  }
+  private publicPlay(
+    p: Layer,
+    v: GameView,
+    played: CrewPlay,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    prior: GameView | undefined,
+    compact: boolean,
+  ) {
+    const name = played.id.startsWith("feed-") ? "Share a ration" : played.name;
+    const effect =
+      [
+        ...played.changes.map((change) => changeText(v, change)),
+        ...(played.markedChannel ? ["Channel marked"] : []),
+        ...(played.luredCreature ? ["Creature drawn off"] : []),
+        ...(played.swimmerSheltered ? ["Swimmer sheltered"] : []),
+      ].join("\n") || "No resource change";
+    const card: Card = {
+      ...blankCard,
+      key: played.id,
+      name,
+      art: played.card
+        ? equipmentKey(played.card, played.actor === v.swimmer)
+        : toolKey(played.id),
+      effect,
+    };
+    let c: Layer;
+    if (played.card)
+      c = this.card(p, card, { x, y, w, h, angle: 0 }, { compact: true });
+    else c = this.actionToken(p, card, x, y, w, h);
+    if (
+      motion() &&
+      !prior?.plays.some(
+        (a) =>
+          a.id === played.id &&
+          a.actor === played.actor &&
+          prior.tide === v.tide,
+      )
+    ) {
+      const origin =
+        this.playOrigin?.key === played.id ? this.playOrigin : undefined;
+      c.setPosition(
+        origin?.x ?? x + (played.actor === v.me ? 0 : 40),
+        origin?.y ?? (compact ? y + 75 : y - 75),
+      )
+        .setScale(0.68)
+        .setAlpha(0);
+      this.tweens.add({
+        targets: c,
+        x,
+        y,
+        scale: 1,
+        alpha: 1,
+        duration: 260,
+        delay: played.actor * 125,
+        ease: "Back.easeOut",
+      });
+      if (effect) {
+        const tip = this.label(
+          p,
+          effect.split("\n")[0] ?? "",
+          x,
+          y - h / 2 - 29,
+          w + 80,
+          { center: true, size: 19, color: teal, bold: true },
+        );
+        this.tweens.add({
+          targets: tip,
+          y: tip.y - 25,
+          alpha: 0,
+          duration: 950,
+          delay: played.actor * 125 + 200,
+          onComplete: () => tip.destroy(),
+        });
+      }
+    }
+  }
+  private resolution(p: Layer, v: GameView, prior?: GameView) {
+    this.tag(
+      p,
+      v.me === v.helm ? "CHOOSE THE CREW'S COURSE" : "RECOMMEND A COURSE",
+      BOARD_CENTER,
+      299,
+      1000,
+      bronze,
+      true,
+    );
+    const places = routePlaces(v.routes.length);
+    v.routes.forEach((r, i) => {
+      const place = places[i];
+      if (!place) return;
+      const c = this.add.container(0, 0);
+      p.add(c);
+      const x = place.x - place.w / 2,
+        y = place.y - place.h / 2;
+      const danger = routeDanger(v, r),
+        supporters = v.crew
+          .filter((s) => v.recommendations[s.seat] === r.id)
+          .map((s) => s.name);
+      this.metal(c, x, y, place.w, place.h);
+      if (danger)
+        this.rect(
+          c,
+          x + 3,
+          y + 3,
+          place.w - 6,
+          place.h - 6,
+          0x7b291a,
+          0.2,
+          8,
+          0xc77557,
+        );
+      this.image(
+        c,
+        routeArt(r.id, v.title),
+        x + 8,
+        y + 8,
+        place.w - 16,
+        115,
+        true,
+      );
+      this.label(c, r.name, place.x, y + 131, place.w - 20, {
+        center: true,
+        bold: true,
+        size: 27,
+        maxHeight: 64,
+      });
+      this.rule(c, x + 17, y + 203, place.w - 34, danger ? 0xba6f55 : 0x8d956f);
+      this.label(
+        c,
+        routeLines(v, r).join("\n"),
+        place.x,
+        y + 213,
+        place.w - 26,
+        {
+          center: true,
+          size: 20,
+          bold: true,
+          color: ivory,
+          maxHeight: danger ? 75 : 93,
+        },
+      );
+      if (danger)
+        this.tag(c, danger, place.x, y + 300, place.w - 20, red, true);
+      else if (supporters.length)
+        this.tag(
+          c,
+          `⚑ ${supporters.join(" · ")}`,
+          place.x,
+          y + 306,
+          place.w - 20,
+          bronze,
+          true,
+        );
+      if (danger && supporters.length)
+        this.label(
+          c,
+          `⚑ ${supporters.join(" · ")}`,
+          place.x,
+          y + place.h + 6,
+          place.w,
+          { center: true, color: bronze, size: 16 },
+        );
+      if (!v.busy && (v.me !== v.helm || v.moves.some((m) => m.id === r.id)))
+        this.zone(
+          c,
+          x,
+          y,
+          place.w,
+          place.h,
+          r.name,
+          () => {
+            playCue("rope");
+            if (v.me === v.helm) this.session.act(r.id);
+            else void this.session.recommend(r.id);
+          },
+          (on) => {
+            this.tweens.killTweensOf(c);
+            if (motion())
+              this.tweens.add({
+                targets: c,
+                y: on ? -10 : 0,
+                duration: 120,
+                ease: "Cubic.easeOut",
+              });
+          },
+        );
+    });
+    this.tag(p, "PLAYED THIS TIDE", BOARD_CENTER, 702, 830, muted, true);
+    this.tableau(p, v, 824, prior, true);
+  }
+  private recovery(p: Layer, v: GameView, animate: boolean) {
+    const keep = v.moves.find((m) => m.id === "keep-hand");
+    this.label(
+      p,
+      v.moves.length
+        ? v.title === "Stow the find"
+          ? "Choose which equipment to replace, or keep your hand."
+          : "Choose one card to sacrifice for the voyage."
+        : `${v.crew[v.swimmer ?? -1]?.name ?? "The swimmer"} is making the equipment decision.`,
+      BOARD_CENTER,
+      326,
+      1100,
+      { center: true, size: 24 },
+    );
+    const places = spread(v.decisions.length, BOARD_CENTER, 612, 280, 405, 36);
+    this.deckStack(p, 387, 861);
+    v.decisions.forEach((c, i) => {
+      const place = places[i];
+      if (!place) return;
+      this.choiceCard(p, c, place, () => this.commit(c), animate, i);
+      this.tag(
+        p,
+        c.moves.length
+          ? v.title === "Stow the find"
+            ? "SWAP"
+            : "CUT LOOSE"
+          : "RECOVERED",
+        place.x,
+        place.y - place.h / 2 - 30,
+        place.w,
+        c.moves.length ? bronze : teal,
+        true,
+      );
+    });
+    if (keep)
+      this.button(
+        p,
+        "Keep your equipment",
+        760,
+        864,
+        360,
+        63,
+        () => this.session.act(keep.id),
+        { primary: true, disabled: v.busy },
+      );
+  }
+  private ending(p: Layer, v: GameView) {
+    const won = v.mode === "won";
+    this.rect(
+      p,
+      330,
+      326,
+      1218,
+      613,
+      0x092125,
+      0.92,
+      13,
+      won ? 0x9cc6a7 : 0xb97459,
+    );
+    this.label(
+      p,
+      won ? "ALL THREE SURVIVED" : "THE SEA CLAIMED THE VOYAGE",
+      BOARD_CENTER,
+      351,
+      1110,
+      { center: true, size: 35, bold: true, color: won ? teal : red },
+    );
+    v.crew.forEach((s, i) => {
+      const x = PLAY_CENTERS[i] ?? 940;
+      this.portrait(p, `${s.id}-badge.webp`, x - 57, 424, 114);
+      this.label(p, s.name, x, 549, 300, {
+        center: true,
+        size: 25,
+        bold: true,
+      });
+      this.tag(
+        p,
+        won ? "ASHORE" : s.cold >= coldLimit ? "LOST TO COLD" : "AT SEA",
+        x,
+        580,
+        300,
+        won ? teal : s.cold >= coldLimit ? red : muted,
+        true,
+      );
+    });
+    this.rule(p, 380, 619, 1110);
+    this.label(
+      p,
+      [v.log.at(-1) ?? "", ...recap(v.result, v.crew)].join("\n"),
+      BOARD_CENTER,
+      641,
+      1000,
+      { center: true, size: 23, maxHeight: 175, color: ivory },
+    );
+    if (v.online && v.rematch)
+      this.button(
+        p,
+        "Sail again with this crew",
+        763,
+        844,
+        355,
+        66,
+        () => void this.session.rematch(),
+        { primary: true, disabled: v.busy },
+      );
+    this.button(
+      p,
+      v.online ? "Return to harbour" : "Choose your crew",
+      v.online && v.rematch ? 379 : 755,
+      844,
+      365,
+      66,
+      () => this.session.restart(),
+      { primary: !v.online, disabled: v.busy },
+    );
+  }
+  private dialog(p: Layer, v: GameView) {
+    this.controls = [];
+    this.focus = -1;
+    this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.87, 0);
+    p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
+    const modal = this.modal;
+    if (modal === "target") {
+      this.targetDialog(p, v);
+      return;
+    }
+    if (modal === "assist") {
+      this.assistDialog(p, v);
+      return;
+    }
+    if (modal === "roster") {
+      this.rosterDialog(p, v);
+      return;
+    }
+    if (modal === "signals") {
+      this.sheet(p, 390, 270, 820, 450, "SIGNAL THE CREW");
+      crewSignals.forEach((signal, i) =>
+        this.button(
+          p,
+          signalLabels[signal],
+          510,
+          390 + i * 84,
+          580,
+          64,
+          () => {
+            void this.session.signal(signal);
+            this.close();
+          },
+          {
+            art: "mast-pennant.webp",
+            primary: v.crew[v.me]?.signal === signalLabels[signal],
+            disabled: v.busy,
+          },
+        ),
+      );
+      return;
+    }
+    if (modal === "invites") {
+      this.sheet(p, 360, 270, 880, 460, "PRIVATE CREW INVITES");
+      this.label(
+        p,
+        "Share each seat link only with the sailor who will use it.",
+        800,
+        380,
+        790,
+        { center: true, size: 25 },
+      );
+      v.invites.forEach((seat, i) =>
+        this.button(
+          p,
+          `Copy ${v.crew[seat]?.name ?? "friend"}'s link`,
+          510,
+          455 + i * 75,
+          580,
+          57,
+          () => void this.session.invite(seat),
+          { art: "mast-invites.webp" },
+        ),
+      );
+      this.button(
+        p,
+        "Manual copy · Ledger",
+        600,
+        654,
+        400,
+        52,
+        () => this.ledger(),
+        { small: true },
+      );
+      if (v.message)
+        this.label(p, v.message, 800, 615, 750, {
+          center: true,
+          size: 18,
+          color: bronze,
+          maxHeight: 38,
+        });
+      return;
+    }
+    const entries = modal === "entries";
+    this.sheet(
+      p,
+      170,
+      85,
+      1260,
+      830,
+      entries ? "VOYAGE ENTRIES" : "THE VOYAGE RULES",
+    );
+    const notes = entries ? [...recap(v.result, v.crew), ...v.log] : help;
+    const limit = entries ? 12 : 5;
+    const pages = pageCount(notes.length, limit);
+    this.page = Math.min(this.page, pages - 1);
+    const items = notes.slice(this.page * limit, (this.page + 1) * limit);
+    items.forEach((n, i) => {
+      const y = 209 + i * (entries ? 51 : 115);
+      this.label(
+        p,
+        `${entries ? "· " : `${this.page * limit + i + 1}. `}${n}`,
+        228,
+        y,
+        1140,
+        {
+          size: entries ? 23 : 25,
+          color: ivory,
+          maxHeight: entries ? 46 : 106,
+        },
+      );
+    });
+    this.pager(p, pages, 840);
+  }
+  private sheet(
+    p: Layer,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    title: string,
+  ) {
+    this.rect(p, x + 8, y + 10, w, h, 0x000a0c, 0.88, 13);
+    this.metal(p, x, y, w, h);
+    this.label(p, title, x + 32, y + 27, w - 180, {
+      bold: true,
+      size: 33,
+      color: bronze,
+    });
+    this.rule(p, x + 30, y + 88, w - 60);
+    this.button(p, "Close", x + w - 138, y + 25, 108, 46, () => this.close(), {
+      small: true,
+    });
+  }
+  private pager(p: Layer, pages: number, y: number) {
+    if (pages < 2) return;
+    this.button(
+      p,
+      "‹ Previous",
+      527,
+      y,
+      180,
+      51,
+      () => {
+        this.page--;
+        this.dirty = true;
+      },
+      { small: true, disabled: this.page === 0 },
+    );
+    this.label(p, `${this.page + 1} / ${pages}`, 800, y + 15, 160, {
+      center: true,
+      bold: true,
+      size: 23,
+      color: bronze,
+    });
+    this.button(
+      p,
+      "Next ›",
+      893,
+      y,
+      180,
+      51,
+      () => {
+        this.page++;
+        this.dirty = true;
+      },
+      { small: true, disabled: this.page + 1 >= pages },
+    );
+  }
+  private rosterDialog(p: Layer, v: GameView) {
+    this.sheet(
+      p,
+      120,
+      66,
+      1360,
+      866,
+      `CHOOSE A SAILOR · SEAT ${this.rosterSeat + 1}`,
+    );
+    const ids = characterIds;
+    const pages = pageCount(ids.length, 6);
+    this.page = Math.min(this.page, pages - 1);
+    ids.slice(this.page * 6, (this.page + 1) * 6).forEach((id, i) => {
+      const char = characters[id],
+        x = 350 + (i % 3) * 450,
+        y = 320 + Math.floor(i / 3) * 315;
+      const occupied = v.roster.includes(id);
+      const current = v.roster[this.rosterSeat] === id;
+      const allowed = !current && (!v.online || !occupied);
+      const w = 385,
+        h = 272;
+      this.rect(
+        p,
+        x - w / 2,
+        y - h / 2,
+        w,
+        h,
+        0x17383a,
+        1,
+        9,
+        current ? 0xe9c578 : 0x7f8c72,
+      );
+      this.image(p, `${id}.webp`, x - w / 2 + 8, y - h / 2 + 8, 174, 218, true);
+      this.label(p, char.name, x - 1, y - h / 2 + 12, 175, {
+        bold: true,
+        size: 30,
+      });
+      this.tag(p, char.job, x - 1, y - h / 2 + 50, 175, bronze);
+      this.label(p, char.signature.name, x - 1, y - h / 2 + 83, 172, {
+        bold: true,
+        color: teal,
+        size: 18,
+        maxHeight: 47,
+      });
+      this.label(
+        p,
+        `${char.signature.detail}\n${char.signature.position}`,
+        x - 1,
+        y - h / 2 + 133,
+        173,
+        { size: 16, maxHeight: 84 },
+      );
+      this.button(
+        p,
+        current
+          ? "Assigned"
+          : occupied && !v.online
+            ? "Swap seats"
+            : occupied
+              ? "Already aboard"
+              : "Assign sailor",
+        x - w / 2 + 10,
+        y + h / 2 - 49,
+        w - 20,
+        41,
+        () => {
+          void this.session.chooseCharacter(this.rosterSeat, id);
+          this.close();
+        },
+        { small: true, primary: allowed, disabled: !allowed || v.busy },
+      );
+    });
+    this.pager(p, pages, 867);
+  }
+  private targetDialog(p: Layer, v: GameView) {
+    const card = this.pending;
+    if (!card) {
+      this.close();
+      return;
+    }
+    this.sheet(p, 360, 295, 880, 410, card.name.toUpperCase());
+    this.label(p, "Choose a sailor", 800, 400, 800, { center: true, size: 30 });
+    card.moves.forEach((move, i) => {
+      const seat = Number(move.id.split("-").at(-1));
+      const sailor = v.crew[seat];
+      const x = 800 + (i - (card.moves.length - 1) / 2) * 280;
+      this.portrait(p, `${sailor?.id ?? "mara"}-badge.webp`, x - 50, 463, 100);
+      this.button(
+        p,
+        sailor?.name ?? move.name,
+        x - 105,
+        585,
+        210,
+        63,
+        () => this.playMove(move, card),
+        { primary: true, disabled: v.busy },
+      );
+    });
+  }
+  private assistDialog(p: Layer, v: GameView) {
+    this.sheet(
+      p,
+      350,
+      280,
+      900,
+      450,
+      v.helmAway ? "THE HELM IS UNATTENDED" : "THE CREW IS WAITING",
+    );
+    this.label(
+      p,
+      v.helmAway
+        ? `${v.crew[v.helm]?.name ?? "The helm"} is away. Take over the voyage?`
+        : "Let a bot cover a waiting sailor, or wait for your friend.",
+      800,
+      392,
+      820,
+      { center: true, size: 28, bold: true, maxHeight: 65 },
+    );
+    this.button(p, "Keep waiting", 610, 650, 380, 52, () => this.close());
+    if (v.helmAway)
+      this.button(
+        p,
+        "Take the helm",
+        550,
+        505,
+        500,
+        64,
+        () => {
+          void this.session.takeHelm();
+          this.close();
+        },
+        { primary: true, disabled: v.busy },
+      );
+    else
+      v.assistSeats.forEach((seat, i) =>
+        this.button(
+          p,
+          `Cover ${v.crew[seat]?.name ?? "sailor"}`,
+          450 + i * 355,
+          505,
+          340,
+          64,
+          () => {
+            void this.session.assist(seat);
+            this.close();
+          },
+          { primary: true, disabled: v.busy },
+        ),
+      );
+  }
+}

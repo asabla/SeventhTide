@@ -2,38 +2,26 @@
 
 Seventh Tide is a game for friends playing from separate screens and for one player with bots. Each player sees their own hand, the crew’s public condition, and the cards played this tide. Review from the seat affected by the change. Use a guest seat as well as the host when a change affects what friends see or do.
 
-Design the table for a desktop monitor. Use narrow browser checks to catch regressions in the supported layout.
+Design the game for a desktop monitor. The separate ledger is the narrow-screen and accessible alternative. Do not reproduce the ledger’s layout in the game scene.
 
-## Design from the raft
+## The abyss table
 
-Start from the latest design the user approved. Open the matching state in the running game and look at the whole screen. Older review screenshots can show how a feature evolved. Use the current approved design to make decisions about placement, materials, type, scale, and spacing.
+The desktop game is an original illustrated card table suspended above a dark Atlantic current. Use the deep ink sea, worn parchment, verdigris metal, and burnished copper. Do not put a perspective photograph of a wooden table behind a web layout. Keep art and type readable at actual card size. Preserve Seventh Tide’s maritime horror identity rather than copying another game’s assets or interface.
 
-| Surface               | Design                                                                                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hand and played cards | Use the illustrated, parchment card face. Show the effect and cost on the choice. Carry the same illustration into the public play.                       |
-| Play tray             | Keep the wet metal tray focused on committing the local sailor’s choice. Put public plays on the table outside the tray.                                  |
-| Ship’s log            | Use ruled paper, ledger typography, and ink annotations. Keep condition and crew callouts here. Retain the same materials and hierarchy at narrow widths. |
-| Header tools          | Use the illustrated objects beside the wordmark for secondary interactions such as entries, rules, and signals.                                           |
+| Game surface     | Design                                                                                                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Instrument rail  | Big hull and brace readings, segmented gauges, portrait badges, cold, rations and signals. Briefly pulse a reading when its value changes.                                                                                                             |
+| Encounter cut-in | A painted scene fades into the sea. The title, forecast and relevant creature or clue remain legible.                                                                                                                                                  |
+| Shared tableau   | The local player occupies the center; the two other sailors occupy flanking slots. Waiting sailors show decorative card backs, never their private equipment. A committed card travels into the tableau, and public plays reveal their actual effects. |
+| Private hand     | Cards form a shallow physical fan at the bottom. Deal from the equipment deck, turn the card over, lift and straighten it on hover, raise a selected card, and return invalid drops to its original pose.                                              |
+| Crew actions     | Distinct metal tokens, not equipment cards. Selection and commitment use the same clear interaction as the hand. Use portrait tokens for ration targets.                                                                                               |
+| Route choices    | Illustrated fate plates with resulting resources, risk warnings and guest recommendations. Put the encounter choices ahead of the record of played cards.                                                                                              |
 
-Give the tool rail its own space beside the hand. Use crew portraits when the player chooses who receives a ration. Carry the same tool marker into the public play. When the sailor at the helm has played and a friend is still waiting to act, ask whether to wait or let a bot cover that turn.
+Use the same portrait cards during crew setup and boarding. Show the sailor’s signature, required position, spent state, and projected exposure. In a shared room, show joined or open seats and private invitations. Provide a game prompt for bot cover and helm handoff during every relevant phase. Let the player wait and reopen the prompt from the instrument rail.
 
-Keep each sailor’s pose, tools, and setting visible in their portrait card. Use a close crop of the same artwork for the ration and signature markers. Show the signature’s required position and spent state on the boarding portrait.
+Recovery displays the found item and the available equipment as physical cards. Show both role effects and retain the encounter art. The ending shows each sailor’s condition, the result and the next voyage action.
 
-Give each encounter its illustrated route choices at the center of the raft during resolution. Put the choices ahead of the record of played cards. Guests see the choices and their costs while the sailor at the helm decides. Place each guest’s named pennant below the cost of the route they recommend. During boarding, let the sailor at the helm choose a swimmer from the crew portrait cards. Show the player’s equipment below the crew. Keep the latest tide recap in Voyage entries and mark the current phase with a knot on the header rope.
-
-Show persistent creature pursuit in the sea scene and the tide forecast. Preserve the encounter’s own illustration during route resolution. The wake and low audio tones intensify when the creature closes in. The forecast explains the next exposure cost and Voyage entries record how the crew held it back or lost it.
-
-When a route leaves an equipment choice to the swimmer, keep the encounter art in view. Show the available equipment on its usual card faces in the swimmer’s view. The rest of the crew sees who is choosing.
-
-Use the same crew portraits on the launch table, in the room, and when choosing the swimmer. Put solo play and the two invitation options on the launch table. In a room, show which sailors have joined, which seats are open, and which ones are bots. Place the invitation on its sailor’s portrait card. The sailor picker uses the same portrait cards. Put raft and water signatures on separate sheets. Show each signature’s effect and cost and whether the sailor is already aboard. The launch table can swap any of the three seats. In a room, friends can change their own sailor before launch.
-
-Print crew actions on the card below a ruled line. Let players select the portrait or its action label when assigning or changing a sailor. Outline the card for keyboard focus. Mark the active roster sheet with an ink rule.
-
-Keep the final encounter’s illustration visible behind a loss. The final entry explains what happened. After a multiplayer voyage, put the clasp for sailing again on the final entry. The host or current helm can prepare the next voyage and leads it. Other friends can join from the final entry. Keep the result visible until each player chooses to leave or join.
-
-If the sailor at the helm is away, ask the remaining crew whether to take the helm or keep waiting. Use the same prompt surface as bot cover. After a handoff, indicate who has the helm in the Ship’s log.
-
-Reuse the closest approved surface before making a new one. Inspect illustrations at the actual rendered size against the nearby card art. A new asset must read clearly in its crop and depict the action it represents.
+Use short, purposeful animations. Effects must never delay legal state progression indefinitely. Respect reduced motion. Keep new sprites and presentation logic separate from rules and render only the local player’s authorized hand. All game input goes through the session rather than invoking hidden HTML controls.
 
 ## Verify in the running game
 

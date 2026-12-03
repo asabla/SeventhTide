@@ -1,4 +1,5 @@
 type Cue =
+  | "card"
   | "rope"
   | "brace"
   | "channel"
@@ -57,6 +58,29 @@ export function setPursuitAmbiance(stage: typeof pursuit) {
   );
 }
 
+export function toggleAudio(preview: Cue = "brace") {
+  if (!window.AudioContext) return false;
+  enabled = !enabled;
+  if (audio && output)
+    output.gain.setTargetAtTime(enabled ? 1 : 0, audio.currentTime, 0.025);
+  if (!enabled) {
+    setPursuitAmbiance(pursuit);
+    return false;
+  }
+  if (!audio) {
+    audio = new AudioContext();
+    output = audio.createGain();
+    output.connect(audio.destination);
+  }
+  void audio.resume().then(
+    () => {
+      setPursuitAmbiance(pursuit);
+      playCue(preview);
+    },
+    () => undefined,
+  );
+  return true;
+}
 export function soundToggle(
   button: HTMLElement,
   indicator: HTMLElement,
@@ -67,27 +91,9 @@ export function soundToggle(
     return;
   }
   button.addEventListener("click", () => {
-    enabled = !enabled;
-    button.setAttribute("aria-pressed", String(enabled));
-    indicator.textContent = enabled ? "on" : "off";
-    if (audio && output)
-      output.gain.setTargetAtTime(enabled ? 1 : 0, audio.currentTime, 0.025);
-    if (!enabled) {
-      setPursuitAmbiance(pursuit);
-      return;
-    }
-    if (!audio) {
-      audio = new AudioContext();
-      output = audio.createGain();
-      output.connect(audio.destination);
-    }
-    void audio.resume().then(
-      () => {
-        setPursuitAmbiance(pursuit);
-        playCue(preview());
-      },
-      () => undefined,
-    );
+    const on = toggleAudio(preview());
+    button.setAttribute("aria-pressed", String(on));
+    indicator.textContent = on ? "on" : "off";
   });
 }
 
@@ -166,6 +172,16 @@ export function playCue(cue: Cue) {
     });
     creak(ctx, now + 0.31);
     tone(ctx, now + 0.17, 59, 0.66, 0.09);
+    return;
+  }
+  if (cue === "card") {
+    noise(ctx, now, {
+      duration: 0.09,
+      attack: 0.005,
+      volume: 0.22,
+      pitch: [1100, 330],
+      resonance: 1.1,
+    });
     return;
   }
   if (cue === "rope") {

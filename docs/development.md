@@ -8,7 +8,7 @@ If npm reports an unreviewed dependency install script, review it before you rec
 
 Run `mise exec -- npm run dev` for Vite’s development server with live updates. `mise exec -- npm start` serves the production build on port 4173. The browser keeps a separate solo save for each origin, including each port. See [Hosting](hosting.md) for server and PostgreSQL configuration.
 
-- [`web/`](../web/) contains the client. Phaser draws the sea scene. HTML supplies the game controls, text, and keyboard focus.
+- [`web/`](../web/) contains the client. The Phaser game at `/` starts from its own scene and typed session. The separate ledger at `/ledger.html` supplies a semantic alternative.
 - [`packages/rules/`](../packages/rules/) contains the shared TypeScript rules for solo play and the voyage API.
 - [`server/`](../server/) contains the Fastify service, voyage routes, and database migrations.
 - [`tests/`](../tests/) covers shared rules, browser saves, and the voyage API with PostgreSQL.
@@ -16,6 +16,12 @@ Run `mise exec -- npm run dev` for Vite’s development server with live updates
 - [`art/`](../art/) contains original illustrations and generation notes. The browser uses optimized assets from [`web/assets/`](../web/assets/).
 
 Follow [the repository conventions](../AGENTS.md) and review player-facing changes in the running game with the [UX guide](ux.md). For a rule change, follow the [replay compatibility steps](../.agents/skills/seventh-tide-voyage-rules/SKILL.md).
+
+### Desktop game engine
+
+The desktop game uses a 1600 × 1000 world. Phaser scales the world to the viewport and selects WebGL or Canvas. The [session](../web/game/session.ts) owns saved runs, room synchronization, and legal move submission. The [view model](../web/game/model.ts) projects the private hand and the public crew from the shared rules or authenticated snapshot. It does not read HTML. The [scene](../web/game/scene.ts) controls input and transitions. [Surface primitives](../web/game/surface.ts) draw physical cards, materials, controls and their animations. [Layout functions](../web/game/layout.ts) determine the fan and seat-relative play area.
+
+F2 opens the separate ledger presentation and preserves the room and saved voyage. A narrow browser starts in the ledger automatically unless `?presentation=game` is selected. The game build has relative asset URLs so a native webview can serve it from a local origin. Multiplayer still requires the same-origin service and PostgreSQL.
 
 ### Preview the illustrated hand
 
