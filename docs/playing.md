@@ -119,3 +119,7 @@ From rules version 29, a swimmer who hauls and survives the drifting locker can 
 ### Prepared final crossings
 
 From version 30, your bearing determines both watches of Tide VII. At the iron breakwater, choose the hull route with at least two brace to secure the tow cable; ride it in the final crossing for one hull and one less swimmer exposure cold. At the false light, choose the swimmer route with at least one brace to find the cutter’s true signal; answering it costs one held swimmer ration and reduces exposure by two. In the long swell choose the swimmer route to time the current. Riding it in the final crossing spends two brace and reduces swimmer exposure by one; only spare brace shelters the raft. The approach gives no rations. The preparations survive only a successful approach, and the ordinary final routes remain available.
+
+### Practice a watch
+
+Choose Practice a watch in the desktop harbour before starting a solo voyage or joining friends. Follow five short lessons on the real table: salvage, chart, swimmer assignment, card play and course settlement. You can select any legal choice, including a losing one. After the first watch, the receipt explains the result. Retry or exit at any point. Practice is local and temporary; it does not change the saved voyage, create a room or change the chosen crew.

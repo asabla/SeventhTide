@@ -129,9 +129,25 @@ Rules version 30. The bearing changes both final watches. The approach can unloc
 - Two matched audits of 1,920 voyages each. In the final audit, the wreck, shoal and open bearings prepared 50, 171 and 227 crossings, respectively; players committed the prepared route 42, 90 and 86 times. Cautious solo rescue counts were 51, 48 and 48 of 64; three-friend counts were 40, 43 and 47. The former audit committed the open route only twice.
 - 116 unit and 30 database tests passed. Bend and Lean verified 123 finale comparisons, 86,070 progress edges and 1,920 salvage decisions. The 3,860-voyage simulation completed with all four endings in each seat profile. The four-deal exhaustive landfall audit completed after correcting the separate forecast fields.
 
+## 8. Interactive onboarding
+
+The optional practice watch uses the live game canvas, selected roster, shared rules and real bots. It does not save, create a room, or replace a player's unfinished voyage.
+
+| Pass                          | Finding                                                                                                                                                                            | Correction                                                                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Session isolation          | A tutorial that played into a normal saved voyage would make the first drill mandatory or change a player's existing run.                                                          | Create a separate in-memory opening with the selected roster and a fixed deal; restore the original state when the drill ends. Keep every legal choice available.                                                                                      |
+| 2. Game interaction           | Text-only rules cannot teach selecting salvage, choosing a bearing, role assignment, dragging a card or confirming a course.                                                       | Use five progress seals, a painted practice handbook and short phase-specific guidance integrated into the existing table. Use the actual previews, played cards, bot decisions and animations.                                                        |
+| 3. Completion and persistence | A completed first watch enters the next boarding phase in the ordinary game. That would leave extra legal actions visible and could present its next event as the tutorial result. | Stop the drill after the first settlement, present the actual route receipt, block further actions, and offer retry or harbour. Test that neither the roster nor saved run changes.                                                                    |
+| 4. Path verification          | Teaching only a prescribed safe move could hide an unavailable choice or a failure state.                                                                                          | Exhaustively explore 360 solo practice decision sequences over three rosters; ten end in a failed watch and all terminate within six human decisions. Both outcomes have an explanation and a retry.                                                   |
+| 5. Visual and input review    | The two harbour controls were skewed, the exit label wrapped, the concluding art showed the next encounter and retry emitted artificial resource deltas.                           | Centre both controls, shorten the mast label, retain the settled encounter art, distinguish the title from the completion seal and suppress resource feedback when a practice table is replaced. Repeat the live flow and test the animation boundary. |
+
+### Verification
+
+- Desktop browser: entered practice from the harbour twice, took Dry canvas, set the shoal bearing, sent Ivo, dragged Storm lantern, saw the bot's Guided line, previewed the rail and settled the sheltered shoal. Checked the actual receipt, retry, early exit and restored harbour. Phone-width and independent listening checks remain outstanding.
+- The rules version remains 30. All 119 unit tests passed. Practice adds no rules or server phase. Tests check the real legal choices, all five stages, 360 terminating paths, preserved storage and the animation reset boundary. The preceding Bend and simulation results continue to apply.
+
 ## Remaining features
 
-8. Interactive onboarding.
 9. Voyage journal, challenges and detailed conclusions.
 10. Comprehensive balance calibration, simulation and playtesting.
 

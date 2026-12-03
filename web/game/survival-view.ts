@@ -8,8 +8,16 @@ import {
 import type { GameView } from "./model.ts";
 
 export function watchSeals(
-  v: Pick<GameView, "rulesVersion" | "tide" | "mode">,
+  v: Pick<GameView, "rulesVersion" | "tide" | "mode" | "practice">,
 ) {
+  if (v.practice)
+    return Array.from({ length: 5 }, (_, i) => ({
+      watch: i + 1,
+      label: String(i + 1),
+      crossing: false,
+      current: !v.practice?.complete && i + 1 === v.practice?.step,
+      done: Boolean(v.practice?.complete) || i + 1 < (v.practice?.step ?? 0),
+    }));
   const current = v.mode === "salvage" || v.mode === "chart" ? 0 : v.tide;
   return Array.from({ length: lastWatch(v) }, (_, i) => ({
     watch: i + 1,
