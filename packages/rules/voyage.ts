@@ -1,4 +1,11 @@
 import {
+  professionCharges,
+  professionRulesVersion,
+  professions,
+  professionId,
+} from "./professions.ts";
+export * from "./professions.ts";
+import {
   equipmentRulesVersion,
   isTool,
   pairing,
@@ -44,7 +51,7 @@ export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
-export const rulesVersion = responsibilityRulesVersion;
+export const rulesVersion = professionRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -71,7 +78,8 @@ export type RulesVersion =
   | typeof survivalRulesVersion
   | typeof navigationRulesVersion
   | typeof equipmentRulesVersion
-  | typeof responsibilityRulesVersion;
+  | typeof responsibilityRulesVersion
+  | typeof professionRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -154,6 +162,7 @@ export interface Voyage {
   creatureFollowing?: boolean;
   creatureClosing?: true;
   signaturesUsed?: number[];
+  professionUsed?: number[];
   roster?: CrewRoster;
   lockerCard?: CardId;
   deck?: Deck;
@@ -727,6 +736,7 @@ export function start(
     ...(version >= 4 ? { rulesVersion: version } : {}),
     ...(version >= 3 ? { channelMarked: false } : {}),
     ...(version >= 19 ? { signaturesUsed: [] } : {}),
+    ...(version >= professionRulesVersion ? { professionUsed: [0, 0, 0] } : {}),
     ...(version >= rosterRulesVersion
       ? { roster: [...roster] as CrewRoster }
       : {}),
@@ -927,6 +937,26 @@ function gripMoves(
   ];
 }
 
+function canUseCrewTrade(
+  s: Voyage,
+  i: number,
+  trade: {
+    position: "raft" | "water";
+    hull?: number;
+    brace?: number;
+    food?: number;
+  },
+) {
+  const hullChange = trade.hull ?? 0;
+  return (
+    trade.position === (i === s.swimmer ? "water" : "raft") &&
+    crewMember(s, i).food + (trade.food ?? 0) >= 0 &&
+    s.guard + (trade.brace ?? 0) >= 0 &&
+    (hullChange <= 0 || s.hull < maxHull) &&
+    (hullChange >= 0 || s.hull + hullChange > 0)
+  );
+}
+
 export function moves(s: Voyage): Move[] {
   if (s.phase === "chart")
     return courses.map((course) => ({
@@ -998,19 +1028,28 @@ export function moves(s: Voyage): Move[] {
         id: o.id + "-" + i,
         actor: i,
       }));
-      const signature = characters[characterIdAt(s.roster, i)].signature;
-      const hullChange = signature.hull ?? 0;
+      const identity = characterIdAt(s.roster, i);
+      const signature = characters[identity].signature;
       if (
         s.signaturesUsed &&
         !s.signaturesUsed.includes(i) &&
-        signature.position === (i === s.swimmer ? "water" : "raft") &&
-        p.food + (signature.food ?? 0) >= 0 &&
-        s.guard + (signature.brace ?? 0) >= 0 &&
-        (hullChange <= 0 || s.hull < maxHull) &&
-        (hullChange >= 0 || s.hull + hullChange > 0)
+        canUseCrewTrade(s, i, signature)
       ) {
         const { key, name, detail } = signature;
         hand.push({ id: signatureId(key, i), name, detail, actor: i });
+      }
+      const profession = professions[identity];
+      if (
+        s.professionUsed &&
+        (s.professionUsed[i] ?? professionCharges) < professionCharges &&
+        canUseCrewTrade(s, i, profession)
+      ) {
+        hand.push({
+          id: professionId(identity, i),
+          name: profession.name,
+          detail: profession.detail,
+          actor: i,
+        });
       }
       for (const card of new Set(s.deck?.hands[i])) {
         const definition = cardInfo(card);
@@ -1364,23 +1403,28 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.phase = "cards";
   } else if (s.phase === "cards" && s.swimmer !== null) {
     const i = Number(who);
-    const role = characters[characterIdAt(s.roster, i)].signature;
+    const identity = characterIdAt(s.roster, i);
+    const role = characters[identity].signature;
     const signature = signatureId(role.key, i) === move.id ? role : undefined;
+    const profession =
+      professionId(identity, i) === move.id ? professions[identity] : undefined;
+    const trade = signature ?? profession;
     const changeRaftCold = (amount: number) => {
       s.crew.forEach((_, index) => {
         if (index !== s.swimmer) cold(index, amount);
       });
     };
-    if (signature && s.signaturesUsed) {
-      s.signaturesUsed.push(i);
-      s.guard += signature.brace ?? 0;
-      s.hull = Math.min(maxHull, s.hull + (signature.hull ?? 0));
-      cold(i, signature.cold ?? 0);
-      if (signature.raftCold) changeRaftCold(signature.raftCold);
-      if (signature.swimmerCold) cold(s.swimmer, signature.swimmerCold);
-      if (signature.swimmerFood)
-        crewMember(s, s.swimmer).food += signature.swimmerFood;
-      crewMember(s, i).food += signature.food ?? 0;
+    if (trade) {
+      if (signature && s.signaturesUsed) s.signaturesUsed.push(i);
+      if (profession && s.professionUsed)
+        s.professionUsed[i] = (s.professionUsed[i] ?? 0) + 1;
+      s.guard += trade.brace ?? 0;
+      s.hull = Math.min(maxHull, s.hull + (trade.hull ?? 0));
+      cold(i, trade.cold ?? 0);
+      if (trade.raftCold) changeRaftCold(trade.raftCold);
+      if (trade.swimmerCold) cold(s.swimmer, trade.swimmerCold);
+      if (trade.swimmerFood) crewMember(s, s.swimmer).food += trade.swimmerFood;
+      crewMember(s, i).food += trade.food ?? 0;
     } else if (s.deck && move.card) {
       const effect = equipmentEffect(s, move.card, i);
       s.hull = Math.max(0, Math.min(maxHull, s.hull + (effect.hull ?? 0)));

@@ -33,9 +33,10 @@
     "audit:routes": "node verification/voyage/audit-routes.ts",
     "audit:crew": "node verification/voyage/audit-crew.ts",
     "audit:landfall": "node verification/voyage/audit-landfall.ts",
-    "check:ci": "npm run check && npm run test:db && npm run simulate -- 384 --include-deal 1048 --include-deal 1572 --require-all-endings && npm run audit:routes -- 4 --all-decisions --summary && npm run audit:landfall -- 4 && npm run audit:crew -- 8 && npm run audit:courses -- 8 && npm run audit:equipment -- 8",
+    "check:ci": "npm run check && npm run test:db && npm run simulate -- 384 --include-deal 1048 --include-deal 1572 --require-all-endings && npm run audit:routes -- 4 --all-decisions --summary && npm run audit:landfall -- 4 && npm run audit:crew -- 8 && npm run audit:courses -- 8 && npm run audit:equipment -- 8 && npm run audit:professions -- 8",
     "audit:courses": "node verification/voyage/audit-courses.ts",
-    "audit:equipment": "node verification/voyage/audit-equipment.ts"
+    "audit:equipment": "node verification/voyage/audit-equipment.ts",
+    "audit:professions": "node verification/voyage/audit-professions.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

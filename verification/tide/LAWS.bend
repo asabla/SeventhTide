@@ -697,3 +697,34 @@ law other_crewmates_cannot_commit_a_delegated_course:
 law the_helm_can_commit_a_normal_course:
   for swimmer: Bool
   { Progress.course_access(False{}, swimmer, Progress.HelmSeat{}) == Progress.Access{True{}, False{}, False{}} : Progress.Access }
+
+law a_profession_has_at_most_two_uses:
+  for action: Encounter.Profession
+  for used: Nat
+  for water: Bool
+  for hull: Nat
+  for brace: Nat
+  for ration: Nat
+  { Encounter.profession_available(True{}, True{}, 2n+used, action, water, hull, brace, ration) == False{} : Bool }
+
+law a_completed_sailor_cannot_use_a_profession:
+  for action: Encounter.Profession
+  for used: Nat
+  for water: Bool
+  for hull: Nat
+  for brace: Nat
+  for ration: Nat
+  { Encounter.profession_available(True{}, False{}, used, action, water, hull, brace, ration) == False{} : Bool }
+
+law a_shipwright_cannot_spend_missing_brace:
+  for ration: Nat
+  { Encounter.profession_available(True{}, True{}, 0n, Encounter.Shipwright{}, False{}, 3n, 0n, ration) == False{} : Bool }
+
+law a_cargo_master_cannot_discard_the_last_hull:
+  for brace: Nat
+  for ration: Nat
+  { Encounter.profession_available(True{}, True{}, 1n, Encounter.CargoMaster{}, True{}, 1n, brace, ration) == False{} : Bool }
+
+law a_linesman_cannot_spend_a_missing_ration:
+  for brace: Nat
+  { Encounter.profession_available(True{}, True{}, 1n, Encounter.Linesman{}, True{}, 4n, brace, 0n) == False{} : Bool }

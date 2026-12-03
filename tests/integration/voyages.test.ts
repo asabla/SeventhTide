@@ -2397,3 +2397,67 @@ await test("a swimmer controls the water encounter while friends plan, recommend
   assert.deepEqual(next.routeRecommendations, [null, null, null]);
   assert.deepEqual(next.signals, [null, null, null]);
 });
+
+await test("profession uses are public but only their authenticated actor can spend them", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const invites: unknown[] = room.invites;
+  const guest = invites[0];
+  assert.ok(typeof guest === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  const history = ["canvas", "course-refuge", "swim-0", "line-0"];
+  await pool.query("UPDATE voyages SET seed=11,moves=$1 WHERE id=$2", [
+    history,
+    room.id,
+  ]);
+  const url = base + "/" + room.id;
+  const read = async (token: string) => {
+    const view = await fetch(url, {
+      headers: { Authorization: "Bearer " + token },
+    }).then(readSnapshot);
+    assert.ok(isSnapshot(view));
+    return view;
+  };
+  const act = (token: string) =>
+    fetch(url + "/moves", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ moveId: "craftivo-1", expectedRevision: 4 }),
+    });
+  const before = await read(guest);
+  assert.deepEqual(before.professionUsed, [0, 0, 0]);
+  assert.ok(before.choices.some((m) => m.id === "craftivo-1"));
+  assert.equal((await act(room.token)).status, 422);
+  const response = await act(guest);
+  assert.equal(response.status, 200);
+  const after = await readSnapshot(response);
+  assert.ok(isSnapshot(after));
+  assert.deepEqual(after.professionUsed, [0, 1, 0]);
+  assert.deepEqual(after.signaturesUsed, []);
+  assert.deepEqual(after.hands[1], before.hands[1]);
+  assert.equal(after.hull, before.hull + 1);
+  assert.equal(after.guard, before.guard - 1);
+  const host = await read(room.token);
+  assert.deepEqual(host.professionUsed, after.professionUsed);
+  assert.deepEqual(host.hands[1], []);
+  assert.equal(host.plays.at(-1)?.id, "craftivo-1");
+  assert.deepEqual(await read(guest), after);
+});

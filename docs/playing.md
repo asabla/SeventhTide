@@ -43,9 +43,15 @@ Open **Rules** to look up the encounter rules for your voyage. Open **Entries** 
 
 ## Retain and combine equipment (version 25)
 
-Sounding line, Boathook, Caulking iron, Tackle block and Storm lantern are tools. Play a tool normally to replace it, or spend one additional ration from your current stock to retain it. The refit prompt shows both choices. The turn and printed costs still apply.
+Sounding line, Boathook, Caulking iron, Snatch block and Storm lantern are tools. Play a tool normally to replace it, or spend one additional ration from your current stock to retain it. The refit prompt shows both choices. The turn and printed costs still apply.
 
-The swimmer's Sounding line and a raft sailor's Storm lantern form a guided line for one additional brace. The swimmer's Boathook and a raft sailor's Tackle block form a salvage rig for one additional hull, up to the hull limit. The second matching play completes the pair, in either order. The public card records the actual bonus.
+The swimmer's Sounding line and a raft sailor's Storm lantern form a guided line for one additional brace. The swimmer's Boathook and a raft sailor's Snatch block form a salvage rig for one additional hull, up to the hull limit. The second matching play completes the pair, in either order. The public card records the actual bonus.
+
+## Sailor professions (version 27)
+
+Every sailor has a profession action with two uses per voyage. The portrait shows the signature (one use) separately from the profession (two uses). The profession is a crew action, not an equipment card. It consumes your normal turn, preserves your cards and pays its printed cost. The action is available only in the printed position and if the necessary stock is available.
+
+For example, Ivo can exchange one brace for one hull when the raft is damaged. Mara can spend one ration for one brace and one less cold in the water. Ruth can gain a ration by taking one cold on the raft. Choose a crew with trades that complement each other and save charges until they matter. Older voyages have the original signature actions only.
 
 ## Survival rules (version 23 and later)
 

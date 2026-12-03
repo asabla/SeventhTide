@@ -5,6 +5,9 @@ import {
   courseInfo,
   navigationRulesVersion,
   equipmentRulesVersion,
+  professions,
+  professionRulesVersion,
+  professionCharacter,
   characters,
   maxHull,
   coldLimit,
@@ -1648,32 +1651,93 @@ export class VoyageScene extends VoyageSurface {
     this.rect(c, l + 5, t + 9, w, h, 0x020c0d, 0.8, 10);
     this.rect(c, l, t, w, h, 0x182c2d, 1, 10, select ? 0xe2be83 : 0x857454);
     this.image(c, "abyss-face.webp", l + 2, t + 2, w - 4, h - 4, false);
-    this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.47, true);
-    this.rule(c, l + 17, t + h * 0.5, w - 34, 0x5e4b30, 0.9);
-    this.label(c, s.name, 0, t + h * 0.5 + 8, w - 22, {
-      center: true,
-      size: 30,
-      bold: true,
-      color: ink,
-      maxHeight: 38,
-    });
-    this.tag(c, s.job, 0, t + h * 0.5 + 45, w - 24, "#78502e", true);
-    const top = t + h * 0.5 + 70;
-    this.label(c, s.signature, 0, top, w - 26, {
-      center: true,
-      bold: true,
-      size: 19,
-      color: "#29594c",
-      maxHeight: 32,
-    });
-    this.label(
-      c,
-      subtitle || `${s.signatureDetail} · ${s.signaturePosition}`,
-      0,
-      top + 32,
-      w - 30,
-      { center: true, size: 17, color: ink, maxHeight: h * 0.5 - 110 },
-    );
+    if (s.professionLeft !== null) {
+      this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.37, true);
+      const top = t + h * 0.43;
+      this.rule(c, l + 17, top, w - 34, 0x5e4b30, 0.9);
+      this.label(c, s.name, 0, top + 3, w - 22, {
+        center: true,
+        size: 28,
+        bold: true,
+        color: ink,
+        maxHeight: 33,
+      });
+      this.tag(c, s.job, 0, top + 34, w - 24, "#78502e", true);
+      const sig = top + 54;
+      this.label(
+        c,
+        `${s.signature} · ${s.signatureUsed ? "0/1" : "1/1"}`,
+        0,
+        sig,
+        w - 26,
+        {
+          center: true,
+          bold: true,
+          size: 19,
+          color: "#29594c",
+          maxHeight: 25,
+        },
+      );
+      this.label(
+        c,
+        s.signatureUsed
+          ? "Signature spent"
+          : `${s.signatureDetail} · ${s.signaturePosition}`,
+        0,
+        sig + 25,
+        w - 30,
+        { center: true, size: 16, color: ink, maxHeight: 36 },
+      );
+      this.rule(c, l + 18, sig + 64, w - 36, 0x5e4b30, 0.6);
+      this.label(
+        c,
+        `${s.profession} · ${s.professionLeft}/2`,
+        0,
+        sig + 70,
+        w - 26,
+        { center: true, bold: true, color: "#78502e", size: 18, maxHeight: 24 },
+      );
+      this.label(
+        c,
+        `${s.professionDetail} · ${s.professionPosition}`,
+        0,
+        sig + 95,
+        w - 30,
+        {
+          center: true,
+          size: 15,
+          color: ink,
+          maxHeight: Math.max(25, h - (h * 0.43 + 154)),
+        },
+      );
+    } else {
+      this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.47, true);
+      this.rule(c, l + 17, t + h * 0.5, w - 34, 0x5e4b30, 0.9);
+      this.label(c, s.name, 0, t + h * 0.5 + 8, w - 22, {
+        center: true,
+        size: 30,
+        bold: true,
+        color: ink,
+        maxHeight: 38,
+      });
+      this.tag(c, s.job, 0, t + h * 0.5 + 45, w - 24, "#78502e", true);
+      const top = t + h * 0.5 + 70;
+      this.label(c, s.signature, 0, top, w - 26, {
+        center: true,
+        bold: true,
+        size: 19,
+        color: "#29594c",
+        maxHeight: 32,
+      });
+      this.label(
+        c,
+        subtitle || `${s.signatureDetail} · ${s.signaturePosition}`,
+        0,
+        top + 32,
+        w - 30,
+        { center: true, size: 17, color: ink, maxHeight: h * 0.5 - 110 },
+      );
+    }
     if (select)
       this.zone(c, l, t, w, h, `Choose ${s.name}`, select, (on) => {
         this.tweens.killTweensOf(c);
@@ -2267,8 +2331,9 @@ export class VoyageScene extends VoyageSurface {
         color: muted,
         italic: true,
       });
+      const step = v.tools.length > 3 ? 72 : 86;
       v.tools.forEach((tool, i) =>
-        this.tool(p, tool, 1264, 685 + i * 86, 291, 78),
+        this.tool(p, tool, 1264, 685 + i * step, 291, step - 8),
       );
     }
   }
@@ -2315,11 +2380,23 @@ export class VoyageScene extends VoyageSurface {
     this.portrait(plate, tool.art, cx - 29, cy - 29, 58);
     if (active && motion() && this.drawnSelection !== this.selected)
       this.effects.burst(cx, cy, 0xd8b77b);
+    const profession = professionCharacter(tool.moves[0]?.id ?? "");
+    const trade = profession ? professions[profession] : undefined;
     if (active || tool.art.endsWith("-badge.webp")) {
       this.rect(plate, cx + 14, cy + 14, 25, 25, 0x122f2c, 1, 5, 0xb69b63);
       this.image(
         plate,
-        active ? "marker-check.webp" : "marker-anchor.webp",
+        active
+          ? "marker-check.webp"
+          : trade
+            ? trade.hull && trade.hull > 0
+              ? "marker-hull.webp"
+              : trade.brace && trade.brace > 0
+                ? "marker-brace.webp"
+                : trade.food && trade.food > 0
+                  ? "marker-ration.webp"
+                  : "marker-cold.webp"
+            : "marker-anchor.webp",
         cx + 17,
         cy + 17,
         19,
@@ -2327,20 +2404,31 @@ export class VoyageScene extends VoyageSurface {
         false,
       );
     }
-    this.label(plate, tool.name, x + 76, y + 5, w - 84, {
-      size: 23,
+    const name = profession
+      ? `${tool.name} · ${this.view?.crew[this.view.me]?.professionLeft ?? 0}/2`
+      : tool.name;
+    this.label(plate, name, x + 76, y + 3, w - 84, {
+      size: h < 70 ? 20 : 23,
       bold: true,
-      color: active ? "#ffdb97" : bronze,
+      color: active ? "#ffdb97" : profession ? teal : bronze,
       maxHeight: 30,
     });
-    this.label(plate, tool.effect, x + 76, y + 34, w - 85, {
-      size: 17,
+    this.label(plate, tool.effect, x + 76, y + (h < 70 ? 29 : 34), w - 85, {
+      size: h < 70 ? 16 : 17,
       color: ivory,
-      maxHeight: tool.cost ? 23 : 39,
+      maxHeight: tool.cost ? 23 : h - 32,
     });
     if (tool.cost) {
-      this.image(plate, "marker-ration.webp", x + 76, y + 57, 16, 16, false);
-      this.label(plate, tool.cost, x + 96, y + 56, w - 104, {
+      this.image(
+        plate,
+        "marker-ration.webp",
+        x + 76,
+        y + h - 19,
+        16,
+        16,
+        false,
+      );
+      this.label(plate, tool.cost, x + 96, y + h - 20, w - 104, {
         size: 16,
         color: bronze,
         italic: true,
@@ -4380,12 +4468,13 @@ export class VoyageScene extends VoyageSurface {
     ids.slice(this.page * 6, (this.page + 1) * 6).forEach((id, i) => {
       const char = characters[id],
         x = 350 + (i % 3) * 450,
-        y = 320 + Math.floor(i / 3) * 315;
+        y = 311 + Math.floor(i / 3) * 333;
       const occupied = v.roster.includes(id);
       const current = v.roster[this.rosterSeat] === id;
       const allowed = !current && (!v.online || !occupied);
+      const showTrade = v.rulesVersion >= professionRulesVersion;
       const w = 385,
-        h = 272;
+        h = showTrade ? 300 : 272;
       const left = x - w / 2,
         top = y - h / 2;
       const tile = this.add.container(0, 0);
@@ -4425,13 +4514,39 @@ export class VoyageScene extends VoyageSurface {
       });
       this.tag(
         tile,
-        char.signature.position,
+        showTrade
+          ? `1 USE · ${char.signature.position}`
+          : char.signature.position,
         left + 15,
         top + 182,
         155,
         "#795033",
       );
-      this.rule(tile, left + 16, top + 217, w - 32, 0x785e40, 0.65);
+      if (showTrade) {
+        const trade = professions[id];
+        this.rule(tile, left + 16, top + 200, w - 32, 0x785e40, 0.65);
+        this.label(
+          tile,
+          `${trade.name} · 2 uses · ${trade.position}`,
+          left + 16,
+          top + 207,
+          w - 32,
+          { bold: true, color: "#78502e", size: 19, maxHeight: 25 },
+        );
+        this.label(tile, trade.detail, left + 16, top + 231, w - 32, {
+          color: ink,
+          size: 16,
+          maxHeight: 30,
+        });
+      }
+      this.rule(
+        tile,
+        left + 16,
+        top + (showTrade ? 262 : 217),
+        w - 32,
+        0x785e40,
+        0.65,
+      );
       const prompt = current
         ? "ASSIGNED"
         : occupied && !v.online
@@ -4443,7 +4558,7 @@ export class VoyageScene extends VoyageSurface {
         tile,
         prompt,
         x,
-        top + 229,
+        top + (showTrade ? 269 : 229),
         w - 36,
         current ? "#37584f" : allowed ? "#795033" : "#665e4e",
         true,

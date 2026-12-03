@@ -1,5 +1,6 @@
 import {
   signatureCharacter,
+  professionCharacter,
   type CharacterId,
   type Move,
 } from "@seventh-tide/rules";
@@ -143,7 +144,7 @@ export function crewPortrait(
 }
 
 export function deckTool(id: string) {
-  const signature = signatureCharacter(id);
+  const signature = signatureCharacter(id) ?? professionCharacter(id);
   if (signature) {
     const portrait = crewPortrait(signature);
     portrait.classList.add("deck-tool");

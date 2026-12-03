@@ -196,6 +196,16 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     (value.course === undefined ||
       courses.some(({ id }) => id === value.course)) &&
     typeof value.tide === "number" &&
+    (value.professionUsed === undefined ||
+      (Array.isArray(value.professionUsed) &&
+        value.professionUsed.length === 3 &&
+        value.professionUsed.every(
+          (count: unknown) =>
+            Number.isInteger(count) &&
+            typeof count === "number" &&
+            count >= 0 &&
+            count <= 2,
+        ))) &&
     (value.signaturesUsed === undefined ||
       (Array.isArray(value.signaturesUsed) &&
         value.signaturesUsed.every(sailor))) &&
