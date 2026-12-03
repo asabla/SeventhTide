@@ -2669,3 +2669,70 @@ await test("the prepared signal crossing is public, paid by the swimmer, and res
   assert.equal(after.crew[0]?.food, (before.crew[0]?.food ?? 0) - 1);
   assert.equal(after.tideResult?.route.kind, "finale");
 });
+
+await test("a fixed challenge is public to the crew and persists into a rematch", async (t) => {
+  const { address } = await launch(t);
+  const base = address + "/api/voyages";
+  const create = (challengeId: string) =>
+    fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 2, challengeId, prepareCrew: true }),
+    });
+  assert.equal((await create("unknown")).status, 400);
+  const room = await readSnapshot(await create("ironbound"));
+  const host = room.token;
+  assert.ok(typeof host === "string" && Array.isArray(room.invites));
+  const guest: unknown = room.invites[0];
+  assert.ok(typeof guest === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query(
+        "DELETE FROM voyages WHERE id=$1 OR previous_voyage=$1",
+        [room.id],
+      );
+    } finally {
+      await pool.end();
+    }
+  });
+  const req = (token: string, path: string, method = "GET") =>
+    fetch(base + "/" + path, {
+      method,
+      headers: { Authorization: "Bearer " + token },
+    });
+  assert.equal(room.challengeId, "ironbound");
+  const joined = await readSnapshot(await req(guest, room.id + "/seat", "PUT"));
+  assert.equal(joined.challengeId, "ironbound");
+  assert.equal(joined.seed, undefined);
+  const run = sail(1013904226, profiles[1], "cautious", {
+    course: "course-wreck",
+  });
+  const stored = await pool.query<{ seed: string }>(
+    "SELECT seed FROM voyages WHERE id=$1",
+    [room.id],
+  );
+  assert.equal(Number(stored.rows[0]?.seed), 1013904226);
+  await readSnapshot(await req(host, room.id + "/launch", "PUT"));
+  await pool.query("UPDATE voyages SET moves=$1 WHERE id=$2", [
+    run.history,
+    room.id,
+  ]);
+  const archived = await readSnapshot(await req(guest, room.id));
+  assert.equal(archived.phase, run.state.phase);
+  assert.equal(archived.challengeId, "ironbound");
+  const next: unknown = await (
+    await req(host, room.id + "/rematch", "POST")
+  ).json();
+  assert.ok(isRecord(next) && typeof next.id === "string");
+  assert.equal(
+    (await readSnapshot(await req(guest, next.id + "/seat", "PUT")))
+      .challengeId,
+    "ironbound",
+  );
+  const retry = await pool.query<{ seed: string }>(
+    "SELECT seed FROM voyages WHERE id=$1",
+    [next.id],
+  );
+  assert.equal(Number(retry.rows[0]?.seed), 1013904226);
+});

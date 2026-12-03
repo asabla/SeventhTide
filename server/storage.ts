@@ -13,6 +13,7 @@ export async function migrate(pool: Pool) {
     "007-voyage-rematches.sql",
     "008-crew-helm.sql",
     "009-voyage-roster.sql",
+    "010-voyage-challenge.sql",
   ];
   const client = await pool.connect();
   try {

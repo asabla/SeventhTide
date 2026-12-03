@@ -1,9 +1,18 @@
+import {
+  reportVoyage,
+  readJournal,
+  mergeJournal,
+  saveJournal,
+  type JournalEntry,
+} from "./journal.ts";
 import { practiceGuide, practiceStart } from "./practice.ts";
 import {
   start,
   play,
   rulesVersion,
   defaultRoster,
+  challengeInfo,
+  type ChallengeId,
   characterIdAt,
   type CharacterId,
   type CrewRoster,
@@ -29,11 +38,19 @@ import {
 } from "../room.ts";
 
 const saveKey = "seventh-tide-v1";
-function newRun(roster: CrewRoster = defaultRoster): SavedRun {
+function newRun(
+  roster: CrewRoster = defaultRoster,
+  challengeId?: ChallengeId,
+): SavedRun {
   return {
     rulesVersion,
     roster,
-    seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 0,
+    runId: crypto.randomUUID(),
+    ...(challengeId ? { challengeId } : {}),
+    seed:
+      challengeInfo(challengeId)?.seed ??
+      crypto.getRandomValues(new Uint32Array(1))[0] ??
+      0,
     history: [],
   };
 }
@@ -58,6 +75,7 @@ function restore(): { run: SavedRun; state: Voyage } {
 export class VoyageSession {
   private run: SavedRun;
   private practiceOriginal: Voyage | undefined;
+  private memoryJournal = readJournal();
   state: Voyage;
   room: Room | null;
   shared: RoomSnapshot | undefined;
@@ -79,7 +97,61 @@ export class VoyageSession {
     if (!this.room) {
       const restored = finishBotTurns(state, 1);
       if (restored.history.length) this.record(restored);
+      this.recordEnding();
     }
+  }
+  get challengeId(): ChallengeId | undefined {
+    return this.practiceActive
+      ? undefined
+      : (this.shared?.challengeId ??
+          (!this.room ? this.run.challengeId : undefined));
+  }
+  get journal() {
+    const disk = readJournal();
+    return [
+      ...disk,
+      ...this.memoryJournal.filter((e) => !disk.some((d) => d.id === e.id)),
+    ]
+      .toSorted((a, b) => b.time - a.time)
+      .slice(0, 36);
+  }
+  private recordEnding() {
+    if (this.practiceActive || (this.room && !this.shared)) return;
+    const source = this.shared ?? this.state;
+    const report = reportVoyage(source, this.challengeId);
+    if (!report) return;
+    const id = this.shared
+      ? "room:" + this.shared.id
+      : "solo:" +
+        (this.run.runId ??
+          [
+            this.run.seed,
+            this.run.rulesVersion,
+            this.run.roster?.join("-"),
+            this.run.history.join(","),
+          ].join(":"));
+    const disk = this.journal;
+    if (
+      disk.some((e) => e.id === id) ||
+      this.memoryJournal.some((e) => e.id === id)
+    )
+      return;
+    const entry: JournalEntry = {
+      ...report,
+      id,
+      time: Date.now(),
+      mode: this.room ? "crew" : "solo",
+    };
+    this.memoryJournal = mergeJournal(disk, entry);
+    saveJournal(this.memoryJournal);
+  }
+  selectChallenge(id: ChallengeId | undefined) {
+    if (!this.setup || this.room || this.practiceActive || this.busy) return;
+    this.run = newRun(this.roster, id);
+    this.state = start(this.run.seed, rulesVersion, this.roster);
+    this.error = "";
+    this.save();
+    this.changed();
   }
   get practiceActive() {
     return Boolean(this.practiceOriginal);
@@ -122,6 +194,7 @@ export class VoyageSession {
     this.state = next.state;
     this.run.history.push(...next.history);
     this.save();
+    this.recordEnding();
   }
   private changed() {
     this.listener();
@@ -138,6 +211,7 @@ export class VoyageSession {
       return;
     if (prior && JSON.stringify(prior) === JSON.stringify(next)) return;
     this.shared = next;
+    this.recordEnding();
     if (this.room && next.seat === 0)
       storeHostRoom(this.room, next.phase === "won" || next.phase === "lost");
     this.changed();
@@ -232,7 +306,7 @@ export class VoyageSession {
       location.assign(new URL("./", location.href));
       return;
     }
-    this.run = newRun(this.roster);
+    this.run = newRun(this.roster, this.run.challengeId);
     this.state = start(this.run.seed, rulesVersion, this.roster);
     this.setup = true;
     this.error = "";
@@ -245,7 +319,7 @@ export class VoyageSession {
     this.error = "";
     this.changed();
     try {
-      await hostRoom(players, this.roster);
+      await hostRoom(players, this.roster, this.challengeId);
     } catch (error) {
       this.fail(error);
       this.busy = false;

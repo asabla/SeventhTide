@@ -2,6 +2,8 @@ import {
   defaultRoster,
   courses,
   isRig,
+  isChallenge,
+  type ChallengeId,
   isCrewRoster,
   type CrewRoster,
   type CharacterId,
@@ -216,6 +218,7 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
       courses.some(({ id }) => id === value.course)) &&
     typeof value.tide === "number" &&
     (value.rig === undefined || isRig(value.rig)) &&
+    (value.challengeId === undefined || isChallenge(value.challengeId)) &&
     (value.finalePrepared === undefined || value.finalePrepared === true) &&
     (value.professionUsed === undefined ||
       (Array.isArray(value.professionUsed) &&
@@ -357,11 +360,15 @@ export function readRoom(id: string): Room {
   return { id, token };
 }
 
-export async function hostRoom(players: number, roster: CrewRoster) {
+export async function hostRoom(
+  players: number,
+  roster: CrewRoster,
+  challengeId?: ChallengeId,
+) {
   const response = await fetch("/api/voyages", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ players, prepareCrew: true, roster }),
+    body: JSON.stringify({ players, prepareCrew: true, roster, challengeId }),
   });
   if (response.status === 404)
     throw new Error(

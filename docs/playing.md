@@ -123,3 +123,9 @@ From version 30, your bearing determines both watches of Tide VII. At the iron b
 ### Practice a watch
 
 Choose Practice a watch in the desktop harbour before starting a solo voyage or joining friends. Follow five short lessons on the real table: salvage, chart, swimmer assignment, card play and course settlement. You can select any legal choice, including a losing one. After the first watch, the receipt explains the result. Retry or exit at any point. Practice is local and temporary; it does not change the saved voyage, create a room or change the chosen crew.
+
+### Sealed contracts and voyage journal
+
+In the desktop harbour, select Contracts to choose a fixed deal and additional objective. Ironbound needs four hull at rescue through the wreckage field. All hands warm needs everyone at three cold or less through the lantern shoal. The last current needs the prepared current crossing in the open Atlantic. Your crew can still take a different bearing or rescue without fulfilling the charter. The selected charter applies to solo play or a room you host. Choose Uncharted voyage for a fresh random deal.
+
+The Journal opens a physical book of your last 36 completed voyages on this device. Each records the crew, bearing, final condition, fitting, crossing preparations, charter result and public entries. Select Read entries to review the watches. It does not store invite tokens or private equipment. Practice does not enter the journal.

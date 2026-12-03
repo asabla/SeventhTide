@@ -21,6 +21,10 @@ import {
   seaPursuit,
   underRaft,
   lockerFind,
+  challenges,
+  challengeInfo,
+  isChallenge,
+  type ChallengeId,
   start,
   rulesVersion,
   responsibilityRulesVersion,
@@ -48,6 +52,7 @@ interface Row {
   seed: string; // PostgreSQL bigint
   rules_version: number;
   roster: CrewRoster;
+  challenge_id: ChallengeId | null;
   moves: string[];
   revision: number;
   volunteer_mask: number;
@@ -100,6 +105,7 @@ function snapshot(row: Row, state: Voyage, token: string) {
     revision: row.revision,
     rulesVersion: row.rules_version,
     roster: state.roster,
+    challengeId: row.challenge_id ?? undefined,
     crewLaunched: row.crew_launched,
     joinedSeats: Array.from({ length: row.guests + 1 }, (_, i) => i).filter(
       (i) => (row.joined_mask & (1 << i)) !== 0,
@@ -204,7 +210,7 @@ const params = {
 const helmExpired = "helm_seen_at + interval '90 seconds' <= now()";
 const crewColumns = `crew_launched, joined_mask, crew_revision, assisted_tides, crew_signals, route_recommendations,
   helm_seat, (${helmExpired}) AS helm_away`;
-const roomColumns = `id, rules_version, roster, seed, moves, revision, volunteer_mask, offer_revision,
+const roomColumns = `id, rules_version, roster, challenge_id, seed, moves, revision, volunteer_mask, offer_revision,
   ${crewColumns}, previous_voyage, cardinality(guest_digests) AS guests,
   (SELECT next.id FROM voyages AS next WHERE next.previous_voyage = voyages.id) AS rematch_id`;
 type CrewState = Pick<
@@ -280,7 +286,12 @@ export async function voyageRoutes(
   }
 
   app.post<{
-    Body: { players?: number; prepareCrew?: boolean; roster?: unknown } | null;
+    Body: {
+      players?: number;
+      prepareCrew?: boolean;
+      roster?: unknown;
+      challengeId?: unknown;
+    } | null;
   }>(
     "/",
     {
@@ -291,6 +302,7 @@ export async function voyageRoutes(
           properties: {
             players: { type: "integer", enum: [2, 3] },
             prepareCrew: { type: "boolean" },
+            challengeId: { type: "string", enum: challenges.map((c) => c.id) },
             roster: {
               type: "array",
               minItems: defaultRoster.length,
@@ -309,22 +321,27 @@ export async function voyageRoutes(
         return reply
           .code(400)
           .send({ error: "Choose three different sailors." });
+      const requested = request.body?.challengeId;
+      if (requested !== undefined && !isChallenge(requested))
+        return reply.code(400).send({ error: "Unknown challenge." });
+      const challenge = challengeInfo(requested);
       const token = randomBytes(32).toString("base64url");
       const guests = Array.from(
         { length: (request.body?.players ?? 1) - 1 },
         (_, i) => digest(guestToken(token, i + 1)),
       );
       const result = await pool.query<Row>(
-        `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched, roster)
-          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${roomColumns}, 0 AS seat`,
+        `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched, roster, challenge_id)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${roomColumns}, 0 AS seat`,
         [
           randomUUID(),
           digest(token),
           rulesVersion,
-          randomBytes(4).readUInt32BE(),
+          challenge?.seed ?? randomBytes(4).readUInt32BE(),
           guests,
           !request.body?.prepareCrew,
           roster,
+          challenge?.id ?? null,
         ],
       );
       const row = result.rows[0];
@@ -367,15 +384,16 @@ export async function voyageRoutes(
       // The first authorized sailor to prepare the next voyage takes its helm.
       const created = await pool.query<{ id: string }>(
         `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched,
-          previous_voyage, helm_seat, joined_mask, roster)
-          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint, roster
+          previous_voyage, helm_seat, joined_mask, roster, challenge_id)
+          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint, roster, challenge_id
           FROM voyages WHERE id = $1
           ON CONFLICT (previous_voyage) DO NOTHING RETURNING id`,
         [
           row.id,
           randomUUID(),
           rulesVersion,
-          randomBytes(4).readUInt32BE(),
+          challengeInfo(row.challenge_id)?.seed ??
+            randomBytes(4).readUInt32BE(),
           row.seat,
         ],
       );
