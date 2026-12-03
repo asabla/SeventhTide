@@ -1,4 +1,5 @@
 import { Scene, GameObjects } from "phaser";
+import { playCue, type Cue } from "../sound.ts";
 import { assets } from "./art.ts";
 import type { Card } from "./model.ts";
 import type { Place } from "./layout.ts";
@@ -276,6 +277,7 @@ export class VoyageSurface extends Scene {
     name: string,
     fn: () => void,
     over?: (on: boolean) => void,
+    cue: Cue | null = "click",
   ) {
     const z = this.add
       .zone(x, y, w, h)
@@ -294,7 +296,10 @@ export class VoyageSurface extends Scene {
       0xffdc91,
     ).setVisible(false);
     const activate = () => {
-      if (!this.locked) fn();
+      if (!this.locked) {
+        if (cue) playCue(cue);
+        fn();
+      }
     };
     this.controls.push({ name, activate, outline });
     let down = -1,
@@ -477,13 +482,31 @@ export class VoyageSurface extends Scene {
         sans: true,
         size: opts.compact ? 19 : 24,
       });
+      const costMarker =
+        card.cost === "Card only"
+          ? "card"
+          : /ration/i.test(card.cost)
+            ? "ration"
+            : /cold/i.test(card.cost)
+              ? "cold"
+              : /hull/i.test(card.cost)
+                ? "hull"
+                : "warning";
+      const costInset = opts.compact ? 20 : 28;
       const cost = card.cost
-        ? this.label(c, card.cost, l + inset, 0, width, {
-            size: opts.compact ? 15 : 18,
-            color: "#76442e",
-            bold: true,
-            sans: true,
-          })
+        ? this.label(
+            c,
+            card.cost,
+            l + inset + costInset,
+            0,
+            width - costInset,
+            {
+              size: opts.compact ? 15 : 18,
+              color: "#76442e",
+              bold: true,
+              sans: true,
+            },
+          )
         : undefined;
       const bottom = t + h - inset;
       const room = bottom - at - 12;
@@ -537,6 +560,16 @@ export class VoyageSurface extends Scene {
           2,
         );
         this.rule(c, l + inset, costY - 5, width, 0x736248, 0.85);
+        const markSize = opts.compact ? 16 : 23;
+        this.image(
+          c,
+          `marker-ink-${costMarker}.webp`,
+          l + inset,
+          costY + (cost.height - markSize) / 2,
+          markSize,
+          markSize,
+          false,
+        );
         cost.setY(costY).setColor(free ? "#34564a" : "#76442e");
         c.bringToTop(cost);
       }
@@ -625,7 +658,10 @@ export class VoyageSurface extends Scene {
     });
   }
   protected deal(c: Layer, w: number, h: number, delay = 0) {
-    if (!motion()) return;
+    if (!motion()) {
+      playCue("deal");
+      return;
+    }
     const destX = c.x,
       destY = c.y,
       angle = c.angle;
@@ -643,6 +679,7 @@ export class VoyageSurface extends Scene {
       ease: "Cubic.easeOut",
       onComplete: () => {
         if (!c.active) return;
+        playCue("deal");
         this.tweens.add({
           targets: c,
           scaleX: 0.03,
