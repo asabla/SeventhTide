@@ -1,3 +1,5 @@
+import { challenges, challengeInfo } from "@seventh-tide/rules";
+import { reportTitle, type JournalEntry } from "./journal.ts";
 import { GameObjects } from "phaser";
 import {
   characterIds,
@@ -107,6 +109,8 @@ import {
 } from "./surface.ts";
 
 type Panel =
+  | "contracts"
+  | "journal"
   | "chart"
   | "rules"
   | "entries"
@@ -154,6 +158,7 @@ export class VoyageScene extends VoyageSurface {
   private selectedTool = false;
   private modal: Panel | undefined;
   private page = 0;
+  private journalEntry: JournalEntry | undefined;
   private bookTurn = 0;
   private rosterSeat = 0;
   private pending: Card | undefined;
@@ -275,6 +280,7 @@ export class VoyageScene extends VoyageSurface {
       playCue("page");
     if (!this.modal) this.returnFocus = this.focusedName;
     this.modal = panel;
+    this.journalEntry = undefined;
     this.page = 0;
     this.focusedName = "";
     this.dirty = true;
@@ -294,6 +300,7 @@ export class VoyageScene extends VoyageSurface {
     return projectGame({
       state: s.state,
       practiceActive: s.practiceActive,
+      challengeId: s.challengeId,
       shared: s.shared,
       setup: s.setup,
       online: Boolean(s.room),
@@ -674,6 +681,18 @@ export class VoyageScene extends VoyageSurface {
     }
     const tools = [
       {
+        label: "Contracts",
+        art: "mast-chart.webp",
+        fn: () => this.open("contracts"),
+        show: v.mode === "setup",
+      },
+      {
+        label: "Journal",
+        art: "mast-entries.webp",
+        fn: () => this.open("journal"),
+        show: v.mode === "setup",
+      },
+      {
         label: "Exit",
         art: "mast-practice.webp",
         fn: () => this.session.endPractice(),
@@ -764,7 +783,15 @@ export class VoyageScene extends VoyageSurface {
   }
   private instruments(p: Layer, v: GameView, prior?: GameView) {
     this.metal(p, 24, 103, 270, 862);
-    this.tag(p, "RAFT INSTRUMENTS", 159, 124, 236, bronze, true);
+    this.tag(
+      p,
+      challengeInfo(v.challengeId)?.name.toUpperCase() ?? "RAFT INSTRUMENTS",
+      159,
+      124,
+      236,
+      bronze,
+      true,
+    );
     this.rule(p, 47, 153, 224, 0xa08a60, 0.7);
     // The hull gauge is a segmented brass instrument rather than a webpage meter.
     this.dial(
@@ -1531,6 +1558,16 @@ export class VoyageScene extends VoyageSurface {
       1000,
       { center: true, italic: true, size: 28, color: bronze },
     );
+    const contract = challengeInfo(v.challengeId);
+    if (contract)
+      this.label(
+        p,
+        `${contract.name} · ${contract.objective}`,
+        800,
+        254,
+        1100,
+        { center: true, size: 23, bold: true, color: ivory },
+      );
     const centers = [410, 800, 1190];
     v.crew.forEach((s, i) => {
       const x = centers[i] ?? 800;
@@ -1915,7 +1952,18 @@ export class VoyageScene extends VoyageSurface {
       : helm
         ? "Mark a bearing · the current will carry you onward"
         : `${v.crew[v.helm]?.name ?? "The helm"} is plotting a bearing`;
-    this.tag(p, title, BOARD_CENTER, 308, 1100, bronze, true);
+    const contract = challengeInfo(v.challengeId);
+    this.tag(
+      p,
+      contract
+        ? `${contract.name.toUpperCase()} · ${courseInfo(contract.course)?.name} · ${contract.objective}`
+        : title,
+      BOARD_CENTER,
+      308,
+      1190,
+      bronze,
+      true,
+    );
     const chart = this.add.container(0, 0);
     p.add(chart);
     this.rect(chart, 332, 342, 1216, 631, 0x071114, 0.7, 5);
@@ -3839,34 +3887,37 @@ export class VoyageScene extends VoyageSurface {
         ease: "Sine.easeOut",
       });
     }
-    this.label(
+    const endingHeading = this.label(
       p,
-      won ? "All three survived" : "The voyage is lost",
+      v.report
+        ? reportTitle(v.report)
+        : won
+          ? "All three survived"
+          : "The voyage is lost",
       BOARD_CENTER,
       316,
       1100,
       { center: true, size: 56, bold: true, color: accent },
     );
     this.rule(p, 530, 384, 820, won ? 0x98ae84 : 0x9d5e46, 0.65);
+    const sealX = BOARD_CENTER - endingHeading.width / 2 - 43;
     const seal = this.add.graphics();
     p.add(seal);
     if (motion() && this.lastEnding !== v.mode)
       this.effects.burst(
-        BOARD_CENTER - 265,
+        sealX,
         346,
         won ? 0xd9c78a : 0x9daeb0,
         won ? "stamp" : "water",
       );
-    seal
-      .fillStyle(won ? 0x315046 : 0x4f251c, 0.92)
-      .fillCircle(BOARD_CENTER - 265, 346, 29);
+    seal.fillStyle(won ? 0x315046 : 0x4f251c, 0.92).fillCircle(sealX, 346, 29);
     seal
       .lineStyle(2, won ? 0xa9b78b : 0xbb7255, 0.95)
-      .strokeCircle(BOARD_CENTER - 265, 346, 29);
+      .strokeCircle(sealX, 346, 29);
     this.image(
       p,
       won ? "marker-check.webp" : "marker-warning.webp",
-      BOARD_CENTER - 285,
+      sealX - 20,
       326,
       40,
       40,
@@ -3952,7 +4003,17 @@ export class VoyageScene extends VoyageSurface {
       }
     });
     this.lastEnding = v.mode;
-    this.tag(p, "FINAL ENTRY", BOARD_CENTER, 668, 960, bronze, true);
+    this.tag(
+      p,
+      v.report?.challengeId
+        ? `CONTRACT ${v.report.challengeStatus === "met" ? "MET" : "NOT MET"} · ${challengeInfo(v.report.challengeId)?.name}`
+        : "FINAL ENTRY",
+      BOARD_CENTER,
+      668,
+      960,
+      v.report?.challengeStatus === "failed" ? red : bronze,
+      true,
+    );
     const details = recap(v.result, v.crew);
     const headline = details.slice(0, 2).join("  ·  ");
     this.label(p, headline || (v.log.at(-1) ?? ""), BOARD_CENTER, 694, 1050, {
@@ -4035,6 +4096,14 @@ export class VoyageScene extends VoyageSurface {
     this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.78, 0);
     p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
     const modal = this.modal;
+    if (modal === "contracts") {
+      this.contractDialog(p, v);
+      return;
+    }
+    if (modal === "journal") {
+      this.journalDialog(p, v);
+      return;
+    }
     if (modal === "chart") {
       const map = this.add.container(-140, -138);
       p.add(map);
@@ -4210,6 +4279,239 @@ export class VoyageScene extends VoyageSurface {
       return;
     }
     this.book(p, v, modal === "entries");
+  }
+  private contractDialog(p: Layer, v: GameView) {
+    this.sheet(p, 220, 120, 1160, 760, "SEALED CONTRACTS");
+    this.label(
+      p,
+      "Fixed deals · Choose a bearing and fulfil the charter. Rescue remains the first duty.",
+      800,
+      215,
+      1020,
+      { center: true, size: 25, italic: true, color: ivory },
+    );
+    const art = [
+      "finale-tow-cable.webp",
+      "finale-cutter-signal.webp",
+      "finale-current.webp",
+    ];
+    challenges.forEach((contract, i) => {
+      const x = 270 + i * 360,
+        y = 280,
+        w = 340;
+      const selected = v.challengeId === contract.id;
+      const charter = this.image(p, "abyss-face.webp", x, y, w, 457, false);
+      this.label(p, contract.name, x + w / 2, y + 22, w - 30, {
+        center: true,
+        bold: true,
+        color: ink,
+        size: 31,
+        maxHeight: 40,
+      });
+      this.image(
+        p,
+        art[i] ?? "first-water.jpg",
+        x + 20,
+        y + 78,
+        w - 40,
+        171,
+        true,
+      );
+      this.tag(
+        p,
+        courseInfo(contract.course)?.name ?? "",
+        x + w / 2,
+        y + 265,
+        w - 30,
+        "#795137",
+        true,
+      );
+      this.label(p, contract.objective, x + 25, y + 305, w - 50, {
+        size: 27,
+        bold: true,
+        color: ink,
+        maxHeight: 86,
+      });
+      this.rule(p, x + 25, y + 398, w - 50, 0x795137, 0.7);
+      this.tag(
+        p,
+        selected ? "CHARTER ACCEPTED" : "ACCEPT CHARTER",
+        x + w / 2,
+        y + 416,
+        w - 40,
+        selected ? "#34564a" : "#795137",
+        true,
+      );
+      this.zone(
+        p,
+        x,
+        y,
+        w,
+        457,
+        contract.name,
+        () => {
+          this.session.selectChallenge(contract.id);
+          this.close();
+        },
+        (on) => charter.setTint(on ? 0xffe5b5 : 0xffffff),
+      );
+    });
+    this.button(
+      p,
+      "Uncharted voyage",
+      647,
+      770,
+      305,
+      58,
+      () => {
+        this.session.selectChallenge(undefined);
+        this.close();
+      },
+      { art: "marker-anchor.webp" },
+    );
+  }
+  private journalDialog(p: Layer, v: GameView) {
+    if (this.journalEntry) {
+      this.book(p, v, true);
+      return;
+    }
+    const entries = this.session.journal;
+    const pages = pageCount(entries.length, 2);
+    this.page = Math.min(this.page, pages - 1);
+    this.image(p, "voyage-book.webp", 162, 83, 1276, 850, false);
+    for (let leaf = 0; leaf < 2; leaf++) {
+      const x = leaf === 0 ? 268 : 843,
+        w = 484;
+      const entry = entries[this.page * 2 + leaf];
+      this.tag(p, "NORTH ATLANTIC · VOYAGE JOURNAL", x, 139, w, "#795137");
+      this.label(p, entry ? reportTitle(entry) : "Voyage journal", x, 166, w, {
+        size: 38,
+        bold: true,
+        color: ink,
+        maxHeight: 57,
+      });
+      this.rule(p, x, 227, w, 0x785b38, 0.7);
+      if (!entry) {
+        this.label(
+          p,
+          entries.length
+            ? "The next voyage awaits. Return to the sea to start a new entry."
+            : "Your completed voyages will be written here.",
+          x,
+          265,
+          w,
+          { size: 27, italic: true, color: ink },
+        );
+        continue;
+      }
+      const result = entry.outcome === "rescued";
+      this.tag(
+        p,
+        `${entry.mode.toUpperCase()} · ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(entry.time)} · RULES ${entry.rulesVersion}`,
+        x,
+        246,
+        w,
+        "#795137",
+      );
+      entry.roster.forEach((id, i) => {
+        const cx = x + i * 162;
+        this.image(p, `${id}.webp`, cx, 284, 147, 123, true);
+        this.label(p, characters[id].name, cx + 73, 416, 147, {
+          center: true,
+          bold: true,
+          size: 23,
+          color: ink,
+        });
+        this.tag(
+          p,
+          `${entry.cold[i]}/5 COLD · ${entry.ration[i]} RATION`,
+          cx + 73,
+          448,
+          147,
+          "#795137",
+          true,
+        );
+      });
+      this.rule(p, x, 483, w, 0x785b38, 0.7);
+      this.label(
+        p,
+        `${courseInfo(entry.course)?.name ?? "Uncharted waters"} · Watch ${entry.watch}/8`,
+        x,
+        501,
+        w,
+        { size: 25, bold: true, color: ink },
+      );
+      this.label(
+        p,
+        `Hull ${entry.hull}/5 · ${entry.rig ? rigs[entry.rig].name : "No fitting"}`,
+        x,
+        547,
+        w,
+        { size: 24, color: ink },
+      );
+      this.label(
+        p,
+        `${entry.channel ? "Channel marked" : "Channel unmarked"} · ${entry.prepared ? "Crossing prepared" : "No preparation"}`,
+        x,
+        583,
+        w,
+        { size: 20, color: ink },
+      );
+      this.label(p, `${entry.event} · ${entry.choice}`, x, 624, w, {
+        size: 24,
+        italic: true,
+        color: ink,
+        maxHeight: 70,
+      });
+      if (entry.challengeId)
+        this.tag(
+          p,
+          `${challengeInfo(entry.challengeId)?.name} · ${entry.challengeStatus === "met" ? "MET" : "NOT MET"}`,
+          x,
+          704,
+          w,
+          entry.challengeStatus === "met" ? "#34564a" : "#943e2b",
+        );
+      this.bookTab(p, "Read entries", x, 755, () => {
+        this.journalEntry = entry;
+        this.page = 0;
+        this.dirty = true;
+        playCue("page");
+      });
+      this.image(
+        p,
+        result ? "marker-check.webp" : "marker-warning.webp",
+        x + w - 38,
+        747,
+        40,
+        40,
+        false,
+      );
+    }
+    if (this.page > 0)
+      this.bookTab(p, "‹ Previous", 270, 824, () => {
+        this.page--;
+        this.dirty = true;
+        playCue("page");
+      });
+    if (this.page + 1 < pages)
+      this.bookTab(p, "Next ›", 1170, 824, () => {
+        this.page++;
+        this.dirty = true;
+        playCue("page");
+      });
+    this.tag(
+      p,
+      `SPREAD ${this.page + 1} OF ${pages} · ${entries.length} ${entries.length === 1 ? "VOYAGE" : "VOYAGES"}`,
+      800,
+      943,
+      600,
+      bronze,
+      true,
+    );
+    this.button(p, "Close book", 1280, 50, 165, 46, () => this.close(), {
+      small: true,
+    });
   }
   private fatalCourseDialog(p: Layer, v: GameView) {
     const route = v.routes.find((r) => r.id === this.fatalCourse);
@@ -4488,17 +4790,19 @@ export class VoyageScene extends VoyageSurface {
     );
   }
   private book(p: Layer, v: GameView, entries: boolean) {
-    const notes = entries
-      ? [...v.log, ...recap(v.result, v.crew)]
-      : survivalRules(v)
-        ? help.map((note, i) =>
-            i === 0
-              ? "Survive seven tides with all three sailors. Tide VII has two stages: break through the outer reef, then cross to the cutter. Zero hull or five cold on any sailor ends the voyage."
-              : i === 1
-                ? "The swimmer takes 2 exposure cold, rising to 3 from tide V. Only risky routes recover rations. One brace left after hull damage shelters the raft crew: they shed 1 cold. Without it, no recovery; from tide V they take 1 cold."
-                : note,
-          )
-        : help;
+    const notes = this.journalEntry
+      ? this.journalEntry.log
+      : entries
+        ? [...v.log, ...recap(v.result, v.crew)]
+        : survivalRules(v)
+          ? help.map((note, i) =>
+              i === 0
+                ? "Survive seven tides with all three sailors. Tide VII has two stages: break through the outer reef, then cross to the cutter. Zero hull or five cold on any sailor ends the voyage."
+                : i === 1
+                  ? "The swimmer takes 2 exposure cold, rising to 3 from tide V. Only risky routes recover rations. One brace left after hull damage shelters the raft crew: they shed 1 cold. Without it, no recovery; from tide V they take 1 cold."
+                  : note,
+            )
+          : help;
     if (!entries && v.rulesVersion >= navigationRulesVersion)
       notes.push(
         "After salvage, mark a bearing on the chart. The hulk offers extra rations at a structural risk, the shoal offers shelter, and the open Atlantic offers an early chance to sound the channel. A committed bearing stays with the crew for the voyage.",
@@ -4515,6 +4819,11 @@ export class VoyageScene extends VoyageSurface {
       notes.push(
         "The bearing changes both final watches. Read the approach to secure a tow cable, find the true signal, or time the swell. A prepared crossing has its own cost and exposure effect. The ordinary landing routes remain available.",
       );
+    const charter = challengeInfo(v.challengeId);
+    if (!entries && charter)
+      notes.unshift(
+        `Current charter: ${charter.name}. Sail ${courseInfo(charter.course)?.name}. ${charter.objective} A rescue still counts if the charter is not met.`,
+      );
     const perLeaf = entries ? 6 : 2;
     const limit = perLeaf * 2;
     const pages = pageCount(notes.length, limit);
@@ -4525,7 +4834,11 @@ export class VoyageScene extends VoyageSurface {
     p.add(leaves);
     const left = [268, 843];
     const width = 484;
-    const heading = entries ? "Voyage entries" : "The voyage rules";
+    const heading = this.journalEntry
+      ? reportTitle(this.journalEntry)
+      : entries
+        ? "Voyage entries"
+        : "The voyage rules";
     for (let leaf = 0; leaf < 2; leaf++) {
       const x = left[leaf] ?? 268;
       this.tag(
@@ -4627,6 +4940,21 @@ export class VoyageScene extends VoyageSurface {
       italic: true,
       color: bronze,
     });
+    if (this.journalEntry)
+      this.button(
+        p,
+        "Journal index",
+        162,
+        50,
+        190,
+        46,
+        () => {
+          this.journalEntry = undefined;
+          this.page = 0;
+          this.dirty = true;
+        },
+        { small: true },
+      );
     this.button(p, "Close book", 1280, 50, 165, 46, () => this.close(), {
       small: true,
     });

@@ -1,3 +1,4 @@
+export * from "./challenges.ts";
 import {
   finaleRulesVersion,
   finaleIn,

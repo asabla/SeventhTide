@@ -146,9 +146,25 @@ The optional practice watch uses the live game canvas, selected roster, shared r
 - Desktop browser: entered practice from the harbour twice, took Dry canvas, set the shoal bearing, sent Ivo, dragged Storm lantern, saw the bot's Guided line, previewed the rail and settled the sheltered shoal. Checked the actual receipt, retry, early exit and restored harbour. Phone-width and independent listening checks remain outstanding.
 - The rules version remains 30. All 119 unit tests passed. Practice adds no rules or server phase. Tests check the real legal choices, all five stages, 360 terminating paths, preserved storage and the animation reset boundary. The preceding Bend and simulation results continue to apply.
 
+## 9. Voyage journal, challenges and detailed conclusions
+
+Three optional fixed-deal challenges add a reason to replay each bearing. Results distinguish the crew's rescue from fulfilment of the contract. The journal records completed voyages on the current device, not on a shared leaderboard.
+
+| Pass                           | Finding                                                                                                                   | Correction                                                                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Identity and persistence    | Reloading a terminal voyage or polling a completed room could duplicate records.                                          | Identify solo runs independently of the seed and shared voyages by room ID. Retain 36 public summaries with their rules version and entries; validate stored data and omit private hands and tokens.                                             |
+| 2. Presentation and objectives | Replay needed an incentive without forcing a single correct route.                                                        | Offer three illustrated sealed charters at the harbour. Keep all legal routes, show their objective and bearing in the lobby and chart, and distinguish rescue from contract completion. Use the existing physical logbook for archived results. |
+| 3. API and compatibility       | A crew rematch could lose the challenge or change its deal.                                                               | Validate the challenge at creation, persist it in a new nullable migration, share its ID and retain its seed in a rematch. Test guest access and retry. Practice neither inherits the objective nor writes a record.                             |
+| 4. Challenge feasibility       | The original open-water seed met the final objective under cautious solo and three-friend policies, but not two friends.  | Select a fixed deal that supports all three ordinary profiles. Test every challenge with each, plus wrong bearing, loss, invalid saved data and retention limits.                                                                                |
+| 5. Visual review               | The charter displayed two close controls, the finale repeated the charter seal, and the journal had an abrupt empty leaf. | Centre the clear-charter control, add hover feedback, align the outcome seal with the title, retain one contract result and give the unused leaf a voyage prompt. Reload the harbour and re-open the archived entries.                           |
+
+### Verification
+
+- Desktop browser: accepted Ironbound, hosted a two-player room, inspected its public objective, launched the crew, replayed a valid history to the crossing, committed Cross while it turns, and saw a rescue with four hull. Returned to the harbour, reopened the journal after reload and read the entries. The screenshots show the final charter and journal. This was a replay-assisted ending check, not an uninterrupted voyage.
+- All nine ordinary profile/contract combinations fulfil their objective under the cautious policy in rules version 30. 122 unit and 31 database tests passed. The challenge is a result predicate, not a new legal move or tide settlement; the tide rules remain version 30.
+
 ## Remaining features
 
-9. Voyage journal, challenges and detailed conclusions.
 10. Comprehensive balance calibration, simulation and playtesting.
 
 Do not count unfinished features as completed. For each feature, record the findings, corrections, visual evidence, rules and test results before continuing.

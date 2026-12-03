@@ -1,3 +1,5 @@
+import { reportVoyage, type VoyageReport } from "./journal.ts";
+import { challengeInfo, type ChallengeId } from "@seventh-tide/rules";
 import { practiceGuide, type PracticeGuide } from "./practice.ts";
 import {
   baseExposure,
@@ -91,6 +93,8 @@ export interface Player {
 export interface GameView {
   mode: Phase | "setup" | "lobby" | "join";
   practice?: PracticeGuide;
+  challengeId?: ChallengeId;
+  report?: VoyageReport;
   tide: number;
   course?: CourseId;
   rig?: RigId;
@@ -405,6 +409,7 @@ export function recap(
 export interface Projection {
   state: Voyage;
   practiceActive?: boolean;
+  challengeId?: ChallengeId | undefined;
   shared?: RoomSnapshot | undefined;
   setup: boolean;
   online: boolean;
@@ -626,6 +631,10 @@ export function projectGame(input: Projection): GameView {
             ? "+1 SWIMMER COLD"
             : ""
       : "";
+  const challenge = practice
+    ? undefined
+    : challengeInfo(input.challengeId ?? shared?.challengeId);
+  const report = practice ? undefined : reportVoyage(s, challenge?.id);
   const clue =
     mode === "won" || mode === "lost"
       ? ""
@@ -656,6 +665,8 @@ export function projectGame(input: Projection): GameView {
   return {
     mode,
     ...(practice ? { practice } : {}),
+    ...(challenge ? { challengeId: challenge.id } : {}),
+    ...(report ? { report } : {}),
     tide: s.tide,
     ...(s.course ? { course: s.course } : {}),
     ...(s.rig ? { rig: s.rig } : {}),
