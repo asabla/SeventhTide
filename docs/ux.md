@@ -21,6 +21,8 @@ Keep each sailor’s pose, tools, and setting visible in their portrait card. Us
 
 Give each encounter its illustrated route choices at the center of the raft during resolution. Put the choices ahead of the record of played cards. Guests see the choices and their costs while the sailor at the helm decides. Place each guest’s named pennant below the cost of the route they recommend. During boarding, let the sailor at the helm choose a swimmer from the crew portrait cards. Show the player’s equipment below the crew. Keep the latest tide recap in Voyage entries and mark the current phase with a knot on the header rope.
 
+Show persistent creature pursuit in the sea scene and the tide forecast. Preserve the encounter’s own illustration during route resolution. The wake and low audio tones intensify when the creature closes in. The forecast explains the next exposure cost and Voyage entries record how the crew held it back or lost it.
+
 When a route leaves an equipment choice to the swimmer, keep the encounter art in view. Show the available equipment on its usual card faces in the swimmer’s view. The rest of the crew sees who is choosing.
 
 Use the same crew portraits on the launch table, in the room, and when choosing the swimmer. Put solo play and the two invitation options on the launch table. In a room, show which sailors have joined, which seats are open, and which ones are bots. Place the invitation on its sailor’s portrait card. The sailor picker uses the same portrait cards. Put raft and water signatures on separate sheets. Show each signature’s effect and cost and whether the sailor is already aboard. The launch table can swap any of the three seats. In a room, friends can change their own sailor before launch.

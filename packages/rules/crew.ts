@@ -5,6 +5,7 @@ import {
   moves,
   play,
   reefPursuit,
+  seaPursuit,
   secondWake,
   signatureCharacter,
   swimmerExposure,
@@ -113,11 +114,19 @@ function conditionScore(
     state,
     secondWake(state) === "drawn-off",
   );
+  const pursuit = seaPursuit(state);
+  const threat =
+    pursuit === "closing" && state.guard === 0
+      ? 5
+      : pursuit === "following" || pursuit === "closing"
+        ? 2
+        : 0;
   return (
     (state.phase === "won" ? 1_000 : 0) +
     state.hull * 7 +
     (state.hull === 0 ? -35 : 0) +
-    (state.channelMarked ? 7 : 0) +
+    (state.channelMarked ? 7 : 0) -
+    threat +
     state.crew.reduce((score, sailor, i) => {
       const cold = exposure
         ? Math.max(0, sailor.cold + (i === state.swimmer ? exposureCost : -1))
@@ -157,8 +166,13 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   if (state.phase !== "cards") return undefined;
   const grip = underRaft(state);
   const [event, , , damage] = currentEvent(state);
+  const pursuit = seaPursuit(state);
   const checkLastPlay =
-    grip || event === undertowTitle || reefPursuit(state) === "following";
+    grip ||
+    event === undertowTitle ||
+    reefPursuit(state) === "following" ||
+    pursuit === "following" ||
+    pursuit === "closing";
   const incoming = grip ? 0 : damage;
   let best: Move | undefined;
   let bestScore = -Infinity;

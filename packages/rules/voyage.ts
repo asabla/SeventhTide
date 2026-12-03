@@ -25,7 +25,8 @@ export { handPreview, equipmentPreview } from "./hands.ts";
 export function salvagePreview(id: string) {
   return cardInfo(salvageCard(id));
 }
-export const rulesVersion = expandedCrewVersion;
+export const pursuitRulesVersion = 22;
+export const rulesVersion = pursuitRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -47,7 +48,8 @@ export type RulesVersion =
   | 18
   | 19
   | typeof rosterRulesVersion
-  | typeof expandedCrewVersion;
+  | typeof expandedCrewVersion
+  | typeof pursuitRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -113,6 +115,7 @@ export interface TideResult {
     | { kind: "channel" };
   exposure: number[];
   swimmerSheltered?: true;
+  pursuitCold?: 1;
   ration: number;
 }
 
@@ -120,6 +123,7 @@ export interface Voyage {
   rulesVersion?: number;
   channelMarked?: boolean;
   creatureFollowing?: boolean;
+  creatureClosing?: true;
   signaturesUsed?: number[];
   roster?: CrewRoster;
   lockerCard?: CardId;
@@ -150,8 +154,12 @@ function sheltersSwimmer(state: Voyage) {
   );
 }
 
-export function swimmerExposure(state: Voyage, echo = false) {
-  return swimmerCold - Number(echo) - Number(sheltersSwimmer(state));
+export function swimmerExposure(
+  state: Voyage,
+  echo = false,
+  extra = pursuitExposure(state),
+) {
+  return swimmerCold - Number(echo) - Number(sheltersSwimmer(state)) + extra;
 }
 const echoCrossingDamage = 1;
 const secondWakeTitle = "The second wake";
@@ -312,24 +320,48 @@ export function reefPursuit(s: Voyage): "drawn-off" | "following" | undefined {
   return rangBellFromRaft(s) ? "drawn-off" : "following";
 }
 
-function canLureReefCreature(
+export function seaPursuit(
   s: Voyage,
-  card: CardId | undefined,
-  sailor: number,
-) {
+): "following" | "closing" | "drawn-off" | undefined {
+  if (
+    (s.rulesVersion ?? 1) < pursuitRulesVersion ||
+    !s.creatureFollowing ||
+    s.tide === 7 ||
+    (s.phase !== "board" && s.phase !== "cards" && s.phase !== "event")
+  )
+    return undefined;
+  if (rangBellFromRaft(s)) return "drawn-off";
+  return s.creatureClosing ? "closing" : "following";
+}
+
+export function pursuitExposure(s: Voyage): 0 | 1 {
+  return s.phase !== "board" && seaPursuit(s) === "closing" && s.guard === 0
+    ? 1
+    : 0;
+}
+
+function canLureCreature(s: Voyage, card: CardId | undefined, sailor: number) {
+  const pursuit = seaPursuit(s);
   return (
-    card === "bell" && sailor !== s.swimmer && reefPursuit(s) === "following"
+    card === "bell" &&
+    sailor !== s.swimmer &&
+    (reefPursuit(s) === "following" ||
+      pursuit === "following" ||
+      pursuit === "closing")
   );
 }
 
 function equipmentEffect(s: Voyage, card: CardId, sailor: number) {
   const { raft, water } = cardInfo(card);
   if (sailor === s.swimmer) return water;
-  if (canLureReefCreature(s, card, sailor)) {
+  if (canLureCreature(s, card, sailor)) {
     return {
       ...raft,
       brace: 0,
-      text: `Ring toward the rocks. ${reefBellEffect} Take ${raft.cold ?? 0} cold.`,
+      text:
+        s.tide === 7
+          ? `Ring toward the rocks. ${reefBellEffect} Take ${raft.cold ?? 0} cold.`
+          : `Ring into the swell. Draw the creature away. Take ${raft.cold ?? 0} cold.`,
     };
   }
   return raft;
@@ -388,7 +420,7 @@ export function gripCutDamage(version = 1) {
   return version >= 16 ? 2 : 1;
 }
 
-export function currentEvent(voyage: Voyage) {
+function encounterEvent(voyage: Voyage) {
   let event = voyage.events[voyage.tide - 1];
   if (!event) throw new RangeError("Unknown tide: " + voyage.tide);
   if (event[0] === towlineTitle && (voyage.rulesVersion ?? 1) >= 14)
@@ -496,6 +528,35 @@ export function currentEvent(voyage: Voyage) {
     ] satisfies TideEvent;
   }
   return event;
+}
+
+export function currentEvent(voyage: Voyage): TideEvent {
+  const event = encounterEvent(voyage);
+  const pursuit = seaPursuit(voyage);
+  if (!pursuit) return event;
+  const braced = voyage.phase !== "board" && voyage.guard > 0;
+  const resolving = voyage.phase === "event";
+  const omen =
+    pursuit === "drawn-off"
+      ? "The bell draws the creature away."
+      : pursuit === "closing"
+        ? braced
+          ? "Brace keeps the creature back."
+          : resolving
+            ? "The creature is close. The swimmer risks 1 extra exposure cold."
+            : "The creature closes in. Gain 1 brace or the swimmer takes 1 extra exposure cold. The Wreck bell can draw it away."
+        : braced
+          ? "The creature follows at a distance. Brace keeps it back."
+          : resolving
+            ? "The creature follows. It will draw closer after this tide."
+            : "The creature follows the raft. Gain 1 brace to keep it back, or ring the Wreck bell from the raft to lose it.";
+  return [
+    event[0],
+    event[1] + " " + omen,
+    event[2] + " " + omen,
+    event[3],
+    event[4],
+  ];
 }
 
 export function crewMember(voyage: Voyage, index: number) {
@@ -651,7 +712,10 @@ function undertowRoutes(s: Voyage, swimmer: number): Move[] {
             id: "cut-gear",
             name: "Cut the strap",
             detail:
-              "Avoid the extra cold. The swimmer gives up one card for the rest of the voyage.",
+              "Avoid the extra cold. The swimmer gives up one card for the rest of the voyage." +
+              (seaPursuit(s) === "following" || seaPursuit(s) === "closing"
+                ? " The lost gear draws the creature away."
+                : ""),
           },
         ]
       : []),
@@ -994,7 +1058,12 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   } else {
     throw new Error("Unknown tide route: " + move.id);
   }
-  const exposureCost = swimmerExposure(state, route.kind === "decoy");
+  const pursuitCold = route.kind === "cut-gear" ? 0 : pursuitExposure(state);
+  const exposureCost = swimmerExposure(
+    state,
+    route.kind === "decoy",
+    pursuitCold,
+  );
   const exposure: number[] = [];
   const crew = state.crew.map((sailor, i) => {
     const inWater = i === swimmer;
@@ -1020,6 +1089,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     route,
     exposure,
     ...(sheltersSwimmer(state) ? { swimmerSheltered: true } : {}),
+    ...(pursuitCold ? { pursuitCold } : {}),
     ration,
   };
   return { hull, crew, lost, outcome, result };
@@ -1168,9 +1238,7 @@ export function play(state: Voyage, moveId: string): Voyage {
       ...(signature?.sheltersSwimmer ? { swimmerSheltered: true } : {}),
       changes: resourceChanges(state, s),
       markedChannel: s.channelMarked === true && state.channelMarked === false,
-      ...(canLureReefCreature(state, move.card, i)
-        ? { luredCreature: true }
-        : {}),
+      ...(canLureCreature(state, move.card, i) ? { luredCreature: true } : {}),
     });
     if (s.acted.length === s.crew.length) s.phase = "event";
   } else if (s.phase === "event" && s.swimmer !== null) {
@@ -1195,6 +1263,32 @@ export function play(state: Voyage, moveId: string): Voyage {
           ? "Its wake follows the raft."
           : "The grip breaks. Its wake falls behind.",
       );
+    }
+    const pursuit = seaPursuit(state);
+    if (
+      pursuit === "drawn-off" ||
+      (pursuit && result.route.kind === "cut-gear")
+    ) {
+      s.creatureFollowing = false;
+      delete s.creatureClosing;
+      s.log.push(
+        pursuit === "drawn-off"
+          ? "The creature turns toward the bell and falls behind."
+          : "The creature takes the lost gear and falls behind.",
+      );
+    } else if (pursuit) {
+      if (s.guard > 0) {
+        delete s.creatureClosing;
+        s.log.push("The timbers hold. The creature falls back into the swell.");
+      } else {
+        s.creatureClosing = true;
+        if (pursuit === "following")
+          s.log.push("The creature draws closer to the swimmer.");
+        else
+          s.log.push(
+            "The creature forced the swimmer to stay submerged longer.",
+          );
+      }
     }
     s.phase = outcome;
     if (outcome === "lost") {

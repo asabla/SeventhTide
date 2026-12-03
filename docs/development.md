@@ -42,9 +42,11 @@ Run these commands from the repository root.
 
 The simulator defaults to 512 seeds. Crew setups cover solo play, two or three human players, a missing friend, and a missing host. The main simulation uses cautious and random choices. Balance runs also use a mixed policy that sometimes chooses a random legal card or crew action.
 
+The simulation reports tides with persistent creature pursuit, closing pursuit, successful bell or equipment diversions, and extra pursuit exposure.
+
 Add `--all-decisions` to the route audit to include salvage, swimmer selection, card and crew actions, and equipment choices. Pass a rules version as the third argument to compare identical deals across versions. The landfall audit uses the actual bot policy and checks every legal human play sequence from each sampled entry. It records a replay when the mixed policy missed a rescue.
 
-CI runs the simulation on 384 consecutive deals plus deal 1048, which reaches a combined hull and cold loss in solo play. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each and the crew audit with up to eight deals to find a cautious rescue in each seat setup. Each ordered lineup also gets one mixed and one random run.
+CI runs the simulation on 384 consecutive deals plus recorded deals 1048 and 1572. Deal 1572 reaches a combined hull and cold loss in solo play under rules version 22. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each and the crew audit with up to eight deals to find a cautious rescue in each seat setup. Each ordered lineup also gets one mixed and one random run.
 
 ## Verify the tide outcome laws
 

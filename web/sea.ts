@@ -3,6 +3,7 @@ import seaUrl from "./assets/first-water.jpg";
 import lanternsUrl from "./assets/answering-light.jpg";
 import reefUrl from "./assets/answering-light-reef.webp";
 import pursuitUrl from "./assets/creature-at-landfall.webp";
+import seaPursuitUrl from "./assets/pursuit-at-sea.webp";
 import wakeUrl from "./assets/second-wake.webp";
 import buoyUrl from "./assets/bell-buoy.webp";
 import gripUrl from "./assets/under-raft.webp";
@@ -17,6 +18,7 @@ const framing = {
   wake: [0.62, 0.54],
   reef: [0.57, 0.39],
   pursuit: [0.57, 0.55],
+  "sea-pursuit": [0.7, 0.53],
   approach: [0.5, 0.43],
   "wreck-field": [0.5, 0.64],
 } as const;
@@ -26,12 +28,14 @@ export function mountSea(frame: HTMLElement, parent: HTMLElement) {
   let backdrop: Phaser.GameObjects.Image;
   const lights = parent.querySelector<HTMLElement>("#lantern-glows");
   const motion = parent.querySelector<HTMLElement>("#wake-motion");
+  const pursuitMotion = parent.querySelector<HTMLElement>("#pursuit-motion");
   class SeaScene extends Scene {
     preload() {
       this.load.image("wreck-field", seaUrl);
       this.load.image("approach", lanternsUrl);
       this.load.image("reef", reefUrl);
       this.load.image("pursuit", pursuitUrl);
+      this.load.image("sea-pursuit", seaPursuitUrl);
       this.load.image("wake", wakeUrl);
       this.load.image("buoy", buoyUrl);
       this.load.image("grip", gripUrl);
@@ -78,7 +82,9 @@ export function mountSea(frame: HTMLElement, parent: HTMLElement) {
                   : "reef"
                 : landing === "approach"
                   ? "approach"
-                  : "wreck-field";
+                  : frame.hasAttribute("data-open-sea-pursuit")
+                    ? "sea-pursuit"
+                    : "wreck-field";
     const [x, y] = framing[texture];
     backdrop.setTexture(texture);
     const scale = Math.max(width / backdrop.width, height / backdrop.height);
@@ -90,7 +96,8 @@ export function mountSea(frame: HTMLElement, parent: HTMLElement) {
     );
     if (lights) lights.hidden = !landing;
     if (motion) motion.hidden = !wake || landfall === "lost";
-    for (const overlay of [lights, motion]) {
+    if (pursuitMotion) pursuitMotion.hidden = !frame.dataset.seaPursuit;
+    for (const overlay of [lights, motion, pursuitMotion]) {
       if (!overlay || overlay.hidden) continue;
       overlay.style.left = backdrop.x + "px";
       overlay.style.top = backdrop.y + "px";

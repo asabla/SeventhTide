@@ -181,6 +181,10 @@ function tideResult(s: TableState, previous?: TableState) {
   );
   if (result.swimmerSheltered)
     exposure.append(element("span", "Nell’s call spared 1 exposure cold."));
+  if (result.pursuitCold)
+    exposure.append(
+      element("span", "The creature forced 1 extra exposure cold."),
+    );
   result.exposure.forEach((amount, i) => {
     if (i !== result.swimmer && amount)
       exposure.append(

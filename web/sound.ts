@@ -13,6 +13,49 @@ type Cue =
 let audio: AudioContext | undefined;
 let output: GainNode | undefined;
 let enabled = false;
+let pursuit: "following" | "closing" | "drawn-off" | undefined;
+let ambience: { gain: GainNode; voices: OscillatorNode[] } | undefined;
+
+export function setPursuitAmbiance(stage: typeof pursuit) {
+  if (enabled && stage === pursuit && ambience) return;
+  pursuit = stage;
+  if (!audio || !output) return;
+  const now = audio.currentTime;
+  if (!enabled || (stage !== "following" && stage !== "closing")) {
+    if (ambience) {
+      const { gain, voices } = ambience;
+      gain.gain.setTargetAtTime(0, now, 0.1);
+      voices[0]?.addEventListener("ended", () => gain.disconnect(), {
+        once: true,
+      });
+      for (const voice of voices) voice.stop(now + 0.5);
+      ambience = undefined;
+    }
+    return;
+  }
+  if (!ambience) {
+    const ctx = audio;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(output);
+    const voices = [0, 1].map(() => ctx.createOscillator());
+    for (const voice of voices) {
+      voice.type = "sine";
+      voice.connect(gain);
+      voice.start();
+    }
+    ambience = { gain, voices };
+  }
+  const pitches = stage === "closing" ? [54, 57] : [49, 49.7];
+  ambience.voices.forEach((voice, i) =>
+    voice.frequency.setTargetAtTime(pitches[i] ?? 49, now, 0.45),
+  );
+  ambience.gain.gain.setTargetAtTime(
+    stage === "closing" ? 0.033 : 0.014,
+    now,
+    0.35,
+  );
+}
 
 export function soundToggle(
   button: HTMLElement,
@@ -29,14 +72,20 @@ export function soundToggle(
     indicator.textContent = enabled ? "on" : "off";
     if (audio && output)
       output.gain.setTargetAtTime(enabled ? 1 : 0, audio.currentTime, 0.025);
-    if (!enabled) return;
+    if (!enabled) {
+      setPursuitAmbiance(pursuit);
+      return;
+    }
     if (!audio) {
       audio = new AudioContext();
       output = audio.createGain();
       output.connect(audio.destination);
     }
     void audio.resume().then(
-      () => playCue(preview()),
+      () => {
+        setPursuitAmbiance(pursuit);
+        playCue(preview());
+      },
       () => undefined,
     );
   });

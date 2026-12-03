@@ -189,6 +189,7 @@ body.voyage {
     [data-grip],
     [data-locker],
     [data-undertow],
+    [data-open-sea-pursuit],
     [data-landing]:not([data-landing=""])
   ) {
   height: min(60vh, 460px);
@@ -239,6 +240,68 @@ body.voyage {
 
 #pursuit-art {
   object-position: 57% 55%;
+}
+
+#sea-pursuit-art {
+  object-position: 70% 53%;
+}
+
+#pursuit-motion {
+  position: absolute;
+  z-index: 1;
+}
+
+#pursuit-motion::before,
+#pursuit-motion span {
+  content: "";
+  position: absolute;
+  inset: 36% 11% auto 49%;
+  height: 17%;
+  border-radius: 50%;
+  opacity: 0.35;
+}
+
+#pursuit-motion::before {
+  border-top: 2px solid #d6d2b16b;
+  filter: blur(1px);
+  rotate: 10deg;
+}
+
+#pursuit-motion span {
+  background: radial-gradient(ellipse, #080f0bd9, transparent 69%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #pursuit-motion::before,
+  #pursuit-motion span {
+    animation: pursuit-swell 7s ease-in-out infinite alternate;
+  }
+
+  .scene[data-sea-pursuit="closing"] #pursuit-motion::before,
+  .scene[data-sea-pursuit="closing"] #pursuit-motion span {
+    animation-duration: 3s;
+  }
+
+  .scene[data-sea-pursuit="drawn-off"] #pursuit-motion::before,
+  .scene[data-sea-pursuit="drawn-off"] #pursuit-motion span {
+    animation: wake-recede 2s ease-out both;
+  }
+}
+
+@keyframes pursuit-swell {
+  from {
+    transform: translate(7%, -4%) scale(0.91);
+    opacity: 0.2;
+  }
+
+  to {
+    transform: translate(-7%, 6%) scale(1.06);
+    opacity: 0.62;
+  }
+}
+
+.scene[data-open-sea-pursuit] + .voyage-board .forecast {
+  max-width: min(100%, 510px);
 }
 
 @media (width > 700px) {

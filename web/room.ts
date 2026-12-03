@@ -112,6 +112,7 @@ function isTideResult(value: unknown) {
     Array.isArray(value.exposure) &&
     (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     value.exposure.length === defaultRoster.length &&
+    (value.pursuitCold === undefined || value.pursuitCold === 1) &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
     (value.route.kind === "channel" ||
@@ -181,6 +182,10 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
     (value.reefPursuit === undefined ||
       value.reefPursuit === "following" ||
       value.reefPursuit === "drawn-off") &&
+    (value.seaPursuit === undefined ||
+      value.seaPursuit === "following" ||
+      value.seaPursuit === "closing" ||
+      value.seaPursuit === "drawn-off") &&
     (value.buoy === undefined ||
       value.buoy === "chain" ||
       value.buoy === "echo") &&
