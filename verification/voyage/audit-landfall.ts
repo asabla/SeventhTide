@@ -126,6 +126,7 @@ const crewReports = profiles.map((profile) => {
   let rescuingSequences = 0;
   let losingSequences = 0;
   let missedRescues = 0;
+  let cautiousFallback: number | undefined;
   let missedExample:
     { seed: number; mixed: string[]; rescue: string[] } | undefined;
   for (let deal = first; deal < first + seeds; deal++) {
@@ -166,8 +167,39 @@ const crewReports = profiles.map((profile) => {
       }
     }
   }
+  // A more demanding ruleset can leave no mixed-policy finalists in a
+  // small CI sample. Do not let that silently skip the whole seat profile.
+  if (entriesWithRescue === 0) {
+    for (let offset = 0; offset < 32; offset++) {
+      const seed = Math.imul((first + offset) >>> 0, 2654435761) >>> 0;
+      let entry: Voyage | undefined;
+      const baseline = sail(seed, profile, "cautious", {
+        decisions: {
+          phases: ["board"],
+          observe(state) {
+            if (state.tide === lastWatch(state)) entry = state;
+          },
+        },
+      });
+      if (!entry || baseline.state.phase !== "won") continue;
+      const endings = exploreLandfall(entry, profile);
+      assert.ok(endings.rescue);
+      cautiousFallback = seed;
+      entries++;
+      entriesWithRescue++;
+      entriesWithOnlyRescues += Number(endings.losses === 0);
+      rescuingSequences += endings.rescues;
+      losingSequences += endings.losses;
+      break;
+    }
+  }
+  assert.ok(
+    entriesWithRescue > 0,
+    "No rescuable final-watch position for " + profile.name,
+  );
   return {
     crew: profile.name,
+    ...(cautiousFallback !== undefined ? { cautiousFallback } : {}),
     entries,
     entriesWithRescue,
     entriesWithOnlyRescues,
