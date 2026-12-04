@@ -14,6 +14,7 @@ import {
   previewRoutes,
   isCrewRoster,
   crewMember,
+  challengeSeed,
 } from "@seventh-tide/rules";
 import { playWithBots, seatMoves } from "@seventh-tide/rules/crew";
 import { profiles, sail } from "../../verification/voyage/sail.ts";
@@ -2705,14 +2706,16 @@ await test("a fixed challenge is public to the crew and persists into a rematch"
   const joined = await readSnapshot(await req(guest, room.id + "/seat", "PUT"));
   assert.equal(joined.challengeId, "ironbound");
   assert.equal(joined.seed, undefined);
-  const run = sail(1013904226, profiles[1], "cautious", {
+  const seed = challengeSeed("ironbound", rulesVersion);
+  assert.ok(seed !== undefined);
+  const run = sail(seed, profiles[1], "cautious", {
     course: "course-wreck",
   });
   const stored = await pool.query<{ seed: string }>(
     "SELECT seed FROM voyages WHERE id=$1",
     [room.id],
   );
-  assert.equal(Number(stored.rows[0]?.seed), 1013904226);
+  assert.equal(Number(stored.rows[0]?.seed), seed);
   await readSnapshot(await req(host, room.id + "/launch", "PUT"));
   await pool.query("UPDATE voyages SET moves=$1 WHERE id=$2", [
     run.history,
@@ -2734,5 +2737,5 @@ await test("a fixed challenge is public to the crew and persists into a rematch"
     "SELECT seed FROM voyages WHERE id=$1",
     [next.id],
   );
-  assert.equal(Number(retry.rows[0]?.seed), 1013904226);
+  assert.equal(Number(retry.rows[0]?.seed), seed);
 });

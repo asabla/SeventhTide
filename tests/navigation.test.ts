@@ -151,7 +151,7 @@ await test("all courses finish and replay on every seat profile; historical voya
   assert.equal(play(start(0, 23), "spar").phase, "board");
   for (const course of courses) {
     for (const profile of profiles) {
-      const voyages = Array.from({ length: 8 }, (_, seed) =>
+      const voyages = Array.from({ length: 32 }, (_, seed) =>
         sail(Math.imul(seed, 2654435761) >>> 0, profile, "cautious", {
           course: course.id,
         }),

@@ -94,3 +94,7 @@ Run `mise exec -- npm run audit:creatures -- 64` for matched deals across the th
 Run `mise exec -- npm run audit:rigs -- 64` for a matched comparison of versions 28 and 29. It counts installed fittings and actual benefits and verifies that installation spends exactly one ration and keeps both equipment cards.
 
 Run `mise exec -- npm run audit:finales -- 64` for matched versions 29 and 30 across all three bearings and five seat profiles. The report counts approach survivors, preparations, available and chosen crossings, and rescues. The exhaustive landfall audit checks the exact final resource forecast, including separately spent rations and brace.
+
+### Final balance audit
+
+Run `mise exec -- npm run audit:balance -- 64` to compare rules versions 30 and 31 on matched deals. It runs the cautious, mixed and random policies at each bearing and seat profile. It reports all ending types, mean accepted moves, final watch, and the mean final hull and maximum cold for rescues. Add `--cautious` to isolate coordinated decisions. Add `--current` to skip the archived comparison. The audit verifies that all three normal seat profiles can fulfil each fixed charter with the current deal. The chart course and all-roster viability tests remain separate.

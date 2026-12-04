@@ -455,6 +455,10 @@ def survival_rations(route: Route, version: Nat, last: Bool, legacy: Nat) -> Nat
 
 def survival_effect(effect: Effects, route: Route, version: Nat, tide: Nat, last: Bool) -> Effects:
   match effect version tide:
+    case Effects{damage, extra, exposure, rations} 31n+_ 8n:
+      Effects{damage, extra, 2n+exposure, survival_rations(route, 23n, last, rations)}
+    case Effects{damage, extra, exposure, rations} 31n+_ 4n+_:
+      Effects{damage, extra, 1n+exposure, survival_rations(route, 23n, last, rations)}
     case Effects{damage, extra, exposure, rations} 23n+_ 5n+_:
       Effects{damage, extra, 1n+exposure, survival_rations(route, 23n, last, rations)}
     case Effects{damage, extra, exposure, rations} 23n+_ _:
@@ -485,6 +489,8 @@ def weather_spare(spare: Nat, tide: Nat) -> RaftWeather:
 
 def raft_weather(version: Nat, tide: Nat, route: Route, brace: Nat, incoming: Nat) -> RaftWeather:
   match version:
+    case 31n+_:
+      weather_spare(spare_brace(route, brace, incoming), 1n+tide)
     case 23n+_:
       weather_spare(spare_brace(route, brace, incoming), tide)
     case _:
@@ -804,3 +810,27 @@ def finale_available(prepared: Bool, course: Finale, brace: Nat, ration: Nat) ->
       True{}
     case _ _ _ _:
       False{}
+
+
+def storm_pressure_for(version: Nat, tide: Nat) -> Nat:
+  match version tide:
+    case 31n+_ 4n:
+      1n
+    case 31n+_ 5n:
+      1n
+    case 31n+_ 6n:
+      1n
+    case _ _:
+      0n
+
+def storm_pressure_when(sheltered: Bool, special: Bool, version: Nat, tide: Nat) -> Nat:
+  match sheltered special:
+    case True{} _:
+      0n
+    case False{} True{}:
+      0n
+    case False{} False{}:
+      storm_pressure_for(version, tide)
+
+def storm_impact(version: Nat, tide: Nat, sheltered: Bool, special: Bool) -> Nat:
+  storm_pressure_when(sheltered, special, version, tide)

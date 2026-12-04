@@ -77,7 +77,8 @@ export const pursuitRulesVersion = 22;
 export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
-export const rulesVersion = finaleRulesVersion;
+export const stormRulesVersion = 31;
+export const rulesVersion = stormRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -108,7 +109,8 @@ export type RulesVersion =
   | typeof professionRulesVersion
   | typeof creatureRulesVersion
   | typeof rigRulesVersion
-  | typeof finaleRulesVersion;
+  | typeof finaleRulesVersion
+  | typeof stormRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -245,8 +247,15 @@ export function lastWatch(state: Pick<Voyage, "rulesVersion">) {
 export function tideName(tide: number) {
   return tide === 8 ? "Tide VII · Crossing" : "Tide " + tide;
 }
+export function stormWatch(state: Pick<Voyage, "rulesVersion">) {
+  return (state.rulesVersion ?? 1) >= stormRulesVersion ? 4 : 5;
+}
 export function baseExposure(state: Pick<Voyage, "rulesVersion" | "tide">) {
-  return swimmerCold + Number(survivalRules(state) && state.tide >= 5);
+  return (
+    swimmerCold +
+    Number(survivalRules(state) && state.tide >= stormWatch(state)) +
+    Number((state.rulesVersion ?? 1) >= stormRulesVersion && state.tide === 8)
+  );
 }
 export function routeRations(
   state: Pick<Voyage, "rulesVersion" | "tide"> &
@@ -279,7 +288,7 @@ function ordinaryRaftRecovery(
   return survivalRules(state)
     ? state.guard - blocked >= 1
       ? 1
-      : state.tide >= 5
+      : state.tide >= stormWatch(state)
         ? -1
         : 0
     : 1;
@@ -759,8 +768,30 @@ function encounterEvent(voyage: Voyage): TideEvent {
   return event;
 }
 
+export function stormImpact(voyage: Voyage) {
+  const title = voyage.events[voyage.tide - 1]?.[0];
+  return (voyage.rulesVersion ?? 1) >= stormRulesVersion &&
+    voyage.tide >= stormWatch(voyage) &&
+    voyage.tide <= 6 &&
+    title !== "The sheltered shoal" &&
+    title !== undertowTitle &&
+    title !== raftGrip[0] &&
+    title !== driftingLocker[0]
+    ? 1
+    : 0;
+}
 export function currentEvent(voyage: Voyage): TideEvent {
-  const event = encounterEvent(voyage);
+  const original = encounterEvent(voyage);
+  const impact = stormImpact(voyage);
+  const event: TideEvent = impact
+    ? [
+        original[0],
+        "Heavy swell: +1 hull pressure. " + original[1],
+        "Heavy swell: +1 hull pressure. " + original[2],
+        original[3] + impact,
+        original[4],
+      ]
+    : original;
   const pursuit = seaPursuit(voyage);
   const creature = creatureIn(voyage);
   if (!pursuit) {

@@ -57,9 +57,9 @@ For example, Ivo can exchange one brace for one hull when the raft is damaged. M
 
 New voyages use eight watches across the seven tides. Tide VII has two full watches: the outer breakers and the final crossing. The first watch does not rescue the crew. All equipment, supplies, cold, hull, and creature pursuit carry into the crossing. Each sailor gets another turn, and the helm chooses a new swimmer.
 
-- The swimmer takes 2 baseline cold on tides I–IV, and 3 from tide V onward. Card effects and route costs still apply.
+- The swimmer takes 2 baseline cold on tides I–III, 3 from tide IV, and 4 on the final crossing (version 31; earlier voyages rise from tide V and retain 3 on the crossing). Card effects and route costs still apply.
 - Rations are no longer guaranteed. Risky swimmer routes before the final crossing recover 1 ration; hauling the locker recovers 1, and finding the true buoy chain recovers 2. Other courses recover none. Equipment can also supply rations.
-- One brace left after hull damage shelters the two raft sailors. Each sheds 1 cold, to a minimum of zero. Without spare brace, cold holds on early tides; from tide V onward each exposed raft sailor takes 1 cold. The route forecast shows this explicitly.
+- One brace left after hull damage shelters the two raft sailors. Each sheds 1 cold, to a minimum of zero. Without spare brace, cold holds on early tides; from the storm onward each exposed raft sailor takes 1 cold. The route forecast shows this explicitly.
 
 Voyages saved under versions 1–22 retain their original seven watches, normal exposure, and ration and recovery rules.
 
@@ -129,3 +129,7 @@ Choose Practice a watch in the desktop harbour before starting a solo voyage or 
 In the desktop harbour, select Contracts to choose a fixed deal and additional objective. Ironbound needs four hull at rescue through the wreckage field. All hands warm needs everyone at three cold or less through the lantern shoal. The last current needs the prepared current crossing in the open Atlantic. Your crew can still take a different bearing or rescue without fulfilling the charter. The selected charter applies to solo play or a room you host. Choose Uncharted voyage for a fresh random deal.
 
 The Journal opens a physical book of your last 36 completed voyages on this device. Each records the crew, bearing, final condition, fitting, crossing preparations, charter result and public entries. Select Read entries to review the watches. It does not store invite tokens or private equipment. Practice does not enter the journal.
+
+### Storm and crossing pressure
+
+Version 31 brings the storm forward to Tide IV. Ordinary encounters in watches IV–VI add one hull pressure to the braceable route; the sheltered shoal and special grip, locker and gear encounters retain their own effects. The final crossing starts with four swimmer exposure cold. Warm the swimmer and secure an approach before the crossing. The route forecast includes all actual costs and effects. Earlier saved voyages retain their original rules, and new contracts use deals calibrated for the current version.
