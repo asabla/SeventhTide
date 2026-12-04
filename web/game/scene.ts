@@ -23,6 +23,7 @@ import {
   coldLimit,
   baseExposure,
   survivalRules,
+  stormWatch,
   swimmerRation,
   type Move,
   type CrewPlay,
@@ -1289,7 +1290,11 @@ export class VoyageScene extends VoyageSurface {
                   ? "FINAL TIDE · 1 OF 2"
                   : "FINAL TIDE · 2 OF 2",
             ]
-          : []),
+          : survivalRules(v) &&
+              v.tide === stormWatch(v) - 1 &&
+              ["board", "cards", "event"].includes(v.mode)
+            ? ["STORM NEXT WATCH"]
+            : []),
       ].join("  ·  "),
       x + 24,
       y + 18,
@@ -2136,17 +2141,17 @@ export class VoyageScene extends VoyageSurface {
         {
           icon: "cold",
           text: `Swimmer +${baseExposure(v)} cold`,
-          color: v.tide >= 5 ? red : ivory,
+          color: v.tide >= stormWatch(v) ? red : ivory,
         },
         {
-          icon: v.tide >= 5 ? "exposed" : "shelter",
+          icon: v.tide >= stormWatch(v) ? "exposed" : "shelter",
           text:
-            v.tide >= 5
+            v.tide >= stormWatch(v)
               ? v.rig === "screen"
                 ? "Lee screen holds cold"
                 : "Exposed raft +1 cold"
               : "Spare brace shelters",
-          color: v.tide >= 5 ? bronze : teal,
+          color: v.tide >= stormWatch(v) ? bronze : teal,
         },
         { icon: "ration", text: "Rations by course", color: ivory },
       ];
@@ -2303,7 +2308,7 @@ export class VoyageScene extends VoyageSurface {
           color: fatal ? red : bronze,
         });
         if (fatal)
-          this.tag(tile, "Needs warmth first", x + 11, 768, 224, red, true);
+          this.tag(tile, "Warm this watch", x + 11, 768, 224, red, true);
         this.zone(tile, x - 155, 356, 310, 433, title, action, (on) => {
           foot.setAlpha(on ? 1 : 0.86);
           this.tweens.killTweensOf(tile);
@@ -4799,7 +4804,7 @@ export class VoyageScene extends VoyageSurface {
               i === 0
                 ? "Survive seven tides with all three sailors. Tide VII has two stages: break through the outer reef, then cross to the cutter. Zero hull or five cold on any sailor ends the voyage."
                 : i === 1
-                  ? "The swimmer takes 2 exposure cold, rising to 3 from tide V. Only risky routes recover rations. One brace left after hull damage shelters the raft crew: they shed 1 cold. Without it, no recovery; from tide V they take 1 cold."
+                  ? `The swimmer takes 2 exposure cold, rising to 3 from tide ${stormWatch(v) === 4 ? "IV" : "V"}. Only risky routes recover rations. One brace left after hull damage shelters the raft crew: they shed 1 cold. Without it, no recovery; in the storm they take 1 cold.`
                   : note,
             )
           : help;
@@ -4818,6 +4823,10 @@ export class VoyageScene extends VoyageSurface {
     if (!entries && v.rulesVersion >= finaleRulesVersion)
       notes.push(
         "The bearing changes both final watches. Read the approach to secure a tow cable, find the true signal, or time the swell. A prepared crossing has its own cost and exposure effect. The ordinary landing routes remain available.",
+      );
+    if (!entries && v.rulesVersion >= 31)
+      notes.push(
+        "Heavy swell adds one incoming hull damage on ordinary storm encounters IV–VI. The sheltered shoal and special grip, locker and gear encounters retain their own rules. The final crossing starts at four swimmer exposure cold; prepare and warm the swimmer before committing.",
       );
     const charter = challengeInfo(v.challengeId);
     if (!entries && charter)

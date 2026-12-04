@@ -49,6 +49,8 @@ jobs:
         run: npm run audit:rigs -- 8
       - name: Matched two-stage finales
         run: npm run audit:finales -- 8
+      - name: Matched final balance
+        run: npm run audit:balance -- 8
   tide-laws:
     runs-on: ubuntu-latest
     steps:

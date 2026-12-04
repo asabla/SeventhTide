@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   challenges,
   challengeInfo,
+  challengeSeed,
   challengeOutcome,
   rulesVersion,
   start,
@@ -21,25 +22,29 @@ import { VoyageSession } from "../web/game/session.ts";
 await test("each fixed contract is attainable in solo, two-friend and three-friend play", () => {
   for (const contract of challenges) {
     assert.equal(challengeInfo(contract.id), contract);
-    assert.equal(
-      challengeOutcome(contract.id, start(contract.seed)),
-      "pending",
-    );
-    for (const profile of profiles.slice(0, 3)) {
-      const { state } = sail(contract.seed, profile, "cautious", {
-        version: 30,
-        course: contract.course,
-      });
-      assert.equal(challengeOutcome(contract.id, state), "met");
+    for (const version of [30, rulesVersion]) {
+      const seed = challengeSeed(contract.id, version);
+      assert.ok(seed !== undefined);
       assert.equal(
-        challengeOutcome(contract.id, { ...state, course: undefined }),
-        "failed",
+        challengeOutcome(contract.id, start(seed, version)),
+        "pending",
       );
-      assert.equal(
-        challengeOutcome(contract.id, { ...state, phase: "lost" }),
-        "failed",
-      );
-      assert.equal(reportVoyage(state, contract.id)?.challengeStatus, "met");
+      for (const profile of profiles.slice(0, 3)) {
+        const { state } = sail(seed, profile, "cautious", {
+          version,
+          course: contract.course,
+        });
+        assert.equal(challengeOutcome(contract.id, state), "met");
+        assert.equal(
+          challengeOutcome(contract.id, { ...state, course: undefined }),
+          "failed",
+        );
+        assert.equal(
+          challengeOutcome(contract.id, { ...state, phase: "lost" }),
+          "failed",
+        );
+        assert.equal(reportVoyage(state, contract.id)?.challengeStatus, "met");
+      }
     }
   }
   assert.equal(challengeInfo(undefined), undefined);

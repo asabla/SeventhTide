@@ -1,7 +1,7 @@
 import {
   isCrewRoster,
   isChallenge,
-  challengeInfo,
+  challengeSeed,
   type ChallengeId,
   isRulesVersion,
   rosterRulesVersion,
@@ -48,7 +48,7 @@ export function parseSavedRun(saved: string): SavedRun {
   if ("challengeId" in value) {
     if (
       !isChallenge(value.challengeId) ||
-      challengeInfo(value.challengeId)?.seed !== run.seed ||
+      challengeSeed(value.challengeId, run.rulesVersion ?? 1) !== run.seed ||
       (run.rulesVersion ?? 1) < 30
     )
       throw new Error("Invalid challenge.");

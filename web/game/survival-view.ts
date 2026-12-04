@@ -4,6 +4,7 @@ import {
   coldLimit,
   lastWatch,
   survivalRules,
+  stormWatch,
 } from "@seventh-tide/rules";
 import type { GameView } from "./model.ts";
 
@@ -29,7 +30,7 @@ export function watchSeals(
 }
 
 export function stormStage(v: Pick<GameView, "rulesVersion" | "tide">) {
-  if (!survivalRules(v) || v.tide < 5) return "open";
+  if (!survivalRules(v) || v.tide < stormWatch(v)) return "open";
   if (v.tide === 7) return "breakers";
   if (v.tide === 8) return "crossing";
   return "storm";
@@ -100,7 +101,7 @@ export function lastWatchReceipt(
           : result.raftCold > 0
             ? "Raft exposed"
             : result.rigUsed === "screen"
-              ? "Lee screen held the cold"
+              ? "Lee screen held"
               : result.rigUsed === "ribs"
                 ? "Copper ribs absorbed 1"
                 : "Cold held",
@@ -156,7 +157,7 @@ export function endingReadings(v: Pick<GameView, "result" | "crew">) {
           : r.raftCold > 0
             ? "+1 cold each"
             : r.rigUsed === "screen"
-              ? "Lee screen held the cold"
+              ? "Lee screen held"
               : "Cold held",
       adverse: r.raftCold > 0,
     },

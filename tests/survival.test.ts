@@ -120,3 +120,57 @@ await test("the seventh tide has a real second watch, with a fresh legal turn fo
   assert.ok(reached);
   assert.deepEqual(state, run.state);
 });
+
+await test("version 31 heavy swell consumes brace before raft warmth and preserves earlier voyages", () => {
+  const ordinary = event(4, 2);
+  const legacy = { ...ordinary, rulesVersion: 30 };
+  const storm = { ...ordinary, rulesVersion: 31 };
+  assert.equal(baseExposure(legacy), 2);
+  assert.equal(baseExposure(storm), 3);
+  const previous = play(legacy, "hull");
+  assert.equal(previous.hull, 4);
+  assert.deepEqual(
+    previous.crew.map((s) => s.cold),
+    [1, 3, 1],
+  );
+  const next = play(storm, "hull");
+  assert.equal(next.hull, 3);
+  assert.deepEqual(
+    next.crew.map((s) => s.cold),
+    [2, 4, 2],
+  );
+  const predicted = previewRoutes(storm).find((r) => r.id === "hull");
+  assert.equal(predicted?.forecast.hull, next.hull);
+  assert.deepEqual(
+    predicted?.forecast.cold,
+    next.crew.map((s) => s.cold),
+  );
+  const braced = play({ ...storm, guard: 4 }, "hull");
+  assert.equal(braced.hull, 4);
+  assert.equal(braced.tideResult?.raftCold, -1);
+  const ribs = play({ ...storm, rig: "ribs" }, "hull");
+  assert.equal(ribs.hull, 4);
+  assert.equal(ribs.tideResult?.raftCold, 1);
+  assert.equal(
+    play({ ...storm, rig: "screen" }, "hull").tideResult?.raftCold,
+    0,
+  );
+  assert.equal(baseExposure({ ...legacy, tide: 8 }), 3);
+  assert.equal(baseExposure({ ...storm, tide: 8 }), 4);
+});
+
+await test("the version 30 Ironbound room replay retains the recorded crossing", () => {
+  const history =
+    "spar course-wreck swim-0 line-1 mitts-0 comb-2 dive swim-1 hook-1 lantern-0 cask-2 keep-gear swim-2 anchor-0 craftivo-1 feed-2-1 dive swim-0 feed-1-0 feed-0-2 feed-2-2 haul-locker stow-net swim-2 bell-1 mitts-0 feed-2-1 hull swim-1 glass-0 belt-1 lull-2 dive swim-0 feed-1-1 line-0 line-2 dive swim-1 hatch-0 iron-1 hook-2 echo-crossing".split(
+      " ",
+    );
+  const state = history.reduce(play, start(1013904226, 30));
+  assert.equal(state.phase, "won");
+  assert.equal(state.hull, 4);
+  assert.deepEqual(state.crew, [
+    { name: "Mara", cold: 3, food: 0 },
+    { name: "Ivo", cold: 3, food: 0 },
+    { name: "Nell", cold: 2, food: 2 },
+  ]);
+  assert.deepEqual(state.tideResult?.route, { kind: "echo-crossing", lost: 1 });
+});

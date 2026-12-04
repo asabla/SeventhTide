@@ -542,10 +542,46 @@ def Laws.survival_crossing_has_no_ration(since, legacy):
   {==}
 
 def Laws.survival_spare_brace_shelters(since, tide, brace):
-  {==}
+  match since:
+    case 0n:
+      {==}
+    case 1n:
+      {==}
+    case 2n:
+      {==}
+    case 3n:
+      {==}
+    case 4n:
+      {==}
+    case 5n:
+      {==}
+    case 6n:
+      {==}
+    case 7n:
+      {==}
+    case 8n+_:
+      {==}
 
 def Laws.survival_late_unbraced_cold(since, tide):
-  {==}
+  match since:
+    case 0n:
+      {==}
+    case 1n:
+      {==}
+    case 2n:
+      {==}
+    case 3n:
+      {==}
+    case 4n:
+      {==}
+    case 5n:
+      {==}
+    case 6n:
+      {==}
+    case 7n:
+      {==}
+    case 8n+_:
+      {==}
 
 def Laws.survival_raft_exposure_increases(cold):
   {==}
@@ -697,4 +733,28 @@ def Laws.a_current_requires_two_brace(ration):
   {==}
 
 def Laws.an_open_swell_can_be_timed_from_the_water(brace):
+  {==}
+
+def Laws.storm_fourth_watch_exposes_raft():
+  {==}
+
+def Laws.old_fourth_watch_holds():
+  {==}
+
+def Laws.storm_fourth_watch_increases_swimmer_exposure(damage, extra, exposure):
+  {==}
+
+def Laws.storm_third_watch_unaltered(damage, extra, exposure):
+  {==}
+
+def Laws.storm_crossing_exposure(damage, extra, exposure):
+  {==}
+
+def Laws.storm_impact_at_four():
+  {==}
+
+def Laws.storm_impact_excludes_shoal(tide):
+  {==}
+
+def Laws.storm_impact_excludes_special(tide):
   {==}

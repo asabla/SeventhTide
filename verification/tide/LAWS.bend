@@ -801,3 +801,38 @@ law a_current_requires_two_brace:
 law an_open_swell_can_be_timed_from_the_water:
   for brace: Nat
   { Encounter.finale_prepares(Encounter.Current{}, False{}, brace) == True{} : Bool }
+
+law storm_fourth_watch_exposes_raft:
+  { Encounter.raft_weather(31n, 4n, Encounter.Hull{}, 0n, 1n) == Encounter.Exposed{} : Encounter.RaftWeather }
+
+law old_fourth_watch_holds:
+  { Encounter.raft_weather(30n, 4n, Encounter.Hull{}, 0n, 1n) == Encounter.Holding{} : Encounter.RaftWeather }
+
+law storm_fourth_watch_increases_swimmer_exposure:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  { Encounter.survival_effect(Encounter.Effects{damage, extra, exposure, 0n}, Encounter.Hull{}, 31n, 4n, False{}) == Encounter.Effects{damage, extra, 1n+exposure, 0n} : Encounter.Effects }
+
+law storm_third_watch_unaltered:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  { Encounter.survival_effect(Encounter.Effects{damage, extra, exposure, 0n}, Encounter.Hull{}, 31n, 3n, False{}) == Encounter.Effects{damage, extra, exposure, 0n} : Encounter.Effects }
+
+law storm_crossing_exposure:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  { Encounter.survival_effect(Encounter.Effects{damage, extra, exposure, 0n}, Encounter.Hull{}, 31n, 8n, True{}) == Encounter.Effects{damage, extra, 2n+exposure, 0n} : Encounter.Effects }
+
+law storm_impact_at_four:
+  { Encounter.storm_impact(31n, 4n, False{}, False{}) == 1n : Nat }
+
+law storm_impact_excludes_shoal:
+  for tide: Nat
+  { Encounter.storm_impact(31n, tide, True{}, False{}) == 0n : Nat }
+
+law storm_impact_excludes_special:
+  for tide: Nat
+  { Encounter.storm_impact(31n, tide, False{}, True{}) == 0n : Nat }

@@ -11,7 +11,7 @@ import {
   play,
   rulesVersion,
   defaultRoster,
-  challengeInfo,
+  challengeSeed,
   type ChallengeId,
   characterIdAt,
   type CharacterId,
@@ -48,7 +48,7 @@ function newRun(
     runId: crypto.randomUUID(),
     ...(challengeId ? { challengeId } : {}),
     seed:
-      challengeInfo(challengeId)?.seed ??
+      challengeSeed(challengeId, rulesVersion) ??
       crypto.getRandomValues(new Uint32Array(1))[0] ??
       0,
     history: [],
@@ -344,7 +344,12 @@ export class VoyageSession {
     const occupied = lineup.indexOf(character);
     if (occupied >= 0) lineup[occupied] = characterIdAt(selected, seat);
     lineup[seat] = character;
-    this.run = { ...this.run, rulesVersion, roster: lineup };
+    this.run = {
+      ...this.run,
+      rulesVersion,
+      roster: lineup,
+      seed: challengeSeed(this.run.challengeId, rulesVersion) ?? this.run.seed,
+    };
     this.state = start(this.run.seed, rulesVersion, lineup);
     this.save();
     this.changed();

@@ -23,6 +23,7 @@ import {
   lockerFind,
   challenges,
   challengeInfo,
+  challengeSeed,
   isChallenge,
   type ChallengeId,
   start,
@@ -337,7 +338,8 @@ export async function voyageRoutes(
           randomUUID(),
           digest(token),
           rulesVersion,
-          challenge?.seed ?? randomBytes(4).readUInt32BE(),
+          challengeSeed(challenge?.id, rulesVersion) ??
+            randomBytes(4).readUInt32BE(),
           guests,
           !request.body?.prepareCrew,
           roster,
@@ -392,7 +394,7 @@ export async function voyageRoutes(
           row.id,
           randomUUID(),
           rulesVersion,
-          challengeInfo(row.challenge_id)?.seed ??
+          challengeSeed(row.challenge_id, rulesVersion) ??
             randomBytes(4).readUInt32BE(),
           row.seat,
         ],

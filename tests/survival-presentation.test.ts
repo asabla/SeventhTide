@@ -169,3 +169,23 @@ await test("settlement plays once per confirmed result and reports actual change
   );
   assert.equal(endingReadings(views(22).at(-1) ?? victory).length, 0);
 });
+
+await test("the new storm and crossing announce the exact exposure thresholds", () => {
+  const open = find("board", 4);
+  const newStorm = { ...open, rulesVersion: 31 };
+  assert.equal(stormStage(newStorm), "storm");
+  assert.deepEqual(boardingForecast(newStorm, 2), {
+    projected: 5,
+    needsWarmth: true,
+  });
+  assert.equal(stormStage({ ...newStorm, tide: 3 }), "open");
+  assert.deepEqual(boardingForecast({ ...newStorm, tide: 8 }, 1), {
+    projected: 5,
+    needsWarmth: true,
+  });
+  assert.ok(
+    voyageCues({ ...newStorm, tide: 3 }, newStorm).some(
+      (c) => c.cue === "storm-rise",
+    ),
+  );
+});
