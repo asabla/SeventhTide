@@ -7,7 +7,7 @@ import {
   currentEvent,
   stormImpact,
   type Voyage,
-} from "@seventh-tide/rules";
+} from "../../packages/rules/voyage.ts";
 import { record, tag, type BendCall } from "./reference.ts";
 export function checkStorm(call: BendCall) {
   let count = 0;
