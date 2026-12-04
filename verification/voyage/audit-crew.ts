@@ -8,7 +8,7 @@ import {
   type Profile,
 } from "./sail.ts";
 
-const [countArg = "8"] = process.argv.slice(2);
+const [countArg = "32"] = process.argv.slice(2);
 const deals = Number(countArg);
 assert.ok(Number.isSafeInteger(deals) && deals > 0 && deals <= 0x100000000);
 const rosters: CrewRoster[] = [];

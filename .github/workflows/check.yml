@@ -23,9 +23,34 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run check:ci
+      - name: Source, unit tests and browser build
+        run: npm run check
+      - name: Database integration
+        run: npm run test:db
         env:
           TEST_DATABASE_URL: postgres://postgres:integration@127.0.0.1:${{ job.services.postgres.ports[5432] }}/seventh_tide_test
+      - name: Voyage simulation
+        run: npm run simulate -- 384 --include-deal 1048 --include-deal 1572 --require-all-endings
+      - name: Legal decisions and continuations
+        run: npm run audit:routes -- 4 --all-decisions --summary
+      - name: Landing outcomes
+        run: npm run audit:landfall -- 4
+      - name: All ordered crew assignments
+        run: npm run audit:crew -- 32
+      - name: Matched chart courses
+        run: npm run audit:courses -- 8
+      - name: Equipment retention and combinations
+        run: npm run audit:equipment -- 8
+      - name: Matched character professions
+        run: npm run audit:professions -- 8
+      - name: Matched creatures
+        run: npm run audit:creatures -- 8
+      - name: Persistent raft modifications
+        run: npm run audit:rigs -- 8
+      - name: Matched two-stage finales
+        run: npm run audit:finales -- 8
+      - name: Matched final balance
+        run: npm run audit:balance -- 8
   tide-laws:
     runs-on: ubuntu-latest
     steps:

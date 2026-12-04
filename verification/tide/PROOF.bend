@@ -107,6 +107,10 @@ def Laws.each_stage_has_a_move(stage):
   match stage:
     case Progress.Salvage{}:
       {==}
+    case Progress.ChartSalvage{}:
+      {==}
+    case Progress.Chart{}:
+      {==}
     case Progress.Boarding{}:
       {==}
     case Progress.ThreePlays{}:
@@ -145,6 +149,10 @@ def Laws.completed_seat_cannot_act(role, ready):
 def Laws.accepted_move_spends_one(stage, later, verdict):
   match stage:
     case Progress.Salvage{}:
+      {==}
+    case Progress.ChartSalvage{}:
+      {==}
+    case Progress.Chart{}:
       {==}
     case Progress.Boarding{}:
       {==}
@@ -492,10 +500,14 @@ def Laws.bracing_prevents_extra_exposure(brace, route):
   {==}
 
 def Laws.raft_bell_draws_the_creature_away(version, closing):
-  match closing:
-    case True{}:
+  match version closing:
+    case 0n True{}:
       {==}
-    case False{}:
+    case 0n False{}:
+      {==}
+    case 1n+_ True{}:
+      {==}
+    case 1n+_ False{}:
       {==}
 
 def Laws.drawn_off_cannot_follow_next_tide(brace, route):
@@ -511,5 +523,238 @@ def Laws.sacrifice_diverts_the_close_creature(brace):
 def Laws.sacrifice_prevents_pursuit_exposure():
   {==}
 
-def Laws.landfall_uses_the_reef_rules(version, ring):
+def Laws.landfall_uses_the_reef_rules(ring):
+  {==}
+
+def Laws.survival_crossing_uses_reef_rules(since, ring):
+  {==}
+
+def Laws.survival_breakers_keep_pursuit(since):
+  {==}
+
+def Laws.survival_safe_routes_no_rations(tide, brace):
+  {==}
+
+def Laws.survival_risky_dive_earns_ration(since, legacy):
+  {==}
+
+def Laws.survival_crossing_has_no_ration(since, legacy):
+  {==}
+
+def Laws.survival_spare_brace_shelters(since, tide, brace):
+  match since:
+    case 0n:
+      {==}
+    case 1n:
+      {==}
+    case 2n:
+      {==}
+    case 3n:
+      {==}
+    case 4n:
+      {==}
+    case 5n:
+      {==}
+    case 6n:
+      {==}
+    case 7n:
+      {==}
+    case 8n+_:
+      {==}
+
+def Laws.survival_late_unbraced_cold(since, tide):
+  match since:
+    case 0n:
+      {==}
+    case 1n:
+      {==}
+    case 2n:
+      {==}
+    case 3n:
+      {==}
+    case 4n:
+      {==}
+    case 5n:
+      {==}
+    case 6n:
+      {==}
+    case 7n:
+      {==}
+    case 8n+_:
+      {==}
+
+def Laws.survival_raft_exposure_increases(cold):
+  {==}
+
+def Laws.survival_approach_not_final(since):
+  {==}
+
+def Laws.chart_choice_advances_once(later):
+  {==}
+
+def Laws.charted_voyage_start_budget():
+  {==}
+
+def Laws.hulk_dive_recovers_two_rations(damage, extra, exposure, supplies):
+  {==}
+
+def Laws.lee_shelters_without_spare_brace(weather):
+  {==}
+
+def Laws.glass_sea_can_mark_early(tide):
+  {==}
+
+def Laws.glass_sea_requires_swimmer(tide):
+  {==}
+
+def Laws.a_refit_pays_both_costs(stock):
+  match stock:
+    case 0n:
+      {==}
+    case 1n+rest:
+      {==}
+
+def Laws.a_refit_pays_one_extra_ration(stock):
+  match stock:
+    case 0n:
+      {==}
+    case 1n+rest:
+      {==}
+
+def Laws.no_refit_without_extra_ration():
+  {==}
+
+def Laws.archived_tools_cannot_refit(stock, cost):
+  {==}
+
+def Laws.a_pair_requires_opposite_positions(pair):
+  {==}
+
+def Laws.a_pair_cannot_repeat(pair):
+  {==}
+
+def Laws.guided_line_adds_one_brace(brace):
+  {==}
+
+def Laws.salvage_rig_respects_full_hull():
+  {==}
+
+def Laws.a_bot_swimmer_does_not_own_a_course(encounter):
+  match encounter:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.a_delegated_human_swimmer_can_commit_or_be_covered():
+  {==}
+
+def Laws.the_helm_cannot_commit_a_delegated_course_directly():
+  {==}
+
+def Laws.other_crewmates_cannot_commit_a_delegated_course():
+  {==}
+
+def Laws.the_helm_can_commit_a_normal_course(swimmer):
+  match swimmer:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.a_profession_has_at_most_two_uses(action, used, water, hull, brace, ration):
+  {==}
+
+def Laws.a_completed_sailor_cannot_use_a_profession(action, used, water, hull, brace, ration):
+  {==}
+
+def Laws.a_shipwright_cannot_spend_missing_brace(ration):
+  {==}
+
+def Laws.a_cargo_master_cannot_discard_the_last_hull(brace, ration):
+  {==}
+
+def Laws.a_linesman_cannot_spend_a_missing_ration(brace):
+  {==}
+
+def Laws.distant_creatures_inflict_no_pressure(creature, brace, stock):
+  match creature:
+    case Encounter.IronMaw{}:
+      {==}
+    case Encounter.LanternMimic{}:
+      {==}
+    case Encounter.DrownedChoir{}:
+      {==}
+
+def Laws.two_brace_deflects_the_iron_maw(extra, stock):
+  {==}
+
+def Laws.one_brace_does_not_deflect_the_iron_maw(stock):
+  {==}
+
+def Laws.mimic_takes_cold_when_no_stock_is_held():
+  {==}
+
+def Laws.mimic_takes_only_one_held_ration(stock):
+  {==}
+
+def Laws.each_counter_works_only_from_the_raft(creature, card):
+  {==}
+
+def Laws.no_rig_without_held_ration(version, rig):
+  {==}
+
+def Laws.a_fitted_rig_cannot_be_replaced(version, stock):
+  match stock:
+    case 0n:
+      {==}
+    case 1n+_:
+      {==}
+
+def Laws.ribs_only_absorb_ordinary_damage(exposed, ration):
+  {==}
+
+def Laws.a_cradle_cannot_create_rations_without_recovery(exposed, damage):
+  {==}
+
+def Laws.a_lee_screen_does_not_create_warmth(damage, ration):
+  {==}
+
+def Laws.a_crossing_requires_the_approach(course, brace, ration):
+  {==}
+
+def Laws.a_tow_cable_requires_two_brace():
+  {==}
+
+def Laws.a_true_signal_requires_held_ration(brace):
+  {==}
+
+def Laws.a_current_requires_two_brace(ration):
+  {==}
+
+def Laws.an_open_swell_can_be_timed_from_the_water(brace):
+  {==}
+
+def Laws.storm_fourth_watch_exposes_raft():
+  {==}
+
+def Laws.old_fourth_watch_holds():
+  {==}
+
+def Laws.storm_fourth_watch_increases_swimmer_exposure(damage, extra, exposure):
+  {==}
+
+def Laws.storm_third_watch_unaltered(damage, extra, exposure):
+  {==}
+
+def Laws.storm_crossing_exposure(damage, extra, exposure):
+  {==}
+
+def Laws.storm_impact_at_four():
+  {==}
+
+def Laws.storm_impact_excludes_shoal(tide):
+  {==}
+
+def Laws.storm_impact_excludes_special(tide):
   {==}

@@ -1,5 +1,7 @@
 import {
   coldLimit,
+  rigs,
+  tideName,
   maxHull,
   type ResourceChange,
   type TideResult,
@@ -103,6 +105,16 @@ function tidePlays(
     } else if (!play.markedChannel && !play.swimmerSheltered) {
       face.append(element("small", "No resource change", "resource-changes"));
     }
+    if (play.retained)
+      face.append(element("small", "Tool retained", "channel-mark"));
+    if (play.pair)
+      face.append(
+        element(
+          "small",
+          play.pair === "guided-line" ? "Guided line" : "Salvage rig",
+          "channel-mark",
+        ),
+      );
     if (play.markedChannel)
       face.append(element("small", "Channel marked", "channel-mark"));
     if (play.luredCreature)
@@ -181,6 +193,17 @@ function tideResult(s: TableState, previous?: TableState) {
   );
   if (result.swimmerSheltered)
     exposure.append(element("span", "Nell’s call spared 1 exposure cold."));
+  if (result.rigUsed)
+    exposure.append(
+      element(
+        "span",
+        rigs[result.rigUsed].name + ": " + rigs[result.rigUsed].short,
+      ),
+    );
+  if (result.pursuitHull)
+    exposure.append(element("span", "Iron Maw tore away 1 hull."));
+  if (result.pursuitRation)
+    exposure.append(element("span", "Lantern Mimic stole 1 held ration."));
   if (result.pursuitCold)
     exposure.append(
       element("span", "The creature forced 1 extra exposure cold."),
@@ -196,7 +219,7 @@ function tideResult(s: TableState, previous?: TableState) {
   if (!finished) {
     const receipt = element("details", "", "tide-receipt");
     receipt.append(
-      element("summary", `Tide ${result.tide} · ${result.choice}`),
+      element("summary", `${tideName(result.tide)} · ${result.choice}`),
       element("p", result.event),
       details,
     );
@@ -204,7 +227,7 @@ function tideResult(s: TableState, previous?: TableState) {
   } else {
     const loss = s.phase === "lost" ? lossDetails(s) : [];
     detail.replaceChildren(
-      element("h3", `Tide ${result.tide} result`),
+      element("h3", `${tideName(result.tide)} result`),
       ...loss,
       element("p", `${result.event} · ${result.choice}`),
       details,
@@ -284,6 +307,13 @@ function routeBeats(
         `The bell drew it off · ${route.lost} hull lost on the reef`,
       ),
     ];
+  if (route.kind === "finale")
+    return [
+      element(
+        "li",
+        `Prepared crossing · ${route.lost} hull lost · ${route.rationSpent} ration spent · ${route.braceUsed} brace used · ${route.relief} less exposure`,
+      ),
+    ];
   if (route.kind === "leave-locker")
     return [element("li", "The locker drifted away · No extra cold")];
   if (route.kind === "keep-gear")
@@ -307,9 +337,11 @@ function routeBeats(
       beats.push(
         element(
           "li",
-          route.stowed
-            ? `${swimmer} stowed ${route.find}`
-            : `${swimmer} kept their equipment`,
+          route.rigFitted
+            ? swimmer + " fitted " + rigs[route.rigFitted].name
+            : route.stowed
+              ? `${swimmer} stowed ${route.find}`
+              : `${swimmer} kept their equipment`,
         ),
       );
     return beats;

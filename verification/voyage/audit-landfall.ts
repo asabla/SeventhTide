@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   coldLimit,
+  lastWatch,
   crewMember,
   moves,
   play,
@@ -20,7 +21,7 @@ function exploreLandfall(entry: Voyage, { players, absent, helm }: Profile) {
   const history: string[] = [];
 
   function explore(state: Voyage) {
-    assert.equal(state.tide, 7);
+    assert.equal(state.tide, lastWatch(state));
     if (state.phase === "event") {
       assert.equal(history.length, finalTideMoves - 1);
       const routes = previewRoutes(state);
@@ -44,7 +45,28 @@ function exploreLandfall(entry: Voyage, { players, absent, helm }: Profile) {
           hull: next.hull,
           cold,
           ration:
-            crewMember(next, swimmer).food - crewMember(state, swimmer).food,
+            crewMember(next, swimmer).food -
+            crewMember(state, swimmer).food +
+            (next.tideResult?.rationSpent ?? 0) +
+            (next.tideResult?.pursuitRation ?? 0),
+          ...(next.tideResult?.rationSpent
+            ? { rationSpent: next.tideResult.rationSpent }
+            : {}),
+          ...(next.tideResult?.braceUsed
+            ? { braceUsed: next.tideResult.braceUsed }
+            : {}),
+          ...(next.tideResult?.rigUsed
+            ? { rigUsed: next.tideResult.rigUsed }
+            : {}),
+          ...(next.tideResult?.pursuitRation
+            ? { pursuitRation: next.tideResult.pursuitRation }
+            : {}),
+          ...(next.tideResult?.pursuitHull
+            ? { pursuitHull: next.tideResult.pursuitHull }
+            : {}),
+          ...(next.tideResult?.raftCold !== undefined
+            ? { raftCold: next.tideResult.raftCold }
+            : {}),
           outcome: ending,
         });
         if (ending === "won") {
@@ -104,6 +126,7 @@ const crewReports = profiles.map((profile) => {
   let rescuingSequences = 0;
   let losingSequences = 0;
   let missedRescues = 0;
+  let cautiousFallback: number | undefined;
   let missedExample:
     { seed: number; mixed: string[]; rescue: string[] } | undefined;
   for (let deal = first; deal < first + seeds; deal++) {
@@ -116,7 +139,7 @@ const crewReports = profiles.map((profile) => {
         decisions: {
           phases: ["board"],
           observe(state) {
-            if (state.tide === 7) entry = state;
+            if (state.tide === lastWatch(state)) entry = state;
           },
         },
       });
@@ -144,8 +167,39 @@ const crewReports = profiles.map((profile) => {
       }
     }
   }
+  // A more demanding ruleset can leave no mixed-policy finalists in a
+  // small CI sample. Do not let that silently skip the whole seat profile.
+  if (entriesWithRescue === 0) {
+    for (let offset = 0; offset < 32; offset++) {
+      const seed = Math.imul((first + offset) >>> 0, 2654435761) >>> 0;
+      let entry: Voyage | undefined;
+      const baseline = sail(seed, profile, "cautious", {
+        decisions: {
+          phases: ["board"],
+          observe(state) {
+            if (state.tide === lastWatch(state)) entry = state;
+          },
+        },
+      });
+      if (!entry || baseline.state.phase !== "won") continue;
+      const endings = exploreLandfall(entry, profile);
+      assert.ok(endings.rescue);
+      cautiousFallback = seed;
+      entries++;
+      entriesWithRescue++;
+      entriesWithOnlyRescues += Number(endings.losses === 0);
+      rescuingSequences += endings.rescues;
+      losingSequences += endings.losses;
+      break;
+    }
+  }
+  assert.ok(
+    entriesWithRescue > 0,
+    "No rescuable final-watch position for " + profile.name,
+  );
   return {
     crew: profile.name,
+    ...(cautiousFallback !== undefined ? { cautiousFallback } : {}),
     entries,
     entriesWithRescue,
     entriesWithOnlyRescues,

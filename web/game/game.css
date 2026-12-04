@@ -1,0 +1,32 @@
+@import url("@fontsource/alegreya/latin-400.css");
+@import url("@fontsource/alegreya/latin-400-italic.css");
+@import url("@fontsource/alegreya/latin-700.css");
+@import url("@fontsource/barlow-condensed/latin-600.css");
+@import url("@fontsource/barlow-condensed/latin-700.css");
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #081619;
+  color: #efdfbb;
+  font-family: Alegreya, Georgia, serif;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+}
+
+#game canvas:focus-visible {
+  outline: none;
+}
+
+#loading {
+  position: fixed;
+  inset: 45% 0 auto;
+  text-align: center;
+  pointer-events: none;
+}

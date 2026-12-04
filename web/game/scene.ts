@@ -1,0 +1,5449 @@
+import { challenges, challengeInfo } from "@seventh-tide/rules";
+import { reportTitle, type JournalEntry } from "./journal.ts";
+import { GameObjects } from "phaser";
+import {
+  characterIds,
+  rigs,
+  rigRulesVersion,
+  finaleRulesVersion,
+  finaleIn,
+  finales,
+  isRig,
+  courses,
+  courseInfo,
+  navigationRulesVersion,
+  equipmentRulesVersion,
+  professions,
+  professionRulesVersion,
+  professionCharacter,
+  creatureRulesVersion,
+  courseCreature,
+  characters,
+  maxHull,
+  coldLimit,
+  baseExposure,
+  survivalRules,
+  stormWatch,
+  swimmerRation,
+  type Move,
+  type CrewPlay,
+} from "@seventh-tide/rules";
+import {
+  crewSignals,
+  isPlanSignal,
+  needSignals,
+  signalMarkers,
+} from "../../shared/crew-signals.ts";
+import {
+  audioSettings,
+  setAudioLevel,
+  resetAudioLevels,
+  playCue,
+  setPursuitAmbiance,
+  setSeaAtmosphere,
+  toggleAudio,
+} from "../sound.ts";
+import { SeaWeather, TableEffects } from "./effects.ts";
+import {
+  boardingForecast,
+  endingReadings,
+  lastWatchReceipt,
+  raftForecast,
+  stormStage,
+  watchSeals,
+} from "./survival-view.ts";
+import {
+  animationPrior,
+  newPublicPlay,
+  newTideResult,
+  resourceImpact,
+  settlementChanges,
+} from "./motion-plan.ts";
+import { arrivalDelay, buoyClueCue, voyageCues } from "./audio-plan.ts";
+import { VoyageSession } from "./session.ts";
+import {
+  projectGame,
+  routeDanger,
+  routeArt,
+  changeText,
+  equipmentKey,
+  toolKey,
+  recap,
+  signalLabels,
+  type GameView,
+  type Card,
+  type Player,
+} from "./model.ts";
+import {
+  WIDTH,
+  HEIGHT,
+  BOARD_CENTER,
+  PLAY_CENTERS,
+  TIDE_ROW,
+  HAND_WIDTH,
+  HAND_HEIGHT,
+  TABLEAU_HEIGHT,
+  TABLEAU_WIDTH,
+  DROP_MARGIN,
+  dragGrip,
+  dragPosition,
+  playSeatX,
+  handPlaces,
+  spread,
+  routePlaces,
+  insidePlayArea,
+  pageCount,
+  type Place,
+} from "./layout.ts";
+import {
+  VoyageSurface,
+  type Layer,
+  ivory,
+  bronze,
+  muted,
+  teal,
+  red,
+  ink,
+  motion,
+  motionPreference,
+  setReducedMotion,
+} from "./surface.ts";
+
+type Panel =
+  | "contracts"
+  | "journal"
+  | "chart"
+  | "rules"
+  | "entries"
+  | "invites"
+  | "roster"
+  | "signals"
+  | "target"
+  | "assist"
+  | "audio"
+  | "fatal-course";
+const blankCard: Card = {
+  key: "",
+  name: "",
+  art: "abyss-back.webp",
+  flavor: "",
+  effect: "",
+  cost: "",
+  moves: [],
+};
+const help = [
+  "Survive seven tides with all three sailors. Losing every hull point or reaching five cold on any sailor ends the voyage.",
+  "Salvage one supply as a crew. The helm chooses a swimmer each tide. The swimmer recovers a ration and normally takes two cold; the others recover one cold.",
+  "Play one equipment card or one crew action per sailor each tide. Select a card and commit it, or drag it to the crew's play area. Equipment effects depend on your position.",
+  "Crew actions keep your equipment. A signature can be used once per voyage in its stated position. A ration can warm any sailor.",
+  "Brace protects the raft. Route cards show the resulting hull, swimmer cold, rations and dangerous outcomes. The helm decides; friends can recommend a route.",
+  "The bell buoy's sequence matters. In a grip, the swimmer sets the Sounding line and a sailor on the raft sets the Boathook to pry free.",
+  "The creature may follow the raft between tides. Brace holds it back; the Wreck bell from the raft or sacrificed equipment can draw it away.",
+  "During the sixth tide, a swimmer with the Sounding line can mark the landing channel. Use the route forecasts to choose a safe landing.",
+  "In a shared voyage, the helm can let bots cover waiting sailors. If the helm is away, a joined friend can take the helm. Your own hand remains private.",
+  "Tab or Shift+Tab moves between controls. Enter or Space activates a control. Escape cancels a prompt or selected card. F2 opens the alternate ledger presentation.",
+];
+
+export class VoyageScene extends VoyageSurface {
+  private session!: VoyageSession;
+  private world!: Layer;
+  private stage: Layer | undefined;
+  private dialogLayer: Layer | undefined;
+  private weather!: SeaWeather;
+  private effects!: TableEffects;
+  private dropHovered = false;
+  private drawnModal: Panel | undefined;
+  private returnFocus = "";
+  private view: GameView | undefined;
+  private selected = "";
+  private selectedTool = false;
+  private modal: Panel | undefined;
+  private page = 0;
+  private journalEntry: JournalEntry | undefined;
+  private bookTurn = 0;
+  private rosterSeat = 0;
+  private pending: Card | undefined;
+  private dirty = true;
+  private dragging = false;
+  private cancelDrag: (() => void) | undefined;
+  private audioOn = audioSettings().enabled;
+  private waitingKey = "";
+  private assistKey = "";
+  private lastPhase = "";
+  private lastEnding = "";
+  private playOrigin: { x: number; y: number; key: string } | undefined;
+  private focusedName = "";
+  private drawnSelection = "";
+  private cardSprites = new Map<string, Layer>();
+  private dropGlow: GameObjects.Graphics | undefined;
+  private playHeading: GameObjects.Text | undefined;
+  private dropGuide: GameObjects.Graphics | undefined;
+  private forecastMarks: GameObjects.Graphics | undefined;
+  private routePreview = "";
+  private fatalCourse = "";
+
+  constructor() {
+    super("seventh-tide");
+  }
+  preload() {
+    this.loadArt();
+  }
+  create() {
+    document.getElementById("loading")?.remove();
+    this.world = this.add.container(0, 0);
+    this.image(this.world, "abyss-chart.webp", 0, 0, WIDTH, HEIGHT, false);
+    this.weather = new SeaWeather(this);
+    this.effects = new TableEffects(this);
+    this.session = new VoyageSession();
+    this.session.subscribe(() => {
+      this.dirty = true;
+    });
+    this.input.dragDistanceThreshold = 7;
+    const canvas = this.game.canvas;
+    canvas.tabIndex = 0;
+    canvas.setAttribute(
+      "aria-label",
+      "Seventh Tide. Press F2 for the accessible ledger.",
+    );
+    canvas.focus();
+    this.input.keyboard?.on("keydown-TAB", (e: KeyboardEvent) => {
+      e.preventDefault();
+      const n = this.controls.length;
+      if (!n) return;
+      const previous = this.controls[this.focus];
+      const step = e.shiftKey ? -1 : 1;
+      let next =
+        this.focus < 0 ? (step < 0 ? n - 1 : 0) : (this.focus + step + n) % n;
+      for (let tries = 0; tries < n; tries++) {
+        if (this.controls[next]?.enabled()) break;
+        next = (next + step + n) % n;
+      }
+      if (!this.controls[next]?.enabled()) return;
+      previous?.highlight(false);
+      this.focus = next;
+      this.controls[this.focus]?.highlight(true);
+      this.focusedName = this.controls[this.focus]?.name ?? "";
+      this.drawFocus();
+    });
+    const key = (e: KeyboardEvent) => {
+      e.preventDefault();
+      if (!e.repeat) this.controls[this.focus]?.activate();
+    };
+    this.input.keyboard?.on("keydown-ENTER", key);
+    this.input.keyboard?.on("keydown-SPACE", key);
+    this.input.keyboard?.on("keydown-ESC", () => {
+      if (this.cancelDrag) {
+        this.cancelDrag();
+        return;
+      }
+      if (this.modal) {
+        this.close();
+        return;
+      }
+      this.selected = "";
+      this.selectedTool = false;
+      this.dirty = true;
+    });
+    this.input.keyboard?.on("keydown-F2", () => this.ledger());
+    const cancel = () => this.cancelDrag?.();
+    window.addEventListener("blur", cancel);
+    canvas.addEventListener("pointercancel", cancel);
+    this.events.once("shutdown", () => {
+      this.session.dispose();
+      window.removeEventListener("blur", cancel);
+      canvas.removeEventListener("pointercancel", cancel);
+    });
+    this.draw();
+  }
+  override update(t: number, dt: number) {
+    if (this.dirty && !this.dragging && !this.locked) this.draw();
+    this.weather.update(dt, this.view, motion());
+    this.effects.update(dt, motion() && !this.modal);
+    if (
+      motion() &&
+      this.selected &&
+      !this.dragging &&
+      !this.locked &&
+      !this.dropHovered
+    )
+      this.dropGlow?.setAlpha(0.65 + 0.25 * Math.sin(t / 280));
+  }
+  private ledger() {
+    if (this.session.practiceActive) this.session.endPractice();
+    const url = new URL("ledger.html", location.href);
+    url.search = location.search;
+    url.hash = location.hash;
+    url.searchParams.set("presentation", "ledger");
+    location.assign(url);
+  }
+  private open(panel: Panel) {
+    if (panel === "entries" || panel === "rules" || panel === "chart")
+      playCue("page");
+    if (!this.modal) this.returnFocus = this.focusedName;
+    this.modal = panel;
+    this.journalEntry = undefined;
+    this.page = 0;
+    this.focusedName = "";
+    this.dirty = true;
+  }
+  private close() {
+    if (this.modal === "assist") this.waitingKey = this.assistKey;
+    this.modal = undefined;
+    this.pending = undefined;
+    this.fatalCourse = "";
+    this.focusedName = this.returnFocus;
+    this.returnFocus = "";
+    this.dirty = true;
+    playCue("latch");
+  }
+  private refreshView() {
+    const s = this.session;
+    return projectGame({
+      state: s.state,
+      practiceActive: s.practiceActive,
+      challengeId: s.challengeId,
+      shared: s.shared,
+      setup: s.setup,
+      online: Boolean(s.room),
+      resume: s.resumeAvailable,
+      busy: s.busy,
+      error: s.error,
+      notice: s.notice,
+    });
+  }
+  private draw() {
+    this.dirty = false;
+    const v = this.refreshView();
+    const prior = animationPrior(this.view, v);
+    this.view = v;
+    const phase = `${v.mode}:${v.tide}`;
+    const changed = phase !== this.lastPhase;
+    this.lastPhase = phase;
+    if (v.error || (changed && v.mode !== "event" && v.mode !== "cards"))
+      this.playOrigin = undefined;
+    if (changed) {
+      if (v.mode !== "won" && v.mode !== "lost") this.lastEnding = "";
+      this.selected = "";
+      this.selectedTool = false;
+      this.pending = undefined;
+      this.fatalCourse = "";
+      if (
+        this.modal === "target" ||
+        this.modal === "assist" ||
+        this.modal === "signals" ||
+        this.modal === "roster" ||
+        this.modal === "fatal-course"
+      ) {
+        this.modal = undefined;
+        this.returnFocus = "";
+        this.focusedName = "";
+      }
+    }
+    if (
+      v.mode !== "cards" ||
+      ![...v.hand, ...v.tools].some(
+        (c) => c.key === this.selected && c.moves.length,
+      )
+    ) {
+      this.selected = "";
+      this.selectedTool = false;
+    }
+    if (this.pending) {
+      const current = [...v.hand, ...v.tools].find(
+        (card) => card.key === this.pending?.key,
+      );
+      if (!current?.moves.length) {
+        this.pending = undefined;
+        if (this.modal === "target") this.modal = undefined;
+      } else this.pending = current;
+    }
+    const assistKey = v.helmAway
+      ? `helm:${v.helm}`
+      : v.assistSeats.length && (!v.moves.length || v.mode === "recover")
+        ? `${v.mode}:${v.tide}:${v.assistSeats.join()}`
+        : "";
+    if (assistKey !== this.assistKey) {
+      this.assistKey = assistKey;
+      // The helm may still recommend a course while the swimmer decides.
+      // Do not cover the decisions with an automatic prompt.
+      if (assistKey && v.mode === "event" && !v.helmAway)
+        this.waitingKey = assistKey;
+      else if (assistKey && assistKey !== this.waitingKey && !this.modal)
+        this.modal = "assist";
+      else if (!assistKey && this.modal === "assist") this.modal = undefined;
+    }
+    if (this.stage) {
+      this.stopTweens(this.stage);
+      this.stage.destroy(true);
+    }
+    this.controls = [];
+    this.focus = -1;
+    this.cardSprites.clear();
+    this.dropGlow = undefined;
+    this.dropGuide = undefined;
+    this.forecastMarks = undefined;
+    this.routePreview = "";
+    this.dropHovered = false;
+    this.playHeading = undefined;
+    const p = this.add.container(0, 0);
+    this.stage = p;
+    this.header(p, v, prior);
+    const content = this.add.container(0, 0);
+    p.add(content);
+    if (v.mode === "join") this.join(content, v);
+    else if (v.mode === "setup" || v.mode === "lobby") this.muster(content, v);
+    else {
+      this.instruments(p, v, prior);
+      this.forecastMarks = this.add.graphics();
+      p.add(this.forecastMarks);
+      this.encounter(p, v, prior);
+      if (prior && prior.tide !== v.tide && v.mode === "board")
+        this.tideArrival(p, v);
+      if (v.practice?.complete) this.practiceFinish(content, v);
+      else
+        switch (v.mode) {
+          case "salvage":
+            this.salvage(content, v, changed);
+            break;
+          case "chart":
+            this.navigation(content, v, changed);
+            break;
+          case "board":
+            this.boarding(content, v, changed, prior);
+            break;
+          case "cards":
+            this.playing(content, v, changed, prior);
+            break;
+          case "event":
+            this.resolution(content, v, prior);
+            break;
+          case "recover":
+            this.recovery(content, v, changed);
+            break;
+          case "won":
+          case "lost":
+            this.ending(content, v);
+            break;
+        }
+    }
+    if (v.error || v.message) {
+      const message = v.error || v.message;
+      this.rect(
+        p,
+        320,
+        83,
+        1230,
+        44,
+        0x271c1a,
+        0.97,
+        6,
+        v.error ? 0xc56c50 : 0x927d50,
+      );
+      this.label(p, message, 935, 92, 1190, {
+        center: true,
+        size: 20,
+        color: v.error ? red : ivory,
+        maxHeight: 36,
+      });
+    }
+    if (v.busy) {
+      this.image(p, "marker-anchor.webp", 1285, 965, 22, 22, false);
+      this.tag(p, "Sending play…", 1313, 967, 180, muted);
+    }
+    this.dialogLayer = undefined;
+    if (this.modal) {
+      this.dialogLayer = this.add.container(0, 0);
+      p.add(this.dialogLayer);
+      this.dialog(this.dialogLayer, v);
+      if (motion() && this.drawnModal !== this.modal) {
+        this.dialogLayer.setAlpha(0.45);
+        this.tweens.add({
+          targets: this.dialogLayer,
+          alpha: 1,
+          duration: 210,
+          ease: "Sine.easeOut",
+        });
+      }
+    }
+    this.drawnModal = this.modal;
+    this.focus = this.controls.findIndex(
+      (c) => c.name === this.focusedName && c.enabled(),
+    );
+    if (this.modal && this.returnFocus && this.focus < 0) {
+      this.focus = this.controls.findIndex((c) => c.enabled());
+      this.focusedName = this.controls[this.focus]?.name ?? "";
+    }
+    if (this.focus >= 0) this.controls[this.focus]?.highlight(true);
+    this.drawFocus();
+    this.drawnSelection = this.selected;
+    if (changed && motion() && v.mode !== "cards") {
+      content.setAlpha(0.55).setY(9);
+      this.tweens.add({
+        targets: content,
+        alpha: 1,
+        y: 0,
+        duration: 270,
+        ease: "Cubic.easeOut",
+      });
+    }
+    if (changed || prior?.pursuit !== v.pursuit) {
+      const stage = stormStage(v);
+      setSeaAtmosphere(
+        v.mode === "won"
+          ? "shore"
+          : v.mode === "lost"
+            ? "lost"
+            : ["setup", "lobby", "join"].includes(v.mode)
+              ? "harbour"
+              : stage !== "open"
+                ? stage
+                : v.pursuit === "closing" || v.mode === "event"
+                  ? "storm"
+                  : "open",
+      );
+    }
+    if (changed || prior?.pursuit !== v.pursuit) {
+      setPursuitAmbiance(
+        v.mode !== "won" &&
+          v.mode !== "lost" &&
+          (v.pursuit === "closing" ||
+            v.pursuit === "following" ||
+            v.pursuit === "drawn-off")
+          ? v.pursuit
+          : undefined,
+        v.creature,
+      );
+    }
+    if (motion() && prior) {
+      const result = newTideResult(prior, v);
+      if (result) {
+        const index = prior.routes.findIndex((r) => r.name === result.choice);
+        const place = routePlaces(prior.routes.length)[index];
+        const source = { x: place?.x ?? BOARD_CENTER, y: place?.y ?? 500 };
+        this.effects.burst(
+          source.x,
+          source.y,
+          result.raftCold === 1 ? 0x9cb8c4 : 0xd4bd83,
+          "water",
+        );
+        settlementChanges(prior, v).forEach((change, i) => {
+          const impact = resourceImpact(change);
+          if (!impact) return;
+          const color =
+            change.resource === "cold" && change.amount > 0
+              ? 0xa1c6d4
+              : impact.favorable
+                ? 0xc2d8a7
+                : 0xd28c69;
+          this.effects.flow(source, impact.destination, color, i * 60);
+          this.effects.burst(
+            impact.destination.x,
+            impact.destination.y,
+            color,
+            change.resource === "cold" && change.amount > 0 ? "frost" : "stamp",
+            520 + i * 60,
+          );
+        });
+        if (result.raftCold === -1)
+          this.effects.burst(223, 350, 0xc4d6a1, "shelter", 380);
+      }
+    }
+    for (const { cue, delay, pan } of voyageCues(prior, v))
+      playCue(cue, delay, pan);
+  }
+  private header(p: Layer, v: GameView, prior?: GameView) {
+    this.rect(p, 0, 0, WIDTH, 82, 0x061719, 0.95, 0);
+    this.rule(p, 0, 80, WIDTH, 0x9c845a, 0.8);
+    if (v.mode === "setup") {
+      this.tag(p, "North Atlantic · 1898", 34, 34, 270, bronze);
+    } else {
+      this.label(p, "SEVENTH TIDE", 29, 17, 295, {
+        bold: true,
+        size: 30,
+        color: bronze,
+      });
+      this.tag(p, "North Atlantic · 1898", 32, 54, 270, muted);
+    }
+    if (v.mode !== "setup" && v.mode !== "lobby" && v.mode !== "join") {
+      const g = this.add.graphics();
+      p.add(g);
+      const tide = v.practice
+        ? v.practice.step
+        : v.mode === "salvage" || v.mode === "chart"
+          ? 0
+          : Math.min(v.tide, 7);
+      const seals = watchSeals(v);
+      // Reserve a fixed span for all eight seals, even with six header tools.
+      const firstSeal = 350,
+        spacing = 48;
+      const end = firstSeal + (seals.length - 1) * spacing;
+      g.lineStyle(2, 0x6e674d, 0.8).lineBetween(firstSeal, 31, end, 31);
+      if (tide > 1)
+        g.lineStyle(3, 0xbb9251, 0.8).lineBetween(
+          firstSeal,
+          31,
+          firstSeal +
+            (Math.min(v.practice?.step ?? v.tide, seals.length) - 1) * spacing,
+          31,
+        );
+      for (const { watch, label, crossing, current, done } of seals) {
+        const x = firstSeal + (watch - 1) * spacing;
+        g.fillStyle(0x061015, 0.9).fillCircle(x, 33, current ? 19 : 15);
+        g.fillStyle(
+          current ? 0xc8a465 : done ? 0x5d6247 : 0x173337,
+          1,
+        ).fillCircle(x, 31, current ? 17 : 13);
+        g.lineStyle(
+          current ? 2 : 1.3,
+          current ? 0xf4d293 : 0x88734e,
+          0.9,
+        ).strokeCircle(x, 31, current ? 18 : 14);
+        if (current) {
+          const halo = this.add.graphics();
+          p.add(halo);
+          halo
+            .setPosition(x, 31)
+            .lineStyle(1, 0xf2cc84, 0.56)
+            .strokeCircle(0, 0, 22);
+          if (motion() && prior && prior.tide !== v.tide) {
+            const pulse = this.add.graphics();
+            p.add(pulse);
+            pulse
+              .setPosition(x, 31)
+              .lineStyle(2, 0xf5d9a1, 1)
+              .strokeCircle(0, 0, 19);
+            this.tweens.add({
+              targets: pulse,
+              scale: 1.7,
+              alpha: 0,
+              duration: 650,
+              ease: "Cubic.easeOut",
+              onComplete: () => pulse.destroy(),
+            });
+          }
+        }
+        if (done) this.image(p, "marker-check.webp", x - 9, 22, 18, 18, false);
+        else if (crossing)
+          this.image(p, "marker-anchor.webp", x - 10, 20, 20, 20, false);
+        else
+          this.label(p, label, x, 20, 30, {
+            center: true,
+            bold: true,
+            color: current ? "#182a29" : muted,
+            size: 18,
+          });
+      }
+      const phaseLabel =
+        v.mode === "cards"
+          ? v.acted.includes(v.me)
+            ? "WAIT FOR CREW"
+            : "MAKE YOUR PLAY"
+          : v.mode === "event"
+            ? v.me === v.courseSeat
+              ? "CHOOSE COURSE"
+              : "RECOMMEND COURSE"
+            : v.mode === "board"
+              ? v.me === v.helm
+                ? "CHOOSE SWIMMER"
+                : "BOARDING"
+              : v.mode === "recover"
+                ? "EQUIPMENT DECISION"
+                : v.mode === "won"
+                  ? "SAFE ASHORE"
+                  : v.mode === "lost"
+                    ? "VOYAGE LOST"
+                    : v.mode === "chart"
+                      ? "CHART COURSE"
+                      : "SALVAGE";
+      const phaseText = this.tag(
+        p,
+        v.practice
+          ? `PRACTICE · ${v.practice.step}/5 · ${v.practice.label}`
+          : `${tide ? (v.tide === 8 ? "VII · CROSSING" : v.tide === 7 && survivalRules(v) ? "VII · BREAKERS" : `TIDE ${tide} / VII`) : "PROLOGUE"} · ${phaseLabel}`,
+        (firstSeal + end) / 2,
+        54,
+        470,
+        ivory,
+        true,
+      );
+      if (
+        motion() &&
+        prior &&
+        (prior.mode !== v.mode || prior.tide !== v.tide)
+      ) {
+        phaseText.setAlpha(0.35);
+        this.tweens.add({
+          targets: phaseText,
+          alpha: 1,
+          duration: 350,
+          ease: "Sine.easeOut",
+        });
+      }
+    }
+    const tools = [
+      {
+        label: "Contracts",
+        art: "mast-chart.webp",
+        fn: () => this.open("contracts"),
+        show: v.mode === "setup",
+      },
+      {
+        label: "Journal",
+        art: "mast-entries.webp",
+        fn: () => this.open("journal"),
+        show: v.mode === "setup",
+      },
+      {
+        label: "Exit",
+        art: "mast-practice.webp",
+        fn: () => this.session.endPractice(),
+        show: Boolean(v.practice),
+      },
+      {
+        label: "Chart",
+        art: "mast-chart.webp",
+        fn: () => this.open("chart"),
+        show: Boolean(v.course),
+      },
+      {
+        label: "Entries",
+        art: "mast-entries.webp",
+        fn: () => this.open("entries"),
+        show: v.mode !== "setup" && v.mode !== "join",
+      },
+      {
+        label: "Rules",
+        art: "mast-rules.webp",
+        fn: () => this.open("rules"),
+        show: true,
+      },
+      {
+        label: "Invites",
+        art: "mast-invites.webp",
+        fn: () => this.open("invites"),
+        show: v.invites.length > 0,
+      },
+      {
+        label: "Signals",
+        art: "mast-pennant.webp",
+        fn: () => this.open("signals"),
+        show: v.online && v.mode === "cards",
+      },
+      {
+        label: this.audioOn ? "Sound on" : "Sound off",
+        art: this.audioOn ? "mast-bell.webp" : "mast-bell-muted.webp",
+        fn: () => this.open("audio"),
+        show: true,
+      },
+    ].filter((t) => t.show);
+    const left = WIDTH - 22 - tools.length * 137;
+    tools.forEach((tool, i) => {
+      const x = left + i * 137;
+      const plate = this.add.container(0, 0);
+      p.add(plate);
+      const medallion = this.add.graphics();
+      plate.add(medallion);
+      const draw = (hover: boolean) => {
+        medallion.clear();
+        medallion.fillStyle(0x010b0c, 0.7).fillCircle(x + 24, 43, 27);
+        medallion
+          .fillStyle(hover ? 0x51432d : 0x152d2c, 1)
+          .fillCircle(x + 24, 39, 25);
+        medallion
+          .lineStyle(1.5, hover ? 0xe7c07c : 0x8c7851, 0.9)
+          .strokeCircle(x + 24, 39, 25);
+        medallion.lineStyle(1, 0x4d5a4b, 0.9).strokeCircle(x + 24, 39, 21);
+      };
+      draw(false);
+      this.image(plate, tool.art, x + 5, 19, 38, 38, false);
+      const t = this.label(plate, tool.label, x + 56, 26, 78, {
+        size: 19,
+        bold: true,
+        color: ivory,
+      });
+      const underline = this.rule(
+        plate,
+        x + 55,
+        52,
+        68,
+        0xc4a16a,
+        0.9,
+      ).setVisible(false);
+      this.zone(plate, x - 4, 7, 136, 64, tool.label, tool.fn, (on) => {
+        draw(on);
+        t.setColor(on ? bronze : ivory);
+        underline.setVisible(on);
+      });
+    });
+    this.label(p, "Ledger · F2", 1485, 979, 110, {
+      size: 14,
+      color: muted,
+      center: true,
+    });
+    this.zone(p, 1418, 965, 178, 35, "Ledger view", () => this.ledger());
+  }
+  private instruments(p: Layer, v: GameView, prior?: GameView) {
+    this.metal(p, 24, 103, 270, 862);
+    this.tag(
+      p,
+      challengeInfo(v.challengeId)?.name.toUpperCase() ?? "RAFT INSTRUMENTS",
+      159,
+      124,
+      236,
+      bronze,
+      true,
+    );
+    this.rule(p, 47, 153, 224, 0xa08a60, 0.7);
+    // The hull gauge is a segmented brass instrument rather than a webpage meter.
+    this.dial(
+      p,
+      159,
+      239,
+      65,
+      v.hull,
+      maxHull,
+      v.hull <= 1 ? 0xcd6e50 : 0xc3a976,
+      prior?.hull,
+    );
+    this.image(p, "marker-hull.webp", 145, 182, 28, 28, false);
+    const hull = this.label(p, String(v.hull), 159, 208, 170, {
+      center: true,
+      bold: true,
+      size: 49,
+      color: v.hull <= 1 ? red : ivory,
+    });
+    this.tag(p, `HULL / ${maxHull}`, 159, 261, 110, muted, true);
+    if (v.hull <= 1 && v.mode !== "lost") {
+      this.image(p, "marker-warning.webp", 55, 283, 20, 20, false);
+      this.tag(p, "Hull critical", 81, 284, 176, red);
+    }
+    this.rect(p, 48, 318, 222, 65, 0x081719, 0.79, 6, 0x6b7a61);
+    if (survivalRules(v)) {
+      this.image(p, "marker-brace.webp", 65, 323, 28, 28, false);
+      this.image(p, "marker-shelter.webp", 66, 353, 26, 26, false).setAlpha(
+        v.brace ? 1 : 0.55,
+      );
+      this.tag(p, "BRACE", 105, 329, 100, muted);
+      this.tag(p, "Spare warms", 105, 354, 100, bronze);
+    } else {
+      this.image(p, "marker-brace.webp", 61, 331, 38, 38, false);
+      this.tag(p, "BRACE", 105, 338, 100, muted);
+    }
+    const brace = this.label(p, String(v.brace), 223, 325, 70, {
+      center: true,
+      bold: true,
+      size: 44,
+      color: teal,
+    });
+    if (v.rig) {
+      this.image(p, "rig-" + v.rig + ".webp", 45, 392, 23, 23, true);
+      this.tag(p, rigs[v.rig].name.toUpperCase(), 76, 394, 192, teal);
+    } else this.rule(p, 44, 396, 230);
+    this.tag(p, "THE CREW", 45, 416, 230);
+    v.crew.forEach((s, i) => {
+      const y = 451 + i * 149;
+      const local = s.seat === v.me;
+      this.rect(
+        p,
+        37,
+        y - 8,
+        244,
+        145,
+        local ? 0x1d3e3a : 0x091c1d,
+        local ? 0.68 : 0.43,
+        6,
+        local ? 0x9a9c74 : undefined,
+      );
+      this.portrait(p, `${s.id}-badge.webp`, 43, y, 66);
+      this.label(p, s.name, 121, y + 2, 147, {
+        bold: true,
+        size: 26,
+        maxHeight: 31,
+      });
+      const status =
+        v.mode === "won"
+          ? local
+            ? "YOU · ASHORE"
+            : "ASHORE"
+          : v.mode === "lost"
+            ? s.cold >= coldLimit
+              ? "LOST TO COLD"
+              : "AT SEA"
+            : s.seat === v.swimmer
+              ? s.seat === v.me
+                ? "YOU · WATER"
+                : "IN WATER"
+              : s.seat === v.helm && v.online
+                ? s.seat === v.me
+                  ? "YOU · HELM"
+                  : "HELM"
+                : s.role;
+      const statusMarker =
+        v.mode === "won"
+          ? "check"
+          : v.mode === "lost"
+            ? "warning"
+            : s.seat === v.swimmer
+              ? "water"
+              : s.seat === v.helm && v.online
+                ? "helm"
+                : undefined;
+      if (statusMarker)
+        this.image(
+          p,
+          `marker-${statusMarker}.webp`,
+          120,
+          y + 36,
+          20,
+          20,
+          false,
+        );
+      this.tag(
+        p,
+        status,
+        statusMarker ? 144 : 121,
+        y + 36,
+        statusMarker ? 125 : 151,
+        v.mode === "won"
+          ? teal
+          : v.mode === "lost" && s.cold >= coldLimit
+            ? red
+            : s.seat === v.swimmer
+              ? teal
+              : muted,
+      );
+      const before = prior?.crew[i];
+      this.image(p, "marker-cold.webp", 46, y + 73, 22, 22, false);
+      const rationIcon = this.image(
+        p,
+        "marker-ration.webp",
+        171,
+        y + 73,
+        22,
+        22,
+        false,
+      );
+      if (before && before.ration !== s.ration && motion()) {
+        const x = rationIcon.x,
+          ry = rationIcon.y;
+        rationIcon.setPosition(x - 4, ry - 4).setDisplaySize(30, 30);
+        this.tweens.add({
+          targets: rationIcon,
+          x,
+          y: ry,
+          displayWidth: 22,
+          displayHeight: 22,
+          duration: 420,
+          ease: "Back.easeOut",
+        });
+      }
+      const cold = this.label(
+        p,
+        `Cold ${s.cold}/${coldLimit}`,
+        72,
+        y + 74,
+        150,
+        {
+          size: 18,
+          color: s.cold >= 4 ? red : ivory,
+          bold: true,
+        },
+      );
+      const ration = this.label(p, `Ration ${s.ration}`, 195, y + 74, 80, {
+        size: 18,
+        color: bronze,
+        bold: true,
+      });
+      this.meter(
+        p,
+        46,
+        y + 102,
+        226,
+        s.cold,
+        coldLimit,
+        s.cold >= 4 ? 0xd56a50 : s.cold === 3 ? 0xbba16d : 0x6e9a9e,
+        before?.cold,
+      );
+      if (before && motion()) {
+        if (before.cold !== s.cold) {
+          this.pulse(cold, before.cold - s.cold);
+          this.resourceDelta(
+            p,
+            101,
+            y + 55,
+            s.cold - before.cold,
+            s.cold < before.cold,
+            18,
+          );
+        }
+        if (before.ration !== s.ration)
+          this.pulse(ration, s.ration - before.ration);
+      }
+      if (s.cold >= coldLimit - 1 && v.mode !== "lost" && v.mode !== "won") {
+        this.image(p, "marker-warning.webp", 93, y + 45, 20, 20, false);
+      }
+      if (s.signal) {
+        this.image(p, "marker-flag.webp", 46, y + 117, 19, 19, false);
+        this.label(p, s.signal, 69, y + 118, 202, {
+          size: 15,
+          bold: true,
+          color: bronze,
+          maxHeight: 20,
+        });
+      }
+    });
+    if (this.assistKey && this.waitingKey === this.assistKey)
+      this.button(
+        p,
+        v.helmAway
+          ? "Take the helm?"
+          : v.mode === "event"
+            ? "Cover the course?"
+            : "Cover a sailor?",
+        40,
+        910,
+        238,
+        44,
+        () => this.open("assist"),
+        { small: true },
+      );
+    if (prior && motion()) {
+      if (prior.hull !== v.hull) {
+        const d = v.hull - prior.hull;
+        this.pulse(hull, d);
+        this.resourceDelta(p, 159, 282, d, d > 0, 25);
+      }
+      if (prior.brace !== v.brace) {
+        const d = v.brace - prior.brace;
+        this.pulse(brace, d);
+        this.resourceDelta(p, 175, 337, d, d > 0, 20);
+      }
+    }
+  }
+  private showRouteForecast(
+    v: GameView,
+    route: GameView["routes"][number] | undefined,
+  ) {
+    const g = this.forecastMarks;
+    if (!g) return;
+    g.clear();
+    if (!route) return;
+    const mark = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      danger: boolean,
+    ) => {
+      g.lineStyle(2, danger ? 0xc9856a : 0xb9d0aa, 0.9).strokeRoundedRect(
+        x,
+        y,
+        w,
+        h,
+        5,
+      );
+      g.fillStyle(danger ? 0xc9856a : 0xb9d0aa, 0.95).fillTriangle(
+        x + w + 5,
+        y + h / 2,
+        x + w + 12,
+        y + h / 2 - 5,
+        x + w + 12,
+        y + h / 2 + 5,
+      );
+    };
+    if (route.forecast.hull !== v.hull)
+      mark(47, 166, 224, 138, route.forecast.hull < v.hull);
+    if (route.forecast.braceUsed) mark(47, 318, 222, 65, true);
+    v.crew.forEach((s, i) => {
+      const next = route.forecast.cold[i];
+      if (next !== undefined && next !== s.cold) {
+        mark(42, 451 + i * 149 + 70, 124, 30, next > s.cold);
+        const width = (226 - (coldLimit - 1) * 5) / coldLimit;
+        for (
+          let segment = Math.min(s.cold, next);
+          segment < Math.min(coldLimit, Math.max(s.cold, next));
+          segment++
+        ) {
+          const x = 46 + segment * (width + 5),
+            y = 451 + i * 149 + 102;
+          g.lineStyle(
+            2,
+            next > s.cold ? 0xe39b7b : 0xb3d7b5,
+            1,
+          ).strokeRoundedRect(x, y, width, 13, 2);
+          g.lineBetween(x + 4, y + 10, x + width - 4, y + 3);
+        }
+      }
+      const rationDelta =
+        route.forecast.ration -
+        (route.forecast.pursuitRation ?? 0) -
+        (route.forecast.rationSpent ?? 0);
+      if (s.seat === v.swimmer && rationDelta)
+        mark(170, 451 + i * 149 + 70, 100, 34, rationDelta < 0);
+    });
+  }
+  private meter(
+    p: Layer,
+    x: number,
+    y: number,
+    w: number,
+    num: number,
+    max: number,
+    color: number,
+    previous?: number,
+  ) {
+    const gap = 5,
+      bw = (w - (max - 1) * gap) / max;
+    this.rect(p, x - 3, y - 3, w + 6, 19, 0x060f10, 0.85, 4, 0x425951);
+    for (let i = 0; i < max; i++) {
+      const left = x + i * (bw + gap);
+      this.rect(p, left, y, bw, 13, i < num ? color : 0x173135, 1, 2, 0x536c65);
+      if (i < num) this.rule(p, left + 2, y + 2, bw - 4, 0xf4e7b5, 0.27);
+      if (previous !== undefined && i < num !== i < previous && motion()) {
+        const flash = this.rect(
+          p,
+          left,
+          y,
+          bw,
+          13,
+          num > previous ? 0xeab08b : 0xb5ded2,
+          0.92,
+          2,
+        );
+        this.tweens.add({
+          targets: flash,
+          alpha: 0,
+          delay: Math.abs(i - previous) * 55,
+          duration: 650,
+          ease: "Cubic.easeOut",
+          onComplete: () => flash.destroy(),
+        });
+      }
+    }
+  }
+  private dial(
+    p: Layer,
+    x: number,
+    y: number,
+    radius: number,
+    value: number,
+    max: number,
+    color: number,
+    previous?: number,
+  ) {
+    const g = this.add.graphics();
+    p.add(g);
+    g.fillStyle(0x081919, 0.93).fillCircle(x, y, radius + 9);
+    g.lineStyle(2, 0x947a53, 0.95).strokeCircle(x, y, radius + 9);
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12;
+      const inner = radius + 4,
+        outer = radius + 8;
+      g.lineStyle(1, 0xceb581, i % 3 === 0 ? 0.9 : 0.35).lineBetween(
+        x + Math.cos(a) * inner,
+        y + Math.sin(a) * inner,
+        x + Math.cos(a) * outer,
+        y + Math.sin(a) * outer,
+      );
+    }
+    g.lineStyle(1, 0x536c62, 0.9).strokeCircle(x, y, radius - 13);
+    for (let i = 0; i < max; i++) {
+      const from = -Math.PI * 0.98 + (i * Math.PI * 1.96) / max;
+      const to = from + (Math.PI * 1.96) / max - 0.1;
+      g.lineStyle(11, i < value ? color : 0x233d3d, 1);
+      g.beginPath();
+      g.arc(x, y, radius - 2, from, to);
+      g.strokePath();
+      if (previous !== undefined && motion() && i < value !== i < previous) {
+        const change = this.add.graphics();
+        p.add(change);
+        change.lineStyle(12, value > previous ? 0xb5e3b8 : 0xe48a63, 0.98);
+        change.beginPath();
+        change.arc(x, y, radius - 2, from, to);
+        change.strokePath();
+        this.tweens.add({
+          targets: change,
+          alpha: 0,
+          duration: 760,
+          delay: Math.abs(i - previous) * 60,
+          ease: "Sine.easeOut",
+          onComplete: () => change.destroy(),
+        });
+      }
+      if (i < value) {
+        g.lineStyle(2, 0xf3d5a0, 0.58);
+        g.beginPath();
+        g.arc(x, y, radius + 2, from, to);
+        g.strokePath();
+      }
+    }
+  }
+  private resourceDelta(
+    p: Layer,
+    x: number,
+    y: number,
+    amount: number,
+    favorable: boolean,
+    size = 22,
+  ) {
+    if (!motion() || !amount) return;
+    const text = this.label(
+      p,
+      `${amount > 0 ? "+" : "−"}${Math.abs(amount)}`,
+      x,
+      y,
+      64,
+      {
+        center: true,
+        size,
+        bold: true,
+        color: favorable ? teal : red,
+      },
+    ).setAlpha(0.98);
+    this.tweens.add({
+      targets: text,
+      y: y - 9,
+      alpha: 0,
+      delay: 440,
+      duration: 460,
+      ease: "Sine.easeIn",
+      onComplete: () => text.destroy(),
+    });
+  }
+  private pulse(label: GameObjects.Text, delta: number) {
+    const color = label.style.color;
+    label.setScale(1.14).setColor(delta > 0 ? teal : red);
+    this.tweens.add({
+      targets: label,
+      scale: 1,
+      duration: 380,
+      ease: "Back.easeOut",
+      onComplete: () => {
+        if (label.active) label.setColor(color);
+      },
+    });
+  }
+  private encounter(p: Layer, v: GameView, prior?: GameView) {
+    // One encounter stage. The scene is a painted cut-in, not a web page header.
+    const x = 320,
+      y = 103,
+      w = 1235,
+      h = 194;
+    const artChanged = prior && prior.art !== v.art && prior.mode !== "join";
+    if (artChanged && motion()) {
+      const previousArt = this.fadedArt(
+        p,
+        prior.art,
+        x + 470,
+        y - 7,
+        785,
+        h + 20,
+        true,
+      );
+      this.tweens.add({
+        targets: previousArt,
+        alpha: 0,
+        x: previousArt.x - 14,
+        duration: 480,
+        ease: "Sine.easeInOut",
+        onComplete: () => previousArt.destroy(),
+      });
+    }
+    const art = this.fadedArt(p, v.art, x + 470, y - 7, 785, h + 20, true);
+    if (artChanged && motion()) {
+      art.setX(art.x + 17).setAlpha(0);
+      this.tweens.add({
+        targets: art,
+        x: art.x - 17,
+        alpha: 1,
+        duration: 520,
+        ease: "Sine.easeOut",
+      });
+    }
+    this.rule(p, x + 4, y + h, w - 8, 0x8e8261, 0.53);
+    const seaStage = stormStage(v);
+    const phaseTitle = v.practice
+      ? "SEAMANSHIP DRILL · " + v.practice.label.toUpperCase()
+      : v.mode === "event"
+        ? "THE ENCOUNTER"
+        : v.mode === "board"
+          ? "PREPARE THE CREW"
+          : v.mode === "cards"
+            ? "THE NEXT SWELL"
+            : v.mode === "recover"
+              ? "THE AFTERMATH"
+              : v.mode === "salvage"
+                ? "THE WRECK"
+                : v.mode === "chart"
+                  ? "NAVIGATION"
+                  : "VOYAGE REPORT";
+    this.tag(
+      p,
+      [
+        phaseTitle,
+        ...(v.course ? [courseInfo(v.course)?.name ?? ""] : []),
+        ...(seaStage !== "open" && ["board", "cards", "event"].includes(v.mode)
+          ? [
+              seaStage === "storm"
+                ? "RISING STORM"
+                : seaStage === "breakers"
+                  ? "FINAL TIDE · 1 OF 2"
+                  : "FINAL TIDE · 2 OF 2",
+            ]
+          : survivalRules(v) &&
+              v.tide === stormWatch(v) - 1 &&
+              ["board", "cards", "event"].includes(v.mode)
+            ? ["STORM NEXT WATCH"]
+            : []),
+      ].join("  ·  "),
+      x + 24,
+      y + 18,
+      730,
+      bronze,
+    );
+    const title = this.label(p, v.title, x + 24, y + 43, 800, {
+      size: 43,
+      bold: true,
+      maxHeight: 58,
+    });
+    if (prior && prior.title !== v.title && motion()) {
+      const homeY = title.y;
+      title.setY(homeY + 7).setAlpha(0.48);
+      this.tweens.add({
+        targets: title,
+        y: homeY,
+        alpha: 1,
+        duration: 320,
+        ease: "Cubic.easeOut",
+      });
+    }
+    this.label(p, v.forecast, x + 26, y + 49 + title.height, 720, {
+      size: 21,
+      italic: true,
+      color: ivory,
+      maxHeight: 68,
+    });
+    const receipt = v.practice?.complete ? undefined : lastWatchReceipt(v);
+    if (receipt) {
+      const stamp = this.add.container(0, 0);
+      p.add(stamp);
+      this.metal(stamp, 1195, y + h - 65, 343, 56);
+      this.image(
+        stamp,
+        `marker-${receipt.marker}.webp`,
+        1207,
+        y + h - 51,
+        34,
+        34,
+        false,
+      );
+      this.tag(stamp, "LAST WATCH", 1251, y + h - 61, 276, bronze);
+      this.label(
+        stamp,
+        `${receipt.exposure} · ${receipt.supply}`,
+        1251,
+        y + h - 37,
+        278,
+        { size: 20, bold: true, maxHeight: 26 },
+      );
+      if (motion() && newTideResult(prior, v)) {
+        stamp.setAlpha(0).setY(8);
+        this.tweens.add({
+          targets: stamp,
+          alpha: 1,
+          y: 0,
+          delay: 260,
+          duration: 350,
+          ease: "Cubic.easeOut",
+        });
+      }
+    }
+    if (v.practice) {
+      this.image(p, "mast-practice.webp", x + 20, y + h - 36, 30, 30, false);
+      this.label(p, v.practice.hint, x + 57, y + h - 31, 820, {
+        bold: true,
+        size: 21,
+        color: teal,
+        maxHeight: 26,
+      });
+    } else if (v.clue) {
+      const icon =
+        v.pursuit === "closing"
+          ? "warning"
+          : v.pursuit === "following"
+            ? "water"
+            : v.clue === "Safe channel marked"
+              ? "check"
+              : "anchor";
+      const stamp = this.image(
+        p,
+        `marker-${icon}.webp`,
+        x + 23,
+        y + h - 33,
+        24,
+        24,
+        false,
+      );
+      const clue = this.tag(
+        p,
+        v.clue,
+        x + 55,
+        y + h - 29,
+        870,
+        v.pursuit === "closing" ? red : teal,
+      );
+      const audible = buoyClueCue(v.clue);
+      if (audible && (v.mode === "cards" || v.mode === "event")) {
+        const left = clue.x + clue.width + 24;
+        const bell = this.image(
+          p,
+          this.audioOn ? "mast-bell.webp" : "mast-bell-muted.webp",
+          left,
+          y + h - 36,
+          31,
+          31,
+          false,
+        );
+        const replay = this.tag(
+          p,
+          "Hear clue",
+          left + 36,
+          y + h - 29,
+          110,
+          bronze,
+        );
+        this.zone(
+          p,
+          left - 4,
+          y + h - 39,
+          137,
+          37,
+          "Hear bell clue",
+          () => {
+            if (this.audioOn) {
+              playCue(audible);
+              this.effects.burst(left + 15, y + h - 21, 0xddb579);
+            } else this.open("audio");
+          },
+          (on) => {
+            bell.setAlpha(on ? 0.75 : 1);
+            replay.setColor(on ? ivory : bronze);
+          },
+          null,
+        );
+      }
+      if (prior && prior.clue !== v.clue && motion()) {
+        stamp.setAlpha(0.25);
+        clue.setAlpha(0.4);
+        this.tweens.add({
+          targets: [stamp, clue],
+          alpha: 1,
+          duration: 440,
+          ease: "Sine.easeOut",
+        });
+      }
+    }
+  }
+  private tideArrival(p: Layer, v: GameView) {
+    const tide = v.tide;
+    const stage = stormStage(v);
+    if (!motion()) return;
+    const c = this.add.container(1430, 171).setAlpha(0).setScale(0.8);
+    p.add(c);
+    const engraving = this.add.graphics();
+    c.add(engraving);
+    engraving.fillStyle(0x07191a, 0.91).fillCircle(0, 0, 56);
+    engraving
+      .lineStyle(2, stage === "storm" ? 0xb5c9c4 : 0xe6c282, 0.85)
+      .strokeCircle(0, 0, 55);
+    engraving.lineStyle(1, 0x917956, 0.95).strokeCircle(0, 0, 48);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      engraving
+        .lineStyle(1.5, 0xc4a16a, 0.75)
+        .lineBetween(
+          Math.cos(a) * 50,
+          Math.sin(a) * 50,
+          Math.cos(a) * 56,
+          Math.sin(a) * 56,
+        );
+    }
+    this.tag(
+      c,
+      stage === "crossing"
+        ? "CROSSING"
+        : stage === "breakers"
+          ? "BREAKERS"
+          : stage === "storm"
+            ? "STORM"
+            : "TIDE",
+      0,
+      -35,
+      110,
+      bronze,
+      true,
+    );
+    this.label(
+      c,
+      ["I", "II", "III", "IV", "V", "VI", "VII"][Math.min(tide, 7) - 1] ?? "",
+      0,
+      -9,
+      86,
+      { center: true, size: 45, bold: true },
+    );
+    if (stage !== "open")
+      this.effects.burst(
+        1430,
+        171,
+        stage === "crossing" ? 0xd9bc78 : 0x98c4bf,
+        "water",
+        280,
+      );
+    this.tweens.add({
+      targets: c,
+      alpha: 1,
+      scale: 1,
+      duration: 340,
+      ease: "Back.easeOut",
+      onComplete: () => {
+        if (c.active)
+          this.tweens.add({
+            targets: c,
+            alpha: 0,
+            scale: 1.12,
+            delay: 840,
+            duration: 420,
+            ease: "Sine.easeIn",
+            onComplete: () => c.destroy(true),
+          });
+      },
+    });
+  }
+  private join(p: Layer, v: GameView) {
+    this.image(p, "first-water.jpg", 400, 180, 800, 340);
+    this.label(p, v.title, 800, 565, 900, {
+      center: true,
+      bold: true,
+      size: 54,
+    });
+    this.label(p, v.error || "Waiting for the crew…", 800, 642, 900, {
+      center: true,
+      size: 28,
+      color: muted,
+    });
+    if (v.error)
+      this.button(p, "Return to harbour", 635, 740, 330, 60, () =>
+        this.session.restart(),
+      );
+  }
+  private muster(p: Layer, v: GameView) {
+    this.fadedArt(p, "first-water.jpg", 290, 87, 1020, 205, true).setAlpha(
+      0.67,
+    );
+    this.label(
+      p,
+      v.mode === "setup" ? "SEVENTH TIDE" : "ASSEMBLE YOUR CREW",
+      800,
+      108,
+      1150,
+      {
+        center: true,
+        bold: true,
+        size: v.mode === "setup" ? 80 : 61,
+        color: ivory,
+      },
+    );
+    this.label(
+      p,
+      v.mode === "setup"
+        ? "Three souls. Seven tides. One raft."
+        : `The helm belongs to ${v.crew[v.helm]?.name ?? "the host"}.`,
+      800,
+      208,
+      1000,
+      { center: true, italic: true, size: 28, color: bronze },
+    );
+    const contract = challengeInfo(v.challengeId);
+    if (contract)
+      this.label(
+        p,
+        `${contract.name} · ${contract.objective}`,
+        800,
+        254,
+        1100,
+        { center: true, size: 23, bold: true, color: ivory },
+      );
+    const centers = [410, 800, 1190];
+    v.crew.forEach((s, i) => {
+      const x = centers[i] ?? 800;
+      this.crewCard(
+        p,
+        s,
+        x,
+        480,
+        310,
+        365,
+        v.mode === "setup"
+          ? () => {
+              this.rosterSeat = i;
+              this.open("roster");
+            }
+          : undefined,
+      );
+      if (v.mode === "lobby") {
+        this.tag(
+          p,
+          i >= v.humans
+            ? "BOT"
+            : v.joinedSeats.includes(i)
+              ? "JOINED"
+              : "INVITE PENDING",
+          x,
+          673,
+          310,
+          v.joinedSeats.includes(i) ? teal : bronze,
+          true,
+        );
+        if (i === v.me || (v.me === 0 && i >= v.humans))
+          this.button(
+            p,
+            "Change sailor",
+            x - 132,
+            704,
+            264,
+            46,
+            () => {
+              this.rosterSeat = i;
+              this.open("roster");
+            },
+            { small: true, disabled: v.busy },
+          );
+        if (v.invites.includes(i))
+          this.button(
+            p,
+            `Copy ${s.name}'s link`,
+            x - 132,
+            756,
+            264,
+            48,
+            () => void this.session.invite(i),
+            { small: true, art: "mast-invites.webp" },
+          );
+      } else
+        this.tag(
+          p,
+          i === 0
+            ? "YOUR SAILOR · SELECT TO CHANGE"
+            : "CREWMATE · SELECT TO CHANGE",
+          x,
+          674,
+          310,
+          muted,
+          true,
+        );
+    });
+    if (v.mode === "setup") {
+      this.button(
+        p,
+        "Play solo",
+        280,
+        790,
+        330,
+        71,
+        () => this.session.solo(),
+        { primary: true, disabled: v.busy },
+      );
+      this.button(
+        p,
+        "Invite one friend",
+        635,
+        790,
+        330,
+        71,
+        () => void this.session.host(2),
+        { disabled: v.busy },
+      );
+      this.button(
+        p,
+        "Invite two friends",
+        990,
+        790,
+        330,
+        71,
+        () => void this.session.host(3),
+        { disabled: v.busy },
+      );
+      this.tag(p, "TWO BOTS", 445, 876, 330, muted, true);
+      this.tag(p, "ONE BOT", 800, 876, 330, muted, true);
+      this.tag(p, "THREE HUMAN SAILORS", 1155, 876, 330, muted, true);
+      this.button(
+        p,
+        "Practice a watch",
+        v.resume ? 445 : 630,
+        925,
+        340,
+        43,
+        () => this.session.beginPractice(),
+        { small: true, art: "mast-practice.webp" },
+      );
+      if (v.resume)
+        this.button(
+          p,
+          "Resume crew room",
+          815,
+          925,
+          340,
+          43,
+          () => this.session.resume(),
+          { small: true },
+        );
+    } else if (v.me === 0 || v.me === v.helm)
+      this.button(
+        p,
+        v.joinedSeats.length < v.humans ? "Begin with open seats" : "Set sail",
+        610,
+        855,
+        380,
+        70,
+        () => void this.session.launch(),
+        { primary: true, disabled: v.busy },
+      );
+    else
+      this.label(
+        p,
+        "Waiting for the helm to launch the voyage.",
+        800,
+        864,
+        1050,
+        { center: true, size: 25, color: muted },
+      );
+    if (v.mode === "lobby")
+      this.button(
+        p,
+        "Return to harbour",
+        60,
+        915,
+        300,
+        45,
+        () => this.session.restart(),
+        { small: true },
+      );
+  }
+  private practiceFinish(p: Layer, v: GameView) {
+    const safe = v.mode !== "lost";
+    this.metal(p, 438, 325, 1004, 577);
+    this.image(p, "mast-practice.webp", 892, 344, 96, 96, false);
+    this.label(
+      p,
+      safe ? "Watch complete" : "A hard lesson",
+      BOARD_CENTER,
+      450,
+      900,
+      { center: true, bold: true, size: 48, color: safe ? teal : bronze },
+    );
+    this.label(
+      p,
+      v.result
+        ? v.result.event + " · " + v.result.choice
+        : "The watch is settled",
+      BOARD_CENTER,
+      515,
+      900,
+      { center: true, bold: true, size: 26, maxHeight: 36 },
+    );
+    this.rule(p, 478, 570, 924);
+    endingReadings(v).forEach((reading, i) => {
+      const x = 478 + i * 231;
+      this.image(
+        p,
+        "marker-" + reading.marker + ".webp",
+        x + 4,
+        600,
+        32,
+        32,
+        false,
+      );
+      this.tag(p, reading.title, x + 42, 593, 183, bronze);
+      this.label(p, reading.detail, x + 42, 621, 183, {
+        size: 22,
+        bold: true,
+        color: reading.adverse ? red : ivory,
+        maxHeight: 65,
+      });
+      if (i) this.rect(p, x - 10, 592, 1, 88, 0x9b8258, 0.55);
+    });
+    this.rule(p, 478, 703, 924);
+    this.label(
+      p,
+      safe
+        ? "Your crew survived the watch. Keep the hull above zero and each sailor below five cold."
+        : "At zero hull or five cold after settlement, the voyage ends.",
+      BOARD_CENTER,
+      719,
+      900,
+      { center: true, size: 22, maxHeight: 42 },
+    );
+    this.label(
+      p,
+      "Practice does not save a voyage or change your crew.",
+      BOARD_CENTER,
+      774,
+      900,
+      { center: true, italic: true, size: 21, color: muted },
+    );
+    this.button(
+      p,
+      "Try again",
+      560,
+      824,
+      280,
+      55,
+      () => this.session.retryPractice(),
+      { small: true, art: "mast-practice.webp" },
+    );
+    this.button(
+      p,
+      "Return to harbour",
+      867,
+      824,
+      425,
+      55,
+      () => this.session.endPractice(),
+      { primary: true, art: "marker-anchor.webp" },
+    );
+  }
+  private crewCard(
+    p: Layer,
+    s: Player,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    select?: () => void,
+    subtitle = "",
+  ) {
+    const c = this.add.container(x, y);
+    p.add(c);
+    const l = -w / 2,
+      t = -h / 2;
+    this.rect(c, l + 5, t + 9, w, h, 0x020c0d, 0.8, 10);
+    this.rect(c, l, t, w, h, 0x182c2d, 1, 10, select ? 0xe2be83 : 0x857454);
+    this.image(c, "abyss-face.webp", l + 2, t + 2, w - 4, h - 4, false);
+    if (s.professionLeft !== null) {
+      this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.34, true);
+      const top = t + h * 0.4;
+      this.rule(c, l + 17, top, w - 34, 0x5e4b30, 0.9);
+      this.label(c, s.name, 0, top + 3, w - 22, {
+        center: true,
+        size: 28,
+        bold: true,
+        color: ink,
+        maxHeight: 33,
+      });
+      this.tag(c, s.job, 0, top + 34, w - 24, "#78502e", true);
+      const sig = top + 54;
+      this.label(
+        c,
+        `${s.signature} · ${s.signatureUsed ? "0/1" : "1/1"}`,
+        0,
+        sig,
+        w - 26,
+        {
+          center: true,
+          bold: true,
+          size: 19,
+          color: "#29594c",
+          maxHeight: 25,
+        },
+      );
+      this.label(
+        c,
+        s.signatureUsed
+          ? "Signature spent"
+          : `${s.signatureDetail} · ${s.signaturePosition}`,
+        0,
+        sig + 25,
+        w - 30,
+        { center: true, size: 16, color: ink, maxHeight: 36 },
+      );
+      this.rule(c, l + 18, sig + 61, w - 36, 0x5e4b30, 0.6);
+      this.label(
+        c,
+        `${s.profession} · ${s.professionLeft}/2 · ${s.professionPosition}`,
+        0,
+        sig + 66,
+        w - 26,
+        { center: true, bold: true, color: "#78502e", size: 18, maxHeight: 24 },
+      );
+      this.label(c, s.professionDetail, 0, sig + 90, w - 30, {
+        center: true,
+        size: 15,
+        color: ink,
+        maxHeight: Math.max(25, h - (h * 0.4 + 152)),
+      });
+    } else {
+      this.image(c, `${s.id}.webp`, l + 15, t + 15, w - 30, h * 0.47, true);
+      this.rule(c, l + 17, t + h * 0.5, w - 34, 0x5e4b30, 0.9);
+      this.label(c, s.name, 0, t + h * 0.5 + 8, w - 22, {
+        center: true,
+        size: 30,
+        bold: true,
+        color: ink,
+        maxHeight: 38,
+      });
+      this.tag(c, s.job, 0, t + h * 0.5 + 45, w - 24, "#78502e", true);
+      const top = t + h * 0.5 + 70;
+      this.label(c, s.signature, 0, top, w - 26, {
+        center: true,
+        bold: true,
+        size: 19,
+        color: "#29594c",
+        maxHeight: 32,
+      });
+      this.label(
+        c,
+        subtitle || `${s.signatureDetail} · ${s.signaturePosition}`,
+        0,
+        top + 32,
+        w - 30,
+        { center: true, size: 17, color: ink, maxHeight: h * 0.5 - 110 },
+      );
+    }
+    if (select)
+      this.zone(c, l, t, w, h, `Choose ${s.name}`, select, (on) => {
+        this.tweens.killTweensOf(c);
+        if (motion())
+          this.tweens.add({
+            targets: c,
+            y: y - (on ? 10 : 0),
+            scale: on ? 1.027 : 1,
+            duration: 140,
+            ease: "Cubic.easeOut",
+          });
+      });
+    return c;
+  }
+  private salvage(p: Layer, v: GameView, animate: boolean) {
+    this.tag(
+      p,
+      v.moves.length ? "CHOOSE ONE SALVAGE CARD" : "WAITING FOR THE HELM",
+      BOARD_CENTER,
+      327,
+      900,
+      bronze,
+      true,
+    );
+    const places = spread(v.decisions.length, BOARD_CENTER, 625, 455, 540, 46);
+    this.deckStack(p, 387, 861);
+    v.decisions.forEach((c, i) => {
+      const place = places[i];
+      if (!place) return;
+      this.choiceCard(p, c, place, () => this.commit(c), animate, i);
+    });
+    if (!v.decisions.length)
+      this.label(
+        p,
+        `${v.crew[v.helm]?.name ?? "The helm"} is choosing salvage.`,
+        BOARD_CENTER,
+        520,
+        1000,
+        { center: true, size: 32, color: muted },
+      );
+  }
+  private navigation(p: Layer, v: GameView, animate: boolean) {
+    const helm = v.me === v.helm;
+    const title = v.course
+      ? `${courseInfo(v.course)?.name ?? "Voyage"} · Watch ${v.tide} of 8`
+      : helm
+        ? "Mark a bearing · the current will carry you onward"
+        : `${v.crew[v.helm]?.name ?? "The helm"} is plotting a bearing`;
+    const contract = challengeInfo(v.challengeId);
+    this.tag(
+      p,
+      contract
+        ? `${contract.name.toUpperCase()} · ${courseInfo(contract.course)?.name} · ${contract.objective}`
+        : title,
+      BOARD_CENTER,
+      308,
+      1190,
+      bronze,
+      true,
+    );
+    const chart = this.add.container(0, 0);
+    p.add(chart);
+    this.rect(chart, 332, 342, 1216, 631, 0x071114, 0.7, 5);
+    this.image(chart, "voyage-chart.webp", 337, 336, 1206, 636);
+    const origin = { x: BOARD_CENTER, y: 883 };
+    const destination = { x: BOARD_CENTER, y: 479 };
+    const points = [
+      { x: 560, y: 709 },
+      { x: 940, y: 709 },
+      { x: 1320, y: 709 },
+    ];
+    courses.forEach((course, i) => {
+      const point = points[i];
+      if (!point) return;
+      const x = point.x - 168,
+        y = 736;
+      const layer = this.add.container(0, 0);
+      const line = this.add.graphics();
+      chart.add([line, layer]);
+      const trace = (active: boolean) => {
+        line
+          .clear()
+          .lineStyle(
+            active ? 3 : 2,
+            active ? 0x8d442c : 0x695b39,
+            active ? 1 : 0.77,
+          );
+        // Plot dashed bearings in ink on the physical chart, with an empty
+        // margin around each engraved landmark instead of hiding the art.
+        for (const [from, to] of [
+          [origin, point],
+          [point, destination],
+        ] as const) {
+          for (let step = 0; step < 18; step += 2) {
+            const f = step / 18,
+              t = (step + 1) / 18;
+            line.lineBetween(
+              from.x + (to.x - from.x) * f,
+              from.y + (to.y - from.y) * f,
+              from.x + (to.x - from.x) * t,
+              from.y + (to.y - from.y) * t,
+            );
+          }
+        }
+        line.fillStyle(0xdbc198, 1).fillCircle(point.x, point.y, 11);
+        line
+          .lineStyle(3, active ? 0x8d442c : 0x695b39)
+          .strokeCircle(point.x, point.y, 11);
+      };
+      const selected = v.course === course.id;
+      trace(selected);
+      if (v.course && !selected) line.setAlpha(0.4);
+      if (selected) {
+        // The vessel token shows progress along the committed bearing. It
+        // conveys watch progress, not a promise about hidden encounter order.
+        const progress = Math.min(
+          1,
+          (v.tide - 1 + Number(v.mode === "won")) / 8,
+        );
+        // The bearing is chosen in the prologue, so move the pin between
+        // the selected landmark and the cutter, clear of the chart labels.
+        const tokenX = point.x + (destination.x - point.x) * progress;
+        const tokenY = point.y + (destination.y - point.y) * progress;
+        const pin = this.add.graphics();
+        chart.add(pin);
+        pin.fillStyle(0x76402d, 1).fillCircle(tokenX, tokenY, 15);
+        pin.lineStyle(2, 0xf3d8a1, 1).strokeCircle(tokenX, tokenY, 15);
+        this.image(
+          chart,
+          "marker-anchor.webp",
+          tokenX - 9,
+          tokenY - 9,
+          18,
+          18,
+          false,
+        );
+      }
+      this.rect(layer, x, y, 336, 145, 0xe7d0a9, 0.88, 3);
+      this.tag(layer, course.bearing, point.x, y + 4, 316, "#684a32", true);
+      this.label(layer, course.name, point.x, y + 26, 324, {
+        center: true,
+        bold: true,
+        size: 29,
+        color: ink,
+        maxHeight: 40,
+      });
+      const threat =
+        v.rulesVersion >= creatureRulesVersion
+          ? courseCreature(course.id)
+          : undefined;
+      const summary =
+        threat?.id === "maw"
+          ? "Hulk supplies · Iron Maw needs 2 brace"
+          : threat?.id === "mimic"
+            ? "Shoal shelter · Mimic needs 2 brace"
+            : threat?.id === "choir"
+              ? "Early channel · Choir threatens the swimmer"
+              : course.description;
+      this.label(
+        layer,
+        summary +
+          (v.rulesVersion >= finaleRulesVersion
+            ? "\nFinale: " + finales[course.id].condition
+            : ""),
+        point.x,
+        y + 64,
+        308,
+        {
+          center: true,
+          size: v.rulesVersion >= finaleRulesVersion ? 17 : threat ? 18 : 20,
+          color: ink,
+          maxHeight: 51,
+        },
+      );
+      if (v.course) {
+        this.tag(
+          layer,
+          selected ? "BEARING SET" : "NOT TAKEN",
+          point.x,
+          y + 120,
+          300,
+          selected ? "#743c28" : "#685944",
+          true,
+        );
+      }
+      const move =
+        v.mode === "chart"
+          ? v.moves.find(({ id }) => id === course.id)
+          : undefined;
+      if (move && !v.busy) {
+        this.tag(
+          layer,
+          "SET COURSE  ›",
+          point.x,
+          y + 120,
+          300,
+          "#743c28",
+          true,
+        );
+        this.zone(
+          layer,
+          x,
+          530,
+          336,
+          351,
+          course.name,
+          () => {
+            this.session.act(move.id);
+          },
+          trace,
+        );
+      }
+    });
+    this.tag(chart, "RESCUE CUTTER", destination.x, 387, 250, ink, true);
+    this.tag(chart, "THE WRECK", origin.x, 931, 250, ink, true);
+    if (animate && motion()) {
+      chart.setAlpha(0).setY(18);
+      this.tweens.add({
+        targets: chart,
+        alpha: 1,
+        y: 0,
+        duration: 440,
+        ease: "Sine.easeOut",
+      });
+    }
+  }
+  private boarding(p: Layer, v: GameView, changed: boolean, prior?: GameView) {
+    if (survivalRules(v)) {
+      const readings = [
+        {
+          icon: "cold",
+          text: `Swimmer +${baseExposure(v)} cold`,
+          color: v.tide >= stormWatch(v) ? red : ivory,
+        },
+        {
+          icon: v.tide >= stormWatch(v) ? "exposed" : "shelter",
+          text:
+            v.tide >= stormWatch(v)
+              ? v.rig === "screen"
+                ? "Lee screen holds cold"
+                : "Exposed raft +1 cold"
+              : "Spare brace shelters",
+          color: v.tide >= stormWatch(v) ? bronze : teal,
+        },
+        { icon: "ration", text: "Rations by course", color: ivory },
+      ];
+      readings.forEach((reading, i) => {
+        const left = 415 + i * 354;
+        this.image(p, `marker-${reading.icon}.webp`, left, 318, 24, 24, false);
+        this.label(p, reading.text, left + 31, 317, 309, {
+          size: 23,
+          bold: true,
+          color: reading.color,
+        });
+        if (i < 2) this.rect(p, left + 318, 316, 1, 29, 0xa58e63, 0.55);
+      });
+    } else
+      this.label(
+        p,
+        `Swimmer: +${baseExposure(v)} cold, +${swimmerRation} ration. Other sailors recover warmth.`,
+        BOARD_CENTER,
+        321,
+        1100,
+        { center: true, size: 23, color: ivory },
+      );
+    v.crew.forEach((s, i) => {
+      const x = PLAY_CENTERS[i] ?? 940;
+      const tile = this.add.container(0, 0);
+      p.add(tile);
+      const move = v.moves.find((m) => m.id === `swim-${i}`);
+      const canOffer =
+        v.offerSeats.includes(i) && (!move || v.volunteers.includes(i));
+      const what = v.volunteers.includes(i)
+        ? "VOLUNTEERED"
+        : v.channelScouts.includes(i)
+          ? "CAN MARK CHANNEL"
+          : "";
+      this.crewCard(
+        tile,
+        s,
+        x,
+        516,
+        310,
+        320,
+        undefined,
+        s.signatureUsed
+          ? "Signature spent"
+          : `${s.signatureDetail} · ${s.signaturePosition}`,
+      );
+      const { projected: exposure, needsWarmth } = boardingForecast(v, s.cold);
+      this.rect(
+        tile,
+        x - 138,
+        686,
+        276,
+        43,
+        0x091b1c,
+        0.87,
+        5,
+        exposure >= coldLimit ? 0xaa674a : 0x657467,
+      );
+      this.image(tile, "marker-cold.webp", x - 127, 696, 23, 23, false);
+      this.label(
+        tile,
+        `${s.cold} → ${exposure}/${coldLimit} cold`,
+        x - 99,
+        694,
+        176,
+        { size: 20, bold: true, color: exposure >= coldLimit ? red : ivory },
+      );
+      this.image(tile, "marker-ration.webp", x + 42, 696, 20, 20, false);
+      this.label(
+        tile,
+        survivalRules(v) ? `${s.ration} held` : `+${swimmerRation} ration`,
+        x + 66,
+        695,
+        72,
+        {
+          size: 17,
+          color: bronze,
+          bold: true,
+        },
+      );
+      if (what) {
+        this.rect(tile, x - 132, 369, 264, 30, 0x0b1a1b, 0.92, 4, 0x7e8e71);
+        this.image(
+          tile,
+          what === "VOLUNTEERED" ? "marker-flag.webp" : "marker-helm.webp",
+          x - 118,
+          374,
+          19,
+          19,
+          false,
+        );
+        this.tag(tile, what, x + 10, 373, 224, teal, true);
+      }
+      if (motion() && changed) {
+        tile.setAlpha(0).setY(18);
+        this.tweens.add({
+          targets: tile,
+          alpha: 1,
+          y: 0,
+          delay: i * 65,
+          duration: 260,
+          ease: "Cubic.easeOut",
+        });
+      }
+      if (
+        motion() &&
+        prior?.mode === "board" &&
+        what === "VOLUNTEERED" &&
+        !prior.volunteers.includes(i)
+      )
+        this.effects.burst(x, 383, 0x9dc6a6, "water");
+      const send = () => {
+        if (move) this.session.act(move.id);
+        this.effects.burst(x, 730, 0x9dc6b5, "water");
+      };
+      const action = move
+        ? send
+        : canOffer
+          ? () => void this.session.volunteer(i)
+          : undefined;
+      const title = move
+        ? `Send ${s.name}`
+        : v.volunteers.includes(i)
+          ? "Withdraw offer"
+          : canOffer
+            ? "Volunteer"
+            : "Awaiting helm";
+      const fatal = needsWarmth;
+      if (action && !v.busy && !(move && canOffer)) {
+        const foot = this.rect(
+          tile,
+          x - 138,
+          741,
+          276,
+          48,
+          fatal ? 0x4d2620 : 0x263831,
+          0.92,
+          5,
+          fatal ? 0xab674b : 0xb39563,
+        );
+        this.image(
+          tile,
+          fatal ? "marker-warning.webp" : "marker-water.webp",
+          x - 124,
+          750,
+          29,
+          29,
+          false,
+        );
+        this.label(tile, title, x + 10, fatal ? 742 : 749, 226, {
+          center: true,
+          size: fatal ? 22 : 26,
+          bold: true,
+          color: fatal ? red : bronze,
+        });
+        if (fatal)
+          this.tag(tile, "Warm this watch", x + 11, 768, 224, red, true);
+        this.zone(tile, x - 155, 356, 310, 433, title, action, (on) => {
+          foot.setAlpha(on ? 1 : 0.86);
+          this.tweens.killTweensOf(tile);
+          // Hover can interrupt the arrival tween; never leave a tile translucent.
+          tile.setAlpha(1);
+          if (motion())
+            this.tweens.add({
+              targets: tile,
+              y: on ? -5 : 0,
+              duration: 130,
+              ease: "Sine.easeOut",
+            });
+        });
+      } else if (move && canOffer) {
+        this.button(tile, title, x - 138, 741, 135, 54, send, {
+          primary: true,
+          disabled: v.busy,
+        });
+        this.button(
+          tile,
+          v.volunteers.includes(i) ? "Withdraw offer" : "Volunteer",
+          x + 4,
+          741,
+          134,
+          54,
+          () => void this.session.volunteer(i),
+          { disabled: v.busy },
+        );
+      } else {
+        this.tag(tile, title, x, 752, 276, muted, true);
+      }
+    });
+    this.tag(
+      p,
+      "YOUR EQUIPMENT · RAFT / WATER",
+      BOARD_CENTER,
+      816,
+      1000,
+      muted,
+      true,
+    );
+    const cards = spread(v.hand.length, BOARD_CENTER, 907, 520, 124, 26);
+    v.hand.forEach((c, i) => {
+      const box = cards[i];
+      if (!box) return;
+      const x = box.x - box.w / 2,
+        y = box.y - box.h / 2;
+      this.metal(p, x, y, box.w, box.h);
+      this.image(p, c.art, x + 10, y + 10, 110, 104, true);
+      this.label(p, c.name, x + 131, y + 11, box.w - 144, {
+        bold: true,
+        size: 23,
+        color: bronze,
+        maxHeight: 29,
+      });
+      if (c.positions) {
+        this.label(p, "RAFT", x + 131, y + 42, 64, {
+          size: 15,
+          bold: true,
+          sans: true,
+          color: bronze,
+        });
+        this.label(p, c.positions.raft, x + 198, y + 40, box.w - 210, {
+          size: 16,
+          maxHeight: 37,
+        });
+        this.label(p, "WATER", x + 131, y + 81, 64, {
+          size: 15,
+          bold: true,
+          sans: true,
+          color: teal,
+        });
+        this.label(p, c.positions.water, x + 198, y + 79, box.w - 210, {
+          size: 16,
+          maxHeight: 37,
+        });
+      }
+    });
+  }
+  private choiceCard(
+    p: Layer,
+    c: Card,
+    place: Place,
+    fn: () => void,
+    animate = false,
+    i = 0,
+  ) {
+    const layer = this.card(p, c, place);
+    if (c.moves.length && !this.view?.busy) {
+      const zone = this.zone(
+        layer,
+        -place.w / 2,
+        -place.h / 2,
+        place.w,
+        place.h,
+        c.name,
+        () => {
+          const cut =
+            this.view?.mode === "recover" &&
+            this.view.title !== "Stow the find";
+          playCue(cut ? "cut" : "stow");
+          if (!motion()) {
+            fn();
+            return;
+          }
+          this.locked = true;
+          this.tweens.killTweensOf(layer);
+          p.bringToTop(layer);
+          const finish = this.onceAfter(380, () => {
+            this.locked = false;
+            fn();
+            this.dirty = true;
+            this.effects.burst(
+              place.x,
+              place.y + place.h / 2 - 12,
+              cut ? 0xa5c5b5 : 0xc4a16a,
+              cut ? "water" : "dust",
+            );
+          });
+          this.tweens.add({
+            targets: layer,
+            x: cut ? place.x + 65 : 387,
+            y: cut ? place.y + 175 : 861,
+            angle: cut ? 16 : -9,
+            scale: cut ? 0.84 : 0.32,
+            alpha: 0,
+            duration: 285,
+            ease: "Cubic.easeIn",
+            onComplete: finish,
+          });
+        },
+        (on) => {
+          if (this.locked || !motion()) return;
+          this.tweens.killTweensOf(layer);
+          this.tweens.add({
+            targets: layer,
+            y: place.y - (on ? 12 : 0),
+            scale: on ? 1.03 : 1,
+            duration: 150,
+            ease: "Cubic.easeOut",
+          });
+        },
+      );
+      if (animate && motion()) {
+        zone.disableInteractive();
+        this.time.delayedCall(690 + i * 110, () => {
+          if (zone.active) zone.setInteractive();
+        });
+      }
+    }
+    if (animate) this.deal(layer, place.w, place.h, i * 110);
+    return layer;
+  }
+  private playing(p: Layer, v: GameView, animate: boolean, prior?: GameView) {
+    this.playHeading = this.tag(
+      p,
+      "THE CREW'S PLAY",
+      BOARD_CENTER,
+      302,
+      900,
+      bronze,
+      true,
+    );
+    this.tableau(p, v, TIDE_ROW, prior, false);
+    this.rule(p, 332, 616, 1210, 0x9d8861, 0.75);
+    this.tag(
+      p,
+      `${v.crew[v.me]?.name ?? "Your"} · ${v.swimmer === v.me ? "IN THE WATER" : "ON THE RAFT"}`,
+      355,
+      631,
+      700,
+      bronze,
+    );
+    if (!v.moves.length) {
+      const played =
+        v.acted.includes(v.me) || v.plays.some((play) => play.actor === v.me);
+      const waiting = v.crew
+        .filter((s) => !v.acted.includes(s.seat) && s.seat !== v.me)
+        .map((s) => s.name);
+      this.image(
+        p,
+        played ? "marker-check.webp" : "marker-anchor.webp",
+        BOARD_CENTER - 22,
+        666,
+        44,
+        44,
+        false,
+      );
+      this.label(
+        p,
+        played ? "Your play is on the table" : "Waiting for the crew",
+        BOARD_CENTER,
+        717,
+        850,
+        { center: true, size: 32, bold: true },
+      );
+      this.label(
+        p,
+        waiting.length
+          ? `Waiting for ${waiting.join(" and ")}`
+          : "The next decision will follow.",
+        BOARD_CENTER,
+        757,
+        850,
+        { center: true, size: 23, color: muted },
+      );
+      const stowed = spread(v.hand.length, BOARD_CENTER, 879, 122, 153, 18);
+      stowed.forEach((place, i) => {
+        const card = v.hand[i];
+        if (card) this.card(p, card, place, { back: true }).setAlpha(0.7);
+      });
+      if (stowed.length)
+        this.tag(p, "EQUIPMENT STOWED", BOARD_CENTER, 963, 480, muted, true);
+      this.deckStack(p, 387, 861);
+      return;
+    }
+    const places = handPlaces(v.hand.length);
+    v.hand.forEach((c, i) => {
+      const place = places[i];
+      if (!place) return;
+      this.handCard(p, c, place, animate, i);
+    });
+    this.deckStack(p, 387, 861);
+    this.tag(p, "DECK", 387, 925, 110, muted, true);
+    if (v.tools.length) {
+      this.tag(p, "CREW ACTIONS", 1282, 634, 270, bronze);
+      this.label(p, "Keep your equipment", 1282, 657, 270, {
+        size: 17,
+        color: muted,
+        italic: true,
+      });
+      const step = v.tools.length > 3 ? 72 : 86;
+      v.tools.forEach((tool, i) =>
+        this.tool(p, tool, 1264, 685 + i * step, 291, step - 8),
+      );
+    }
+  }
+  private deckStack(p: Layer, x: number, y: number) {
+    this.rect(p, x - 45, y - 60, 94, 124, 0x00090a, 0.46, 8);
+    for (let i = 0; i < 4; i++) {
+      const left = x - 38 + i * 3,
+        top = y - 55 - i * 3;
+      this.rect(p, left - 1, top - 1, 78, 108, 0x574d35, 0.9, 5, 0x857553);
+      this.image(p, "abyss-back.webp", left, top, 76, 106, false);
+    }
+    this.rule(p, x - 28, y + 70, 56, 0x927e58, 0.5);
+  }
+  private tool(
+    p: Layer,
+    tool: Card,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) {
+    const active = this.selectedTool && this.selected === tool.key;
+    const plate = this.add.container(0, 0);
+    p.add(plate);
+    const sheen = this.rect(
+      plate,
+      x + 1,
+      y,
+      w - 2,
+      h,
+      0xe4b36c,
+      0.17,
+      10,
+      active ? 0xe1b77a : undefined,
+    ).setAlpha(active ? 1 : 0);
+    const g = this.add.graphics();
+    const cx = x + 35,
+      cy = y + h / 2;
+    g.fillStyle(0x041010, 0.85).fillCircle(cx + 2, cy + 4, 33);
+    g.fillStyle(active ? 0x967b4d : 0x4c5b4e, 1).fillCircle(cx, cy, 32);
+    g.lineStyle(2, active ? 0xf6cf83 : 0xb09b70, 0.96).strokeCircle(cx, cy, 32);
+    g.lineStyle(1, 0x342b1b, 1).strokeCircle(cx, cy, 29);
+    plate.add(g);
+    this.portrait(plate, tool.art, cx - 29, cy - 29, 58);
+    if (active && motion() && this.drawnSelection !== this.selected)
+      this.effects.burst(cx, cy, 0xd8b77b);
+    const profession = professionCharacter(tool.moves[0]?.id ?? "");
+    const trade = profession ? professions[profession] : undefined;
+    if (active || tool.art.endsWith("-badge.webp")) {
+      this.rect(plate, cx + 14, cy + 14, 25, 25, 0x122f2c, 1, 5, 0xb69b63);
+      this.image(
+        plate,
+        active
+          ? "marker-check.webp"
+          : trade
+            ? trade.hull && trade.hull > 0
+              ? "marker-hull.webp"
+              : trade.brace && trade.brace > 0
+                ? "marker-brace.webp"
+                : trade.food && trade.food > 0
+                  ? "marker-ration.webp"
+                  : "marker-cold.webp"
+            : "marker-anchor.webp",
+        cx + 17,
+        cy + 17,
+        19,
+        19,
+        false,
+      );
+    }
+    const name = profession
+      ? `${tool.name} · ${this.view?.crew[this.view.me]?.professionLeft ?? 0}/2`
+      : tool.name;
+    this.label(plate, name, x + 76, y + 3, w - 84, {
+      size: h < 70 ? 20 : 23,
+      bold: true,
+      color: active ? "#ffdb97" : profession ? teal : bronze,
+      maxHeight: 30,
+    });
+    this.label(plate, tool.effect, x + 76, y + (h < 70 ? 29 : 34), w - 85, {
+      size: h < 70 ? 16 : 17,
+      color: ivory,
+      maxHeight: tool.cost ? 23 : h - 32,
+    });
+    if (tool.cost) {
+      this.image(
+        plate,
+        "marker-ration.webp",
+        x + 76,
+        y + h - 19,
+        16,
+        16,
+        false,
+      );
+      this.label(plate, tool.cost, x + 96, y + h - 20, w - 104, {
+        size: 16,
+        color: bronze,
+        italic: true,
+        maxHeight: 19,
+      });
+    }
+    this.rule(plate, x + 74, y + h - 1, w - 84, 0x82714c, 0.45);
+    this.zone(
+      plate,
+      x,
+      y,
+      w,
+      h,
+      tool.name,
+      () => {
+        this.selectedTool = !active;
+        this.selected = active ? "" : tool.key;
+        playCue(active ? "reject" : "medallion");
+        this.dirty = true;
+      },
+      (on) => {
+        sheen.setAlpha(on ? 0.8 : active ? 1 : 0);
+        g.setAlpha(on ? 1 : 0.9);
+        if (motion()) {
+          this.tweens.killTweensOf(plate);
+          this.tweens.add({
+            targets: plate,
+            x: on ? -5 : 0,
+            duration: 130,
+            ease: "Sine.easeOut",
+          });
+        }
+      },
+    );
+  }
+  private handCard(
+    p: Layer,
+    card: Card,
+    place: Place,
+    animate: boolean,
+    index: number,
+  ) {
+    const active = !this.selectedTool && this.selected === card.key;
+    const home = { ...place, y: place.y - (active ? 14 : 0) };
+    const c = this.card(p, card, home, {
+      selected: active,
+      disabled: !card.moves.length,
+    });
+    this.cardSprites.set(card.key, c);
+    const rim = this.rect(
+      c,
+      -place.w / 2 - 2,
+      -place.h / 2 - 2,
+      place.w + 4,
+      place.h + 4,
+      0,
+      0,
+      8,
+      0xe6c58a,
+    ).setVisible(active);
+    const glint = this.add.graphics().setAlpha(0);
+    c.add(glint);
+    glint
+      .lineStyle(2, 0xffdfa0, 0.72)
+      .lineBetween(
+        -place.w / 2 + 12,
+        -place.h / 2 + 8,
+        place.w / 2 - 12,
+        -place.h / 2 + 8,
+      );
+    glint
+      .lineStyle(1, 0xffdfa0, 0.42)
+      .lineBetween(
+        -place.w / 2 + 8,
+        -place.h / 2 + 15,
+        -place.w / 2 + 8,
+        -place.h / 2 + 85,
+      );
+    if (active) {
+      this.rect(
+        c,
+        -place.w / 2 + 10,
+        -place.h / 2 + 53,
+        35,
+        35,
+        0x213e37,
+        0.94,
+        5,
+        0xa48854,
+      );
+      this.image(
+        c,
+        "marker-check.webp",
+        -place.w / 2 + 15,
+        -place.h / 2 + 58,
+        25,
+        25,
+        false,
+      );
+    }
+    if (
+      active &&
+      !animate &&
+      motion() &&
+      this.drawnSelection !== this.selected
+    ) {
+      c.setY(place.y);
+      this.tweens.add({
+        targets: c,
+        y: home.y,
+        duration: 140,
+        ease: "Back.easeOut",
+      });
+    }
+    if (!card.moves.length) {
+      this.rect(
+        c,
+        -place.w / 2 + 10,
+        -place.h / 2 + 71,
+        place.w - 20,
+        32,
+        0x4b241b,
+        0.93,
+        4,
+        0xb97351,
+      );
+      this.image(
+        c,
+        "marker-warning.webp",
+        -place.w / 2 + 19,
+        -place.h / 2 + 76,
+        21,
+        21,
+        false,
+      );
+      this.tag(
+        c,
+        "REQUIRES A RATION",
+        13,
+        -place.h / 2 + 75,
+        place.w - 45,
+        "#ffe0b6",
+        true,
+      );
+      return;
+    }
+    const select = () => {
+      this.selected = active ? "" : card.key;
+      this.selectedTool = false;
+      playCue("lift");
+      this.dirty = true;
+    };
+    const z = this.zone(
+      c,
+      -place.w / 2,
+      -place.h / 2,
+      place.w,
+      place.h,
+      card.name,
+      select,
+      (on) => {
+        if (this.dragging || this.locked) return;
+        rim.setVisible(on || active);
+        glint.setAlpha(on ? 1 : 0);
+        if (!motion()) return;
+        this.tweens.killTweensOf(c);
+        this.tweens.add({
+          targets: c,
+          y: home.y - (on ? 13 : 0),
+          angle: on ? 0 : home.angle,
+          scale: on ? 1.065 : 1,
+          duration: 120,
+          ease: "Cubic.easeOut",
+        });
+      },
+      null,
+    );
+    this.input.setDraggable(z, true);
+    let cancelled = false;
+    let lastTrail = { x: c.x, y: c.y };
+    let grip = { x: 0, y: 0 };
+    let overSlot = false;
+    z.on("dragstart", (pointer: Phaser.Input.Pointer) => {
+      if (this.locked) return;
+      playCue("lift");
+      this.dragging = true;
+      cancelled = false;
+      this.tweens.killTweensOf(c);
+      p.bringToTop(c);
+      grip = dragGrip(c, { x: pointer.worldX, y: pointer.worldY });
+      c.setScale(motion() ? 1.05 : 1).setAngle(0);
+      overSlot = false;
+      lastTrail = { x: c.x, y: c.y };
+      this.dropGlow?.setVisible(true).setAlpha(0.38);
+      this.dropGuide?.setVisible(true).setAlpha(0.58);
+      this.playHeading?.setText("DRAG TO THE CENTER").setColor(bronze);
+      this.cancelDrag = () => {
+        cancelled = true;
+        this.dragging = false;
+        this.cancelDrag = undefined;
+        this.dropGlow?.setVisible(false);
+        this.returnCard(c, home);
+      };
+    });
+    z.on("drag", (pointer: Phaser.Input.Pointer) => {
+      if (!cancelled && this.dragging) {
+        if (
+          motion() &&
+          Math.hypot(
+            pointer.worldX - lastTrail.x,
+            pointer.worldY - lastTrail.y,
+          ) > 66
+        ) {
+          this.effects.burst(lastTrail.x, lastTrail.y + 100, 0xc8aa72, "dust");
+          lastTrail = { x: pointer.worldX, y: pointer.worldY };
+        }
+        const {
+          x: targetX,
+          y: targetY,
+          over,
+        } = dragPosition({ x: pointer.worldX, y: pointer.worldY }, grip);
+        if (motion())
+          c.setAngle(
+            over ? 0 : Math.max(-5, Math.min(5, (targetX - c.x) * 0.12)),
+          );
+        c.setPosition(targetX, targetY);
+        if (over !== overSlot) {
+          overSlot = over;
+          this.dropGuide?.setAlpha(over ? 1 : 0.58);
+          if (over) playCue("latch");
+        }
+        this.dropGlow?.setAlpha(over ? 1 : 0.38);
+        this.playHeading
+          ?.setText(over ? "RELEASE TO PLAY" : "DRAG TO THE CENTER")
+          .setColor(over ? teal : bronze);
+      }
+    });
+    z.on("dragend", (pointer: Phaser.Input.Pointer) => {
+      if (cancelled || !this.dragging) return;
+      this.dragging = false;
+      this.dropGlow?.setVisible(false);
+      this.dropGuide?.setVisible(false);
+      this.cancelDrag = undefined;
+      if (insidePlayArea(pointer.worldX, pointer.worldY)) {
+        this.selected = card.key;
+        this.selectedTool = false;
+        this.commit(card, { x: c.x, y: c.y });
+      } else this.returnCard(c, home);
+    });
+    if (animate) {
+      this.deal(c, place.w, place.h, index * 100);
+      z.disableInteractive();
+      this.time.delayedCall(650 + index * 100, () => {
+        if (z.active) z.setInteractive();
+      });
+    }
+  }
+  private returnCard(c: Layer, home: Place) {
+    playCue("reject");
+    this.playHeading?.setText("THE CREW'S PLAY").setColor(bronze);
+    this.dropGlow?.setVisible(Boolean(this.selected)).setAlpha(1);
+    this.dropGuide?.setVisible(Boolean(this.selected)).setAlpha(0.62);
+    this.tweens.killTweensOf(c);
+    if (motion())
+      this.tweens.add({
+        targets: c,
+        x: home.x,
+        y: home.y,
+        angle: home.angle,
+        scale: 1,
+        duration: 210,
+        ease: "Back.easeOut",
+      });
+    else c.setPosition(home.x, home.y).setAngle(home.angle).setScale(1);
+  }
+  private commit(card: Card, origin?: { x: number; y: number }) {
+    if (!card.moves.length || this.session.busy || this.locked) return;
+    if (card.moves.length > 1) {
+      this.pending = card;
+      this.open("target");
+      return;
+    }
+    const move = card.moves[0];
+    if (!move) return;
+    this.playMove(move, card, origin);
+  }
+  private playMove(move: Move, card: Card, origin?: { x: number; y: number }) {
+    const v = this.view;
+    if (
+      !v ||
+      this.locked ||
+      this.session.busy ||
+      !v.moves.some((m) => m.id === move.id)
+    )
+      return;
+    this.modal = undefined;
+    this.pending = undefined;
+    if (v.mode !== "cards" || !motion() || !this.stage) {
+      if (v.mode === "cards")
+        playCue(
+          v.tools.some((tool) => tool.key === card.key) ? "medallion" : "drop",
+        );
+      this.session.act(move.id);
+      this.dirty = true;
+      return;
+    }
+    const x = playSeatX(v.me, v.me);
+    const sprite = this.cardSprites.get(card.key);
+    const index = v.tools.findIndex((tool) => tool.key === card.key);
+    const src =
+      origin ??
+      (sprite
+        ? { x: sprite.x, y: sprite.y }
+        : { x: 1299, y: 724 + Math.max(0, index) * 86 });
+    sprite?.setVisible(false);
+    this.locked = true;
+    if (this.dialogLayer) {
+      this.stopTweens(this.dialogLayer);
+      this.dialogLayer.destroy(true);
+      this.dialogLayer = undefined;
+      this.controls = [];
+    }
+    this.playOrigin = { x, y: TIDE_ROW, key: move.id };
+    const flying =
+      index >= 0
+        ? this.actionToken(this.stage, card, src.x, src.y, 245, 275)
+        : this.card(this.stage, card, {
+            x: src.x,
+            y: src.y,
+            w: HAND_WIDTH,
+            h: HAND_HEIGHT,
+            angle: 0,
+          });
+    this.stage.bringToTop(flying);
+    playCue(index >= 0 ? "latch" : "lift");
+    const finish = this.onceAfter(420, () => {
+      playCue(index >= 0 ? "medallion" : "drop");
+      this.locked = false;
+      this.session.act(move.id);
+      this.effects.burst(x, TIDE_ROW, 0xd2b47b, index >= 0 ? "stamp" : "dust");
+      this.dirty = true;
+    });
+    this.tweens.add({
+      targets: flying,
+      x,
+      y: TIDE_ROW,
+      angle: 0,
+      scale: index >= 0 ? 0.78 : TABLEAU_HEIGHT / HAND_HEIGHT,
+      duration: 275,
+      ease: "Cubic.easeInOut",
+      onComplete: finish,
+    });
+  }
+  /** A presentation tween cannot own the only path to a legal move. */
+  private onceAfter(timeout: number, fn: () => void) {
+    let committed = false;
+    const finish = () => {
+      if (committed) return;
+      committed = true;
+      fn();
+    };
+    this.time.delayedCall(timeout, finish);
+    return finish;
+  }
+  private tableau(
+    p: Layer,
+    v: GameView,
+    y: number,
+    prior: GameView | undefined,
+    compact: boolean,
+  ) {
+    v.crew.forEach((s, i) => {
+      const x = playSeatX(v.me, i);
+      const played = v.plays.find((play) => play.actor === i);
+      const h = compact ? 205 : TABLEAU_HEIGHT,
+        w = compact ? 168 : TABLEAU_WIDTH;
+      if (!played) {
+        const local = i === v.me;
+        const selected = (this.selectedTool ? v.tools : v.hand).find(
+          (c) => c.key === this.selected,
+        );
+        this.rect(p, x - w / 2 + 3, y - h / 2 + 8, w, h, 0x01090a, 0.53, 9);
+        this.rect(
+          p,
+          x - w / 2,
+          y - h / 2,
+          w,
+          h,
+          0x091c1d,
+          0.78,
+          9,
+          local ? 0xab8c5d : 0x485e57,
+        );
+        if (!local) {
+          this.image(
+            p,
+            "abyss-back.webp",
+            x - w / 2 + 8,
+            y - h / 2 + 8,
+            w - 16,
+            h - 16,
+            false,
+          ).setAlpha(0.64);
+          this.rect(
+            p,
+            x - w / 2 + 12,
+            y + h / 2 - 37,
+            w - 24,
+            27,
+            0x071617,
+            0.9,
+            3,
+          );
+          this.image(
+            p,
+            s.plan
+              ? `marker-${signalMarkers[s.plan]}.webp`
+              : s.role === "BOT" || v.joinedSeats.includes(i)
+                ? "marker-anchor.webp"
+                : "marker-flag.webp",
+            x - 70,
+            y + h / 2 - 33,
+            20,
+            20,
+            false,
+          );
+          this.tag(
+            p,
+            s.plan
+              ? signalLabels[s.plan].toUpperCase()
+              : s.role === "BOT"
+                ? "BOT READY"
+                : v.joinedSeats.includes(i)
+                  ? "CHOOSING"
+                  : "AWAITING CREW",
+            x + 13,
+            y + h / 2 - 33,
+            w - 50,
+            s.plan ? teal : ivory,
+            true,
+          );
+        } else {
+          const engraving = this.add.graphics();
+          p.add(engraving);
+          engraving.lineStyle(1.5, 0x786945, 0.65).strokeCircle(x, y - 45, 24);
+          engraving
+            .lineStyle(1, 0xb19763, 0.65)
+            .lineBetween(x, y - 76, x, y - 14)
+            .lineBetween(x - 31, y - 45, x + 31, y - 45);
+          engraving
+            .fillStyle(0xb19763, 0.8)
+            .fillTriangle(x, y - 67, x - 7, y - 44, x + 7, y - 44);
+          const active = Boolean(selected) && !v.busy;
+          this.dropGuide = this.add
+            .graphics()
+            .setVisible(active)
+            .setAlpha(0.62);
+          p.add(this.dropGuide);
+          // Corners mark the full accepted drop area, even when not using click-to-commit.
+          for (const sx of [-1, 1])
+            for (const sy of [-1, 1]) {
+              const gx = x + sx * (w / 2 + DROP_MARGIN),
+                gy = y + sy * (h / 2 + DROP_MARGIN);
+              this.dropGuide
+                .lineStyle(2.5, 0xd2b47b, 1)
+                .lineBetween(gx, gy, gx - sx * 21, gy)
+                .lineBetween(gx, gy, gx, gy - sy * 21);
+            }
+          this.dropGlow = this.rect(
+            p,
+            x - w / 2 - 4,
+            y - h / 2 - 4,
+            w + 8,
+            h + 8,
+            0xdab566,
+            0.16,
+            10,
+            0xf6d58f,
+          ).setVisible(active);
+          this.label(
+            p,
+            active ? "COMMIT PLAY" : "YOUR PLAY",
+            x,
+            y - 5,
+            w - 12,
+            {
+              center: true,
+              size: 24,
+              color: active ? "#ffdf97" : bronze,
+              bold: true,
+            },
+          );
+          this.label(
+            p,
+            selected?.name ?? "Drag a card here",
+            x,
+            y + 33,
+            w - 24,
+            {
+              center: true,
+              size: 19,
+              color: active ? ivory : muted,
+              maxHeight: 64,
+            },
+          );
+          if (selected && !v.busy)
+            this.zone(
+              p,
+              x - w / 2,
+              y - h / 2,
+              w,
+              h,
+              "Commit selected play",
+              () => this.commit(selected),
+              (on) => {
+                this.dropHovered = on;
+                this.dropGlow?.setAlpha(on ? 1 : 0.65);
+              },
+            );
+        }
+      } else this.publicPlay(p, v, played, x, y, w, h, prior);
+      this.portrait(p, `${s.id}-badge.webp`, x - 97, y + h / 2 + 11, 42);
+      this.label(p, s.name, x - 42, y + h / 2 + 12, 145, {
+        size: 22,
+        bold: true,
+        color: ivory,
+      });
+      this.tag(
+        p,
+        s.seat === v.me ? "YOU" : s.role,
+        x - 42,
+        y + h / 2 + 39,
+        145,
+        muted,
+      );
+    });
+  }
+  private actionToken(
+    p: Layer,
+    card: Card,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) {
+    const c = this.add.container(x, y);
+    p.add(c);
+    const heading = this.label(c, card.name, 0, 0, w - 20, {
+      center: true,
+      bold: true,
+      size: 21,
+      color: bronze,
+      maxHeight: 36,
+    });
+    const description = this.label(c, card.effect, 0, 0, w - 20, {
+      center: true,
+      size: 17,
+      color: ivory,
+    });
+    // A signature can change several resources. Give its actual printed
+    // result priority over the medallion size, including on compact tableaux.
+    const disk = Math.max(
+      40,
+      Math.min(
+        w * 0.57,
+        h * 0.43,
+        h - heading.height - description.height - 47,
+      ),
+    );
+    const cy = -h / 2 + disk / 2 + 8;
+    const bezel = this.add.graphics();
+    c.add(bezel);
+    bezel.fillStyle(0x000b0b, 0.8).fillCircle(3, cy + 4, disk / 2 + 8);
+    bezel.fillStyle(0x665a3b, 1).fillCircle(0, cy, disk / 2 + 7);
+    bezel.lineStyle(2, 0xcaa66c, 0.9).strokeCircle(0, cy, disk / 2 + 7);
+    this.portrait(c, card.art, -disk / 2, cy - disk / 2, disk);
+    const plaqueY = cy + disk / 2 + 10;
+    const plaqueH = h / 2 - plaqueY - 3;
+    this.metal(c, -w / 2 + 4, plaqueY, w - 8, plaqueH);
+    heading.setY(plaqueY + 7);
+    const effectY = plaqueY + heading.height + 13;
+    this.rule(c, -w / 2 + 15, effectY - 3, w - 30, 0xa18b5e, 0.4);
+    let font = 17;
+    while (description.height > h / 2 - effectY - 8 && font > 14)
+      description.setFontSize(--font);
+    description.setY(effectY);
+    c.bringToTop(heading);
+    c.bringToTop(description);
+    return c;
+  }
+  private publicPlay(
+    p: Layer,
+    v: GameView,
+    played: CrewPlay,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    prior: GameView | undefined,
+  ) {
+    const name = played.id.startsWith("feed-") ? "Share a ration" : played.name;
+    const effect =
+      [
+        ...played.changes.map((change) => changeText(v, change)),
+        ...(played.markedChannel ? ["Channel marked"] : []),
+        ...(played.luredCreature ? ["Creature drawn off"] : []),
+        ...(played.swimmerSheltered ? ["Swimmer sheltered"] : []),
+        ...(played.retained ? ["Tool retained"] : []),
+        ...(played.pair
+          ? [played.pair === "guided-line" ? "Guided line" : "Salvage rig"]
+          : []),
+      ].join("\n") || "No resource change";
+    const card: Card = {
+      ...blankCard,
+      key: played.id,
+      name,
+      art: played.card
+        ? equipmentKey(played.card, played.actor === v.swimmer)
+        : toolKey(played.id),
+      effect,
+    };
+    let c: Layer;
+    if (played.card) {
+      c = this.card(p, card, { x, y, w, h, angle: 0 }, { compact: true });
+      this.rect(
+        c,
+        -w / 2 + 8,
+        -h / 2 + 45,
+        24,
+        24,
+        0x203d34,
+        0.93,
+        4,
+        0x957844,
+      );
+      this.image(
+        c,
+        "marker-check.webp",
+        -w / 2 + 11,
+        -h / 2 + 48,
+        18,
+        18,
+        false,
+      );
+    } else c = this.actionToken(p, card, x, y, w, h);
+    if (motion() && newPublicPlay(prior, v, played)) {
+      const localFlight =
+        this.playOrigin?.key === played.id && played.actor === v.me;
+      if (localFlight) this.playOrigin = undefined;
+      const remote = v.plays.filter(
+        (a) => a.actor !== v.me && newPublicPlay(prior, v, a),
+      );
+      const delay = localFlight
+        ? 0
+        : arrivalDelay(
+            Math.max(
+              0,
+              remote.findIndex((a) => a.actor === played.actor),
+            ),
+          ) * 1000;
+      if (!localFlight && played.card) {
+        const back = this.image(
+          c,
+          "abyss-back.webp",
+          -w / 2,
+          -h / 2,
+          w,
+          h,
+          false,
+        );
+        c.setY(y - 55)
+          .setScale(0.86)
+          .setAlpha(0.25);
+        this.tweens.add({
+          targets: c,
+          y,
+          scale: 1,
+          alpha: 1,
+          duration: 210,
+          delay,
+          ease: "Cubic.easeOut",
+          onComplete: () => {
+            if (!c.active) return;
+            this.tweens.add({
+              targets: c,
+              scaleX: 0.04,
+              duration: 85,
+              onComplete: () => {
+                if (!c.active) return;
+                back.destroy();
+                this.tweens.add({
+                  targets: c,
+                  scaleX: 1,
+                  duration: 145,
+                  ease: "Back.easeOut",
+                });
+              },
+            });
+          },
+        });
+      } else if (!localFlight) {
+        c.setY(y - 22)
+          .setScale(1.13)
+          .setAlpha(0.25);
+        this.tweens.add({
+          targets: c,
+          y,
+          scale: 1,
+          alpha: 1,
+          duration: 210,
+          delay,
+          ease: "Back.easeOut",
+        });
+        this.effects.burst(x, y - h / 4, 0xd0ab69, "stamp", delay + 190);
+      }
+      if (played.pair) {
+        this.effects.burst(
+          x,
+          y - h / 3,
+          0xe4bd77,
+          "stamp",
+          localFlight ? 80 : delay + 280,
+        );
+      }
+      for (const change of played.changes) {
+        const impact = resourceImpact(change);
+        if (impact)
+          this.effects.flow(
+            { x, y },
+            impact.destination,
+            impact.favorable ? 0xb5d9b7 : 0xd28c69,
+            localFlight ? 80 : delay + 300,
+          );
+      }
+    }
+  }
+  private resolution(p: Layer, v: GameView, prior?: GameView) {
+    const owner = v.crew[v.courseSeat]?.name ?? "The helm";
+    const courseHeading =
+      v.me === v.courseSeat
+        ? v.courseSeat === v.helm
+          ? "CHOOSE THE CREW'S COURSE"
+          : "YOU HOLD THE LINE · CHOOSE THE COURSE"
+        : `RECOMMEND A COURSE TO ${owner.toUpperCase()}`;
+    const heading = this.tag(
+      p,
+      courseHeading,
+      BOARD_CENTER,
+      299,
+      1000,
+      bronze,
+      true,
+    );
+    const places = routePlaces(v.routes.length);
+    v.routes.forEach((r, i) => {
+      const place = places[i];
+      if (!place) return;
+      const c = this.add.container(0, 0);
+      p.add(c);
+      const x = place.x - place.w / 2,
+        y = place.y - place.h / 2;
+      const danger = routeDanger(v, r),
+        supporters = v.crew
+          .filter((s) => v.recommendations[s.seat] === r.id)
+          .map((s) => s.name);
+      this.metal(c, x, y, place.w, place.h);
+      if (danger)
+        this.rect(
+          c,
+          x + 3,
+          y + 3,
+          place.w - 6,
+          place.h - 6,
+          0x7b291a,
+          0.23,
+          8,
+          0xc77557,
+        );
+      const compactRows = place.w < 300;
+      const hasShelter = r.forecast.raftCold !== undefined;
+      const artHeight = hasShelter ? 103 : 121;
+      this.image(
+        c,
+        routeArt(r.id, v.title),
+        x + 10,
+        y + 10,
+        place.w - 20,
+        artHeight,
+        true,
+      );
+      this.rect(c, x + 10, y + 10, place.w - 20, artHeight, 0, 0, 0, 0x9d855e);
+      this.label(
+        c,
+        r.name,
+        place.x,
+        y + (hasShelter ? 120 : 140),
+        place.w - 28,
+        {
+          center: true,
+          bold: true,
+          size: 30,
+          maxHeight: 66,
+        },
+      );
+      const lineY = y + (hasShelter ? 188 : 211);
+      this.rule(c, x + 18, lineY, place.w - 36, danger ? 0xba6f55 : 0x9b8b62);
+      const swimmer = v.swimmer === null ? undefined : v.crew[v.swimmer];
+      const raft = raftForecast(v, r);
+      const rows = [
+        {
+          label: r.forecast.pursuitHull
+            ? compactRows
+              ? "MAW −1"
+              : "HULL · MAW −1"
+            : r.forecast.rigUsed === "ribs"
+              ? compactRows
+                ? "RIBS +1"
+                : "HULL · RIBS +1"
+              : "HULL",
+          marker: "hull",
+          value:
+            r.forecast.hull === v.hull
+              ? compactRows
+                ? `${v.hull}/${maxHull}`
+                : `${v.hull} / ${maxHull} · holds`
+              : `${v.hull} → ${r.forecast.hull}/${maxHull}`,
+          color: r.forecast.hull < v.hull ? red : ivory,
+        },
+        ...(swimmer
+          ? [
+              {
+                label: compactRows
+                  ? "COLD"
+                  : `${swimmer.name.toUpperCase()} · COLD`,
+                marker: "cold",
+                value: `${swimmer.cold} → ${r.forecast.cold[swimmer.seat]}/${coldLimit}`,
+                color:
+                  (r.forecast.cold[swimmer.seat] ?? 0) >= coldLimit
+                    ? red
+                    : ivory,
+              },
+              ...(raft
+                ? [
+                    {
+                      label: compactRows
+                        ? r.forecast.rigUsed === "screen"
+                          ? "SCREEN"
+                          : r.forecast.raftCold === 1
+                            ? "RAFT +1"
+                            : r.forecast.raftCold === -1
+                              ? "RAFT −1"
+                              : "RAFT HOLDS"
+                        : raft.label,
+                      marker: raft.marker,
+                      value: raft.sailors
+                        .map((s) =>
+                          compactRows
+                            ? `${s.name.slice(0, 2)} ${s.after}`
+                            : `${s.name} ${s.after}`,
+                        )
+                        .join(" · "),
+                      color:
+                        r.forecast.raftCold === 1
+                          ? red
+                          : r.forecast.raftCold === -1
+                            ? teal
+                            : muted,
+                    },
+                  ]
+                : []),
+              {
+                label: r.forecast.rationSpent
+                  ? compactRows
+                    ? "SPEND 1"
+                    : "RATION · SPEND 1"
+                  : r.forecast.pursuitRation
+                    ? compactRows
+                      ? "MIMIC −1"
+                      : "RATION · MIMIC −1"
+                    : r.forecast.rigUsed === "basket"
+                      ? compactRows
+                        ? "CRADLE +1"
+                        : "RATION · CRADLE +1"
+                      : compactRows
+                        ? "RATION"
+                        : `${swimmer.name.toUpperCase()} · RATION`,
+                marker: "ration",
+                value: r.forecast.rationSpent
+                  ? `${swimmer.ration} → ${swimmer.ration - r.forecast.rationSpent}`
+                  : r.forecast.pursuitRation
+                    ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration - 1}`
+                    : r.forecast.ration
+                      ? `${swimmer.ration} → ${swimmer.ration + r.forecast.ration}`
+                      : "No gain",
+                color: r.forecast.rationSpent
+                  ? red
+                  : r.forecast.pursuitRation
+                    ? red
+                    : r.forecast.ration
+                      ? teal
+                      : muted,
+              },
+            ]
+          : []),
+      ];
+      const forecastGlow = this.rect(
+        c,
+        x + 12,
+        lineY + 5,
+        place.w - 24,
+        rows.length * 29 + 5,
+        0xc3aa72,
+        0.095,
+        4,
+      ).setVisible(false);
+      rows.forEach((row, j) => {
+        const ry = lineY + 10 + j * 29;
+        this.image(
+          c,
+          `marker-${row.marker}.webp`,
+          x + 18,
+          ry + 2,
+          21,
+          21,
+          false,
+        );
+        this.label(
+          c,
+          row.label,
+          x + (compactRows ? 37 : 44),
+          ry + 2,
+          place.w * (compactRows ? 0.39 : 0.41),
+          {
+            color: muted,
+            size: compactRows ? 15 : 18,
+            bold: true,
+            sans: true,
+            maxHeight: 24,
+          },
+        );
+        const value = this.label(
+          c,
+          row.value,
+          x + place.w - 22,
+          ry,
+          place.w * 0.48,
+          {
+            size: compactRows ? 18 : 22,
+            bold: true,
+            color: row.color,
+            maxHeight: 25,
+          },
+        );
+        value.setOrigin(1, 0);
+      });
+      const recommended =
+        v.me !== v.courseSeat && v.recommendations[v.me] === r.id;
+      const lostCount = v.crew.filter(
+        (s) => (r.forecast.cold[s.seat] ?? 0) >= coldLimit,
+      ).length;
+      const shortDanger =
+        r.forecast.hull === 0
+          ? lostCount
+            ? "Raft & crew lost"
+            : "Raft lost"
+          : lostCount === 1
+            ? (v.crew.find((s) => (r.forecast.cold[s.seat] ?? 0) >= coldLimit)
+                ?.name ?? "Sailor") + " lost"
+            : lostCount + " sailors lost";
+      const note =
+        (danger ? (compactRows ? shortDanger : danger) : "") ||
+        (r.forecast.outcome === "recover"
+          ? r.id === "cut-gear"
+            ? "Lose one card for the voyage"
+            : "Equipment swap follows"
+          : r.forecast.outcome === "won"
+            ? r.forecast.braceUsed
+              ? compactRows
+                ? "2 brace · Rescue"
+                : "Spend 2 brace · Rescue"
+              : compactRows
+                ? "Reach cutter"
+                : "Reach the rescue vessel"
+            : v.tide === 7 && survivalRules(v) && r.forecast.outcome === "board"
+              ? r.forecast.finalePrepared
+                ? (finaleIn(v)?.ready ?? "Crossing prepared")
+                : "Final crossing follows"
+              : "");
+      if (note) {
+        this.rect(
+          c,
+          x + 13,
+          y + place.h - 39,
+          place.w - 26,
+          29,
+          danger ? 0x5d281d : 0x132c2b,
+          0.92,
+          4,
+        );
+        this.image(
+          c,
+          danger
+            ? "marker-warning.webp"
+            : r.forecast.outcome === "recover"
+              ? "marker-card.webp"
+              : r.forecast.outcome === "won"
+                ? "marker-check.webp"
+                : "marker-anchor.webp",
+          x + 21,
+          y + place.h - 35,
+          20,
+          20,
+          false,
+        );
+        this.label(
+          c,
+          `${note}  ›`,
+          place.x + 10,
+          y + place.h - 36,
+          place.w - 66,
+          {
+            size: 18,
+            bold: true,
+            color: danger ? red : bronze,
+            center: true,
+            maxHeight: 26,
+          },
+        );
+      } else
+        this.tag(
+          c,
+          v.me === v.courseSeat
+            ? "CHOOSE COURSE  ›"
+            : recommended
+              ? "WITHDRAW  ›"
+              : "RECOMMEND  ›",
+          place.x,
+          y + place.h - 31,
+          place.w - 40,
+          bronze,
+          true,
+        );
+      if (supporters.length) {
+        if (
+          motion() &&
+          prior?.mode === "event" &&
+          prior.tide === v.tide &&
+          v.recommendations.some(
+            (recommendation, seat) =>
+              recommendation === r.id && prior.recommendations[seat] !== r.id,
+          )
+        )
+          this.effects.burst(x + 32, y + 24, 0xd1b47c);
+        this.rect(
+          c,
+          x + 15,
+          y + 13,
+          place.w - 30,
+          27,
+          0x101e1e,
+          0.92,
+          4,
+          0x968153,
+        );
+        this.image(c, "marker-flag.webp", x + 21, y + 16, 20, 20, false);
+        this.tag(
+          c,
+          supporters
+            .map((name) =>
+              name === v.crew[v.me]?.name && recommended
+                ? "You · lower flag"
+                : name,
+            )
+            .join(" · "),
+          place.x + 12,
+          y + 15,
+          place.w - 68,
+          bronze,
+          true,
+        );
+      }
+      const courseGlow = this.rect(
+        c,
+        x + 2,
+        y + 2,
+        place.w - 4,
+        place.h - 4,
+        0,
+        0,
+        8,
+        0xe2be7b,
+      ).setVisible(false);
+      if (
+        !v.busy &&
+        (v.me !== v.courseSeat || v.moves.some((m) => m.id === r.id))
+      )
+        this.zone(
+          c,
+          x,
+          y,
+          place.w,
+          place.h,
+          recommended ? `Withdraw ${r.name}` : r.name,
+          () => {
+            playCue("rope");
+            this.effects.burst(
+              place.x,
+              place.y + 105,
+              danger ? 0xcb825e : 0xc7ab73,
+              "water",
+            );
+            if (v.me === v.courseSeat && danger) {
+              this.fatalCourse = r.id;
+              this.open("fatal-course");
+              this.focusedName = "Reconsider";
+            } else if (v.me === v.courseSeat) this.session.act(r.id);
+            else void this.session.recommend(r.id);
+          },
+          (on) => {
+            courseGlow.setVisible(on);
+            forecastGlow.setVisible(on);
+            if (on) {
+              this.routePreview = r.id;
+              this.showRouteForecast(v, r);
+              heading.setText(
+                "COURSE PREVIEW · RAIL MARKS SHOW POSSIBLE CHANGE",
+              );
+            } else if (this.routePreview === r.id) {
+              this.routePreview = "";
+              this.showRouteForecast(v, undefined);
+              heading.setText(courseHeading);
+            }
+            this.tweens.killTweensOf(c);
+            if (motion())
+              this.tweens.add({
+                targets: c,
+                y: on ? -10 : 0,
+                duration: 120,
+                ease: "Cubic.easeOut",
+              });
+          },
+        );
+    });
+    this.tag(p, "PLAYED THIS TIDE", BOARD_CENTER, 693, 830, muted, true);
+    this.tableau(p, v, 824, prior, true);
+  }
+  private recovery(p: Layer, v: GameView, animate: boolean) {
+    const keep = v.moves.find((m) => m.id === "keep-hand");
+    const build = v.rigMoves;
+    this.label(
+      p,
+      v.moves.length
+        ? v.title === "Stow the find"
+          ? build.length
+            ? "Swap a tool, fit the find to the raft, or leave it."
+            : "Choose which equipment to replace, or keep your hand."
+          : "Choose one card to sacrifice for the voyage."
+        : `${v.crew[v.swimmer ?? -1]?.name ?? "The swimmer"} is making the equipment decision.`,
+      BOARD_CENTER,
+      326,
+      1100,
+      { center: true, size: 24 },
+    );
+    const places = spread(
+      v.decisions.length,
+      BOARD_CENTER,
+      build.length ? 540 : 615,
+      build.length ? 235 : 310,
+      build.length ? 330 : 435,
+      32,
+    );
+    if (!build.length) this.deckStack(p, 387, 861);
+    v.decisions.forEach((c, i) => {
+      const place = places[i];
+      if (!place) return;
+      this.choiceCard(p, c, place, () => this.commit(c), animate, i);
+      this.tag(
+        p,
+        c.moves.length
+          ? v.title === "Stow the find"
+            ? "SWAP"
+            : "CUT LOOSE"
+          : "RECOVERED",
+        place.x,
+        place.y - place.h / 2 - 30,
+        place.w,
+        c.moves.length ? bronze : teal,
+        true,
+      );
+    });
+    if (build.length) {
+      this.rule(p, 365, 725, 1140);
+      this.tag(
+        p,
+        "FIT TO THE RAFT · 1 HELD RATION",
+        BOARD_CENTER,
+        734,
+        1000,
+        bronze,
+        true,
+      );
+      build.forEach((move, i) => {
+        const id = move.id.slice(4);
+        if (!isRig(id)) return;
+        const x = 372 + i * 382;
+        this.metal(p, x, 760, 365, 125);
+        this.image(p, "rig-" + id + ".webp", x + 8, 768, 108, 108, true);
+        this.label(p, rigs[id].name, x + 128, 773, 228, {
+          bold: true,
+          size: 24,
+          maxHeight: 28,
+        });
+        this.label(p, rigs[id].detail, x + 128, 804, 228, {
+          size: 17,
+          color: teal,
+          maxHeight: 45,
+        });
+        this.tag(p, "FIT FOR THE VOYAGE ›", x + 128, 849, 228, bronze);
+        if (!v.busy)
+          this.zone(p, x, 760, 365, 125, move.name + ". " + move.detail, () =>
+            this.session.act(move.id),
+          );
+      });
+    }
+    if (keep)
+      this.button(
+        p,
+        build.length ? "Leave the find" : "Keep your equipment",
+        760,
+        build.length ? 900 : 864,
+        360,
+        63,
+        () => this.session.act(keep.id),
+        { primary: true, disabled: v.busy },
+      );
+  }
+  private ending(p: Layer, v: GameView) {
+    const won = v.mode === "won";
+    const accent = won ? teal : red;
+    const wash = this.add.graphics();
+    p.add(wash);
+    for (let i = 0; i < 8; i++)
+      wash
+        .fillStyle(won ? 0xc7a56b : 0x6b8b9c, 0.018)
+        .fillEllipse(BOARD_CENTER, 535, 1120 - i * 100, 470 - i * 38);
+    if (motion() && this.lastEnding !== v.mode) {
+      wash.setAlpha(0);
+      this.tweens.add({
+        targets: wash,
+        alpha: 1,
+        duration: 1000,
+        ease: "Sine.easeOut",
+      });
+    }
+    const endingHeading = this.label(
+      p,
+      v.report
+        ? reportTitle(v.report)
+        : won
+          ? "All three survived"
+          : "The voyage is lost",
+      BOARD_CENTER,
+      316,
+      1100,
+      { center: true, size: 56, bold: true, color: accent },
+    );
+    this.rule(p, 530, 384, 820, won ? 0x98ae84 : 0x9d5e46, 0.65);
+    const sealX = BOARD_CENTER - endingHeading.width / 2 - 43;
+    const seal = this.add.graphics();
+    p.add(seal);
+    if (motion() && this.lastEnding !== v.mode)
+      this.effects.burst(
+        sealX,
+        346,
+        won ? 0xd9c78a : 0x9daeb0,
+        won ? "stamp" : "water",
+      );
+    seal.fillStyle(won ? 0x315046 : 0x4f251c, 0.92).fillCircle(sealX, 346, 29);
+    seal
+      .lineStyle(2, won ? 0xa9b78b : 0xbb7255, 0.95)
+      .strokeCircle(sealX, 346, 29);
+    this.image(
+      p,
+      won ? "marker-check.webp" : "marker-warning.webp",
+      sealX - 20,
+      326,
+      40,
+      40,
+      false,
+    );
+    v.crew.forEach((s, i) => {
+      const x = PLAY_CENTERS[i] ?? 940;
+      const c = this.add.container(x, 518);
+      p.add(c);
+      const lost = s.cold >= coldLimit;
+      this.rect(c, -144, -120, 288, 267, 0x041010, 0.7, 8);
+      this.image(c, "abyss-face.webp", -140, -124, 280, 266, false);
+      const portrait = this.image(
+        c,
+        `${s.id}.webp`,
+        -124,
+        -109,
+        248,
+        144,
+        true,
+      );
+      if (!won && lost) portrait.setTint(0x969b91);
+      const emblem = this.add.graphics();
+      c.add(emblem);
+      emblem
+        .fillStyle(won ? 0x304e3e : 0x3d3931, 0.97)
+        .fillCircle(107, -91, 17);
+      emblem.lineStyle(1.5, 0xc1a76e, 0.94).strokeCircle(107, -91, 17);
+      this.image(
+        c,
+        won
+          ? "marker-check.webp"
+          : lost
+            ? "marker-warning.webp"
+            : "marker-anchor.webp",
+        95,
+        -103,
+        24,
+        24,
+        false,
+      );
+      this.label(c, s.name, 0, 39, 240, {
+        center: true,
+        size: 32,
+        bold: true,
+        color: ink,
+      });
+      this.tag(
+        c,
+        won ? "ASHORE" : lost ? "LOST TO COLD" : "AT SEA",
+        0,
+        76,
+        242,
+        won ? "#34564a" : lost ? "#8d382c" : "#5e5240",
+        true,
+      );
+      this.rule(c, -116, 99, 232, 0x81643d, 0.55);
+      this.image(c, "marker-ink-cold.webp", -110, 106, 20, 20, false);
+      this.label(c, `Cold ${s.cold}/${coldLimit}`, -85, 105, 110, {
+        size: 18,
+        color: ink,
+        bold: true,
+      });
+      this.image(c, "marker-ink-ration.webp", 18, 106, 20, 20, false);
+      this.label(c, `Ration ${s.ration}`, 43, 105, 93, {
+        size: 18,
+        color: ink,
+        bold: true,
+      });
+      if (motion() && this.lastEnding !== v.mode) {
+        c.setAlpha(0)
+          .setY(won ? 542 : 504)
+          .setScale(won ? 0.94 : 1.02);
+        this.tweens.add({
+          targets: c,
+          y: 518,
+          alpha: 1,
+          scale: 1,
+          delay: i * 120,
+          duration: 330,
+          ease: "Cubic.easeOut",
+        });
+      }
+    });
+    this.lastEnding = v.mode;
+    this.tag(
+      p,
+      v.report?.challengeId
+        ? `CONTRACT ${v.report.challengeStatus === "met" ? "MET" : "NOT MET"} · ${challengeInfo(v.report.challengeId)?.name}`
+        : "FINAL ENTRY",
+      BOARD_CENTER,
+      668,
+      960,
+      v.report?.challengeStatus === "failed" ? red : bronze,
+      true,
+    );
+    const details = recap(v.result, v.crew);
+    const headline = details.slice(0, 2).join("  ·  ");
+    this.label(p, headline || (v.log.at(-1) ?? ""), BOARD_CENTER, 694, 1050, {
+      center: true,
+      size: 25,
+      bold: true,
+      maxHeight: 40,
+    });
+    const readings = endingReadings(v);
+    if (readings.length) {
+      readings.forEach((reading, i) => {
+        const x = 940 + (i - (readings.length - 1) / 2) * 265;
+        this.image(
+          p,
+          `marker-${reading.marker}.webp`,
+          x - 117,
+          748,
+          35,
+          35,
+          false,
+        );
+        this.tag(p, reading.title, x - 72, 738, 195, muted);
+        this.label(p, reading.detail, x - 72, 763, 205, {
+          size: 25,
+          bold: true,
+          color: reading.adverse ? red : ivory,
+        });
+        if (i < readings.length - 1)
+          this.rect(p, x + 126, 744, 1, 50, 0xa58e63, 0.48);
+      });
+    } else
+      this.label(p, details.slice(2).join("  ·  "), BOARD_CENTER, 734, 1020, {
+        center: true,
+        size: 23,
+        color: ivory,
+        maxHeight: 84,
+      });
+    const rematch = v.online && v.rematch;
+    const actions = [
+      {
+        name: "Review final entries",
+        art: "mast-entries.webp",
+        run: () => {
+          this.open("entries");
+          this.page = Math.floor(v.log.length / 12);
+        },
+        primary: false,
+      },
+      ...(rematch
+        ? [
+            {
+              name: "Sail again with this crew",
+              art: "marker-helm.webp",
+              run: () => void this.session.rematch(),
+              primary: true,
+            },
+          ]
+        : []),
+      {
+        name: v.online ? "Return to harbour" : "Choose your crew",
+        art: "marker-anchor.webp",
+        run: () => this.session.restart(),
+        primary: !v.online,
+      },
+    ];
+    actions.forEach((action, i) => {
+      const w = rematch ? 330 : 355;
+      const x =
+        BOARD_CENTER + (i - (actions.length - 1) / 2) * (w + 25) - w / 2;
+      this.button(p, action.name, x, 844, w, 66, action.run, {
+        art: action.art,
+        primary: action.primary,
+        disabled: v.busy,
+      });
+    });
+  }
+  private dialog(p: Layer, v: GameView) {
+    this.controls = [];
+    this.focus = -1;
+    this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.78, 0);
+    p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
+    const modal = this.modal;
+    if (modal === "contracts") {
+      this.contractDialog(p, v);
+      return;
+    }
+    if (modal === "journal") {
+      this.journalDialog(p, v);
+      return;
+    }
+    if (modal === "chart") {
+      const map = this.add.container(-140, -138);
+      p.add(map);
+      this.navigation(map, v, false);
+      this.button(p, "Close chart", 1240, 142, 185, 50, () => this.close(), {
+        small: true,
+      });
+      return;
+    }
+    if (modal === "fatal-course") {
+      this.fatalCourseDialog(p, v);
+      return;
+    }
+    if (modal === "audio") {
+      this.audioDialog(p);
+      return;
+    }
+    if (modal === "target") {
+      this.targetDialog(p, v);
+      return;
+    }
+    if (modal === "assist") {
+      this.assistDialog(p, v);
+      return;
+    }
+    if (modal === "roster") {
+      this.rosterDialog(p, v);
+      return;
+    }
+    if (modal === "signals") {
+      const plans = v.rulesVersion >= 26 && !v.acted.includes(v.me);
+      const flags = plans ? crewSignals : needSignals;
+      this.sheet(
+        p,
+        350,
+        plans ? 135 : 271,
+        900,
+        plans ? 740 : 458,
+        "SIGNAL THE CREW",
+      );
+      this.label(
+        p,
+        plans
+          ? "Ask for help or announce a plan. No play is committed."
+          : "Raise a signal for your friends. Select it again to lower it.",
+        800,
+        plans ? 238 : 374,
+        800,
+        { center: true, size: 22, italic: true, color: muted },
+      );
+      if (plans) {
+        this.tag(p, "REQUESTS & OFFERS", 800, 276, 800, bronze, true);
+        this.tag(p, "TENTATIVE PLANS", 800, 561, 800, teal, true);
+      }
+      flags.forEach((signal, i) => {
+        const x = 505 + (i % 3) * 295;
+        const offset = plans ? (isPlanSignal(signal) ? 176 : -115) : 0;
+        const active = v.crew[v.me]?.signal === signalLabels[signal];
+        const marker = signalMarkers[signal];
+        const tile = this.add.container(0, 0);
+        p.add(tile);
+        this.metal(tile, x - 130, 421 + offset, 260, 252);
+        if (active)
+          this.rect(
+            tile,
+            x - 126,
+            425 + offset,
+            252,
+            244,
+            0x7e6845,
+            0.19,
+            6,
+            0xe2b972,
+          );
+        const g = this.add.graphics();
+        tile.add(g);
+        g.fillStyle(0x07181a, 1).fillCircle(x, 490 + offset, 49);
+        g.lineStyle(2, 0xad8f56, 0.95).strokeCircle(x, 490 + offset, 49);
+        this.image(
+          tile,
+          `marker-${marker}.webp`,
+          x - 36,
+          454 + offset,
+          72,
+          72,
+          false,
+        );
+        this.label(tile, signalLabels[signal], x, 552 + offset, 235, {
+          center: true,
+          size: 27,
+          bold: true,
+          maxHeight: 60,
+        });
+        this.rule(tile, x - 112, 610 + offset, 224);
+        this.tag(
+          tile,
+          active
+            ? "LOWER FLAG"
+            : isPlanSignal(signal)
+              ? "ANNOUNCE PLAN"
+              : "RAISE FLAG",
+          x,
+          629 + offset,
+          232,
+          active || isPlanSignal(signal) ? teal : bronze,
+          true,
+        );
+        if (!v.busy)
+          this.zone(
+            tile,
+            x - 130,
+            421 + offset,
+            260,
+            252,
+            signalLabels[signal],
+            () => {
+              void this.session.signal(signal);
+              this.close();
+            },
+            (on) => {
+              g.setAlpha(on ? 0.7 : 1);
+              this.tweens.killTweensOf(tile);
+              if (motion())
+                this.tweens.add({
+                  targets: tile,
+                  y: on ? -5 : 0,
+                  duration: 120,
+                });
+            },
+          );
+      });
+      return;
+    }
+    if (modal === "invites") {
+      this.sheet(p, 360, 270, 880, 460, "PRIVATE CREW INVITES");
+      this.label(
+        p,
+        "Share each seat link only with the sailor who will use it.",
+        800,
+        380,
+        790,
+        { center: true, size: 25 },
+      );
+      v.invites.forEach((seat, i) =>
+        this.button(
+          p,
+          `Copy ${v.crew[seat]?.name ?? "friend"}'s link`,
+          510,
+          455 + i * 75,
+          580,
+          57,
+          () => void this.session.invite(seat),
+          { art: "mast-invites.webp" },
+        ),
+      );
+      this.button(
+        p,
+        "Manual copy · Ledger",
+        600,
+        654,
+        400,
+        52,
+        () => this.ledger(),
+        { small: true },
+      );
+      if (v.message)
+        this.label(p, v.message, 800, 615, 750, {
+          center: true,
+          size: 18,
+          color: bronze,
+          maxHeight: 38,
+        });
+      return;
+    }
+    this.book(p, v, modal === "entries");
+  }
+  private contractDialog(p: Layer, v: GameView) {
+    this.sheet(p, 220, 120, 1160, 760, "SEALED CONTRACTS");
+    this.label(
+      p,
+      "Fixed deals · Choose a bearing and fulfil the charter. Rescue remains the first duty.",
+      800,
+      215,
+      1020,
+      { center: true, size: 25, italic: true, color: ivory },
+    );
+    const art = [
+      "finale-tow-cable.webp",
+      "finale-cutter-signal.webp",
+      "finale-current.webp",
+    ];
+    challenges.forEach((contract, i) => {
+      const x = 270 + i * 360,
+        y = 280,
+        w = 340;
+      const selected = v.challengeId === contract.id;
+      const charter = this.image(p, "abyss-face.webp", x, y, w, 457, false);
+      this.label(p, contract.name, x + w / 2, y + 22, w - 30, {
+        center: true,
+        bold: true,
+        color: ink,
+        size: 31,
+        maxHeight: 40,
+      });
+      this.image(
+        p,
+        art[i] ?? "first-water.jpg",
+        x + 20,
+        y + 78,
+        w - 40,
+        171,
+        true,
+      );
+      this.tag(
+        p,
+        courseInfo(contract.course)?.name ?? "",
+        x + w / 2,
+        y + 265,
+        w - 30,
+        "#795137",
+        true,
+      );
+      this.label(p, contract.objective, x + 25, y + 305, w - 50, {
+        size: 27,
+        bold: true,
+        color: ink,
+        maxHeight: 86,
+      });
+      this.rule(p, x + 25, y + 398, w - 50, 0x795137, 0.7);
+      this.tag(
+        p,
+        selected ? "CHARTER ACCEPTED" : "ACCEPT CHARTER",
+        x + w / 2,
+        y + 416,
+        w - 40,
+        selected ? "#34564a" : "#795137",
+        true,
+      );
+      this.zone(
+        p,
+        x,
+        y,
+        w,
+        457,
+        contract.name,
+        () => {
+          this.session.selectChallenge(contract.id);
+          this.close();
+        },
+        (on) => charter.setTint(on ? 0xffe5b5 : 0xffffff),
+      );
+    });
+    this.button(
+      p,
+      "Uncharted voyage",
+      647,
+      770,
+      305,
+      58,
+      () => {
+        this.session.selectChallenge(undefined);
+        this.close();
+      },
+      { art: "marker-anchor.webp" },
+    );
+  }
+  private journalDialog(p: Layer, v: GameView) {
+    if (this.journalEntry) {
+      this.book(p, v, true);
+      return;
+    }
+    const entries = this.session.journal;
+    const pages = pageCount(entries.length, 2);
+    this.page = Math.min(this.page, pages - 1);
+    this.image(p, "voyage-book.webp", 162, 83, 1276, 850, false);
+    for (let leaf = 0; leaf < 2; leaf++) {
+      const x = leaf === 0 ? 268 : 843,
+        w = 484;
+      const entry = entries[this.page * 2 + leaf];
+      this.tag(p, "NORTH ATLANTIC · VOYAGE JOURNAL", x, 139, w, "#795137");
+      this.label(p, entry ? reportTitle(entry) : "Voyage journal", x, 166, w, {
+        size: 38,
+        bold: true,
+        color: ink,
+        maxHeight: 57,
+      });
+      this.rule(p, x, 227, w, 0x785b38, 0.7);
+      if (!entry) {
+        this.label(
+          p,
+          entries.length
+            ? "The next voyage awaits. Return to the sea to start a new entry."
+            : "Your completed voyages will be written here.",
+          x,
+          265,
+          w,
+          { size: 27, italic: true, color: ink },
+        );
+        continue;
+      }
+      const result = entry.outcome === "rescued";
+      this.tag(
+        p,
+        `${entry.mode.toUpperCase()} · ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(entry.time)} · RULES ${entry.rulesVersion}`,
+        x,
+        246,
+        w,
+        "#795137",
+      );
+      entry.roster.forEach((id, i) => {
+        const cx = x + i * 162;
+        this.image(p, `${id}.webp`, cx, 284, 147, 123, true);
+        this.label(p, characters[id].name, cx + 73, 416, 147, {
+          center: true,
+          bold: true,
+          size: 23,
+          color: ink,
+        });
+        this.tag(
+          p,
+          `${entry.cold[i]}/5 COLD · ${entry.ration[i]} RATION`,
+          cx + 73,
+          448,
+          147,
+          "#795137",
+          true,
+        );
+      });
+      this.rule(p, x, 483, w, 0x785b38, 0.7);
+      this.label(
+        p,
+        `${courseInfo(entry.course)?.name ?? "Uncharted waters"} · Watch ${entry.watch}/8`,
+        x,
+        501,
+        w,
+        { size: 25, bold: true, color: ink },
+      );
+      this.label(
+        p,
+        `Hull ${entry.hull}/5 · ${entry.rig ? rigs[entry.rig].name : "No fitting"}`,
+        x,
+        547,
+        w,
+        { size: 24, color: ink },
+      );
+      this.label(
+        p,
+        `${entry.channel ? "Channel marked" : "Channel unmarked"} · ${entry.prepared ? "Crossing prepared" : "No preparation"}`,
+        x,
+        583,
+        w,
+        { size: 20, color: ink },
+      );
+      this.label(p, `${entry.event} · ${entry.choice}`, x, 624, w, {
+        size: 24,
+        italic: true,
+        color: ink,
+        maxHeight: 70,
+      });
+      if (entry.challengeId)
+        this.tag(
+          p,
+          `${challengeInfo(entry.challengeId)?.name} · ${entry.challengeStatus === "met" ? "MET" : "NOT MET"}`,
+          x,
+          704,
+          w,
+          entry.challengeStatus === "met" ? "#34564a" : "#943e2b",
+        );
+      this.bookTab(p, "Read entries", x, 755, () => {
+        this.journalEntry = entry;
+        this.page = 0;
+        this.dirty = true;
+        playCue("page");
+      });
+      this.image(
+        p,
+        result ? "marker-check.webp" : "marker-warning.webp",
+        x + w - 38,
+        747,
+        40,
+        40,
+        false,
+      );
+    }
+    if (this.page > 0)
+      this.bookTab(p, "‹ Previous", 270, 824, () => {
+        this.page--;
+        this.dirty = true;
+        playCue("page");
+      });
+    if (this.page + 1 < pages)
+      this.bookTab(p, "Next ›", 1170, 824, () => {
+        this.page++;
+        this.dirty = true;
+        playCue("page");
+      });
+    this.tag(
+      p,
+      `SPREAD ${this.page + 1} OF ${pages} · ${entries.length} ${entries.length === 1 ? "VOYAGE" : "VOYAGES"}`,
+      800,
+      943,
+      600,
+      bronze,
+      true,
+    );
+    this.button(p, "Close book", 1280, 50, 165, 46, () => this.close(), {
+      small: true,
+    });
+  }
+  private fatalCourseDialog(p: Layer, v: GameView) {
+    const route = v.routes.find((r) => r.id === this.fatalCourse);
+    const danger = route ? routeDanger(v, route) : "";
+    const legal =
+      route &&
+      danger &&
+      v.me === v.courseSeat &&
+      v.moves.some((m) => m.id === route.id);
+    this.sheet(p, 390, 265, 820, 470, "A FATAL COURSE");
+    this.image(p, "marker-warning.webp", 763, 370, 74, 74, false);
+    this.label(p, route?.name ?? "The course has changed", 800, 453, 728, {
+      center: true,
+      size: 34,
+      bold: true,
+      maxHeight: 52,
+    });
+    this.label(
+      p,
+      legal ? danger : "This choice is no longer available.",
+      800,
+      519,
+      730,
+      { center: true, size: 26, color: red, bold: true },
+    );
+    this.label(p, "The voyage ends if you commit this course.", 800, 563, 720, {
+      center: true,
+      size: 23,
+      color: muted,
+      italic: true,
+    });
+    this.button(p, "Reconsider", 435, 630, 334, 61, () => this.close(), {
+      primary: true,
+      art: "marker-helm.webp",
+    });
+    this.button(
+      p,
+      "Commit fatal course",
+      830,
+      630,
+      334,
+      61,
+      () => {
+        if (!legal || !route) return;
+        const id = route.id;
+        this.close();
+        this.session.act(id);
+      },
+      { disabled: !legal || v.busy, art: "marker-warning.webp" },
+    );
+  }
+  private audioDialog(p: Layer) {
+    const settings = audioSettings();
+    this.sheet(p, 345, 144, 910, 734, "SOUND & MOTION");
+    this.image(
+      p,
+      settings.enabled ? "mast-bell.webp" : "mast-bell-muted.webp",
+      387,
+      242,
+      65,
+      65,
+      false,
+    );
+    this.label(
+      p,
+      settings.enabled ? "Sound is enabled" : "Sound is muted",
+      468,
+      241,
+      420,
+      { size: 30, bold: true },
+    );
+    this.label(p, "The mix is saved on this device.", 468, 279, 440, {
+      size: 18,
+      italic: true,
+      color: muted,
+    });
+    this.button(
+      p,
+      settings.enabled ? "Mute" : "Enable sound",
+      1000,
+      244,
+      207,
+      58,
+      () => {
+        this.audioOn = toggleAudio("wake-bell");
+        this.dirty = true;
+      },
+      { primary: !settings.enabled },
+    );
+    const buses = [
+      {
+        key: "effects" as const,
+        title: "Foley",
+        caption: "Cards, brass and encounters",
+      },
+      {
+        key: "atmosphere" as const,
+        title: "Sea",
+        caption: "Surf, gale and the creature",
+      },
+      {
+        key: "music" as const,
+        title: "Score",
+        caption: "Low strings and distant tones",
+      },
+    ];
+    buses.forEach((bus, i) => {
+      const y = 332 + i * 118;
+      const level = settings[bus.key];
+      this.rule(p, 387, y - 12, 822);
+      this.label(p, bus.title, 398, y + 4, 310, {
+        size: 27,
+        bold: true,
+        color: bronze,
+      });
+      this.label(p, bus.caption, 398, y + 36, 350, { size: 18, color: muted });
+      if (bus.key === "effects") {
+        const canHear = settings.enabled && level > 0;
+        const samples = [
+          { marker: "shelter", title: "Shelter", cue: "shelter" as const },
+          { marker: "exposed", title: "Surge", cue: "breaker-swell" as const },
+        ];
+        samples.forEach((sample, index) => {
+          const x = 398 + index * 158;
+          const badge = this.image(
+            p,
+            `marker-${sample.marker}.webp`,
+            x,
+            y + 70,
+            22,
+            22,
+            false,
+          );
+          const name = this.tag(
+            p,
+            `Hear ${sample.title}`,
+            x + 27,
+            y + 71,
+            125,
+            canHear ? bronze : muted,
+          );
+          if (canHear)
+            this.zone(
+              p,
+              x,
+              y + 64,
+              150,
+              36,
+              `Hear ${sample.title}`,
+              () => {
+                playCue(sample.cue);
+                if (motion()) {
+                  this.tweens.killTweensOf(badge);
+                  badge.setAlpha(0.5);
+                  this.tweens.add({
+                    targets: badge,
+                    alpha: 1,
+                    duration: 440,
+                    ease: "Sine.easeOut",
+                  });
+                }
+              },
+              (on) => {
+                badge.setAlpha(on ? 0.7 : 1);
+                name.setColor(on ? ivory : bronze);
+              },
+              null,
+            );
+          else badge.setAlpha(0.45);
+        });
+      }
+      this.label(p, `${Math.round(level * 100)}%`, 1201, y + 3, 100, {
+        size: 26,
+        bold: true,
+      }).setOrigin(1, 0);
+      // Brass instrument scale: an etched track, filled notch marks and a distinct current knob.
+      const track = this.add.graphics();
+      p.add(track);
+      track.lineStyle(3, 0x786749, 0.8).lineBetween(776, y + 55, 1176, y + 55);
+      track
+        .lineStyle(3, 0xc4a06a, 0.95)
+        .lineBetween(776, y + 55, 776 + 400 * level, y + 55);
+      for (let j = 0; j <= 5; j++) {
+        const x = 776 + j * 80,
+          value = j / 5;
+        const selected = Math.abs(value - level) < 0.01;
+        const g = this.add.graphics();
+        p.add(g);
+        g.fillStyle(0x071515, 0.96).fillCircle(x, y + 55, selected ? 19 : 12);
+        g.lineStyle(selected ? 2 : 1, 0xae8f5e, 0.94).strokeCircle(
+          x,
+          y + 55,
+          selected ? 19 : 12,
+        );
+        g.fillStyle(
+          selected ? 0xe1b77c : value <= level ? 0xa18457 : 0x53625b,
+          1,
+        ).fillCircle(x, y + 55, selected ? 12 : 5);
+        if (selected)
+          g.lineStyle(1.5, 0x5b432b, 0.95).lineBetween(x, y + 47, x, y + 63);
+        this.tag(
+          p,
+          `${j * 20}%`,
+          x,
+          y + 78,
+          74,
+          selected ? ivory : muted,
+          true,
+        );
+        this.zone(
+          p,
+          x - 34,
+          y + 30,
+          68,
+          66,
+          `${bus.title} ${j * 20}%`,
+          () => {
+            setAudioLevel(bus.key, value);
+            if (bus.key === "effects") playCue("medallion");
+            this.dirty = true;
+          },
+          (on) => g.setAlpha(on ? 0.6 : 1),
+          null,
+        );
+      }
+      if (Math.abs(level * 5 - Math.round(level * 5)) > 0.01) {
+        const x = 776 + 400 * level;
+        const knob = this.add.graphics();
+        p.add(knob);
+        knob.fillStyle(0x071515, 0.98).fillCircle(x, y + 55, 19);
+        knob.lineStyle(2, 0xae8f5e, 0.94).strokeCircle(x, y + 55, 19);
+        knob.fillStyle(0xe1b77c, 1).fillCircle(x, y + 55, 12);
+        knob.lineStyle(1.5, 0x5b432b, 0.95).lineBetween(x, y + 47, x, y + 63);
+      }
+    });
+    this.rule(p, 387, 686, 822);
+    this.label(p, "Motion", 398, 704, 230, {
+      size: 27,
+      bold: true,
+      color: bronze,
+    });
+    this.label(
+      p,
+      motionPreference() ? "Reduced effects" : "Follows your system preference",
+      398,
+      742,
+      350,
+      { size: 18, color: muted },
+    );
+    this.button(
+      p,
+      motionPreference() ? "Use system preference" : "Reduce motion",
+      777,
+      711,
+      430,
+      58,
+      () => {
+        setReducedMotion(!motionPreference());
+        this.dirty = true;
+      },
+      { art: "marker-water.webp", small: true },
+    );
+    this.button(
+      p,
+      "Restore sound levels",
+      646,
+      798,
+      308,
+      48,
+      () => {
+        resetAudioLevels();
+        playCue("latch");
+        this.dirty = true;
+      },
+      { small: true },
+    );
+  }
+  private book(p: Layer, v: GameView, entries: boolean) {
+    const notes = this.journalEntry
+      ? this.journalEntry.log
+      : entries
+        ? [...v.log, ...recap(v.result, v.crew)]
+        : survivalRules(v)
+          ? help.map((note, i) =>
+              i === 0
+                ? "Survive seven tides with all three sailors. Tide VII has two stages: break through the outer reef, then cross to the cutter. Zero hull or five cold on any sailor ends the voyage."
+                : i === 1
+                  ? `The swimmer takes 2 exposure cold, rising to 3 from tide ${stormWatch(v) === 4 ? "IV" : "V"}. Only risky routes recover rations. One brace left after hull damage shelters the raft crew: they shed 1 cold. Without it, no recovery; in the storm they take 1 cold.`
+                  : note,
+            )
+          : help;
+    if (!entries && v.rulesVersion >= navigationRulesVersion)
+      notes.push(
+        "After salvage, mark a bearing on the chart. The hulk offers extra rations at a structural risk, the shoal offers shelter, and the open Atlantic offers an early chance to sound the channel. A committed bearing stays with the crew for the voyage.",
+      );
+    if (!entries && v.rulesVersion >= equipmentRulesVersion)
+      notes.push(
+        "A tool can be refitted for one extra ration instead of drawing a replacement. The guided line links a swimmer's Sounding line with a raft Storm lantern for one additional brace. A swimmer's Boathook and a raft Snatch block form the salvage rig for one additional hull. The order of the two plays does not matter.",
+      );
+    if (!entries && v.rulesVersion >= rigRulesVersion)
+      notes.push(
+        "After hauling the drifting locker, the swimmer can use the find and spend one held ration to fit one permanent raft modification instead of swapping a card. Copper ribs reduce ordinary hull damage by one, the lee screen prevents late raft exposure, and the cradle adds a ration to routes which recover supplies.",
+      );
+    if (!entries && v.rulesVersion >= finaleRulesVersion)
+      notes.push(
+        "The bearing changes both final watches. Read the approach to secure a tow cable, find the true signal, or time the swell. A prepared crossing has its own cost and exposure effect. The ordinary landing routes remain available.",
+      );
+    if (!entries && v.rulesVersion >= 31)
+      notes.push(
+        "Heavy swell adds one incoming hull damage on ordinary storm encounters IV–VI. The sheltered shoal and special grip, locker and gear encounters retain their own rules. The final crossing starts at four swimmer exposure cold; prepare and warm the swimmer before committing.",
+      );
+    const charter = challengeInfo(v.challengeId);
+    if (!entries && charter)
+      notes.unshift(
+        `Current charter: ${charter.name}. Sail ${courseInfo(charter.course)?.name}. ${charter.objective} A rescue still counts if the charter is not met.`,
+      );
+    const perLeaf = entries ? 6 : 2;
+    const limit = perLeaf * 2;
+    const pages = pageCount(notes.length, limit);
+    this.page = Math.min(this.page, pages - 1);
+    const items = notes.slice(this.page * limit, (this.page + 1) * limit);
+    this.image(p, "voyage-book.webp", 162, 83, 1276, 850, false);
+    const leaves = this.add.container(0, 0);
+    p.add(leaves);
+    const left = [268, 843];
+    const width = 484;
+    const heading = this.journalEntry
+      ? reportTitle(this.journalEntry)
+      : entries
+        ? "Voyage entries"
+        : "The voyage rules";
+    for (let leaf = 0; leaf < 2; leaf++) {
+      const x = left[leaf] ?? 268;
+      this.tag(
+        leaves,
+        entries ? "NORTH ATLANTIC · 1898" : "SEVENTH TIDE · FIELD MANUAL",
+        x,
+        139,
+        width,
+        "#795137",
+      );
+      this.label(
+        leaves,
+        leaf === 0 ? heading : entries ? "Continued" : "Seamanship",
+        x,
+        166,
+        width,
+        { size: 40, bold: true, color: ink, maxHeight: 57 },
+      );
+      this.rule(leaves, x, 227, width, 0x785b38, 0.7);
+      const lines = items.slice(leaf * perLeaf, (leaf + 1) * perLeaf);
+      if (!lines.length)
+        this.label(
+          leaves,
+          entries ? "No further entries." : "End of this spread.",
+          x + 45,
+          265,
+          width - 80,
+          { size: 25, color: "#765e3e", italic: true },
+        );
+      lines.forEach((note, i) => {
+        const line = i + leaf * perLeaf + this.page * limit + 1;
+        const y = 251 + i * (entries ? 89 : 242);
+        this.tag(
+          leaves,
+          String(line).padStart(2, "0"),
+          x,
+          y + 1,
+          42,
+          "#8b5839",
+        );
+        this.label(leaves, note, x + 45, y, width - 48, {
+          size: entries ? 25 : 29,
+          color: ink,
+          maxHeight: entries ? 81 : 218,
+        });
+        if (entries) this.rule(leaves, x, y + 82, width, 0xa08254, 0.35);
+      });
+      this.label(
+        leaves,
+        `— ${this.page * 2 + leaf + 1} —`,
+        x + width / 2,
+        828,
+        140,
+        { center: true, size: 22, color: "#725032", italic: true },
+      );
+    }
+    if (this.bookTurn && motion()) {
+      leaves.setAlpha(0.52).setX(this.bookTurn * 12);
+      const fold = this.add.graphics();
+      p.add(fold);
+      for (let i = 0; i < 12; i++)
+        fold
+          .fillStyle(0x3e291b, (12 - i) * 0.014)
+          .fillRect(800 + this.bookTurn * i * 7, 124, 7, 750);
+      this.tweens.add({
+        targets: fold,
+        alpha: 0,
+        x: this.bookTurn * 45,
+        duration: 280,
+        ease: "Sine.easeOut",
+        onComplete: () => fold.destroy(),
+      });
+      this.tweens.add({
+        targets: leaves,
+        x: 0,
+        alpha: 1,
+        duration: 180,
+        ease: "Sine.easeOut",
+      });
+    }
+    this.bookTurn = 0;
+    if (this.page > 0)
+      this.bookTab(p, "‹ Previous", 270, 824, () => {
+        this.page--;
+        this.bookTurn = -1;
+        playCue("page");
+        this.dirty = true;
+      });
+    if (this.page + 1 < pages)
+      this.bookTab(p, "Next ›", 1170, 824, () => {
+        this.page++;
+        this.bookTurn = 1;
+        playCue("page");
+        this.dirty = true;
+      });
+    this.label(p, `Spread ${this.page + 1} of ${pages}`, 800, 943, 300, {
+      center: true,
+      size: 18,
+      italic: true,
+      color: bronze,
+    });
+    if (this.journalEntry)
+      this.button(
+        p,
+        "Journal index",
+        162,
+        50,
+        190,
+        46,
+        () => {
+          this.journalEntry = undefined;
+          this.page = 0;
+          this.dirty = true;
+        },
+        { small: true },
+      );
+    this.button(p, "Close book", 1280, 50, 165, 46, () => this.close(), {
+      small: true,
+    });
+  }
+  private bookTab(
+    p: Layer,
+    name: string,
+    x: number,
+    y: number,
+    fn: () => void,
+  ) {
+    const tab = this.add.container(0, 0);
+    p.add(tab);
+    this.rect(tab, x - 5, y + 3, 172, 46, 0xa07b4a, 0.8, 3);
+    this.image(tab, "abyss-face.webp", x - 4, y, 170, 43, false);
+    this.rect(tab, x - 4, y, 170, 43, 0, 0, 3, 0x856840);
+    const fold = this.add
+      .graphics()
+      .fillStyle(0xb18b58, 0.85)
+      .fillTriangle(x + 144, y, x + 166, y, x + 166, y + 22);
+    tab.add(fold);
+    const label = this.label(tab, name, x + 79, y + 8, 145, {
+      center: true,
+      size: 23,
+      bold: true,
+      color: "#76492a",
+    });
+    this.zone(
+      tab,
+      x - 7,
+      y,
+      174,
+      48,
+      name,
+      fn,
+      (on) => {
+        label.setColor(on ? "#203b35" : "#76492a");
+        tab.setY(on ? -3 : 0);
+      },
+      null,
+    );
+  }
+  private sheet(
+    p: Layer,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    title: string,
+  ) {
+    this.rect(p, x + 8, y + 10, w, h, 0x000a0c, 0.88, 13);
+    this.metal(p, x, y, w, h);
+    this.label(p, title, x + 32, y + 22, w - 180, {
+      bold: true,
+      size: 33,
+      color: bronze,
+    });
+    this.rule(p, x + 30, y + 88, w - 60);
+    const cx = x + w - 54,
+      cy = y + 48;
+    const close = this.add.graphics();
+    p.add(close);
+    close.fillStyle(0x071819, 0.95).fillCircle(cx, cy, 24);
+    close.lineStyle(2, 0xa28b5f, 0.9).strokeCircle(cx, cy, 24);
+    this.image(p, "marker-close.webp", cx - 15, cy - 15, 30, 30, false);
+    const closeLabel = this.label(p, "Close", cx - 34, cy - 10, 76, {
+      size: 20,
+      bold: true,
+      color: bronze,
+    }).setOrigin(1, 0);
+    this.zone(
+      p,
+      cx - 108,
+      cy - 27,
+      137,
+      54,
+      "Close",
+      () => this.close(),
+      (on) => {
+        closeLabel.setColor(on ? ivory : bronze);
+        close.setAlpha(on ? 0.6 : 1);
+      },
+    );
+  }
+  private pager(p: Layer, pages: number, y: number) {
+    if (pages < 2) return;
+    this.button(
+      p,
+      "‹ Previous",
+      527,
+      y,
+      180,
+      51,
+      () => {
+        this.page--;
+        playCue("page");
+        this.dirty = true;
+      },
+      { small: true, disabled: this.page === 0 },
+    );
+    this.label(p, `${this.page + 1} / ${pages}`, 800, y + 15, 160, {
+      center: true,
+      bold: true,
+      size: 23,
+      color: bronze,
+    });
+    this.button(
+      p,
+      "Next ›",
+      893,
+      y,
+      180,
+      51,
+      () => {
+        this.page++;
+        playCue("page");
+        this.dirty = true;
+      },
+      { small: true, disabled: this.page + 1 >= pages },
+    );
+  }
+  private rosterDialog(p: Layer, v: GameView) {
+    this.sheet(
+      p,
+      120,
+      66,
+      1360,
+      866,
+      `CHOOSE A SAILOR · SEAT ${this.rosterSeat + 1}`,
+    );
+    const ids = characterIds;
+    const pages = pageCount(ids.length, 6);
+    this.page = Math.min(this.page, pages - 1);
+    ids.slice(this.page * 6, (this.page + 1) * 6).forEach((id, i) => {
+      const char = characters[id],
+        x = 350 + (i % 3) * 450,
+        y = 311 + Math.floor(i / 3) * 333;
+      const occupied = v.roster.includes(id);
+      const current = v.roster[this.rosterSeat] === id;
+      const allowed = !current && (!v.online || !occupied);
+      const showTrade = v.rulesVersion >= professionRulesVersion;
+      const w = 385,
+        h = showTrade ? 300 : 272;
+      const left = x - w / 2,
+        top = y - h / 2;
+      const tile = this.add.container(0, 0);
+      p.add(tile);
+      this.rect(tile, left + 5, top + 8, w, h, 0x020909, 0.65, 9);
+      this.rect(
+        tile,
+        left - 3,
+        top - 3,
+        w + 6,
+        h + 6,
+        current ? 0xd6af70 : 0x5f5d41,
+        1,
+        8,
+        current ? 0xf8d695 : 0x8e7750,
+      );
+      this.image(tile, "abyss-face.webp", left, top, w, h, false);
+      this.image(tile, `${id}.webp`, left + 15, top + 17, 155, 155, true);
+      this.rect(tile, left + 15, top + 17, 155, 155, 0, 0, 0, 0x775a37);
+      this.label(tile, char.name, left + 184, top + 14, 184, {
+        bold: true,
+        size: 32,
+        color: ink,
+        maxHeight: 40,
+      });
+      this.tag(tile, char.job, left + 184, top + 53, 184, "#795033");
+      this.label(tile, char.signature.name, left + 184, top + 80, 184, {
+        bold: true,
+        color: "#34584c",
+        size: 21,
+        maxHeight: 43,
+      });
+      this.label(tile, char.signature.detail, left + 184, top + 126, 183, {
+        color: ink,
+        size: 17,
+        maxHeight: 81,
+      });
+      this.tag(
+        tile,
+        showTrade
+          ? `1 USE · ${char.signature.position}`
+          : char.signature.position,
+        left + 15,
+        top + 182,
+        155,
+        "#795033",
+      );
+      if (showTrade) {
+        const trade = professions[id];
+        this.rule(tile, left + 16, top + 200, w - 32, 0x785e40, 0.65);
+        this.label(
+          tile,
+          `${trade.name} · 2 uses · ${trade.position}`,
+          left + 16,
+          top + 207,
+          w - 32,
+          { bold: true, color: "#78502e", size: 19, maxHeight: 25 },
+        );
+        this.label(tile, trade.detail, left + 16, top + 231, w - 32, {
+          color: ink,
+          size: 16,
+          maxHeight: 30,
+        });
+      }
+      this.rule(
+        tile,
+        left + 16,
+        top + (showTrade ? 262 : 217),
+        w - 32,
+        0x785e40,
+        0.65,
+      );
+      const prompt = current
+        ? "ASSIGNED"
+        : occupied && !v.online
+          ? "SWAP SEATS  ›"
+          : occupied
+            ? "ALREADY ABOARD"
+            : "ASSIGN SAILOR  ›";
+      this.tag(
+        tile,
+        prompt,
+        x,
+        top + (showTrade ? 269 : 229),
+        w - 36,
+        current ? "#37584f" : allowed ? "#795033" : "#665e4e",
+        true,
+      );
+      if (allowed && !v.busy)
+        this.zone(
+          tile,
+          left,
+          top,
+          w,
+          h,
+          `${prompt} ${char.name}`,
+          () => {
+            void this.session.chooseCharacter(this.rosterSeat, id);
+            this.close();
+          },
+          (on) => {
+            if (motion()) {
+              this.tweens.killTweensOf(tile);
+              this.tweens.add({
+                targets: tile,
+                y: on ? -6 : 0,
+                duration: 120,
+                ease: "Sine.easeOut",
+              });
+            }
+          },
+        );
+    });
+    this.pager(p, pages, 867);
+  }
+  private targetDialog(p: Layer, v: GameView) {
+    const card = this.pending;
+    if (!card) {
+      this.close();
+      return;
+    }
+    if (card.moves.some((move) => move.retain)) {
+      this.refitDialog(p, v, card);
+      return;
+    }
+    this.sheet(p, 350, 260, 900, 512, card.name.toUpperCase());
+    this.label(
+      p,
+      card.key === "ration" ? "Who needs warmth?" : "Choose a sailor",
+      800,
+      364,
+      800,
+      { center: true, size: 33, bold: true },
+    );
+    card.moves.forEach((move, i) => {
+      const seat = Number(move.id.split("-").at(-1));
+      const sailor = v.crew[seat];
+      const x = 800 + (i - (card.moves.length - 1) / 2) * 280;
+      const cardLayer = this.add.container(0, 0);
+      p.add(cardLayer);
+      const frame = this.rect(
+        cardLayer,
+        x - 119,
+        426,
+        238,
+        279,
+        0x101d1c,
+        0.55,
+        7,
+        0x8d7651,
+      );
+      this.portrait(
+        cardLayer,
+        `${sailor?.id ?? "mara"}-badge.webp`,
+        x - 59,
+        442,
+        118,
+      );
+      this.label(cardLayer, sailor?.name ?? move.name, x, 565, 215, {
+        center: true,
+        size: 31,
+        bold: true,
+      });
+      const projected = v.actionPreviews[move.id] ?? [];
+      const delta =
+        projected.find(
+          (change) => change.sailor === seat && change.resource === "cold",
+        )?.amount ?? 0;
+      if (sailor)
+        this.image(cardLayer, "marker-cold.webp", x - 102, 609, 24, 24, false);
+      if (sailor)
+        this.label(
+          cardLayer,
+          `Cold ${sailor.cold} → ${sailor.cold + delta}/${coldLimit}`,
+          x,
+          607,
+          215,
+          {
+            center: true,
+            size: 21,
+            color: delta < 0 ? teal : muted,
+          },
+        );
+      const sideEffects = projected
+        .filter(
+          (change) => !(change.sailor === seat && change.resource === "cold"),
+        )
+        .map((change) => changeText(v, change));
+      this.label(
+        cardLayer,
+        sideEffects.join(" · ") || "No other resource change",
+        x,
+        638,
+        216,
+        {
+          center: true,
+          size: 17,
+          maxHeight: 32,
+          color: sideEffects.length ? bronze : muted,
+        },
+      );
+      this.tag(
+        cardLayer,
+        delta === 0 ? "CHOOSE · NO NET WARMTH" : "CHOOSE  ›",
+        x,
+        675,
+        215,
+        delta === 0 ? muted : bronze,
+        true,
+      );
+      if (!v.busy)
+        this.zone(
+          cardLayer,
+          x - 119,
+          426,
+          238,
+          279,
+          sailor?.name ?? move.name,
+          () => this.playMove(move, card),
+          (on) => frame.setAlpha(on ? 1 : 0.75),
+        );
+    });
+  }
+  private refitDialog(p: Layer, v: GameView, card: Card) {
+    this.sheet(p, 330, 215, 940, 560, "KEEP THE TOOL?");
+    this.card(p, card, { x: 537, y: 526, w: 268, h: 346, angle: -3 });
+    const variants = card.moves;
+    variants.forEach((move, i) => {
+      const x = 750,
+        y = 360 + i * 166;
+      const layer = this.add.container(0, 0);
+      p.add(layer);
+      this.metal(layer, x, y, 470, 145);
+      this.image(
+        layer,
+        move.retain ? "marker-ration.webp" : "marker-card.webp",
+        x + 18,
+        y + 18,
+        46,
+        46,
+        false,
+      );
+      this.label(
+        layer,
+        move.retain ? "Refit and retain" : "Use and replace",
+        x + 82,
+        y + 16,
+        370,
+        { bold: true, size: 30, color: ivory },
+      );
+      this.label(
+        layer,
+        move.retain
+          ? "Spend 1 extra ration. Keep this tool in your hand for future watches."
+          : "Resolve the printed effect. Discard this tool and draw equipment.",
+        x + 81,
+        y + 57,
+        360,
+        { size: 22, maxHeight: 65 },
+      );
+      const food = v.crew[v.me]?.ration ?? 0;
+      const delta =
+        v.actionPreviews[move.id]?.find(
+          (change) => change.sailor === v.me && change.resource === "ration",
+        )?.amount ?? 0;
+      this.tag(
+        layer,
+        `${move.retain ? "KEEP TOOL" : "DRAW EQUIPMENT"} · RATION ${food} → ${food + delta}  ›`,
+        x + 230,
+        y + 116,
+        420,
+        bronze,
+        true,
+      );
+      if (!v.busy)
+        this.zone(
+          layer,
+          x,
+          y,
+          470,
+          145,
+          move.retain ? "Refit and retain" : "Use and replace",
+          () => this.playMove(move, card),
+        );
+    });
+  }
+  private assistDialog(p: Layer, v: GameView) {
+    this.sheet(
+      p,
+      350,
+      280,
+      900,
+      450,
+      v.helmAway ? "THE HELM IS UNATTENDED" : "THE CREW IS WAITING",
+    );
+    this.label(
+      p,
+      v.helmAway
+        ? `${v.crew[v.helm]?.name ?? "The helm"} is away. Take over the voyage?`
+        : v.mode === "event"
+          ? `Let a bot choose the course for ${v.crew[v.courseSeat]?.name}, or wait for your friend.`
+          : "Let a bot cover a waiting sailor, or wait for your friend.",
+      800,
+      392,
+      820,
+      { center: true, size: 28, bold: true, maxHeight: 65 },
+    );
+    this.button(p, "Keep waiting", 610, 650, 380, 52, () => this.close());
+    if (v.helmAway)
+      this.button(
+        p,
+        "Take the helm",
+        550,
+        505,
+        500,
+        64,
+        () => {
+          void this.session.takeHelm();
+          this.close();
+        },
+        { primary: true, disabled: v.busy },
+      );
+    else
+      v.assistSeats.forEach((seat, i) =>
+        this.button(
+          p,
+          `Cover ${v.crew[seat]?.name ?? "sailor"}`,
+          v.assistSeats.length === 1 ? 630 : 450 + i * 355,
+          505,
+          340,
+          64,
+          () => {
+            void this.session.assist(seat);
+            this.close();
+          },
+          { primary: true, disabled: v.busy },
+        ),
+      );
+  }
+}

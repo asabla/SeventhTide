@@ -578,6 +578,261 @@ law sacrifice_prevents_pursuit_exposure:
   { Encounter.pursuit_cold(Encounter.Closing{}, 0n, Encounter.CutGear{}) == 0n : Nat }
 
 law landfall_uses_the_reef_rules:
-  for version: Nat
   for ring: Encounter.Ring
-  { Encounter.pursuit_state(22n+version, 7n, True{}, True{}, ring) == Encounter.Quiet{} : Encounter.Pursuit }
+  { Encounter.pursuit_state(22n, 7n, True{}, True{}, ring) == Encounter.Quiet{} : Encounter.Pursuit }
+
+law survival_crossing_uses_reef_rules:
+  for since: Nat
+  for ring: Encounter.Ring
+  { Encounter.pursuit_state(23n+since, 8n, True{}, True{}, ring) == Encounter.Quiet{} : Encounter.Pursuit }
+
+law survival_breakers_keep_pursuit:
+  for since: Nat
+  { Encounter.pursuit_state(23n+since, 7n, True{}, True{}, Encounter.Silent{}) == Encounter.Closing{} : Encounter.Pursuit }
+
+law survival_safe_routes_no_rations:
+  for tide: Nat
+  for brace: Nat
+  { Encounter.survival_rations(Encounter.Hull{}, 23n+tide, False{}, brace) == 0n : Nat }
+
+law survival_risky_dive_earns_ration:
+  for since: Nat
+  for legacy: Nat
+  { Encounter.survival_rations(Encounter.Dive{}, 23n+since, False{}, legacy) == 1n : Nat }
+
+law survival_crossing_has_no_ration:
+  for since: Nat
+  for legacy: Nat
+  { Encounter.survival_rations(Encounter.Dive{}, 23n+since, True{}, legacy) == 0n : Nat }
+
+law survival_spare_brace_shelters:
+  for since: Nat
+  for tide: Nat
+  for brace: Nat
+  { Encounter.raft_weather(23n+since, tide, Encounter.Dive{}, 1n+brace, 0n) == Encounter.Sheltered{} : Encounter.RaftWeather }
+
+law survival_late_unbraced_cold:
+  for since: Nat
+  for tide: Nat
+  { Encounter.raft_weather(23n+since, 5n+tide, Encounter.Hull{}, 0n, 1n) == Encounter.Exposed{} : Encounter.RaftWeather }
+
+law survival_raft_exposure_increases:
+  for cold: Nat
+  { Encounter.weather_cold(cold, Encounter.Exposed{}) == 1n+cold : Nat }
+
+law survival_approach_not_final:
+  for since: Nat
+  { Encounter.final_watch(23n+since) == 8n : Nat }
+
+law chart_choice_advances_once:
+  for later: Nat
+  { Progress.advance(Progress.Chart{}, later, Tide.VoyageAdrift{}) == Progress.Continue{Progress.Boarding{}, later} : Progress.Step }
+
+law charted_voyage_start_budget:
+  { Progress.voyage_remaining(Progress.ChartSalvage{}, 7n, 2n) == 44n : Nat }
+
+law hulk_dive_recovers_two_rations:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  for supplies: Nat
+  { Encounter.chart_effect(Encounter.Hulk{}, Encounter.Dive{}, Encounter.Effects{damage, extra, exposure, supplies}) == Encounter.Effects{damage, extra, exposure, 2n} : Encounter.Effects }
+
+law lee_shelters_without_spare_brace:
+  for weather: Encounter.RaftWeather
+  { Encounter.chart_weather(Encounter.Shoal{}, Encounter.Hull{}, weather) == Encounter.Sheltered{} : Encounter.RaftWeather }
+
+law glass_sea_can_mark_early:
+  for tide: Nat
+  { Encounter.marks_chart_channel(tide, True{}, True{}, True{}, False{}) == True{} : Bool }
+
+law glass_sea_requires_swimmer:
+  for tide: Nat
+  { Encounter.marks_chart_channel(tide, True{}, True{}, False{}, False{}) == False{} : Bool }
+
+law a_refit_pays_both_costs:
+  for stock: Nat
+  { Encounter.refit_rations(2n+stock, 1n) == stock : Nat }
+
+law a_refit_pays_one_extra_ration:
+  for stock: Nat
+  { Encounter.refit_rations(1n+stock, 0n) == stock : Nat }
+
+law no_refit_without_extra_ration:
+  { Encounter.refit_allowed(25n, True{}, 1n, 1n) == False{} : Bool }
+
+law archived_tools_cannot_refit:
+  for stock: Nat
+  for cost: Nat
+  { Encounter.refit_allowed(24n, True{}, stock, cost) == False{} : Bool }
+
+law a_pair_requires_opposite_positions:
+  for pair: Encounter.PairBonus
+  { Encounter.pair_bonus(25n, False{}, True{}, False{}, pair) == Encounter.NoPair{} : Encounter.PairBonus }
+
+law a_pair_cannot_repeat:
+  for pair: Encounter.PairBonus
+  { Encounter.pair_bonus(25n, True{}, True{}, True{}, pair) == Encounter.NoPair{} : Encounter.PairBonus }
+
+law guided_line_adds_one_brace:
+  for brace: Nat
+  { Encounter.pair_brace(Encounter.GuidedLine{}, brace) == 1n+brace : Nat }
+
+law salvage_rig_respects_full_hull:
+  { Encounter.pair_hull(Encounter.SalvageRig{}, 5n) == 5n : Nat }
+
+law a_bot_swimmer_does_not_own_a_course:
+  for encounter: Bool
+  { Progress.delegated_course(encounter, False{}) == False{} : Bool }
+
+law a_delegated_human_swimmer_can_commit_or_be_covered:
+  { Progress.course_access(True{}, True{}, Progress.CrewSeat{}) == Progress.Access{True{}, True{}, False{}} : Progress.Access }
+
+law the_helm_cannot_commit_a_delegated_course_directly:
+  { Progress.course_access(True{}, False{}, Progress.HelmSeat{}) == Progress.Access{False{}, False{}, False{}} : Progress.Access }
+
+law other_crewmates_cannot_commit_a_delegated_course:
+  { Progress.course_access(True{}, False{}, Progress.CrewSeat{}) == Progress.Access{False{}, False{}, False{}} : Progress.Access }
+
+law the_helm_can_commit_a_normal_course:
+  for swimmer: Bool
+  { Progress.course_access(False{}, swimmer, Progress.HelmSeat{}) == Progress.Access{True{}, False{}, False{}} : Progress.Access }
+
+law a_profession_has_at_most_two_uses:
+  for action: Encounter.Profession
+  for used: Nat
+  for water: Bool
+  for hull: Nat
+  for brace: Nat
+  for ration: Nat
+  { Encounter.profession_available(True{}, True{}, 2n+used, action, water, hull, brace, ration) == False{} : Bool }
+
+law a_completed_sailor_cannot_use_a_profession:
+  for action: Encounter.Profession
+  for used: Nat
+  for water: Bool
+  for hull: Nat
+  for brace: Nat
+  for ration: Nat
+  { Encounter.profession_available(True{}, False{}, used, action, water, hull, brace, ration) == False{} : Bool }
+
+law a_shipwright_cannot_spend_missing_brace:
+  for ration: Nat
+  { Encounter.profession_available(True{}, True{}, 0n, Encounter.Shipwright{}, False{}, 3n, 0n, ration) == False{} : Bool }
+
+law a_cargo_master_cannot_discard_the_last_hull:
+  for brace: Nat
+  for ration: Nat
+  { Encounter.profession_available(True{}, True{}, 1n, Encounter.CargoMaster{}, True{}, 1n, brace, ration) == False{} : Bool }
+
+law a_linesman_cannot_spend_a_missing_ration:
+  for brace: Nat
+  { Encounter.profession_available(True{}, True{}, 1n, Encounter.Linesman{}, True{}, 4n, brace, 0n) == False{} : Bool }
+
+law distant_creatures_inflict_no_pressure:
+  for creature: Encounter.Creature
+  for brace: Nat
+  for stock: Nat
+  { Encounter.creature_pressure(creature, False{}, brace, stock) == Encounter.Pressure{0n, 0n, 0n} : Encounter.Pressure }
+
+law two_brace_deflects_the_iron_maw:
+  for extra: Nat
+  for stock: Nat
+  { Encounter.creature_pressure(Encounter.IronMaw{}, True{}, 2n+extra, stock) == Encounter.Pressure{0n, 0n, 0n} : Encounter.Pressure }
+
+law one_brace_does_not_deflect_the_iron_maw:
+  for stock: Nat
+  { Encounter.creature_pressure(Encounter.IronMaw{}, True{}, 1n, stock) == Encounter.Pressure{1n, 0n, 0n} : Encounter.Pressure }
+
+law mimic_takes_cold_when_no_stock_is_held:
+  { Encounter.creature_pressure(Encounter.LanternMimic{}, True{}, 0n, 0n) == Encounter.Pressure{0n, 0n, 1n} : Encounter.Pressure }
+
+law mimic_takes_only_one_held_ration:
+  for stock: Nat
+  { Encounter.creature_pressure(Encounter.LanternMimic{}, True{}, 0n, 1n+stock) == Encounter.Pressure{0n, 1n, 0n} : Encounter.Pressure }
+
+law each_counter_works_only_from_the_raft:
+  for creature: Encounter.Creature
+  for card: Encounter.Counter
+  { Encounter.creature_counter(creature, card, True{}) == False{} : Bool }
+
+law no_rig_without_held_ration:
+  for version: Nat
+  for rig: Encounter.Rig
+  { Encounter.rig_available(version, rig, 0n) == False{} : Bool }
+
+law a_fitted_rig_cannot_be_replaced:
+  for version: Nat
+  for stock: Nat
+  { Encounter.rig_available(version, Encounter.CopperRibs{}, stock) == False{} : Bool }
+
+law ribs_only_absorb_ordinary_damage:
+  for exposed: Bool
+  for ration: Nat
+  { Encounter.rig_benefit(Encounter.CopperRibs{}, 0n, exposed, ration) == Encounter.RigBenefit{0n, 0n, 0n} : Encounter.RigBenefit }
+
+law a_cradle_cannot_create_rations_without_recovery:
+  for exposed: Bool
+  for damage: Nat
+  { Encounter.rig_benefit(Encounter.SalvageCradle{}, damage, exposed, 0n) == Encounter.RigBenefit{0n, 0n, 0n} : Encounter.RigBenefit }
+
+law a_lee_screen_does_not_create_warmth:
+  for damage: Nat
+  for ration: Nat
+  { Encounter.rig_benefit(Encounter.LeeScreen{}, damage, False{}, ration) == Encounter.RigBenefit{0n, 0n, 0n} : Encounter.RigBenefit }
+
+law a_crossing_requires_the_approach:
+  for course: Encounter.Finale
+  for brace: Nat
+  for ration: Nat
+  { Encounter.finale_available(False{}, course, brace, ration) == False{} : Bool }
+
+law a_tow_cable_requires_two_brace:
+  { Encounter.finale_prepares(Encounter.Iron{}, True{}, 1n) == False{} : Bool }
+
+law a_true_signal_requires_held_ration:
+  for brace: Nat
+  { Encounter.finale_available(True{}, Encounter.Signal{}, brace, 0n) == False{} : Bool }
+
+law a_current_requires_two_brace:
+  for ration: Nat
+  { Encounter.finale_available(True{}, Encounter.Current{}, 1n, ration) == False{} : Bool }
+
+law an_open_swell_can_be_timed_from_the_water:
+  for brace: Nat
+  { Encounter.finale_prepares(Encounter.Current{}, False{}, brace) == True{} : Bool }
+
+law storm_fourth_watch_exposes_raft:
+  { Encounter.raft_weather(31n, 4n, Encounter.Hull{}, 0n, 1n) == Encounter.Exposed{} : Encounter.RaftWeather }
+
+law old_fourth_watch_holds:
+  { Encounter.raft_weather(30n, 4n, Encounter.Hull{}, 0n, 1n) == Encounter.Holding{} : Encounter.RaftWeather }
+
+law storm_fourth_watch_increases_swimmer_exposure:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  { Encounter.survival_effect(Encounter.Effects{damage, extra, exposure, 0n}, Encounter.Hull{}, 31n, 4n, False{}) == Encounter.Effects{damage, extra, 1n+exposure, 0n} : Encounter.Effects }
+
+law storm_third_watch_unaltered:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  { Encounter.survival_effect(Encounter.Effects{damage, extra, exposure, 0n}, Encounter.Hull{}, 31n, 3n, False{}) == Encounter.Effects{damage, extra, exposure, 0n} : Encounter.Effects }
+
+law storm_crossing_exposure:
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  { Encounter.survival_effect(Encounter.Effects{damage, extra, exposure, 0n}, Encounter.Hull{}, 31n, 8n, True{}) == Encounter.Effects{damage, extra, 2n+exposure, 0n} : Encounter.Effects }
+
+law storm_impact_at_four:
+  { Encounter.storm_impact(31n, 4n, False{}, False{}) == 1n : Nat }
+
+law storm_impact_excludes_shoal:
+  for tide: Nat
+  { Encounter.storm_impact(31n, tide, True{}, False{}) == 0n : Nat }
+
+law storm_impact_excludes_special:
+  for tide: Nat
+  { Encounter.storm_impact(31n, tide, False{}, True{}) == 0n : Nat }

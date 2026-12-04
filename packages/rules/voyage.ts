@@ -1,3 +1,51 @@
+export * from "./challenges.ts";
+import {
+  finaleRulesVersion,
+  finaleIn,
+  preparesFinale,
+  finaleAvailable,
+} from "./finale.ts";
+export * from "./finale.ts";
+import {
+  rigRulesVersion,
+  rigs,
+  rigIds,
+  isRig,
+  installedRig,
+  rigBenefit,
+  rigAvailable,
+  type RigId,
+} from "./rigs.ts";
+export * from "./rigs.ts";
+import {
+  creatureRulesVersion,
+  creatureIn,
+  creaturePressure,
+  courseCreature,
+} from "./creatures.ts";
+export * from "./creatures.ts";
+import {
+  professionCharges,
+  professionRulesVersion,
+  professions,
+  professionId,
+} from "./professions.ts";
+export * from "./professions.ts";
+import {
+  equipmentRulesVersion,
+  isTool,
+  pairing,
+  type EquipmentPair,
+} from "./equipment.ts";
+export { equipmentRulesVersion, isTool, pairing } from "./equipment.ts";
+import {
+  chartEvents,
+  courses,
+  courseInfo,
+  type CourseId,
+  type TideEvent,
+} from "./navigation.ts";
+export { courses, courseInfo, type CourseId } from "./navigation.ts";
 import {
   characterIdAt,
   characters,
@@ -26,7 +74,11 @@ export function salvagePreview(id: string) {
   return cardInfo(salvageCard(id));
 }
 export const pursuitRulesVersion = 22;
-export const rulesVersion = pursuitRulesVersion;
+export const survivalRulesVersion = 23;
+export const navigationRulesVersion = 24;
+export const responsibilityRulesVersion = 26;
+export const stormRulesVersion = 31;
+export const rulesVersion = stormRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -49,7 +101,16 @@ export type RulesVersion =
   | 19
   | typeof rosterRulesVersion
   | typeof expandedCrewVersion
-  | typeof pursuitRulesVersion;
+  | typeof pursuitRulesVersion
+  | typeof survivalRulesVersion
+  | typeof navigationRulesVersion
+  | typeof equipmentRulesVersion
+  | typeof responsibilityRulesVersion
+  | typeof professionRulesVersion
+  | typeof creatureRulesVersion
+  | typeof rigRulesVersion
+  | typeof finaleRulesVersion
+  | typeof stormRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -60,7 +121,14 @@ export function isRulesVersion(value: unknown): value is RulesVersion {
 }
 
 export type Phase =
-  "salvage" | "board" | "cards" | "event" | "recover" | "won" | "lost";
+  | "salvage"
+  | "chart"
+  | "board"
+  | "cards"
+  | "event"
+  | "recover"
+  | "won"
+  | "lost";
 
 export interface Move {
   id: string;
@@ -68,15 +136,9 @@ export interface Move {
   detail: string;
   actor?: number;
   card?: CardId;
+  retain?: true;
+  pair?: EquipmentPair["id"];
 }
-
-type TideEvent = [
-  title: string,
-  forecast: string,
-  description: string,
-  hullDamage: number,
-  cold: number,
-];
 
 export interface ResourceChange {
   sailor: number | null;
@@ -91,6 +153,8 @@ export interface CrewPlay {
   card?: CardId;
   changes: ResourceChange[];
   markedChannel: boolean;
+  retained?: true;
+  pair?: EquipmentPair["id"];
   luredCreature?: boolean;
   swimmerSheltered?: true;
 }
@@ -107,24 +171,50 @@ export interface TideResult {
     | { kind: "decoy" }
     | { kind: "chain"; cold: number }
     | { kind: "pry" }
-    | { kind: "haul-locker"; cold: number; find: string; stowed?: boolean }
+    | {
+        kind: "haul-locker";
+        cold: number;
+        find: string;
+        stowed?: boolean;
+        rigFitted?: RigId;
+      }
     | { kind: "leave-locker" }
     | { kind: "keep-gear"; cold: number }
     | { kind: "cut-gear"; severed?: true }
     | { kind: "echo-crossing"; lost: number }
-    | { kind: "channel" };
+    | { kind: "channel" }
+    | {
+        kind: "finale";
+        lost: number;
+        rationSpent: number;
+        braceUsed: number;
+        relief: number;
+      };
   exposure: number[];
   swimmerSheltered?: true;
   pursuitCold?: 1;
+  pursuitHull?: 1;
+  pursuitRation?: 1;
+  rigUsed?: RigId;
+  finalePrepared?: true;
+  rationSpent?: number;
+  braceUsed?: number;
   ration: number;
+  /** Coast exposure on the raft before clamping each sailor at zero. */
+  raftCold?: -1 | 0 | 1;
+  leeShelter?: true;
 }
 
 export interface Voyage {
   rulesVersion?: number;
   channelMarked?: boolean;
+  course?: CourseId;
+  rig?: RigId | undefined;
+  finalePrepared?: true;
   creatureFollowing?: boolean;
   creatureClosing?: true;
   signaturesUsed?: number[];
+  professionUsed?: number[];
   roster?: CrewRoster;
   lockerCard?: CardId;
   deck?: Deck;
@@ -147,6 +237,71 @@ export const coldLimit = 5;
 export const swimmerRation = 1;
 export const swimmerCold = 2;
 
+export function survivalRules(state: Pick<Voyage, "rulesVersion">) {
+  return (state.rulesVersion ?? 1) >= survivalRulesVersion;
+}
+/** The seventh tide has an approach and a separate rescue crossing. */
+export function lastWatch(state: Pick<Voyage, "rulesVersion">) {
+  return survivalRules(state) ? 8 : 7;
+}
+export function tideName(tide: number) {
+  return tide === 8 ? "Tide VII · Crossing" : "Tide " + tide;
+}
+export function stormWatch(state: Pick<Voyage, "rulesVersion">) {
+  return (state.rulesVersion ?? 1) >= stormRulesVersion ? 4 : 5;
+}
+export function baseExposure(state: Pick<Voyage, "rulesVersion" | "tide">) {
+  return (
+    swimmerCold +
+    Number(survivalRules(state) && state.tide >= stormWatch(state)) +
+    Number((state.rulesVersion ?? 1) >= stormRulesVersion && state.tide === 8)
+  );
+}
+export function routeRations(
+  state: Pick<Voyage, "rulesVersion" | "tide"> &
+    Partial<Pick<Voyage, "events">>,
+  route: TideResult["route"]["kind"],
+  legacy = swimmerRation,
+) {
+  if (!survivalRules(state)) return legacy;
+  const event = state.events?.[state.tide - 1]?.[0];
+  if ((state.rulesVersion ?? 1) >= finaleRulesVersion && state.tide === 7)
+    return 0;
+  if (route === "dive" && event === "The broken hulk") return 2;
+  if (
+    route === "dive" &&
+    (event === "The sheltered shoal" || event === "The Atlantic squall")
+  )
+    return 0;
+  if (route === "chain") return legacy === 3 ? 2 : 0;
+  if (
+    (route === "dive" && state.tide !== lastWatch(state)) ||
+    route === "haul-locker"
+  )
+    return 1;
+  return 0;
+}
+function ordinaryRaftRecovery(
+  state: Pick<Voyage, "rulesVersion" | "guard" | "tide">,
+  blocked = 0,
+) {
+  return survivalRules(state)
+    ? state.guard - blocked >= 1
+      ? 1
+      : state.tide >= stormWatch(state)
+        ? -1
+        : 0
+    : 1;
+}
+
+export function raftRecovery(
+  state: Pick<Voyage, "rulesVersion" | "guard" | "tide" | "rig">,
+  blocked = 0,
+) {
+  const rest = ordinaryRaftRecovery(state, blocked);
+  return installedRig(state) === "screen" && rest < 0 ? 0 : rest;
+}
+
 function sheltersSwimmer(state: Voyage) {
   return (
     (state.phase === "cards" || state.phase === "event") &&
@@ -159,7 +314,9 @@ export function swimmerExposure(
   echo = false,
   extra = pursuitExposure(state),
 ) {
-  return swimmerCold - Number(echo) - Number(sheltersSwimmer(state)) + extra;
+  return (
+    baseExposure(state) - Number(echo) - Number(sheltersSwimmer(state)) + extra
+  );
 }
 const echoCrossingDamage = 1;
 const secondWakeTitle = "The second wake";
@@ -290,6 +447,14 @@ const finalTide: TideEvent = [
   1,
 ];
 
+const outerBreakers: TideEvent = [
+  "The outer breakers",
+  "The cutter lies beyond the breaking waves. Gather strength for the final crossing.",
+  "The outer reef rises in the swell. The crew must reach the channel before the final crossing.",
+  2,
+  1,
+];
+
 const answeringLight: TideEvent = [
   "The answering light",
   "The next swell will carry the raft onto the reef.",
@@ -298,11 +463,14 @@ const answeringLight: TideEvent = [
   2,
 ];
 
+export function channelWindow(s: Voyage) {
+  return s.tide === 6 || s.events[s.tide - 1]?.[0] === "The glass sea";
+}
 function canMarkChannel(s: Voyage, card: CardId, sailor: number) {
   return (
     card === "line" &&
     sailor === s.swimmer &&
-    s.tide === 6 &&
+    channelWindow(s) &&
     s.channelMarked === false
   );
 }
@@ -314,10 +482,19 @@ function rangBellFromRaft(s: Voyage) {
   );
 }
 
+function drewCreatureOff(s: Voyage) {
+  return creatureIn(s)
+    ? s.plays.some((played) => played.luredCreature)
+    : rangBellFromRaft(s);
+}
 export function reefPursuit(s: Voyage): "drawn-off" | "following" | undefined {
-  if ((s.rulesVersion ?? 1) < 10 || s.tide !== 7 || !s.creatureFollowing)
+  if (
+    (s.rulesVersion ?? 1) < 10 ||
+    s.tide !== lastWatch(s) ||
+    !s.creatureFollowing
+  )
     return undefined;
-  return rangBellFromRaft(s) ? "drawn-off" : "following";
+  return drewCreatureOff(s) ? "drawn-off" : "following";
 }
 
 export function seaPursuit(
@@ -326,24 +503,29 @@ export function seaPursuit(
   if (
     (s.rulesVersion ?? 1) < pursuitRulesVersion ||
     !s.creatureFollowing ||
-    s.tide === 7 ||
+    s.tide === lastWatch(s) ||
     (s.phase !== "board" && s.phase !== "cards" && s.phase !== "event")
   )
     return undefined;
-  if (rangBellFromRaft(s)) return "drawn-off";
+  if (drewCreatureOff(s)) return "drawn-off";
   return s.creatureClosing ? "closing" : "following";
 }
 
-export function pursuitExposure(s: Voyage): 0 | 1 {
-  return s.phase !== "board" && seaPursuit(s) === "closing" && s.guard === 0
-    ? 1
-    : 0;
+export function pursuitDamage(s: Voyage) {
+  const creature = creatureIn(s);
+  const closing = s.phase !== "board" && seaPursuit(s) === "closing";
+  const held = s.swimmer === null ? 0 : crewMember(s, s.swimmer).food;
+  return creature
+    ? creaturePressure(creature.id, closing, s.guard, held)
+    : { hull: 0, ration: 0, cold: Number(closing && s.guard === 0) };
 }
-
+export function pursuitExposure(s: Voyage): 0 | 1 {
+  return pursuitDamage(s).cold ? 1 : 0;
+}
 function canLureCreature(s: Voyage, card: CardId | undefined, sailor: number) {
   const pursuit = seaPursuit(s);
   return (
-    card === "bell" &&
+    card === (creatureIn(s)?.counter ?? "bell") &&
     sailor !== s.swimmer &&
     (reefPursuit(s) === "following" ||
       pursuit === "following" ||
@@ -351,15 +533,48 @@ function canLureCreature(s: Voyage, card: CardId | undefined, sailor: number) {
   );
 }
 
+export function equipmentRules(s: Pick<Voyage, "rulesVersion">) {
+  return (s.rulesVersion ?? 1) >= equipmentRulesVersion;
+}
+
+function matchedPair(s: Voyage, card: CardId, sailor: number) {
+  if (!equipmentRules(s)) return undefined;
+  if (creatureIn(s) && canLureCreature(s, card, sailor)) return undefined;
+  const water = sailor === s.swimmer;
+  const pair = pairing(card, water);
+  if (!pair || s.plays.some((played) => played.pair === pair.id))
+    return undefined;
+  const partner = water ? pair.raft : pair.water;
+  return s.plays.some(
+    ({ card: held, actor, luredCreature }) =>
+      held === partner &&
+      (actor === s.swimmer) !== water &&
+      !(creatureIn(s) && luredCreature),
+  )
+    ? pair
+    : undefined;
+}
+
 function equipmentEffect(s: Voyage, card: CardId, sailor: number) {
   const { raft, water } = cardInfo(card);
   if (sailor === s.swimmer) return water;
   if (canLureCreature(s, card, sailor)) {
+    const creature = creatureIn(s);
+    if (creature && creature.id !== "choir")
+      return {
+        ...raft,
+        brace: 0,
+        swimmerCold: 0,
+        text:
+          `Divert ${creature.name.toLowerCase()} with ${creature.counterName}. Draw it off instead of the normal effect.` +
+          (raft.cold ? ` Take ${raft.cold} cold.` : ""),
+        cold: raft.cold ?? 0,
+      };
     return {
       ...raft,
       brace: 0,
       text:
-        s.tide === 7
+        s.tide === lastWatch(s)
           ? `Ring toward the rocks. ${reefBellEffect} Take ${raft.cold ?? 0} cold.`
           : `Ring into the swell. Draw the creature away. Take ${raft.cold ?? 0} cold.`,
     };
@@ -420,7 +635,7 @@ export function gripCutDamage(version = 1) {
   return version >= 16 ? 2 : 1;
 }
 
-function encounterEvent(voyage: Voyage) {
+function encounterEvent(voyage: Voyage): TideEvent {
   let event = voyage.events[voyage.tide - 1];
   if (!event) throw new RangeError("Unknown tide: " + voyage.tide);
   if (event[0] === towlineTitle && (voyage.rulesVersion ?? 1) >= 14)
@@ -480,7 +695,7 @@ function encounterEvent(voyage: Voyage) {
     if (grip.line && grip.hook)
       event[2] = "The line is taut. The hook is under its fingers.";
   }
-  if (voyage.channelMarked !== undefined && voyage.tide === 6) {
+  if (voyage.channelMarked !== undefined && channelWindow(voyage)) {
     const line = "The swimmer can mark the channel with Sounding line.";
     const sighting = voyage.channelMarked
       ? "The swimmer has marked the channel to the rescue cutter."
@@ -492,17 +707,39 @@ function encounterEvent(voyage: Voyage) {
       grip ||
       event[0] === undertowTitle
         ? event[1] + " " + combined
-        : sighting,
+        : event[0] === "The glass sea"
+          ? event[1] + " " + combined
+          : sighting,
       event[2],
       event[3],
       event[4],
     ] satisfies TideEvent;
   }
-  if (voyage.channelMarked !== undefined && voyage.tide === 7) {
-    const route = voyage.channelMarked
-      ? "The marked channel leads to the cutter."
-      : "The crew reaches the reef without a marked channel.";
+  if (voyage.channelMarked !== undefined && voyage.tide === lastWatch(voyage)) {
+    const finale = finaleIn(voyage);
+    const preparation = finale
+      ? voyage.finalePrepared
+        ? " " + finale.ready + ". " + finale.detail
+        : " The approach was not prepared."
+      : "";
+    const route =
+      (voyage.channelMarked
+        ? "The marked channel leads to the cutter."
+        : "The crew reaches the reef without a marked channel.") + preparation;
     const pursuit = reefPursuit(voyage);
+    const creature = creatureIn(voyage);
+    if (pursuit && creature)
+      return [
+        event[0],
+        pursuit === "drawn-off"
+          ? `${creature.name} is distracted. ${route}`
+          : `${creature.name} crosses the cutter’s light. Use ${creature.counterName} from the raft to divert it.${preparation}`,
+        pursuit === "drawn-off"
+          ? "The creature turns aside. A gap opens across the reef."
+          : `${creature.name} bars the crossing. ${route}`,
+        event[3],
+        event[4],
+      ];
     if (pursuit) {
       return [
         event[0],
@@ -521,8 +758,9 @@ function encounterEvent(voyage: Voyage) {
       event[0],
       route + " " + event[1],
       voyage.channelMarked
-        ? "The pale light crosses the reef. The marked channel leads to the cutter."
-        : event[2],
+        ? "The pale light crosses the reef. The marked channel leads to the cutter." +
+          preparation
+        : event[2] + preparation,
       event[3],
       event[4],
     ] satisfies TideEvent;
@@ -530,12 +768,73 @@ function encounterEvent(voyage: Voyage) {
   return event;
 }
 
+export function stormImpact(voyage: Voyage) {
+  const title = voyage.events[voyage.tide - 1]?.[0];
+  return (voyage.rulesVersion ?? 1) >= stormRulesVersion &&
+    voyage.tide >= stormWatch(voyage) &&
+    voyage.tide <= 6 &&
+    title !== "The sheltered shoal" &&
+    title !== undertowTitle &&
+    title !== raftGrip[0] &&
+    title !== driftingLocker[0]
+    ? 1
+    : 0;
+}
 export function currentEvent(voyage: Voyage): TideEvent {
-  const event = encounterEvent(voyage);
+  const original = encounterEvent(voyage);
+  const impact = stormImpact(voyage);
+  const event: TideEvent = impact
+    ? [
+        original[0],
+        "Heavy swell: +1 hull pressure. " + original[1],
+        "Heavy swell: +1 hull pressure. " + original[2],
+        original[3] + impact,
+        original[4],
+      ]
+    : original;
   const pursuit = seaPursuit(voyage);
-  if (!pursuit) return event;
-  const braced = voyage.phase !== "board" && voyage.guard > 0;
+  const creature = creatureIn(voyage);
+  if (!pursuit) {
+    if (creature && underRaft(voyage))
+      return [
+        event[0],
+        `${creature.name} grips the raft. ${event[1]}`,
+        `${creature.name} grips the raft. ${event[2]}`,
+        event[3],
+        event[4],
+      ];
+    return event;
+  }
+  const braced =
+    voyage.phase !== "board" && voyage.guard >= (creature?.brace ?? 1);
   const resolving = voyage.phase === "event";
+  if (creature) {
+    const pressure = pursuitDamage(voyage);
+    const cost = pressure.hull
+      ? "It tears away 1 hull."
+      : pressure.ration
+        ? "It steals 1 held ration."
+        : "The swimmer takes 1 extra cold.";
+    const omen =
+      pursuit === "drawn-off"
+        ? `${creature.name} turns away.`
+        : braced
+          ? `${creature.name} holds back.`
+          : pursuit === "closing" && resolving
+            ? `${creature.name} closes in. ${cost}`
+            : resolving
+              ? `${creature.name} draws closer after this watch.`
+              : pursuit === "closing"
+                ? `${creature.name} closes in. ${creature.threat} Gain ${creature.brace} brace or use ${creature.counterName} from the raft.`
+                : `${creature.name} follows. Gain ${creature.brace} brace or use ${creature.counterName} from the raft.`;
+    return [
+      event[0],
+      event[1] + " " + omen,
+      event[2] + " " + omen,
+      event[3],
+      event[4],
+    ];
+  }
   const omen =
     pursuit === "drawn-off"
       ? "The bell draws the creature away."
@@ -612,6 +911,7 @@ export function start(
     ...(version >= 4 ? { rulesVersion: version } : {}),
     ...(version >= 3 ? { channelMarked: false } : {}),
     ...(version >= 19 ? { signaturesUsed: [] } : {}),
+    ...(version >= professionRulesVersion ? { professionUsed: [0, 0, 0] } : {}),
     ...(version >= rosterRulesVersion
       ? { roster: [...roster] as CrewRoster }
       : {}),
@@ -643,7 +943,11 @@ export function start(
     guard: 0,
     crew: roster.map((id) => ({ name: characters[id].name, cold: 1, food: 0 })),
     salvage: offeredSalvage,
-    events: [...events, version >= 3 ? answeringLight : finalTide],
+    events: [
+      ...events,
+      ...(version >= survivalRulesVersion ? [outerBreakers] : []),
+      version >= 3 ? answeringLight : finalTide,
+    ],
     log: ["The ship is going down. Two seats remain on the raft."],
   };
 }
@@ -677,6 +981,16 @@ function recoveryMoves(s: Voyage, swimmer: number): Move[] {
   const find = lockerFind(s);
   if (!find) return [];
   return [
+    ...(rigAvailable(s.rulesVersion ?? 1, s.rig, crewMember(s, swimmer).food)
+      ? rigIds.map((id) => ({
+          id: "rig-" + id,
+          name: rigs[id].name,
+          detail:
+            rigs[id].detail +
+            " Spend 1 held ration; use the find instead of swapping equipment.",
+          actor: swimmer,
+        }))
+      : []),
     ...Array.from(new Set(s.deck?.hands[swimmer])).flatMap((card) =>
       card === find.id
         ? []
@@ -741,7 +1055,12 @@ function landingMoves(s: Voyage, swimmer: number): Move[] {
     const cold = sailor.cold + swimmerExposure(s) + extra;
     return `${sailor.name} ${sailor.cold} → ${cold}/${coldLimit} cold${warn && cold >= coldLimit ? " (fatal)" : ""}.`;
   };
+  const finale = finaleIn(s);
   return [
+    ...(finale &&
+    finaleAvailable(s.course, !!s.finalePrepared, s.guard, sailor.food)
+      ? [{ id: "finale", name: finale.route, detail: finale.detail }]
+      : []),
     ...(s.channelMarked
       ? [
           {
@@ -755,7 +1074,10 @@ function landingMoves(s: Voyage, swimmer: number): Move[] {
       ? [
           {
             id: "echo-crossing",
-            name: "Cross on the echo",
+            name:
+              creatureIn(s) && creatureIn(s)?.id !== "choir"
+                ? "Cross while it turns"
+                : "Cross on the echo",
             detail:
               `Hull ${s.hull} → ${Math.max(0, s.hull - echoCrossingDamage)}${s.hull <= echoCrossingDamage ? " (raft breaks)" : ""}.\n` +
               exposure(0, true),
@@ -808,7 +1130,37 @@ function gripMoves(
   ];
 }
 
+function canUseCrewTrade(
+  s: Voyage,
+  i: number,
+  trade: {
+    position: "raft" | "water";
+    hull?: number;
+    brace?: number;
+    food?: number;
+  },
+) {
+  const hullChange = trade.hull ?? 0;
+  return (
+    trade.position === (i === s.swimmer ? "water" : "raft") &&
+    crewMember(s, i).food + (trade.food ?? 0) >= 0 &&
+    s.guard + (trade.brace ?? 0) >= 0 &&
+    (hullChange <= 0 || s.hull < maxHull) &&
+    (hullChange >= 0 || s.hull + hullChange > 0)
+  );
+}
+
 export function moves(s: Voyage): Move[] {
+  if (s.phase === "chart")
+    return courses.map((course) => ({
+      id: course.id,
+      name: course.name,
+      detail:
+        course.description +
+        ((s.rulesVersion ?? 1) >= creatureRulesVersion
+          ? ` ${courseCreature(course.id)?.name}: ${courseCreature(course.id)?.threat}`
+          : ""),
+    }));
   if (s.phase === "salvage")
     return s.deck
       ? s.salvage.map((m) => ({
@@ -824,7 +1176,9 @@ export function moves(s: Voyage): Move[] {
     return s.crew.map((p, i) => ({
       id: "swim-" + i,
       name: p.name,
-      detail: "Take the line. Recover a ration when the tide ends.",
+      detail: survivalRules(s)
+        ? `Take the line. Normal exposure: +${baseExposure(s)} cold. Only risky routes recover rations.`
+        : "Take the line. Recover a ration when the tide ends.",
     }));
   if (s.phase === "recover" && s.swimmer !== null)
     return s.tideResult?.route.kind === "cut-gear"
@@ -871,19 +1225,28 @@ export function moves(s: Voyage): Move[] {
         id: o.id + "-" + i,
         actor: i,
       }));
-      const signature = characters[characterIdAt(s.roster, i)].signature;
-      const hullChange = signature.hull ?? 0;
+      const identity = characterIdAt(s.roster, i);
+      const signature = characters[identity].signature;
       if (
         s.signaturesUsed &&
         !s.signaturesUsed.includes(i) &&
-        signature.position === (i === s.swimmer ? "water" : "raft") &&
-        p.food + (signature.food ?? 0) >= 0 &&
-        s.guard + (signature.brace ?? 0) >= 0 &&
-        (hullChange <= 0 || s.hull < maxHull) &&
-        (hullChange >= 0 || s.hull + hullChange > 0)
+        canUseCrewTrade(s, i, signature)
       ) {
         const { key, name, detail } = signature;
         hand.push({ id: signatureId(key, i), name, detail, actor: i });
+      }
+      const profession = professions[identity];
+      if (
+        s.professionUsed &&
+        (s.professionUsed[i] ?? professionCharges) < professionCharges &&
+        canUseCrewTrade(s, i, profession)
+      ) {
+        hand.push({
+          id: professionId(identity, i),
+          name: profession.name,
+          detail: profession.detail,
+          actor: i,
+        });
       }
       for (const card of new Set(s.deck?.hands[i])) {
         const definition = cardInfo(card);
@@ -916,7 +1279,31 @@ export function moves(s: Voyage): Move[] {
               name: option.name + " · " + target.name,
             }),
           );
-        } else hand.push(option);
+        } else {
+          const pair = matchedPair(s, card, i);
+          const paired = pair
+            ? {
+                ...option,
+                pair: pair.id,
+                detail: option.detail + " " + pair.name + ": " + pair.detail,
+              }
+            : option;
+          hand.push(paired);
+          if (
+            equipmentRules(s) &&
+            isTool(card) &&
+            p.food >= 1 + Math.max(0, -(effect.food ?? 0))
+          )
+            hand.push({
+              ...paired,
+              id: paired.id + "-keep",
+              retain: true,
+              name: definition.name,
+              detail:
+                paired.detail +
+                " Spend 1 additional ration to retain this tool instead of drawing.",
+            });
+        }
       }
       if (p.food > 0)
         s.crew.forEach((target, j) => {
@@ -934,12 +1321,13 @@ export function moves(s: Voyage): Move[] {
     if (s.events[s.tide - 1]?.[0] === undertowTitle)
       return undertowRoutes(s, s.swimmer);
     if (lockerFind(s)) return lockerRoutes(s, s.swimmer);
-    if (s.tide === 7 && s.channelMarked !== undefined)
+    if (s.tide === lastWatch(s) && s.channelMarked !== undefined)
       return landingMoves(s, s.swimmer);
     if (grip) return gripMoves(s, s.swimmer, grip);
     const buoy = bellBuoy(s);
     if (buoy) {
-      const { cold, ration } = chainCost(s);
+      const { cold, ration: legacyRations } = chainCost(s);
+      const ration = routeRations(s, "chain", legacyRations);
       const swimmer = crewMember(s, s.swimmer).name;
       const hullLoss = Math.max(0, currentEvent(s)[3] - s.guard);
       const hullCost = hullLoss ? `Lose ${hullLoss} hull.` : "No hull damage.";
@@ -947,12 +1335,38 @@ export function moves(s: Voyage): Move[] {
         {
           id: "hull",
           name: "Break away",
-          detail: `${hullCost} ${swimmer} takes ${swimmerExposure(s)} cold and recovers ${swimmerRation} ration.`,
+          detail: `${hullCost} ${swimmer} takes ${swimmerExposure(s)} cold and ${survivalRules(s) ? "recovers no rations" : "recovers 1 ration"}.`,
         },
         {
           id: "chain",
           name: "Follow the chain",
           detail: `${swimmer} takes ${swimmerExposure(s) + cold} cold and recovers ${ration} ${ration === 1 ? "ration" : "rations"}.`,
+        },
+      ];
+    }
+    const finale = finaleIn(s);
+    if (finale && s.tide === 7) {
+      return [
+        {
+          id: "hull",
+          name:
+            s.course === "course-wreck"
+              ? "Brace through the iron"
+              : "Hold the raft",
+          detail:
+            "Brace against the approach. " +
+            (preparesFinale(s.course, "hull", s.guard)
+              ? finale.ready
+              : "No preparation."),
+        },
+        {
+          id: "dive",
+          name: s.course === "course-wreck" ? "Bypass the iron" : finale.method,
+          detail:
+            "Take extra swimmer cold. " +
+            (preparesFinale(s.course, "dive", s.guard)
+              ? finale.ready
+              : "No preparation."),
         },
       ];
     }
@@ -975,11 +1389,18 @@ export function moves(s: Voyage): Move[] {
           ? "Let the rope drag"
           : wake
             ? "Hold the line"
-            : s.tide === 7
+            : s.tide === lastWatch(s)
               ? "Force a landing"
-              : "Let the raft take it",
+              : event === outerBreakers[0]
+                ? "Brace through the breakers"
+                : "Let the raft take it",
         detail:
-          "Lose " + Math.max(0, incoming - s.guard) + " hull after bracing.",
+          "Lose " +
+          Math.max(0, incoming - s.guard) +
+          " hull after bracing." +
+          (event === "The sheltered shoal"
+            ? " The lee shelters both raft sailors."
+            : ""),
       },
       {
         id: "dive",
@@ -987,11 +1408,21 @@ export function moves(s: Voyage): Move[] {
           ? "Slip the towline"
           : wake
             ? "Follow the pull"
-            : s.tide === 7
+            : s.tide === lastWatch(s)
               ? "Follow the swimmer"
-              : "Send the swimmer",
+              : event === outerBreakers[0]
+                ? "Search the reef edge"
+                : event === "The broken hulk"
+                  ? "Salvage its hold"
+                  : "Send the swimmer",
         detail:
-          crewMember(s, s.swimmer).name + " takes " + diveCold + " extra cold.",
+          crewMember(s, s.swimmer).name +
+          " takes " +
+          diveCold +
+          " extra cold." +
+          (courseInfo(s.course)
+            ? " Recover " + routeRations(s, "dive") + " ration(s)."
+            : ""),
       },
     ];
   }
@@ -1013,12 +1444,27 @@ function resourceChanges(before: Voyage, after: Voyage) {
   return changes.filter(({ amount }) => amount !== 0);
 }
 
+// Preview only immediate public resource changes. No drawn card or private
+// hand is returned. The caller supplies the moves authorised for that seat.
+export function previewActions(state: Voyage, choices: readonly Move[]) {
+  if (state.phase !== "cards") return {};
+  return Object.fromEntries(
+    choices.map((move) => [
+      move.id,
+      resourceChanges(state, play(state, move.id)),
+    ]),
+  );
+}
+
 function projectTide(state: Voyage, swimmer: number, move: Move) {
   const [event, , , incoming, extraCold] = currentEvent(state);
   let route: TideResult["route"];
   let ration = swimmerRation;
   let hull = state.hull;
   let swimmerColdCost = 0;
+  let rationSpent = 0;
+  let relief = 0;
+  let braceUsed = 0;
   const find = lockerFind(state);
   const grip = underRaft(state);
   if (move.id === "keep-gear") {
@@ -1053,34 +1499,92 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     swimmerColdCost = cost.cold;
     ration = cost.ration;
     route = { kind: "chain", cold: cost.cold };
+  } else if (move.id === "finale") {
+    const finale = finaleIn(state);
+    if (!finale) throw new Error("No finale.");
+    const cost = finale.cost;
+    hull = Math.max(0, hull - cost.hull);
+    rationSpent = cost.ration;
+    relief = cost.relief;
+    braceUsed = cost.brace;
+    route = {
+      kind: "finale",
+      lost: state.hull - hull,
+      rationSpent,
+      braceUsed,
+      relief,
+    };
   } else if (move.id === "channel") {
     route = { kind: "channel" };
   } else {
     throw new Error("Unknown tide route: " + move.id);
   }
-  const pursuitCold = route.kind === "cut-gear" ? 0 : pursuitExposure(state);
-  const exposureCost = swimmerExposure(
-    state,
-    route.kind === "decoy",
-    pursuitCold,
+  ration = routeRations(state, route.kind, ration);
+  const leeShelter = event === "The sheltered shoal" && route.kind === "hull";
+  let rest = leeShelter
+    ? 1
+    : ordinaryRaftRecovery(
+        state,
+        route.kind === "hull" ? route.blocked : braceUsed,
+      );
+  const rig = installedRig(state);
+  const benefit = rigBenefit(
+    rig,
+    route.kind === "hull" ? route.incoming - route.blocked : 0,
+    rest,
+    ration,
+  );
+  if (benefit.hull && route.kind === "hull") {
+    hull = Math.max(
+      0,
+      state.hull - (route.incoming - route.blocked - benefit.hull),
+    );
+    route.lost = state.hull - hull;
+  }
+  rest += benefit.shelter;
+  ration += benefit.ration;
+  const rigUsed =
+    benefit.hull || benefit.shelter || benefit.ration ? rig : undefined;
+  const raftCold = rest === 1 ? -1 : rest === -1 ? 1 : 0;
+  const pressure =
+    route.kind === "cut-gear"
+      ? { hull: 0, ration: 0, cold: 0 }
+      : pursuitDamage(state);
+  const pursuitHull = Math.min(hull, pressure.hull);
+  hull -= pursuitHull;
+  const pursuitCold: 0 | 1 = pressure.cold ? 1 : 0;
+  const exposureCost = Math.max(
+    0,
+    swimmerExposure(state, route.kind === "decoy", pursuitCold) - relief,
   );
   const exposure: number[] = [];
   const crew = state.crew.map((sailor, i) => {
     const inWater = i === swimmer;
     const beforeExposure = sailor.cold + (inWater ? swimmerColdCost : 0);
-    const cold = Math.max(0, beforeExposure + (inWater ? exposureCost : -1));
+    const cold = Math.max(0, beforeExposure + (inWater ? exposureCost : -rest));
     exposure.push(cold - beforeExposure);
-    return { ...sailor, cold, food: sailor.food + (inWater ? ration : 0) };
+    return {
+      ...sailor,
+      cold,
+      food:
+        sailor.food + (inWater ? ration - pressure.ration - rationSpent : 0),
+    };
   });
   const lost = crew.filter((sailor) => sailor.cold >= coldLimit);
   const outcome: RouteForecast["outcome"] =
     !hull || lost.length
       ? "lost"
-      : state.tide === 7
+      : state.tide === lastWatch(state)
         ? "won"
         : route.kind === "haul-locker" || route.kind === "cut-gear"
           ? "recover"
           : "board";
+  const prepared = Boolean(
+    finaleIn(state) &&
+    state.tide === 7 &&
+    outcome === "board" &&
+    preparesFinale(state.course, move.id, state.guard),
+  );
   const result: TideResult = {
     tide: state.tide,
     event,
@@ -1089,7 +1593,15 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     route,
     exposure,
     ...(sheltersSwimmer(state) ? { swimmerSheltered: true } : {}),
-    ...(pursuitCold ? { pursuitCold } : {}),
+    ...(pursuitCold ? { pursuitCold: 1 as const } : {}),
+    ...(pursuitHull ? { pursuitHull: 1 as const } : {}),
+    ...(pressure.ration ? { pursuitRation: 1 as const } : {}),
+    ...(survivalRules(state) ? { raftCold } : {}),
+    ...(leeShelter ? { leeShelter: true } : {}),
+    ...(rigUsed ? { rigUsed } : {}),
+    ...(prepared ? { finalePrepared: true as const } : {}),
+    ...(rationSpent ? { rationSpent } : {}),
+    ...(braceUsed ? { braceUsed } : {}),
     ration,
   };
   return { hull, crew, lost, outcome, result };
@@ -1099,6 +1611,14 @@ export interface RouteForecast {
   hull: number;
   cold: number[];
   ration: number;
+  pursuitHull?: 1;
+  pursuitRation?: 1;
+  rigUsed?: RigId;
+  finalePrepared?: true;
+  rationSpent?: number;
+  braceUsed?: number;
+  raftCold?: -1 | 0 | 1;
+  leeShelter?: true;
   outcome: "lost" | "won" | "recover" | "board";
 }
 
@@ -1119,6 +1639,16 @@ export function previewRoutes(state: Voyage): TideRoute[] {
         hull,
         cold: crew.map((sailor) => sailor.cold),
         ration: result.ration,
+        ...(result.pursuitHull ? { pursuitHull: result.pursuitHull } : {}),
+        ...(result.pursuitRation
+          ? { pursuitRation: result.pursuitRation }
+          : {}),
+        ...(result.raftCold !== undefined ? { raftCold: result.raftCold } : {}),
+        ...(result.leeShelter ? { leeShelter: true } : {}),
+        ...(result.rigUsed ? { rigUsed: result.rigUsed } : {}),
+        ...(result.finalePrepared ? { finalePrepared: true } : {}),
+        ...(result.rationSpent ? { rationSpent: result.rationSpent } : {}),
+        ...(result.braceUsed ? { braceUsed: result.braceUsed } : {}),
         outcome,
       },
     };
@@ -1144,6 +1674,23 @@ export function play(state: Voyage, moveId: string): Voyage {
     });
     s.log.push("Salvaged " + move.name.toLowerCase() + ".");
     if (s.deck) deal(s.deck, move.id, s.rulesVersion ?? 2);
+    s.phase =
+      (s.rulesVersion ?? 1) >= navigationRulesVersion ? "chart" : "board";
+  } else if (s.phase === "chart") {
+    const course = courses.find(({ id }) => id === move.id);
+    if (!course) throw new Error("Unknown course.");
+    s.course = course.id;
+    s.events = chartEvents(s.events, course.id);
+    const finale = finaleIn(s);
+    if (finale) {
+      s.events[6] = [...finale.approach];
+      s.events[7] = [...finale.crossing];
+    }
+    s.log.push(
+      "Charted a course towards " +
+        courseInfo(s.course)?.name.toLowerCase() +
+        ".",
+    );
     s.phase = "board";
   } else if (s.phase === "board") {
     s.swimmer = Number(who);
@@ -1151,8 +1698,7 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.plays = [];
     s.guard = 0;
     s.log.push(
-      "Tide " +
-        s.tide +
+      tideName(s.tide) +
         " — " +
         crewMember(s, s.swimmer).name +
         " took the line.",
@@ -1160,23 +1706,28 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.phase = "cards";
   } else if (s.phase === "cards" && s.swimmer !== null) {
     const i = Number(who);
-    const role = characters[characterIdAt(s.roster, i)].signature;
+    const identity = characterIdAt(s.roster, i);
+    const role = characters[identity].signature;
     const signature = signatureId(role.key, i) === move.id ? role : undefined;
+    const profession =
+      professionId(identity, i) === move.id ? professions[identity] : undefined;
+    const trade = signature ?? profession;
     const changeRaftCold = (amount: number) => {
       s.crew.forEach((_, index) => {
         if (index !== s.swimmer) cold(index, amount);
       });
     };
-    if (signature && s.signaturesUsed) {
-      s.signaturesUsed.push(i);
-      s.guard += signature.brace ?? 0;
-      s.hull = Math.min(maxHull, s.hull + (signature.hull ?? 0));
-      cold(i, signature.cold ?? 0);
-      if (signature.raftCold) changeRaftCold(signature.raftCold);
-      if (signature.swimmerCold) cold(s.swimmer, signature.swimmerCold);
-      if (signature.swimmerFood)
-        crewMember(s, s.swimmer).food += signature.swimmerFood;
-      crewMember(s, i).food += signature.food ?? 0;
+    if (trade) {
+      if (signature && s.signaturesUsed) s.signaturesUsed.push(i);
+      if (profession && s.professionUsed)
+        s.professionUsed[i] = (s.professionUsed[i] ?? 0) + 1;
+      s.guard += trade.brace ?? 0;
+      s.hull = Math.min(maxHull, s.hull + (trade.hull ?? 0));
+      cold(i, trade.cold ?? 0);
+      if (trade.raftCold) changeRaftCold(trade.raftCold);
+      if (trade.swimmerCold) cold(s.swimmer, trade.swimmerCold);
+      if (trade.swimmerFood) crewMember(s, s.swimmer).food += trade.swimmerFood;
+      crewMember(s, i).food += trade.food ?? 0;
     } else if (s.deck && move.card) {
       const effect = equipmentEffect(s, move.card, i);
       s.hull = Math.max(0, Math.min(maxHull, s.hull + (effect.hull ?? 0)));
@@ -1188,7 +1739,14 @@ export function play(state: Voyage, moveId: string): Voyage {
       if (effect.raftCold) changeRaftCold(effect.raftCold);
       if (effect.targetCold) cold(Number(target), effect.targetCold);
       crewMember(s, i).food += effect.food ?? 0;
-      replaceCard(s.deck, i, move.card);
+      if (move.retain) crewMember(s, i).food--;
+      else replaceCard(s.deck, i, move.card);
+      const pair = matchedPair(state, move.card, i);
+      if (pair) {
+        s.guard += pair.brace ?? 0;
+        s.hull = Math.min(maxHull, s.hull + (pair.hull ?? 0));
+        s.log.push(pair.name + " · " + pair.detail);
+      }
       if (canMarkChannel(s, move.card, i)) {
         s.channelMarked = true;
         s.log.push(
@@ -1235,6 +1793,8 @@ export function play(state: Voyage, moveId: string): Voyage {
       id: move.id,
       name: move.name,
       ...(move.card ? { card: move.card } : {}),
+      ...(move.retain ? { retained: true } : {}),
+      ...(move.pair ? { pair: move.pair } : {}),
       ...(signature?.sheltersSwimmer ? { swimmerSheltered: true } : {}),
       changes: resourceChanges(state, s),
       markedChannel: s.channelMarked === true && state.channelMarked === false,
@@ -1248,19 +1808,47 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.hull = projected.hull;
     s.crew = projected.crew;
     s.tideResult = result;
+    if (result.finalePrepared) {
+      s.finalePrepared = true;
+      s.log.push(finaleIn(s)?.ready ?? "Final approach prepared.");
+    }
+    if (result.route.kind === "finale")
+      s.log.push(finaleIn(s)?.detail ?? "Prepared crossing.");
     s.log.push(
       move.name +
         ". " +
         crewMember(s, s.swimmer).name +
-        " recovered " +
-        ration +
-        (ration === 1 ? " ration." : " rations."),
+        (survivalRules(s) && ration === 0
+          ? " recovered no supplies."
+          : " recovered " + ration + (ration === 1 ? " ration." : " rations.")),
     );
+    if (result.raftCold !== undefined)
+      s.log.push(
+        result.raftCold < 0
+          ? result.leeShelter
+            ? "The lee of the shoal sheltered the raft crew."
+            : "Spare brace sheltered the raft crew."
+          : result.raftCold > 0
+            ? "The exposed raft crew took 1 cold each."
+            : "No spare brace. The raft crew could not recover warmth.",
+      );
+    if (result.rigUsed)
+      s.log.push(
+        rigs[result.rigUsed].name +
+          " helped: " +
+          rigs[result.rigUsed].short +
+          ".",
+      );
+    if (result.pursuitHull) s.log.push("The Iron Maw tears away 1 hull.");
+    if (result.pursuitRation)
+      s.log.push("The Lantern Mimic steals 1 held ration.");
     if (underRaft(s) && (s.rulesVersion ?? 1) >= 10) {
       s.creatureFollowing = result.route.kind !== "pry";
       s.log.push(
         s.creatureFollowing
-          ? "Its wake follows the raft."
+          ? creatureIn(s)
+            ? `${creatureIn(s)?.name} follows the raft.`
+            : "Its wake follows the raft."
           : "The grip breaks. Its wake falls behind.",
       );
     }
@@ -1273,11 +1861,13 @@ export function play(state: Voyage, moveId: string): Voyage {
       delete s.creatureClosing;
       s.log.push(
         pursuit === "drawn-off"
-          ? "The creature turns toward the bell and falls behind."
+          ? creatureIn(state)
+            ? `${creatureIn(state)?.name} turns aside and falls behind.`
+            : "The creature turns toward the bell and falls behind."
           : "The creature takes the lost gear and falls behind.",
       );
     } else if (pursuit) {
-      if (s.guard > 0) {
+      if (s.guard >= (creatureIn(state)?.brace ?? 1)) {
         delete s.creatureClosing;
         s.log.push("The timbers hold. The creature falls back into the swell.");
       } else {
@@ -1286,7 +1876,9 @@ export function play(state: Voyage, moveId: string): Voyage {
           s.log.push("The creature draws closer to the swimmer.");
         else
           s.log.push(
-            "The creature forced the swimmer to stay submerged longer.",
+            creatureIn(state)
+              ? `${creatureIn(state)?.name} hangs close to the raft.`
+              : "The creature forced the swimmer to stay submerged longer.",
           );
       }
     }
@@ -1316,7 +1908,17 @@ export function play(state: Voyage, moveId: string): Voyage {
       s.log.push(`${sailor} cut one card loose.`);
     } else if (route?.kind === "haul-locker" && s.lockerCard) {
       route.stowed = Boolean(move.card);
-      if (move.card) {
+      if (action === "rig" && isRig(who)) {
+        s.rig = who;
+        route.rigFitted = who;
+        crewMember(s, s.swimmer).food--;
+        s.log.push(
+          sailor +
+            " fitted " +
+            rigs[who].name +
+            " from the locker. Spent 1 ration.",
+        );
+      } else if (move.card) {
         replaceCard(s.deck, s.swimmer, move.card, s.lockerCard);
         s.log.push(`${sailor} stowed ${route.find}.`);
       } else {

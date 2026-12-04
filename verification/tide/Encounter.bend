@@ -149,7 +149,9 @@ type Pursuit is Data:
 
 def pursuit_state(version: Nat, tide: Nat, following: Bool, closing: Bool, ring: Ring) -> Pursuit:
   match version tide:
-    case 22n+_ 7n+_:
+    case 23n+_ 8n+_:
+      Quiet{}
+    case 22n 7n+_:
       Quiet{}
     case 22n+_ _:
       match following closing ring:
@@ -429,3 +431,406 @@ def resolve(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last
       +right = Nat.sub(second, 1n)
       exposed = Bool.or(fatal(swimmer), Bool.or(fatal(left), fatal(right)))
       Resolution{h, swimmer, left, right, rations, Tide.finish(h, exposed, last)}
+
+# Version 23 separates the last tide into two watches and makes supplies scarce.
+def final_watch(version: Nat) -> Nat:
+  match version:
+    case 23n+_:
+      8n
+    case _:
+      7n
+
+def survival_rations(route: Route, version: Nat, last: Bool, legacy: Nat) -> Nat:
+  match route version last legacy:
+    case Chain{} 23n+_ _ 3n:
+      2n
+    case Dive{} 23n+_ False{} _:
+      1n
+    case HaulLocker{} 23n+_ _ _:
+      1n
+    case _ 23n+_ _ _:
+      0n
+    case _ _ _ _:
+      legacy
+
+def survival_effect(effect: Effects, route: Route, version: Nat, tide: Nat, last: Bool) -> Effects:
+  match effect version tide:
+    case Effects{damage, extra, exposure, rations} 31n+_ 8n:
+      Effects{damage, extra, 2n+exposure, survival_rations(route, 23n, last, rations)}
+    case Effects{damage, extra, exposure, rations} 31n+_ 4n+_:
+      Effects{damage, extra, 1n+exposure, survival_rations(route, 23n, last, rations)}
+    case Effects{damage, extra, exposure, rations} 23n+_ 5n+_:
+      Effects{damage, extra, 1n+exposure, survival_rations(route, 23n, last, rations)}
+    case Effects{damage, extra, exposure, rations} 23n+_ _:
+      Effects{damage, extra, exposure, survival_rations(route, 23n, last, rations)}
+    case Effects{damage, extra, exposure, rations} _ _:
+      Effects{damage, extra, exposure, rations}
+
+type RaftWeather is Data:
+  Sheltered{}
+  Holding{}
+  Exposed{}
+
+def spare_brace(route: Route, brace: Nat, incoming: Nat) -> Nat:
+  match route:
+    case Hull{}:
+      Nat.sub(brace, incoming)
+    case _:
+      brace
+
+def weather_spare(spare: Nat, tide: Nat) -> RaftWeather:
+  match spare tide:
+    case 1n+_ _:
+      Sheltered{}
+    case 0n 5n+_:
+      Exposed{}
+    case _ _:
+      Holding{}
+
+def raft_weather(version: Nat, tide: Nat, route: Route, brace: Nat, incoming: Nat) -> RaftWeather:
+  match version:
+    case 31n+_:
+      weather_spare(spare_brace(route, brace, incoming), 1n+tide)
+    case 23n+_:
+      weather_spare(spare_brace(route, brace, incoming), tide)
+    case _:
+      Sheltered{}
+
+def weather_cold(cold: Nat, weather: RaftWeather) -> Nat:
+  match weather:
+    case Sheltered{}:
+      Nat.sub(cold, 1n)
+    case Exposed{}:
+      1n+cold
+    case Holding{}:
+      cold
+
+def resolve_pair(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last: Bool) -> Resolution:
+  match effect:
+    case Effects{damage, extra_cold, exposure, rations}:
+      +h = Nat.sub(hull, damage)
+      +swimmer = Nat.add(Nat.add(extra_cold, exposure), swim)
+      +left = first
+      +right = second
+      exposed = Bool.or(fatal(swimmer), Bool.or(fatal(left), fatal(right)))
+      Resolution{h, swimmer, left, right, rations, Tide.finish(h, exposed, last)}
+
+def resolve_weather(effect: Effects, hull: Nat, swim: Nat, first: Nat, second: Nat, last: Bool, weather: RaftWeather) -> Resolution:
+  match weather:
+    case Sheltered{}:
+      resolve_pair(effect, hull, swim, Nat.sub(first, 1n), Nat.sub(second, 1n), last)
+    case Holding{}:
+      resolve_pair(effect, hull, swim, first, second, last)
+    case Exposed{}:
+      resolve_pair(effect, hull, swim, 1n+first, 1n+second, last)
+
+# Chart hazards specialize only their own course and retain normal fallback routes.
+type ChartHazard is Data:
+  Ordinary{}
+  Hulk{}
+  Shoal{}
+  Squall{}
+
+def chart_effect(hazard: ChartHazard, route: Route, effect: Effects) -> Effects:
+  match hazard route effect:
+    case Hulk{} Dive{} Effects{damage, extra, exposure, _}:
+      Effects{damage, extra, exposure, 2n}
+    case Shoal{} Dive{} Effects{damage, extra, exposure, _}:
+      Effects{damage, extra, exposure, 0n}
+    case Squall{} Dive{} Effects{damage, extra, exposure, _}:
+      Effects{damage, extra, exposure, 0n}
+    case _ _ _:
+      effect
+
+def chart_weather(hazard: ChartHazard, route: Route, weather: RaftWeather) -> RaftWeather:
+  match hazard route:
+    case Shoal{} Hull{}:
+      Sheltered{}
+    case _ _:
+      weather
+
+def marks_chart_channel(tide: Nat, glass: Bool, line: Bool, swimmer: Bool, marked: Bool) -> Bool:
+  match glass:
+    case True{}:
+      marks_channel(6n, line, swimmer, marked)
+    case False{}:
+      marks_channel(tide, line, swimmer, marked)
+
+# Version 25 tools spend one extra ration instead of drawing. Both costs must be payable.
+def refit_allowed(version: Nat, tool: Bool, stock: Nat, printed_cost: Nat) -> Bool:
+  match version tool:
+    case 25n+_ True{}:
+      no_unpaid_cost(Nat.sub(1n+printed_cost, stock), 0n, 0n)
+    case _ _:
+      False{}
+
+def refit_rations(stock: Nat, printed_cost: Nat) -> Nat:
+  Nat.sub(stock, 1n+printed_cost)
+
+type PairBonus is Data:
+  NoPair{}
+  GuidedLine{}
+  SalvageRig{}
+
+def pair_bonus(version: Nat, opposite: Bool, partner_played: Bool, spent: Bool, pair: PairBonus) -> PairBonus:
+  match version opposite partner_played spent:
+    case 25n+_ True{} True{} False{}:
+      pair
+    case _ _ _ _:
+      NoPair{}
+
+def pair_brace(pair: PairBonus, brace: Nat) -> Nat:
+  match pair:
+    case GuidedLine{}:
+      1n+brace
+    case _:
+      brace
+
+def pair_hull(pair: PairBonus, hull: Nat) -> Nat:
+  match pair:
+    case SalvageRig{}:
+      signature_repair(hull, 1n)
+    case _:
+      hull
+
+# A profession is a bounded resource trade, independent of the signature.
+type Profession is Data:
+  Boatswain{}
+  Shipwright{}
+  Lookout{}
+  Rigger{}
+  Diver{}
+  Steward{}
+  Cook{}
+  Sailmaker{}
+  Linesman{}
+  Cooper{}
+  Oarsman{}
+  CargoMaster{}
+
+type ProfessionEffect is Data:
+  ProfessionEffect{water: Bool, repair: Nat, hull_cost: Nat, brace: Nat, brace_cost: Nat, cold: Nat, self_warmth: Nat, swimmer_warmth: Nat, raft_warmth: Nat, ration: Nat, ration_cost: Nat}
+
+def profession_effect(action: Profession) -> ProfessionEffect:
+  match action:
+    case Boatswain{}:
+      ProfessionEffect{True{}, 0n, 0n, 1n, 0n, 0n, 1n, 0n, 0n, 0n, 1n}
+    case Shipwright{}:
+      ProfessionEffect{False{}, 1n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n, 0n}
+    case Lookout{}:
+      ProfessionEffect{False{}, 0n, 0n, 1n, 0n, 1n, 0n, 0n, 0n, 0n, 0n}
+    case Rigger{}:
+      ProfessionEffect{False{}, 0n, 0n, 2n, 0n, 2n, 0n, 0n, 0n, 0n, 0n}
+    case Diver{}:
+      ProfessionEffect{True{}, 1n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n}
+    case Steward{}:
+      ProfessionEffect{False{}, 0n, 0n, 0n, 0n, 0n, 1n, 1n, 0n, 0n, 1n}
+    case Cook{}:
+      ProfessionEffect{False{}, 0n, 0n, 0n, 0n, 1n, 0n, 0n, 0n, 1n, 0n}
+    case Sailmaker{}:
+      ProfessionEffect{False{}, 0n, 0n, 1n, 0n, 2n, 0n, 1n, 0n, 0n, 0n}
+    case Linesman{}:
+      ProfessionEffect{True{}, 0n, 0n, 2n, 0n, 0n, 0n, 0n, 0n, 0n, 1n}
+    case Cooper{}:
+      ProfessionEffect{False{}, 1n, 0n, 1n, 0n, 1n, 0n, 0n, 0n, 0n, 1n}
+    case Oarsman{}:
+      ProfessionEffect{False{}, 0n, 1n, 2n, 0n, 0n, 0n, 0n, 0n, 0n, 0n}
+    case CargoMaster{}:
+      ProfessionEffect{True{}, 0n, 1n, 0n, 0n, 0n, 2n, 0n, 0n, 0n, 0n}
+
+def profession_position(water: Bool, required: Bool) -> Bool:
+  match water required:
+    case True{} True{}:
+      True{}
+    case False{} False{}:
+      True{}
+    case _ _:
+      False{}
+
+def profession_damaged(damage: Nat) -> Bool:
+  match damage:
+    case 0n:
+      False{}
+    case 1n+_:
+      True{}
+
+def profession_hull(repair: Nat, cost: Nat, hull: Nat) -> Bool:
+  match repair:
+    case 0n:
+      no_unpaid_cost(0n, 0n, Nat.sub(cost, Nat.sub(hull, 1n)))
+    case 1n+_:
+      profession_damaged(Nat.sub(5n, hull))
+
+def profession_checks(position: Bool, damaged: Bool, paid: Bool) -> Bool:
+  match position damaged paid:
+    case True{} True{} True{}:
+      True{}
+    case _ _ _:
+      False{}
+
+def profession_pay_effect(effect: ProfessionEffect, water: Bool, hull: Nat, brace: Nat, ration: Nat) -> Bool:
+  match effect:
+    case ProfessionEffect{required, repair, hull_cost, _, brace_cost, _, _, _, _, _, ration_cost}:
+      profession_checks(profession_position(water, required), profession_hull(repair, hull_cost, hull), no_unpaid_cost(Nat.sub(brace_cost, brace), Nat.sub(ration_cost, ration), 0n))
+
+def profession_pay(action: Profession, water: Bool, hull: Nat, brace: Nat, ration: Nat) -> Bool:
+  profession_pay_effect(profession_effect(action), water, hull, brace, ration)
+
+def profession_available(enabled: Bool, pending: Bool, used: Nat, action: Profession, water: Bool, hull: Nat, brace: Nat, ration: Nat) -> Bool:
+  match enabled pending used:
+    case True{} True{} 0n:
+      profession_pay(action, water, hull, brace, ration)
+    case True{} True{} 1n:
+      profession_pay(action, water, hull, brace, ration)
+    case _ _ _:
+      False{}
+
+# Three course-dependent creatures. Pressure consumes held stock only.
+type Creature is Data:
+  IronMaw{}
+  LanternMimic{}
+  DrownedChoir{}
+
+type Pressure is Data:
+  Pressure{hull: Nat, ration: Nat, cold: Nat}
+
+def mimic_pressure(stock: Nat) -> Pressure:
+  match stock:
+    case 0n:
+      Pressure{0n, 0n, 1n}
+    case 1n+_:
+      Pressure{0n, 1n, 0n}
+
+def creature_pressure(creature: Creature, closing: Bool, brace: Nat, stock: Nat) -> Pressure:
+  match creature closing brace:
+    case IronMaw{} True{} 0n:
+      Pressure{1n, 0n, 0n}
+    case IronMaw{} True{} 1n:
+      Pressure{1n, 0n, 0n}
+    case LanternMimic{} True{} 0n:
+      mimic_pressure(stock)
+    case LanternMimic{} True{} 1n:
+      mimic_pressure(stock)
+    case DrownedChoir{} True{} 0n:
+      Pressure{0n, 0n, 1n}
+    case _ _ _:
+      Pressure{0n, 0n, 0n}
+
+type Counter is Data:
+  Hook{}
+  Lantern{}
+  Bell{}
+  Other{}
+
+def raft_counter(creature: Creature, card: Counter) -> Bool:
+  match creature card:
+    case IronMaw{} Hook{}:
+      True{}
+    case LanternMimic{} Lantern{}:
+      True{}
+    case DrownedChoir{} Bell{}:
+      True{}
+    case _ _:
+      False{}
+
+def creature_counter(creature: Creature, card: Counter, water: Bool) -> Bool:
+  match water:
+    case True{}:
+      False{}
+    case False{}:
+      raft_counter(creature, card)
+
+# A rig consumes a single recovery decision and one held ration.
+type Rig is Data:
+  NoRig{}
+  CopperRibs{}
+  LeeScreen{}
+  SalvageCradle{}
+
+type RigBenefit is Data:
+  RigBenefit{hull: Nat, shelter: Nat, ration: Nat}
+
+def rig_eligible(stock: Nat, rig: Rig, missing: Nat) -> Bool:
+  match stock rig missing:
+    case 1n+_ NoRig{} 0n:
+      True{}
+    case _ _ _:
+      False{}
+
+def rig_available(version: Nat, rig: Rig, stock: Nat) -> Bool:
+  rig_eligible(stock, rig, Nat.sub(29n, version))
+
+def rig_benefit(rig: Rig, damage: Nat, exposed: Bool, ration: Nat) -> RigBenefit:
+  match rig damage exposed ration:
+    case CopperRibs{} 1n+_ _ _:
+      RigBenefit{1n, 0n, 0n}
+    case LeeScreen{} _ True{} _:
+      RigBenefit{0n, 1n, 0n}
+    case SalvageCradle{} _ _ 1n+_:
+      RigBenefit{0n, 0n, 1n}
+    case _ _ _ _:
+      RigBenefit{0n, 0n, 0n}
+
+# The two final watches share the ordinary progress budget.
+type Finale is Data:
+  Iron{}
+  Signal{}
+  Current{}
+
+type CrossingCost is Data:
+  CrossingCost{hull: Nat, ration: Nat, brace: Nat, relief: Nat}
+
+def finale_prepares(course: Finale, hull_route: Bool, brace: Nat) -> Bool:
+  match course hull_route brace:
+    case Iron{} True{} 2n+_:
+      True{}
+    case Signal{} False{} 1n+_:
+      True{}
+    case Current{} False{} _:
+      True{}
+    case _ _ _:
+      False{}
+
+def finale_cost(course: Finale) -> CrossingCost:
+  match course:
+    case Iron{}:
+      CrossingCost{1n, 0n, 0n, 1n}
+    case Signal{}:
+      CrossingCost{0n, 1n, 0n, 2n}
+    case Current{}:
+      CrossingCost{0n, 0n, 2n, 1n}
+
+def finale_available(prepared: Bool, course: Finale, brace: Nat, ration: Nat) -> Bool:
+  match prepared course brace ration:
+    case True{} Iron{} _ _:
+      True{}
+    case True{} Signal{} _ 1n+_:
+      True{}
+    case True{} Current{} 2n+_ _:
+      True{}
+    case _ _ _ _:
+      False{}
+
+
+def storm_pressure_for(version: Nat, tide: Nat) -> Nat:
+  match version tide:
+    case 31n+_ 4n:
+      1n
+    case 31n+_ 5n:
+      1n
+    case 31n+_ 6n:
+      1n
+    case _ _:
+      0n
+
+def storm_pressure_when(sheltered: Bool, special: Bool, version: Nat, tide: Nat) -> Nat:
+  match sheltered special:
+    case True{} _:
+      0n
+    case False{} True{}:
+      0n
+    case False{} False{}:
+      storm_pressure_for(version, tide)
+
+def storm_impact(version: Nat, tide: Nat, sheltered: Bool, special: Bool) -> Nat:
+  storm_pressure_when(sheltered, special, version, tide)

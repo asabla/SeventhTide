@@ -18,7 +18,7 @@ const history =
   "spar swim-0 float-0 line-1 lash-2 hull swim-0 feed-0-0 lash-1 line-2 hull swim-1 feed-0-1 anchor-1 patch-2".split(
     " ",
   );
-const decision = history.reduce(play, start(0));
+const decision = history.reduce(play, start(0, 22));
 const carried = ["kettle", "patch"];
 
 await test("version nine has one locker on tide three through five and preserves prior encounters", () => {
@@ -94,7 +94,7 @@ await test("only the swimmer can exchange the find and the swap is deterministic
     stowed: true,
   });
   assert.deepEqual(
-    [...history, "haul-locker", "stow-patch"].reduce(play, start(0)),
+    [...history, "haul-locker", "stow-patch"].reduce(play, start(0, 22)),
     swapped,
   );
   assert.throws(() => play(swapped, "stow-patch"), /unavailable/);

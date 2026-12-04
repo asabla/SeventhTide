@@ -1,16 +1,27 @@
-import { coldLimit, swimmerCold, type Voyage } from "@seventh-tide/rules";
-import { crewSignals, type CrewSignal } from "../shared/crew-signals.ts";
+import {
+  coldLimit,
+  baseExposure,
+  raftRecovery,
+  type Voyage,
+} from "@seventh-tide/rules";
+import {
+  crewSignals,
+  isPlanSignal,
+  signalLabels as labels,
+  type CrewSignal,
+} from "../shared/crew-signals.ts";
 import { element, select } from "./dom.ts";
-
-const labels: Record<CrewSignal, string> = {
-  warmth: "Need warmth",
-  brace: "Need brace",
-  ration: "Can share a ration",
-};
 
 type SignalState = Pick<
   Voyage,
-  "phase" | "crew" | "swimmer" | "hull" | "guard" | "acted"
+  | "phase"
+  | "crew"
+  | "swimmer"
+  | "hull"
+  | "guard"
+  | "acted"
+  | "tide"
+  | "rulesVersion"
 >;
 
 function currentSignals(
@@ -22,8 +33,8 @@ function currentSignals(
   if (s.phase === "event") return manual;
   const needWarmth = s.crew.map(
     ({ cold }, seat) =>
-      cold + (seat === s.swimmer ? swimmerCold : -1) >= coldLimit ||
-      manual[seat] === "warmth",
+      cold + (seat === s.swimmer ? baseExposure(s) : -raftRecovery(s)) >=
+        coldLimit || manual[seat] === "warmth",
   );
   const braceSeat =
     s.hull <= 2 && s.guard === 0 && !manual.includes("brace")
@@ -34,6 +45,7 @@ function currentSignals(
       : -1;
   return s.crew.map(({ food }, seat) => {
     if (seat < players) return manual[seat] ?? null;
+    if (manual[seat]) return manual[seat];
     if (needWarmth[seat]) return "warmth";
     if (seat === braceSeat) return "brace";
     if (
@@ -129,7 +141,11 @@ export function crewSignalStation(
       status.textContent = "";
     }
     for (const [i, choice] of choices.entries()) {
-      const pressed = crewSignals[i] === manual[seat];
+      const signal = crewSignals[i];
+      choice.hidden =
+        isPlanSignal(signal) &&
+        ((s.rulesVersion ?? 1) < 26 || s.acted.includes(seat));
+      const pressed = signal === manual[seat];
       choice.setAttribute("aria-pressed", String(pressed));
       choice.title = pressed ? "Select again to clear the signal" : "";
     }

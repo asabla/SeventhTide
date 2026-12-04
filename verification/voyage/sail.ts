@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import {
   assistSeats,
+  courseSeat,
   botMove,
   channelScouts,
   playWithBots,
   recoveryGain,
   seatMoves,
-} from "@seventh-tide/rules/crew";
+} from "../../packages/rules/crew.ts";
 import {
   coldLimit,
+  finaleIn,
+  lastWatch,
   moves,
   play,
   rulesVersion,
@@ -16,7 +19,7 @@ import {
   type CrewRoster,
   type Move,
   type Voyage,
-} from "@seventh-tide/rules";
+} from "../../packages/rules/voyage.ts";
 import { nextSeed } from "../../packages/rules/random.ts";
 
 export const profiles = [
@@ -28,7 +31,7 @@ export const profiles = [
 ] as const;
 
 export type Profile = (typeof profiles)[number];
-export const maxMoves = 1 + 7 * 5 + 2;
+export const maxMoves = 2 + 8 * 5 + 2;
 
 export function voyageEnding(state: Voyage) {
   if (state.phase === "won") return "rescue";
@@ -40,9 +43,11 @@ export function voyageEnding(state: Voyage) {
 }
 
 function positionScore(s: Voyage) {
-  if (s.phase === "won") return 1_000;
+  if (s.phase === "won" && !finaleIn(s)) return 1_000;
   if (s.phase === "lost") return -1_000;
   return (
+    (s.phase === "won" ? 1000 : 0) +
+    (s.finalePrepared ? 5 : 0) +
     s.hull * 7 +
     s.crew.reduce(
       (sum, sailor) => sum + Math.min(3, sailor.food) * 4 - sailor.cold ** 2,
@@ -54,6 +59,13 @@ function positionScore(s: Voyage) {
 function bestChoice(state: Voyage, choices: Move[]) {
   if (state.phase === "cards" || state.phase === "recover")
     return botMove(state, choices[0]?.actor ?? -1);
+  if (state.phase === "chart") {
+    const food = state.crew.reduce((total, sailor) => total + sailor.food, 0);
+    const line = state.deck?.hands[0]?.includes("line");
+    const preferred =
+      food < 2 ? "course-wreck" : line ? "course-open" : "course-refuge";
+    return choices.find(({ id }) => id === preferred) ?? choices[0];
+  }
   if (state.phase === "board") {
     const scouts = channelScouts(state);
     const score = ({ id }: Move) => {
@@ -92,6 +104,7 @@ interface RunOptions {
   version?: number;
   roster?: CrewRoster;
   opening?: string;
+  course?: string;
   decisions?: {
     phases: readonly Voyage["phase"][];
     observe: (
@@ -131,7 +144,7 @@ function sailFrom(
   profile: Profile,
   policy: Policy,
   position: SailingPosition,
-  { opening, decisions }: RunOptions = {},
+  { opening, course, decisions }: RunOptions = {},
 ): FinishedVoyage {
   const { players, absent, name, helm } = profile;
   let { state, random, assisted } = position;
@@ -158,6 +171,8 @@ function sailFrom(
       );
       seat = waiting[draw(waiting.length)] ?? -1;
       assert.ok(seat >= 0, checkpoint());
+    } else if (state.phase === "event") {
+      seat = courseSeat(state, players, helm);
     } else if (state.phase === "recover") {
       seat = state.swimmer ?? -1;
       assert.ok(seat >= 0 && seat < players, checkpoint());
@@ -171,6 +186,8 @@ function sailFrom(
     let move: Move | undefined;
     if (state.phase === "salvage" && opening)
       move = choices.find(({ id }) => id === opening);
+    else if (state.phase === "chart" && course)
+      move = choices.find(({ id }) => id === course);
     else if (
       policy === "random" ||
       (policy === "mixed" && state.phase === "cards" && draw(2) === 0)
@@ -178,7 +195,11 @@ function sailFrom(
       move = choices[draw(choices.length)];
     else move = bestChoice(state, choices);
     const delegated =
-      (state.phase === "cards" || state.phase === "recover") && seat === absent;
+      (state.phase === "cards" ||
+        state.phase === "recover" ||
+        state.phase === "event") &&
+      seat === absent &&
+      seat !== helm;
     if (delegated) {
       assert.ok(
         assistSeats(state, helm, players, helm).includes(seat),
@@ -238,6 +259,6 @@ function sailFrom(
       ? "won"
       : "lost",
   );
-  if (state.phase === "won") assert.equal(state.tide, 7);
+  if (state.phase === "won") assert.equal(state.tide, lastWatch(state));
   return { state, history, assisted };
 }

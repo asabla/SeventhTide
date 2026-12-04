@@ -8,7 +8,7 @@ If npm reports an unreviewed dependency install script, review it before you rec
 
 Run `mise exec -- npm run dev` for Vite’s development server with live updates. `mise exec -- npm start` serves the production build on port 4173. The browser keeps a separate solo save for each origin, including each port. See [Hosting](hosting.md) for server and PostgreSQL configuration.
 
-- [`web/`](../web/) contains the client. Phaser draws the sea scene. HTML supplies the game controls, text, and keyboard focus.
+- [`web/`](../web/) contains the client. The Phaser game at `/` starts from its own scene and typed session. The separate ledger at `/ledger.html` supplies a semantic alternative.
 - [`packages/rules/`](../packages/rules/) contains the shared TypeScript rules for solo play and the voyage API.
 - [`server/`](../server/) contains the Fastify service, voyage routes, and database migrations.
 - [`tests/`](../tests/) covers shared rules, browser saves, and the voyage API with PostgreSQL.
@@ -16,6 +16,12 @@ Run `mise exec -- npm run dev` for Vite’s development server with live updates
 - [`art/`](../art/) contains original illustrations and generation notes. The browser uses optimized assets from [`web/assets/`](../web/assets/).
 
 Follow [the repository conventions](../AGENTS.md) and review player-facing changes in the running game with the [UX guide](ux.md). For a rule change, follow the [replay compatibility steps](../.agents/skills/seventh-tide-voyage-rules/SKILL.md).
+
+### Desktop game engine
+
+The desktop game uses a 1600 × 1000 world. Phaser scales the world to the viewport and selects WebGL or Canvas. The [session](../web/game/session.ts) owns saved runs, room synchronization, and legal move submission. The [view model](../web/game/model.ts) projects the private hand and the public crew from the shared rules or authenticated snapshot. It does not read HTML. The [scene](../web/game/scene.ts) controls input and transitions. [Surface primitives](../web/game/surface.ts) draw physical cards, materials, controls and their animations. [Layout functions](../web/game/layout.ts) determine the fan and seat-relative play area.
+
+F2 opens the separate ledger presentation and preserves the room and saved voyage. A narrow browser starts in the ledger automatically unless `?presentation=game` is selected. The game build has relative asset URLs so a native webview can serve it from a local origin. Multiplayer still requires the same-origin service and PostgreSQL.
 
 ### Preview the illustrated hand
 
@@ -33,11 +39,11 @@ Run these commands from the repository root.
 
 | Command                                              | What it checks                                                                                                                                                                                        |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 38 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
+| `mise exec -- npm run simulate -- 1024 2048`         | Simulates 1,024 deals from index 2,048. Checks that turns advance, voyages finish within 44 recorded moves, and replay reproduces the result. Counts rescue, hull loss, cold loss, and combined loss. |
 | `mise exec -- npm run balance -- 512 1024 11`        | Plays both salvage choices on the same 512 deals from index 1,024 with rules version 11. Compares the routes offered and the choices that were the only way to survive a tide.                        |
 | `mise exec -- npm run audit:routes -- 128 1024`      | Follows each legal route from the same position, then continues with the same play policy. Reports tide survival, final rescue, and replayable examples when choices led to different endings.        |
 | `mise exec -- npm run audit:landfall -- 16 1024`     | Tries every legal final-tide sequence from the positions reached by mixed play. Checks the forecast and actual ending for each landing route.                                                         |
-| `mise exec -- npm run audit:crew -- 8`               | Checks replay and completion for every ordered crew. Requires a cautious rescue in each seat setup and rotates seat setups for mixed and random play.                                                 |
+| `mise exec -- npm run audit:crew -- 32`              | Checks replay and completion for every ordered crew. Requires a cautious rescue in each seat setup and rotates seat setups for mixed and random play.                                                 |
 | `mise exec -- node verification/landing/simulate.ts` | Compares spending and saving Sounding line across 1,024 deals. Counts landings by crews that never held the card.                                                                                     |
 
 The simulator defaults to 512 seeds. Crew setups cover solo play, two or three human players, a missing friend, and a missing host. The main simulation uses cautious and random choices. Balance runs also use a mixed policy that sometimes chooses a random legal card or crew action.
@@ -46,7 +52,7 @@ The simulation reports tides with persistent creature pursuit, closing pursuit, 
 
 Add `--all-decisions` to the route audit to include salvage, swimmer selection, card and crew actions, and equipment choices. Pass a rules version as the third argument to compare identical deals across versions. The landfall audit uses the actual bot policy and checks every legal human play sequence from each sampled entry. It records a replay when the mixed policy missed a rescue.
 
-CI runs the simulation on 384 consecutive deals plus recorded deals 1048 and 1572. Deal 1572 reaches a combined hull and cold loss in solo play under rules version 22. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each and the crew audit with up to eight deals to find a cautious rescue in each seat setup. Each ordered lineup also gets one mixed and one random run.
+CI runs the simulation on 384 consecutive deals plus recorded deals 1048 and 1572. Deal 1572 reaches a combined hull and cold loss in solo play under rules version 22. The `--require-all-endings` option requires each crew setup to reach all four endings. Use `--include-deal` to add a reproducible deal by index. CI runs the route and landfall audits on four deals each and the crew audit with up to 32 deals to find a cautious rescue in each seat setup. Each ordered lineup also gets one mixed and one random run.
 
 ## Verify the tide outcome laws
 
@@ -57,6 +63,38 @@ mise trust verification/tide/mise.toml
 mise -C verification/tide run verify
 ```
 
-The GitHub Actions job `tide-laws` runs the same verification. The [Bend laws](../verification/tide/LAWS.bend) cover route availability, tide outcomes, and turn progress. The progress model assigns a budget of 36 moves plus one possible swap at the locker and one possible sacrifice at the undertow. A legal move spends at least one from that budget. This bound assumes that the sailor with permission to act takes the move.
+The GitHub Actions job `tide-laws` runs the same verification. The [Bend laws](../verification/tide/LAWS.bend) cover route availability, tide outcomes, and turn progress. The progress model assigns a budget of 36 moves for seven-watch voyages or 42 for charted eight-watch voyages, plus one possible swap at the locker and one possible sacrifice at the undertow. A legal move spends at least one from that budget. This bound assumes that the sailor with permission to act takes the move.
 
 The verification compares the Bend model with the TypeScript rules at hull and cold boundaries and in replayed states from every rules version. It checks legal moves, resources, results, crew turn order, and seat permissions. The simulations exercise full voyages separately.
+
+### Verify sound
+
+The desktop game uses Web Audio for original procedural foley and a separate evolving sea atmosphere. The sound settings are local to the device. The cue planner in `web/game/audio-plan.ts` responds to confirmed public state changes. It does not play cues when a room poll returns the same state.
+
+To render each cue offline and check sample energy and peak amplitude, run `mise exec -- npm exec -- vite --port 4174` from the repository root. Open [the audio review](http://127.0.0.1:4174/verification/audio/). This is a development diagnostic, not part of the game build. It does not replace listening to the game with the sound console enabled.
+
+### Compare chart courses
+
+Run `mise exec -- npm run audit:courses -- 128` to force each of the three bearings for the same deals, both offered salvage options, and each seat profile. The report compares rescue, loss, arrival at the crossing, early channel marking, and cases where one bearing alone rescues the crew.
+
+### Compare survival balance
+
+Run `mise exec -- node verification/voyage/compare-survival.ts 128` to compare the same dealt seeds under versions 22 and 23, with cautious, mixed and random policies for solo, two-player and three-player crews. The report separates completed voyages from aggregate win totals and reports the remaining hull, rations and moves on rescue. These policies are diagnostic, not human playtest coverage.
+
+### Compare equipment retention
+
+Run `mise exec -- npm run audit:equipment -- 128` to compare versions 24 and 25 with the same deals and five seat profiles. The report counts retention, combinations, rescue and early losses and checks replay.
+
+### Compare professions
+
+Run `mise exec -- npm run audit:professions -- 64` to compare versions 26 and 27 across four complete rosters, solo and three-friend profiles, with matched seeds. The report counts rescues and all profession uses, validates their limits and checks deterministic replay.
+
+Run `mise exec -- npm run audit:creatures -- 64` for matched deals across the three bearings, five seat profiles and rules versions 27 and 28. It reports the actual creature penalties, diversions and endings. The crew audit uses 32 deals because an ordered lineup can need more than eight deals to find a cautious rescue; the requirement to find a rescue in every seat setup remains unchanged.
+
+Run `mise exec -- npm run audit:rigs -- 64` for a matched comparison of versions 28 and 29. It counts installed fittings and actual benefits and verifies that installation spends exactly one ration and keeps both equipment cards.
+
+Run `mise exec -- npm run audit:finales -- 64` for matched versions 29 and 30 across all three bearings and five seat profiles. The report counts approach survivors, preparations, available and chosen crossings, and rescues. The exhaustive landfall audit checks the exact final resource forecast, including separately spent rations and brace.
+
+### Final balance audit
+
+Run `mise exec -- npm run audit:balance -- 64` to compare rules versions 30 and 31 on matched deals. It runs the cautious, mixed and random policies at each bearing and seat profile. It reports all ending types, mean accepted moves, final watch, and the mean final hull and maximum cold for rescues. Add `--cautious` to isolate coordinated decisions. Add `--current` to skip the archived comparison. The audit verifies that all three normal seat profiles can fulfil each fixed charter with the current deal. The chart course and all-roster viability tests remain separate. The landfall audit uses a bounded cautious fallback when the mixed sample has no rescuable final-watch position for a seat profile, so a more demanding version cannot silently skip that profile.

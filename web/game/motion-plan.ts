@@ -1,0 +1,72 @@
+import type { CrewPlay, ResourceChange } from "@seventh-tide/rules";
+import type { GameView } from "./model.ts";
+
+/** Only new, public plays from the same tide receive an arrival animation. */
+export function newPublicPlay(
+  prior: GameView | undefined,
+  current: GameView,
+  play: CrewPlay,
+): boolean {
+  return Boolean(
+    prior &&
+    prior.tide === current.tide &&
+    (prior.mode === "cards" || prior.mode === "event") &&
+    !prior.plays.some((old) => old.actor === play.actor && old.id === play.id),
+  );
+}
+
+/** Resource feedback lands on the public instrument affected by the play. */
+export function resourceImpact(change: ResourceChange) {
+  if (!change.amount) return undefined;
+  const y = 451 + (change.sailor ?? 0) * 149 + 84;
+  const destination =
+    change.resource === "hull"
+      ? { x: 159, y: 239 }
+      : change.resource === "brace"
+        ? { x: 223, y: 351 }
+        : { x: change.resource === "cold" ? 100 : 195, y };
+  const favorable =
+    change.resource === "cold" ? change.amount < 0 : change.amount > 0;
+  return { destination, favorable };
+}
+
+/** Settlement is emitted only once when a confirmed event becomes its result. */
+export function newTideResult(prior: GameView | undefined, now: GameView) {
+  const r = now.result;
+  return prior?.mode === "event" &&
+    now.mode !== "event" &&
+    r?.tide === prior.tide &&
+    prior.result?.tide !== r.tide
+    ? r
+    : undefined;
+}
+
+export function settlementChanges(
+  prior: GameView | undefined,
+  now: GameView,
+): ResourceChange[] {
+  if (!prior || !newTideResult(prior, now)) return [];
+  const changes: ResourceChange[] = [
+    { resource: "hull", sailor: null, amount: now.hull - prior.hull },
+    { resource: "brace", sailor: null, amount: now.brace - prior.brace },
+  ];
+  now.crew.forEach((s, seat) => {
+    const before = prior.crew[seat];
+    if (!before) return;
+    changes.push(
+      { resource: "cold", sailor: seat, amount: s.cold - before.cold },
+      { resource: "ration", sailor: seat, amount: s.ration - before.ration },
+    );
+  });
+  return changes.filter((change) => change.amount !== 0);
+}
+
+/** A practice start, retry or exit replaces the table, not its resources. */
+export function animationPrior(prior: GameView | undefined, now: GameView) {
+  if (
+    Boolean(prior?.practice) !== Boolean(now.practice) ||
+    (now.practice?.step === 1 && prior?.practice?.step !== 1)
+  )
+    return undefined;
+  return prior;
+}

@@ -1,5 +1,9 @@
 import {
   defaultRoster,
+  courses,
+  isRig,
+  isChallenge,
+  type ChallengeId,
   isCrewRoster,
   type CrewRoster,
   type CharacterId,
@@ -67,6 +71,17 @@ function isRouteForecast(value: unknown) {
     record(value) &&
     typeof value.hull === "number" &&
     typeof value.ration === "number" &&
+    (value.pursuitHull === undefined || value.pursuitHull === 1) &&
+    (value.pursuitRation === undefined || value.pursuitRation === 1) &&
+    (value.rigUsed === undefined || isRig(value.rigUsed)) &&
+    (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.rationSpent === undefined || value.rationSpent === 1) &&
+    (value.braceUsed === undefined || value.braceUsed === 2) &&
+    (value.leeShelter === undefined || value.leeShelter === true) &&
+    (value.raftCold === undefined ||
+      value.raftCold === -1 ||
+      value.raftCold === 0 ||
+      value.raftCold === 1) &&
     Array.isArray(value.cold) &&
     value.cold.length === defaultRoster.length &&
     value.cold.every((cold: unknown) => typeof cold === "number") &&
@@ -85,6 +100,10 @@ function isCrewPlay(value: unknown) {
     typeof value.name === "string" &&
     (value.card === undefined || typeof value.card === "string") &&
     typeof value.markedChannel === "boolean" &&
+    (value.retained === undefined || value.retained === true) &&
+    (value.pair === undefined ||
+      value.pair === "guided-line" ||
+      value.pair === "salvage-rig") &&
     (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     (value.luredCreature === undefined ||
       typeof value.luredCreature === "boolean") &&
@@ -109,13 +128,29 @@ function isTideResult(value: unknown) {
     typeof value.choice === "string" &&
     sailor(value.swimmer) &&
     typeof value.ration === "number" &&
+    (value.leeShelter === undefined || value.leeShelter === true) &&
+    (value.raftCold === undefined ||
+      value.raftCold === -1 ||
+      value.raftCold === 0 ||
+      value.raftCold === 1) &&
     Array.isArray(value.exposure) &&
     (value.swimmerSheltered === undefined || value.swimmerSheltered === true) &&
     value.exposure.length === defaultRoster.length &&
     (value.pursuitCold === undefined || value.pursuitCold === 1) &&
+    (value.pursuitHull === undefined || value.pursuitHull === 1) &&
+    (value.pursuitRation === undefined || value.pursuitRation === 1) &&
+    (value.rigUsed === undefined || isRig(value.rigUsed)) &&
+    (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.rationSpent === undefined || value.rationSpent === 1) &&
+    (value.braceUsed === undefined || value.braceUsed === 2) &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
     (value.route.kind === "channel" ||
+      (value.route.kind === "finale" &&
+        typeof value.route.lost === "number" &&
+        typeof value.route.rationSpent === "number" &&
+        typeof value.route.braceUsed === "number" &&
+        typeof value.route.relief === "number") ||
       value.route.kind === "pry" ||
       value.route.kind === "leave-locker" ||
       (value.route.kind === "keep-gear" &&
@@ -127,6 +162,7 @@ function isTideResult(value: unknown) {
       (value.route.kind === "haul-locker" &&
         typeof value.route.cold === "number" &&
         typeof value.route.find === "string" &&
+        (value.route.rigFitted === undefined || isRig(value.route.rigFitted)) &&
         (value.route.stowed === undefined ||
           typeof value.route.stowed === "boolean")) ||
       (value.route.kind === "cut" && typeof value.route.lost === "number") ||
@@ -140,7 +176,7 @@ function isTideResult(value: unknown) {
   );
 }
 
-function isSnapshot(value: unknown): value is RoomSnapshot {
+export function isSnapshot(value: unknown): value is RoomSnapshot {
   return (
     record(value) &&
     typeof value.id === "string" &&
@@ -150,6 +186,7 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
     (value.rematchId === null || typeof value.rematchId === "string") &&
     typeof value.sameCrew === "boolean" &&
     sailor(value.helmSeat) &&
+    sailor(value.courseSeat) &&
     typeof value.helmAway === "boolean" &&
     Array.isArray(value.signals) &&
     value.signals.length === defaultRoster.length &&
@@ -167,10 +204,32 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
     Array.isArray(value.coveredSeats) &&
     value.coveredSeats.every(sailor) &&
     typeof value.phase === "string" &&
-    ["salvage", "board", "cards", "event", "recover", "lost", "won"].includes(
-      value.phase,
-    ) &&
+    [
+      "salvage",
+      "chart",
+      "board",
+      "cards",
+      "event",
+      "recover",
+      "lost",
+      "won",
+    ].includes(value.phase) &&
+    (value.course === undefined ||
+      courses.some(({ id }) => id === value.course)) &&
     typeof value.tide === "number" &&
+    (value.rig === undefined || isRig(value.rig)) &&
+    (value.challengeId === undefined || isChallenge(value.challengeId)) &&
+    (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.professionUsed === undefined ||
+      (Array.isArray(value.professionUsed) &&
+        value.professionUsed.length === 3 &&
+        value.professionUsed.every(
+          (count: unknown) =>
+            Number.isInteger(count) &&
+            typeof count === "number" &&
+            count >= 0 &&
+            count <= 2,
+        ))) &&
     (value.signaturesUsed === undefined ||
       (Array.isArray(value.signaturesUsed) &&
         value.signaturesUsed.every(sailor))) &&
@@ -229,6 +288,20 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
     value.hands.every(
       (hand: unknown) => Array.isArray(hand) && hand.every(isEquipmentPreview),
     ) &&
+    record(value.actionPreviews) &&
+    Object.values(value.actionPreviews).every(
+      (preview: unknown) =>
+        Array.isArray(preview) &&
+        preview.every(
+          (change: unknown) =>
+            record(change) &&
+            typeof change.amount === "number" &&
+            (change.sailor === null
+              ? change.resource === "hull" || change.resource === "brace"
+              : sailor(change.sailor) &&
+                (change.resource === "cold" || change.resource === "ration")),
+        ),
+    ) &&
     Array.isArray(value.choices) &&
     value.choices.every(
       (p: unknown) =>
@@ -236,6 +309,10 @@ function isSnapshot(value: unknown): value is RoomSnapshot {
         typeof p.id === "string" &&
         typeof p.name === "string" &&
         typeof p.detail === "string" &&
+        (p.retain === undefined || p.retain === true) &&
+        (p.pair === undefined ||
+          p.pair === "guided-line" ||
+          p.pair === "salvage-rig") &&
         (p.actor === undefined || typeof p.actor === "number"),
     ) &&
     Array.isArray(value.log) &&
@@ -283,11 +360,15 @@ export function readRoom(id: string): Room {
   return { id, token };
 }
 
-export async function hostRoom(players: number, roster: CrewRoster) {
+export async function hostRoom(
+  players: number,
+  roster: CrewRoster,
+  challengeId?: ChallengeId,
+) {
   const response = await fetch("/api/voyages", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ players, prepareCrew: true, roster }),
+    body: JSON.stringify({ players, prepareCrew: true, roster, challengeId }),
   });
   if (response.status === 404)
     throw new Error(

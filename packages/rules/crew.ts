@@ -1,10 +1,20 @@
 import {
   coldLimit,
+  channelWindow,
   currentEvent,
   lockerFind,
   moves,
   play,
   reefPursuit,
+  pursuitDamage,
+  creatureIn,
+  finaleIn,
+  isRig,
+  responsibilityRulesVersion,
+  professionCharacter,
+  raftRecovery,
+  lastWatch,
+  survivalRules,
   seaPursuit,
   secondWake,
   signatureCharacter,
@@ -16,6 +26,24 @@ import {
 } from "./voyage.ts";
 import { cardInfo, type CardId } from "./hands.ts";
 
+// Public choices at these encounters put the swimmer in direct control.
+export function swimmerResponsible(state: Voyage) {
+  return (
+    (state.rulesVersion ?? 1) >= responsibilityRulesVersion &&
+    state.phase === "event" &&
+    (Boolean(underRaft(state)) ||
+      Boolean(lockerFind(state)) ||
+      currentEvent(state)[0] === undertowTitle)
+  );
+}
+export function courseSeat(state: Voyage, players: number, helm = 0) {
+  return swimmerResponsible(state) &&
+    state.swimmer !== null &&
+    state.swimmer < players
+    ? state.swimmer
+    : helm;
+}
+
 export function seatMoves(
   state: Voyage,
   seat: number,
@@ -26,7 +54,7 @@ export function seatMoves(
   const available = moves(state);
   if (state.phase === "cards" || state.phase === "recover")
     return available.filter(({ actor }) => actor === seat);
-  if (seat !== helm) return [];
+  if (seat !== courseSeat(state, players, helm)) return [];
   if (state.phase !== "board" || !volunteers.length) return available;
   return available.filter(({ id }) => {
     const sailor = Number(id.slice(5));
@@ -35,7 +63,7 @@ export function seatMoves(
 }
 
 export function channelScouts(state: Voyage) {
-  if (state.tide !== 6 || state.channelMarked !== false) return [];
+  if (!channelWindow(state) || state.channelMarked !== false) return [];
   return state.crew.flatMap((_, i) =>
     state.deck?.hands[i]?.includes("line") ? [i] : [],
   );
@@ -52,6 +80,10 @@ export function assistSeats(
   helm = 0,
 ) {
   if (seat !== helm) return [];
+  if (state.phase === "event") {
+    const responsible = courseSeat(state, players, helm);
+    return responsible === helm ? [] : [responsible];
+  }
   if (state.phase === "recover")
     return state.swimmer !== null && state.swimmer !== helm
       ? [state.swimmer]
@@ -80,10 +112,25 @@ function equipmentValue(state: Voyage, card: CardId) {
 }
 
 export function recoveryGain(state: Voyage, move: Move) {
-  if (state.phase !== "recover" || !move.card || state.swimmer === null)
-    return 0;
+  if (state.phase !== "recover" || state.swimmer === null) return 0;
+  const id = move.id.slice(4);
+  if (move.id.startsWith("rig-") && isRig(id)) {
+    const remaining = lastWatch(state) - state.tide;
+    const stock = state.crew.reduce((total, p) => total + p.food, 0);
+    const chills = state.crew.reduce((total, p) => total + p.cold, 0);
+    const value =
+      id === "ribs"
+        ? 1.2 +
+          (5 - state.hull) * 0.65 +
+          Number(state.course === "course-wreck") * 0.3
+        : id === "screen"
+          ? 1.25 + chills * 0.15
+          : 1.2 + Math.max(0, 5 - stock) * 0.45;
+    return remaining * value - 3;
+  }
+  if (!move.card) return 0;
   if (state.tideResult?.route.kind === "cut-gear") {
-    const remainingTides = 7 - state.tide;
+    const remainingTides = lastWatch(state) - state.tide;
     return (
       -3 -
       remainingTides * 2 -
@@ -115,8 +162,19 @@ function conditionScore(
     secondWake(state) === "drawn-off",
   );
   const pursuit = seaPursuit(state);
-  const threat =
-    pursuit === "closing" && state.guard === 0
+  const creature = creatureIn(state);
+  const pressure = pursuitDamage(state);
+  const threat = creature
+    ? pursuit === "closing"
+      ? state.phase === "board"
+        ? 5
+        : pressure.hull * 7 + pressure.ration * 4 + pressure.cold * 5 + 2
+      : pursuit === "following"
+        ? state.phase !== "board" && state.guard < creature.brace
+          ? 3
+          : 2
+        : 0
+    : pursuit === "closing" && state.guard === 0
       ? 5
       : pursuit === "following" || pursuit === "closing"
         ? 2
@@ -125,11 +183,16 @@ function conditionScore(
     (state.phase === "won" ? 1_000 : 0) +
     state.hull * 7 +
     (state.hull === 0 ? -35 : 0) +
-    (state.channelMarked ? 7 : 0) -
+    (state.channelMarked ? 7 : 0) +
+    (state.finalePrepared ? 5 : 0) -
     threat +
     state.crew.reduce((score, sailor, i) => {
       const cold = exposure
-        ? Math.max(0, sailor.cold + (i === state.swimmer ? exposureCost : -1))
+        ? Math.max(
+            0,
+            sailor.cold +
+              (i === state.swimmer ? exposureCost : -raftRecovery(state)),
+          )
         : sailor.cold;
       return (
         score +
@@ -142,7 +205,8 @@ function conditionScore(
 }
 
 function routeScore(event: Voyage) {
-  const compareRescues = reefPursuit(event) !== undefined;
+  const compareRescues =
+    reefPursuit(event) !== undefined || Boolean(finaleIn(event));
   return Math.max(
     ...moves(event).map(({ id }) => {
       const next = play(event, id);
@@ -157,6 +221,22 @@ function routeScore(event: Voyage) {
 }
 
 export function botMove(state: Voyage, sailor: number): Move | undefined {
+  if (
+    state.phase === "event" &&
+    swimmerResponsible(state) &&
+    sailor === state.swimmer
+  ) {
+    return moves(state)
+      .map((move) => {
+        const next = play(state, move.id);
+        const gain =
+          next.phase === "recover"
+            ? Math.max(...moves(next).map((item) => recoveryGain(next, item)))
+            : 0;
+        return { move, score: conditionScore(next, false, true) + gain };
+      })
+      .toSorted((a, b) => b.score - a.score)[0]?.move;
+  }
   if (state.phase === "recover")
     return seatMoves(state, sailor, state.crew.length).toSorted(
       (left, right) =>
@@ -168,6 +248,7 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   const [event, , , damage] = currentEvent(state);
   const pursuit = seaPursuit(state);
   const checkLastPlay =
+    survivalRules(state) ||
     grip ||
     event === undertowTitle ||
     reefPursuit(state) === "following" ||
@@ -179,14 +260,25 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   for (const move of seatMoves(state, sailor, state.crew.length)) {
     const next = play(state, move.id);
     // Keep a signature for a later tide when an ordinary play suffices.
-    const spent = signatureCharacter(move.id) ? 7 - state.tide : 0;
+    const spent = signatureCharacter(move.id)
+      ? lastWatch(state) - state.tide
+      : professionCharacter(move.id)
+        ? (lastWatch(state) - state.tide) * 0.55
+        : 0;
     const benefit =
       next.phase === "event"
         ? routeScore(next)
         : checkLastPlay && next.acted.length === next.crew.length - 1
           ? Math.max(...moves(next).map(({ id }) => routeScore(play(next, id))))
           : conditionScore(next, true) + Math.min(incoming, next.guard) * 4;
-    const score = benefit - spent;
+    const retainedValue =
+      move.retain && move.card
+        ? Math.min(3, (lastWatch(state) - state.tide) * 0.5) +
+          (move.card === "line" && !state.channelMarked && state.tide < 6
+            ? 2
+            : 0)
+        : 0;
+    const score = benefit - spent + retainedValue;
     if (score > bestScore) {
       best = move;
       bestScore = score;
@@ -195,6 +287,22 @@ export function botMove(state: Voyage, sailor: number): Move | undefined {
   return best;
 }
 
+// A tentative intent summarizes a bot's current legal choice. It is never a
+// reservation, and the actual bot turn is recalculated after the human plays.
+export function botIntent(
+  state: Voyage,
+  seat: number,
+): "repair" | "guard" | "warm" | null {
+  if (state.phase !== "cards" || state.acted.includes(seat)) return null;
+  const move = botMove(state, seat);
+  if (!move) return null;
+  const next = play(state, move.id);
+  if (next.hull > state.hull) return "repair";
+  if (next.crew.some((s, i) => s.cold < (state.crew[i]?.cold ?? 0)))
+    return "warm";
+  if (next.guard > state.guard) return "guard";
+  return null;
+}
 export function finishBotTurns(state: Voyage, players: number) {
   const history: string[] = [];
   if (

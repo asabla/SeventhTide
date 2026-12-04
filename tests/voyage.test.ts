@@ -19,7 +19,7 @@ await test("the salvage draw and six hazards replay from the seed, with rescue l
   const s = start(42);
   assert.deepEqual(start(42), s);
   assert.equal(new Set(s.salvage.map((c) => c.id)).size, 2);
-  assert.equal(new Set(s.events.map((e) => e[0])).size, 7);
+  assert.equal(new Set(s.events.map((e) => e[0])).size, 8);
   assert.equal(s.events.at(-1)?.[0], "The answering light");
 });
 
@@ -128,7 +128,7 @@ await test("floating trades one hull for one cold and leaves the previous turn i
 });
 
 await test("the play-by-play records card targets and separates brace from exposure", () => {
-  const water = ["locker", "swim-0"].reduce(play, start(318));
+  const water = ["locker", "swim-0"].reduce(play, start(318, 22));
   const sound = play(water, "line-0");
   assert.deepEqual(sound.plays[0], {
     actor: 0,

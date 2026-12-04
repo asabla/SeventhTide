@@ -32,12 +32,15 @@ import { cardDrag, cardFace, equipmentCard } from "./cards.ts";
 import strapArt from "./assets/undertow-strap.webp";
 import {
   start,
+  courses,
+  courseInfo,
   rulesVersion,
   bellBuoy,
   falseBellExtraCold,
   secondWake,
   reefPursuit,
   seaPursuit,
+  creatureIn,
   pursuitRulesVersion,
   underRaft,
   undertowTitle,
@@ -47,6 +50,7 @@ import {
   salvagePreview,
   play,
   previewRoutes,
+  previewActions,
   currentEvent,
   characterIdAt,
   characters,
@@ -56,9 +60,14 @@ import {
   type CrewRoster,
   maxHull,
   coldLimit,
-  swimmerCold,
+  baseExposure,
+  survivalRules,
+  lastWatch,
   swimmerRation,
   signatureCharacter,
+  professionCharacter,
+  professionCharges,
+  professions,
   type Voyage,
   type Move,
   type TideRoute,
@@ -109,9 +118,9 @@ function seaPursuitIn(voyage: Voyage | RoomSnapshot) {
   return "events" in voyage ? seaPursuit(voyage) : voyage.seaPursuit;
 }
 
-function landingAt({ tide, channelMarked }: Voyage | RoomSnapshot) {
-  if (channelMarked === undefined || tide < 6) return undefined;
-  return tide === 6 ? "approach" : "reef";
+function landingAt(s: Voyage | RoomSnapshot) {
+  if (s.channelMarked === undefined || s.tide < 6) return undefined;
+  return s.tide < lastWatch(s) ? "approach" : "reef";
 }
 
 function lostEncounter({
@@ -224,8 +233,20 @@ function playSelection() {
     act(first.id, button);
     return;
   }
+  const retaining = variants.some((move) => move.retain);
+  const projections = turn?.actionPreviews ?? previewActions(state, variants);
   const options = element("div", "", "ration-crew");
   for (const move of variants) {
+    if (retaining) {
+      const choice = element(
+        "button",
+        move.retain ? "Refit · spend 1 extra ration" : "Use · draw replacement",
+      );
+      choice.type = "button";
+      choice.addEventListener("click", () => act(move.id, button));
+      options.append(choice);
+      continue;
+    }
     const name = move.name
       .split(" · ")
       .at(-1)
@@ -235,14 +256,30 @@ function playSelection() {
     const seat = (turn ?? state).crew.findIndex(
       (sailor) => sailor.name === name,
     );
-    if (seat >= 0)
+    if (seat >= 0) {
+      const sailor = (turn ?? state).crew[seat];
+      const delta =
+        projections[move.id]?.find(
+          (change) => change.sailor === seat && change.resource === "cold",
+        )?.amount ?? 0;
+      if (sailor)
+        target.append(
+          element(
+            "span",
+            `Cold ${sailor.cold} → ${sailor.cold + delta}/${coldLimit}`,
+          ),
+        );
       target.prepend(crewPortrait(characterIdAt((turn ?? state).roster, seat)));
+    }
     target.addEventListener("click", () => act(move.id, button));
     options.append(target);
   }
   placeCard.disabled = true;
   tray.classList.remove("ready");
-  targets.replaceChildren(element("h3", "Choose a sailor"), options);
+  targets.replaceChildren(
+    element("h3", retaining ? "Keep the tool?" : "Choose a sailor"),
+    options,
+  );
   options.querySelector("button")?.focus();
 }
 
@@ -409,7 +446,7 @@ async function recommendRoute(id: string) {
   if (
     !room ||
     turn?.phase !== "event" ||
-    turn.seat === turn.helmSeat ||
+    turn.seat === turn.courseSeat ||
     recommending
   )
     return;
@@ -649,6 +686,7 @@ function actionChoice(
 ) {
   const [effect, cost = ""] = detail.split(/(?<=\.)\s+/);
   const signature = signatureCharacter(options[0]?.id ?? "");
+  const profession = professionCharacter(options[0]?.id ?? "");
   const button = element("button", "", "crew-tool");
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
@@ -665,6 +703,14 @@ function actionChoice(
     );
   if (signature)
     copy.append(element("small", "Once per voyage", "signature-limit"));
+  if (profession) {
+    const actor = options[0]?.actor ?? 0;
+    const left =
+      professionCharges - ((turn ?? state).professionUsed?.[actor] ?? 0);
+    copy.append(
+      element("small", `${left}/2 profession uses left`, "signature-limit"),
+    );
+  }
   button.append(copy);
   button.addEventListener("click", (event) => {
     const alreadySelected = selectedTool?.button === button;
@@ -762,7 +808,7 @@ function routeOption(
 ) {
   const { id, name, forecast } = route;
   const { position, commonHazards, compareRations } = view;
-  const guest = Boolean(turn && turn.seat !== turn.helmSeat);
+  const guest = Boolean(turn && turn.seat !== turn.courseSeat);
   const option = element(
     canChoose || guest ? "button" : "div",
     "",
@@ -793,6 +839,23 @@ function routeOption(
       element(
         "span",
         `+${forecast.ration} ${forecast.ration === 1 ? "ration" : "rations"} for ${sailor.name}.`,
+      ),
+    );
+  if (forecast.pursuitRation)
+    cost.append(element("span", "Lantern Mimic steals 1 held ration."));
+  if (forecast.pursuitHull)
+    cost.append(element("span", "Iron Maw tears away 1 hull."));
+  if (forecast.raftCold !== undefined)
+    cost.append(
+      element(
+        "span",
+        forecast.raftCold < 0
+          ? forecast.leeShelter
+            ? "The lee shelters both raft sailors; each sheds 1 cold."
+            : "Raft sheltered: each raft sailor sheds 1 cold."
+          : forecast.raftCold > 0
+            ? "Exposed raft: each raft sailor takes 1 cold."
+            : "No spare brace: no raft recovery.",
       ),
     );
   if (id === "keep-gear" && sailor)
@@ -852,9 +915,9 @@ function renderRouteRecommendations() {
       ) ?? [];
     const pressed =
       snapshot &&
-      snapshot.seat !== snapshot.helmSeat &&
+      snapshot.seat !== snapshot.courseSeat &&
       snapshot.routeRecommendations[snapshot.seat] === route;
-    if (snapshot && snapshot.seat !== snapshot.helmSeat)
+    if (snapshot && snapshot.seat !== snapshot.courseSeat)
       slot.parentElement?.setAttribute(
         "aria-pressed",
         String(Boolean(pressed)),
@@ -1004,6 +1067,16 @@ function recoverEquipment(seat: number, find: LockerGear, options: Move[]) {
   recovery.append(lockerPrize(find));
   const hand = equipmentChoices(seat, options);
   if (hand.childElementCount) recovery.append(hand);
+  for (const option of options.filter(({ id }) => id.startsWith("rig-"))) {
+    const fit = element(
+      "button",
+      option.name + " — " + option.detail,
+      "locker-keep",
+    );
+    fit.type = "button";
+    fit.addEventListener("click", () => act(option.id));
+    recovery.append(fit);
+  }
   const keepChoice = options.find(({ id }) => id === "keep-hand");
   if (keepChoice) {
     const keep = element("button", keepChoice.name, "locker-keep");
@@ -1061,7 +1134,7 @@ function boarding(s: Voyage | RoomSnapshot) {
     );
     const offered = element("span", "Volunteered", "volunteer-mark");
     offered.hidden = true;
-    const projected = sailor.cold + swimmerCold;
+    const projected = sailor.cold + baseExposure(s);
     const cold = element("p", "", "boarding-cold");
     const reading = element(
       "span",
@@ -1101,6 +1174,16 @@ function boarding(s: Voyage | RoomSnapshot) {
       seat.append(note);
     }
 
+    if (s.professionUsed) {
+      const profession = professions[id];
+      seat.append(
+        element(
+          "p",
+          `${profession.name} · ${professionCharges - (s.professionUsed[i] ?? 0)}/2 · ${profession.position}. ${profession.detail}`,
+          "signature-note",
+        ),
+      );
+    }
     const controls = element("div", "", "crew-seat-controls");
     if (mySeat === (turn?.helmSeat ?? 0)) {
       const assign = element("button", "Send " + sailor.name, "assign-swimmer");
@@ -1126,7 +1209,9 @@ function boarding(s: Voyage | RoomSnapshot) {
   board.append(
     element(
       "p",
-      `The swimmer takes ${swimmerCold} cold and recovers ${swimmerRation} ration.`,
+      survivalRules(s)
+        ? `The swimmer takes ${baseExposure(s)} cold. Rations depend on the route. Spare brace shelters the raft.`
+        : `The swimmer takes ${baseExposure(s)} cold and recovers ${swimmerRation} ration.`,
       "boarding-scale",
     ),
     crew,
@@ -1199,7 +1284,7 @@ function renderAssists(
   const helmOffer =
     turn?.helmAway && turn.seat !== turn.helmSeat ? turn : undefined;
   const sailors =
-    recovering || s.acted.includes(turn?.helmSeat ?? 0)
+    recovering || s.phase === "event" || s.acted.includes(turn?.helmSeat ?? 0)
       ? (turn?.assistSeats ?? [])
       : [];
   const key = helmOffer
@@ -1207,6 +1292,14 @@ function renderAssists(
     : sailors.length
       ? `${turn?.id}:${s.tide}:${s.phase}:${sailors.join(",")}`
       : "";
+  if (
+    s.phase === "event" &&
+    !helmOffer &&
+    key &&
+    assist.dataset.view !== key &&
+    assist.dataset.view !== key + ":waiting"
+  )
+    deferredCover = key;
   const deferred = key !== "" && deferredCover === key;
   const view = deferred ? key + ":waiting" : key;
   const message = key && !deferred ? "" : status;
@@ -1229,7 +1322,9 @@ function renderAssists(
           ? cutting
             ? "Let a bot cut the gear loose?"
             : "Let a bot choose what to stow?"
-          : "Let a bot take a turn?",
+          : s.phase === "event"
+            ? "Let a bot choose the course?"
+            : "Let a bot take a turn?",
     );
     reopen.type = "button";
     reopen.addEventListener("click", () => {
@@ -1248,7 +1343,9 @@ function renderAssists(
           ? cutting
             ? `Let a bot cut the gear loose for ${sailor}?`
             : `Let a bot stow the find for ${sailor}?`
-          : `Let a bot play for ${sailor} this tide?`
+          : s.phase === "event"
+            ? `Let a bot choose the course for ${sailor}?`
+            : `Let a bot play for ${sailor} this tide?`
         : waiting.length
           ? "Should a bot cover a crewmate this tide?"
           : "Let the bots finish the tide?";
@@ -1316,7 +1413,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   for (const knot of phaseRope.children) {
     if (!(knot instanceof HTMLElement)) continue;
     const step = knot.dataset.phase;
-    knot.hidden = (step === "end" || step === "salvage") && step !== current;
+    knot.hidden =
+      (step === "end" || step === "salvage" || step === "chart") &&
+      step !== current;
     if (step === current) knot.setAttribute("aria-current", "step");
     else knot.removeAttribute("aria-current");
   }
@@ -1451,6 +1550,13 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("undertow-art").hidden = !seaUndertow;
   renderGrip(grip, phase === "cards");
   table.toggleAttribute("data-routes", phase === "event");
+  select("legacy-weather-rules").hidden = survivalRules(s);
+  select("survival-rules").hidden = !survivalRules(s);
+  select("legacy-landing-exposure").hidden = survivalRules(s);
+  select("legacy-wake-exposure").hidden = survivalRules(s);
+  select("false-bell-rations").textContent = survivalRules(s)
+    ? "no rations"
+    : "1 ration";
   select("landing-rules").hidden = s.channelMarked === undefined;
   select("wake-rules").hidden = (s.rulesVersion ?? 1) < 6;
   select("buoy-rules").hidden = (s.rulesVersion ?? 1) < 7;
@@ -1481,6 +1587,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("deck-rules").hidden = !usesCrewDeck();
   const heads = {
     salvage: "What can you save?",
+    chart: "Chart the voyage",
     board: "Who will swim?",
     cards: turn?.forecastTitle ?? localEvent?.[0] ?? "Play the crew’s hand",
     event: eventTitle,
@@ -1491,6 +1598,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const instructions = {
     salvage:
       "The ship is sinking. Take one salvage card for the crew before you board the raft.",
+    chart: options.length
+      ? "Choose a bearing. It changes the encounters ahead."
+      : `Waiting for ${helmName} to chart the voyage.`,
     board: "",
     cards: "",
     event: "",
@@ -1510,9 +1620,15 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const numerals = ["", "I", "II", "III", "IV", "V", "VI", "VII"];
   select("step").textContent = showLobby
     ? ""
-    : phase === "salvage"
+    : phase === "salvage" || phase === "chart"
       ? "Prologue"
-      : `Tide ${numerals[s.tide]} of VII`;
+      : s.tide === 8
+        ? "Tide VII · Final crossing"
+        : s.tide === 7 && survivalRules(s)
+          ? "Tide VII · Outer breakers"
+          : `Tide ${numerals[s.tide]} of VII`;
+  if (!showLobby && s.course)
+    select("step").textContent += " · " + (courseInfo(s.course)?.name ?? "");
   select("heading").textContent = showLobby ? "Choose your crew" : heads[phase];
   select("heading").classList.toggle(
     "event-arrival",
@@ -1525,7 +1641,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     instruction =
       phase === "salvage"
         ? `You’re ${s.crew[seat]?.name}. Waiting for ${helmName} to choose salvage.`
-        : `Recommend a route to ${helmName}. Select it again to withdraw.`;
+        : `Recommend a route to ${s.crew[turn.courseSeat]?.name ?? helmName}. Select it again to withdraw.`;
   }
   let turnText = "";
   if (phase === "cards") {
@@ -1555,7 +1671,24 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
         ? `A bot played for you on tide ${assisted}. You can take your next turn.`
         : "";
   if (notice.textContent !== noticeText) notice.textContent = noticeText;
-  if (phase === "board") {
+  if (phase === "chart") {
+    const map = element("div", "", "salvage-spread");
+    for (const course of courses) {
+      const choice = element("div", "", "salvage-choice");
+      const face = element("button", "", "salvage-card");
+      face.type = "button";
+      face.append(
+        element("strong", course.name),
+        element("p", course.bearing),
+        element("p", course.description),
+      );
+      face.disabled = !options.some(({ id }) => id === course.id);
+      face.addEventListener("click", () => act(course.id));
+      choice.append(face);
+      map.append(choice);
+    }
+    choiceArea.append(map);
+  } else if (phase === "board") {
     if (turn) {
       if (seat === helm)
         instruction = turn.volunteers.length
@@ -1580,9 +1713,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     const commonHazards = (hazards[0] ?? []).filter((reason) =>
       hazards.every((route) => route.includes(reason)),
     );
-    const compareRations = routes.some(
-      (route) => route.forecast.ration !== swimmerRation,
-    );
+    const compareRations =
+      survivalRules(s) ||
+      routes.some((route) => route.forecast.ration !== swimmerRation);
     const view = { position: s, commonHazards, compareRations };
     if (buoy) choiceArea.append(buoyCadence(buoy));
     if (commonHazards.length) {
@@ -1671,6 +1804,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   renderAssists(s, players, turnText);
   setPursuitAmbiance(
     showLobby ? undefined : (chase ?? (reefChase ? "closing" : undefined)),
+    creatureIn(s)?.id,
   );
   if (previous) {
     const result =
@@ -1678,8 +1812,25 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     if (chase === "drawn-off" && seaPursuitIn(previous) !== "drawn-off")
       playCue("wake-bell");
     else if (chase === "closing" && seaPursuitIn(previous) !== "closing")
-      playCue("undertow");
-    else if (chase === "following" && !seaPursuitIn(previous)) playCue("wake");
+      playCue(
+        creatureIn(s)?.id === "maw"
+          ? "iron-maw"
+          : creatureIn(s)?.id === "mimic"
+            ? "lantern-mimic"
+            : creatureIn(s)?.id === "choir"
+              ? "drowned-choir"
+              : "undertow",
+      );
+    else if (chase === "following" && !seaPursuitIn(previous))
+      playCue(
+        creatureIn(s)?.id === "maw"
+          ? "iron-maw"
+          : creatureIn(s)?.id === "mimic"
+            ? "lantern-mimic"
+            : creatureIn(s)?.id === "choir"
+              ? "drowned-choir"
+              : "wake",
+      );
     else if (undertow && previous.phase !== "event") playCue("undertow");
     else if (buoy && phase === "event" && previous.phase !== "event")
       playCue(buoy === "chain" ? "buoy-chain" : "buoy-echo");
@@ -2025,3 +2176,12 @@ void import("./sea.ts")
     paintSea = mountSea(select("scene"), select("sea"));
   })
   .catch((error: unknown) => console.warn("Sea scene unavailable", error));
+
+// Preserve the authenticated seat and local run when changing presentation.
+const gameReturn = document.getElementById("game-return");
+if (gameReturn instanceof HTMLAnchorElement) {
+  const url = new URL("./", location.href);
+  url.search = location.search;
+  url.searchParams.set("presentation", "game");
+  gameReturn.href = url.href;
+}

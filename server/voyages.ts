@@ -15,23 +15,37 @@ import {
   moves,
   play,
   previewRoutes,
+  previewActions,
   secondWake,
   reefPursuit,
   seaPursuit,
   underRaft,
   lockerFind,
+  challenges,
+  challengeInfo,
+  challengeSeed,
+  isChallenge,
+  type ChallengeId,
   start,
   rulesVersion,
+  responsibilityRulesVersion,
+  lastWatch,
   type Voyage,
 } from "@seventh-tide/rules";
 import {
   assistSeats,
+  botIntent,
+  courseSeat,
   botMove,
   channelScouts,
   playWithBots,
   seatMoves,
 } from "@seventh-tide/rules/crew";
-import { crewSignals, type CrewSignal } from "../shared/crew-signals.ts";
+import {
+  crewSignals,
+  isPlanSignal,
+  type CrewSignal,
+} from "../shared/crew-signals.ts";
 import { migrate } from "./storage.ts";
 
 interface Row {
@@ -39,6 +53,7 @@ interface Row {
   seed: string; // PostgreSQL bigint
   rules_version: number;
   roster: CrewRoster;
+  challenge_id: ChallengeId | null;
   moves: string[];
   revision: number;
   volunteer_mask: number;
@@ -85,11 +100,13 @@ function crewChoices(row: Row, state: Voyage) {
 function snapshot(row: Row, state: Voyage, token: string) {
   const event = currentEvent(state);
   const routes = previewRoutes(state);
+  const choices = crewChoices(row, state);
   return {
     id: row.id,
     revision: row.revision,
     rulesVersion: row.rules_version,
     roster: state.roster,
+    challengeId: row.challenge_id ?? undefined,
     crewLaunched: row.crew_launched,
     joinedSeats: Array.from({ length: row.guests + 1 }, (_, i) => i).filter(
       (i) => (row.joined_mask & (1 << i)) !== 0,
@@ -98,21 +115,25 @@ function snapshot(row: Row, state: Voyage, token: string) {
     rematchId: row.rematch_id,
     sameCrew: row.previous_voyage !== null,
     helmSeat: row.helm_seat,
+    courseSeat: courseSeat(state, row.guests + 1, row.helm_seat),
     helmAway:
       row.crew_launched &&
       row.guests > 0 &&
       row.helm_away &&
       state.phase !== "won" &&
       state.phase !== "lost",
-    signals: state.crew.map((_, i) =>
-      state.phase === "cards" || state.phase === "event"
-        ? (row.crew_signals[i] ?? null)
-        : null,
-    ),
+    signals: state.crew.map((_, i) => {
+      if (state.phase !== "cards" && state.phase !== "event") return null;
+      const manual = row.crew_signals[i] ?? null;
+      if (isPlanSignal(manual) && state.acted.includes(i)) return null;
+      if (i > row.guests && row.rules_version >= responsibilityRulesVersion)
+        return botIntent(state, i);
+      return manual;
+    }),
     routeRecommendations: state.crew.map((_, seat) =>
       row.crew_launched &&
       state.phase === "event" &&
-      seat !== row.helm_seat &&
+      seat !== courseSeat(state, row.guests + 1, row.helm_seat) &&
       seat <= row.guests
         ? (row.route_recommendations[seat] ?? null)
         : null,
@@ -122,9 +143,13 @@ function snapshot(row: Row, state: Voyage, token: string) {
       row.assisted_tides[i] === state.tide ? [i] : [],
     ),
     phase: state.phase,
+    course: state.course,
+    rig: state.rig,
+    finalePrepared: state.finalePrepared,
     tide: state.tide,
     channelMarked: state.channelMarked,
     signaturesUsed: state.signaturesUsed,
+    professionUsed: state.professionUsed,
     wake: secondWake(state),
     reefPursuit: reefPursuit(state),
     seaPursuit: seaPursuit(state),
@@ -142,8 +167,10 @@ function snapshot(row: Row, state: Voyage, token: string) {
     tideResult: state.tideResult,
     guard: state.guard,
     log: state.log,
-    forecast: state.phase === "salvage" ? null : event[1],
-    forecastTitle: state.phase === "cards" ? event[0] : null,
+    forecast:
+      state.phase === "salvage" || state.phase === "chart" ? null : event[1],
+    forecastTitle:
+      state.phase === "cards" || state.phase === "board" ? event[0] : null,
     event:
       state.phase === "event"
         ? {
@@ -151,12 +178,14 @@ function snapshot(row: Row, state: Voyage, token: string) {
             description: event[2],
             routes,
             landingRoutes:
-              state.tide === 7 && state.channelMarked !== undefined
+              state.tide === lastWatch(state) &&
+              state.channelMarked !== undefined
                 ? routes.map(({ name, detail }) => ({ name, detail }))
                 : [],
           }
         : null,
-    choices: crewChoices(row, state),
+    choices,
+    actionPreviews: previewActions(state, choices),
     assistSeats: assistSeats(state, row.seat, row.guests + 1, row.helm_seat),
     channelScouts: state.phase === "board" ? channelScouts(state) : [],
     offerRevision: row.offer_revision,
@@ -182,7 +211,7 @@ const params = {
 const helmExpired = "helm_seen_at + interval '90 seconds' <= now()";
 const crewColumns = `crew_launched, joined_mask, crew_revision, assisted_tides, crew_signals, route_recommendations,
   helm_seat, (${helmExpired}) AS helm_away`;
-const roomColumns = `id, rules_version, roster, seed, moves, revision, volunteer_mask, offer_revision,
+const roomColumns = `id, rules_version, roster, challenge_id, seed, moves, revision, volunteer_mask, offer_revision,
   ${crewColumns}, previous_voyage, cardinality(guest_digests) AS guests,
   (SELECT next.id FROM voyages AS next WHERE next.previous_voyage = voyages.id) AS rematch_id`;
 type CrewState = Pick<
@@ -258,7 +287,12 @@ export async function voyageRoutes(
   }
 
   app.post<{
-    Body: { players?: number; prepareCrew?: boolean; roster?: unknown } | null;
+    Body: {
+      players?: number;
+      prepareCrew?: boolean;
+      roster?: unknown;
+      challengeId?: unknown;
+    } | null;
   }>(
     "/",
     {
@@ -269,6 +303,7 @@ export async function voyageRoutes(
           properties: {
             players: { type: "integer", enum: [2, 3] },
             prepareCrew: { type: "boolean" },
+            challengeId: { type: "string", enum: challenges.map((c) => c.id) },
             roster: {
               type: "array",
               minItems: defaultRoster.length,
@@ -287,22 +322,28 @@ export async function voyageRoutes(
         return reply
           .code(400)
           .send({ error: "Choose three different sailors." });
+      const requested = request.body?.challengeId;
+      if (requested !== undefined && !isChallenge(requested))
+        return reply.code(400).send({ error: "Unknown challenge." });
+      const challenge = challengeInfo(requested);
       const token = randomBytes(32).toString("base64url");
       const guests = Array.from(
         { length: (request.body?.players ?? 1) - 1 },
         (_, i) => digest(guestToken(token, i + 1)),
       );
       const result = await pool.query<Row>(
-        `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched, roster)
-          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${roomColumns}, 0 AS seat`,
+        `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched, roster, challenge_id)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${roomColumns}, 0 AS seat`,
         [
           randomUUID(),
           digest(token),
           rulesVersion,
-          randomBytes(4).readUInt32BE(),
+          challengeSeed(challenge?.id, rulesVersion) ??
+            randomBytes(4).readUInt32BE(),
           guests,
           !request.body?.prepareCrew,
           roster,
+          challenge?.id ?? null,
         ],
       );
       const row = result.rows[0];
@@ -345,15 +386,16 @@ export async function voyageRoutes(
       // The first authorized sailor to prepare the next voyage takes its helm.
       const created = await pool.query<{ id: string }>(
         `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched,
-          previous_voyage, helm_seat, joined_mask, roster)
-          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint, roster
+          previous_voyage, helm_seat, joined_mask, roster, challenge_id)
+          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint, roster, challenge_id
           FROM voyages WHERE id = $1
           ON CONFLICT (previous_voyage) DO NOTHING RETURNING id`,
         [
           row.id,
           randomUUID(),
           rulesVersion,
-          randomBytes(4).readUInt32BE(),
+          challengeSeed(row.challenge_id, rulesVersion) ??
+            randomBytes(4).readUInt32BE(),
           row.seat,
         ],
       );
@@ -543,7 +585,11 @@ export async function voyageRoutes(
           required: ["tide", "signal"],
           additionalProperties: false,
           properties: {
-            tide: { type: "integer", minimum: 1, maximum: 7 },
+            tide: {
+              type: "integer",
+              minimum: 1,
+              maximum: lastWatch({ rulesVersion }),
+            },
             signal: {
               anyOf: [{ type: "string", enum: crewSignals }, { type: "null" }],
             },
@@ -557,6 +603,14 @@ export async function voyageRoutes(
       const { row, token } = session;
       const { tide, signal } = request.body;
       const state = replay(row);
+      if (
+        isPlanSignal(signal) &&
+        (row.rules_version < responsibilityRulesVersion ||
+          state.acted.includes(row.seat))
+      )
+        return reply.code(422).send({
+          error: "Planning flags are for sailors who have not played.",
+        });
       if (state.tide !== tide || state.phase !== "cards")
         return reply
           .code(409)
@@ -608,16 +662,16 @@ export async function voyageRoutes(
       if (!session) return reply;
       const { row, token } = session;
       const { expectedRevision, routeId } = request.body;
-      if (row.seat === row.helm_seat)
-        return reply
-          .code(403)
-          .send({ error: "The sailor at the helm chooses the route." });
       const conflict = () =>
         reply.code(409).send({ error: "The route decision has changed." });
       if (!row.crew_launched || row.revision !== expectedRevision)
         return conflict();
       const state = replay(row);
       if (state.phase !== "event") return conflict();
+      if (row.seat === courseSeat(state, row.guests + 1, row.helm_seat))
+        return reply
+          .code(403)
+          .send({ error: "The responsible sailor chooses the route." });
       if (routeId !== null && !moves(state).some(({ id }) => id === routeId))
         return reply.code(422).send({ error: "This route is unavailable." });
       const result = await pool.query<Row>(

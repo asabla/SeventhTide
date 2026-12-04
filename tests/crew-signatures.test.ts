@@ -91,7 +91,7 @@ await test("Nell reduces exposure even at zero cold, and the echo can remove the
 
 await test("signature actions follow the sailor across seats", () => {
   const roster = ["signe", "ada", "bram"] as const;
-  const board = play(start(undertowSeed, rulesVersion, roster), "spar");
+  const board = play(start(undertowSeed, 23, roster), "spar");
   const water = play(board, "swim-2");
   assert.deepEqual(
     water.crew.map(({ name }) => name),
@@ -124,7 +124,7 @@ await test("signature actions follow the sailor across seats", () => {
   assert.throws(() => play(play(board, "swim-0"), "pour-0"), /unavailable/);
 
   const shuffled = play(
-    play(start(undertowSeed, rulesVersion, ["ivo", "nell", "mara"]), "spar"),
+    play(start(undertowSeed, 23, ["ivo", "nell", "mara"]), "spar"),
     "swim-2",
   );
   assert.deepEqual(
@@ -156,7 +156,7 @@ await test("Ruth can supply Tomas before he takes the strain, and Yara warms the
   const roster = ["ruth", "yara", "tomas"] as const;
   assert.throws(() => start(undertowSeed, 20, roster), /Invalid voyage crew/);
   const opening = ["spar", "swim-2"];
-  const initial = start(undertowSeed, rulesVersion, roster);
+  const initial = start(undertowSeed, 23, roster);
   const before = opening.reduce(play, initial);
   assert.throws(() => play(before, "strain-2"), /unavailable/);
 
@@ -185,10 +185,7 @@ await test("Ruth can supply Tomas before he takes the strain, and Yara warms the
 
 await test("Leif and Ewan pay different costs to repair a damaged hull", () => {
   const roster = ["leif", "ewan", "tomas"] as const;
-  const before = ["locker", "swim-2"].reduce(
-    play,
-    start(456, rulesVersion, roster),
-  );
+  const before = ["locker", "swim-2"].reduce(play, start(456, 23, roster));
   assert.throws(() => play({ ...before, hull: 5 }, "stave-0"), /unavailable/);
   assert.throws(() => play(before, "reset-1"), /unavailable/);
   const raised = play(before, "stave-0");
@@ -208,7 +205,7 @@ await test("Leif and Ewan pay different costs to repair a damaged hull", () => {
 await test("Farah warms the whole crew while preserving the last hull", () => {
   const water = ["spar", "swim-1"].reduce(
     play,
-    start(undertowSeed, rulesVersion, ["ruth", "farah", "ewan"]),
+    start(undertowSeed, 23, ["ruth", "farah", "ewan"]),
   );
   assert.throws(() => play({ ...water, hull: 1 }, "jettison-1"), /unavailable/);
   const before = { ...water, hull: 2 };

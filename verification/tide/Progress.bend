@@ -4,6 +4,8 @@ import ./Tide.bend as Tide
 # The crew has three seats. Each pending seat has a basic action.
 type Stage is Data:
   Salvage{}
+  ChartSalvage{}
+  Chart{}
   Boarding{}
   ThreePlays{}
   TwoPlays{}
@@ -15,6 +17,7 @@ type Stage is Data:
 
 type Action is Data:
   TakeSalvage{}
+  SetCourse{}
   TakeLine{}
   CrewAction{}
   TakeHull{}
@@ -37,6 +40,26 @@ def can_steer(role: Role) -> Bool:
     case _:
       False{}
 
+# A swimmer owns a public choice only when the encounter delegates it and the
+# swimmer is represented by a human. The helm can cover a delegated choice.
+def delegated_course(encounter: Bool, human: Bool) -> Bool:
+  match encounter human:
+    case True{} True{}:
+      True{}
+    case _ _:
+      False{}
+
+def course_access(delegated: Bool, swimmer: Bool, role: Role) -> Access:
+  match delegated swimmer role:
+    case False{} _ HelmSeat{}:
+      Access{True{}, False{}, False{}}
+    case True{} True{} HelmSeat{}:
+      Access{True{}, False{}, False{}}
+    case True{} True{} CrewSeat{}:
+      Access{True{}, True{}, False{}}
+    case _ _ _:
+      Access{False{}, False{}, False{}}
+
 def crew_access(pending: Bool, role: Role, ready: Bool) -> Access:
   match pending role ready:
     case False{} _ _:
@@ -53,6 +76,10 @@ def crew_access(pending: Bool, role: Role, ready: Bool) -> Access:
 def accepts(stage: Stage, action: Action) -> Bool:
   match stage action:
     case Salvage{} TakeSalvage{}:
+      True{}
+    case ChartSalvage{} TakeSalvage{}:
+      True{}
+    case Chart{} SetCourse{}:
       True{}
     case Boarding{} TakeLine{}:
       True{}
@@ -78,6 +105,10 @@ def fallback(stage: Stage) -> Action:
   match stage:
     case Salvage{}:
       TakeSalvage{}
+    case ChartSalvage{}:
+      TakeSalvage{}
+    case Chart{}:
+      SetCourse{}
     case Boarding{}:
       TakeLine{}
     case ThreePlays{}:
@@ -105,6 +136,10 @@ def later_budget(later: Nat) -> Nat:
 def remaining(stage: Stage, later: Nat) -> Nat:
   match stage:
     case Salvage{}:
+      6n+later_budget(later)
+    case ChartSalvage{}:
+      7n+later_budget(later)
+    case Chart{}:
       6n+later_budget(later)
     case Boarding{}:
       5n+later_budget(later)
@@ -149,6 +184,10 @@ def last_play(later: Nat, undertow: Bool) -> Step:
 def advance(stage: Stage, later: Nat, verdict: Tide.Outcome) -> Step:
   match stage:
     case Salvage{}:
+      Continue{Boarding{}, later}
+    case ChartSalvage{}:
+      Continue{Chart{}, later}
+    case Chart{}:
       Continue{Boarding{}, later}
     case Boarding{}:
       Continue{ThreePlays{}, later}

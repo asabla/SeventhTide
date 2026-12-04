@@ -1,5 +1,8 @@
 import {
   isCrewRoster,
+  isChallenge,
+  challengeSeed,
+  type ChallengeId,
   isRulesVersion,
   rosterRulesVersion,
   type CrewRoster,
@@ -7,6 +10,8 @@ import {
 } from "@seventh-tide/rules";
 export interface SavedRun {
   rulesVersion?: RulesVersion;
+  runId?: string;
+  challengeId?: ChallengeId;
   roster?: CrewRoster;
   seed: number;
   history: string[];
@@ -34,6 +39,20 @@ export function parseSavedRun(saved: string): SavedRun {
     if (!isRulesVersion(value.rulesVersion))
       throw new Error("Invalid saved voyage.");
     run.rulesVersion = value.rulesVersion;
+  }
+  if ("runId" in value) {
+    if (typeof value.runId !== "string" || !/^[a-f0-9-]{36}$/.test(value.runId))
+      throw new Error("Invalid run identity.");
+    run.runId = value.runId;
+  }
+  if ("challengeId" in value) {
+    if (
+      !isChallenge(value.challengeId) ||
+      challengeSeed(value.challengeId, run.rulesVersion ?? 1) !== run.seed ||
+      (run.rulesVersion ?? 1) < 30
+    )
+      throw new Error("Invalid challenge.");
+    run.challengeId = value.challengeId;
   }
   if ("roster" in value) {
     if (

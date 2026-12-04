@@ -3,6 +3,7 @@ import {
   moves,
   play,
   rulesVersion,
+  navigationRulesVersion,
   start,
 } from "../../packages/rules/voyage.ts";
 import { tag, type BendCall } from "./reference.ts";
@@ -25,7 +26,10 @@ export function checkOpenings(call: BendCall) {
         assert.ok(choice && Object.hasOwn(salvageChoices, id));
         const expected = call("salvage", version, tag(choice));
         const board = play(state, id);
-        assert.equal(board.phase, "board");
+        assert.equal(
+          board.phase,
+          version >= navigationRulesVersion ? "chart" : "board",
+        );
         for (const sailor of board.crew)
           assert.deepEqual(
             expected,
