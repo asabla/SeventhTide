@@ -1660,6 +1660,83 @@ export function previewRoutes(state: Voyage): TideRoute[] {
   });
 }
 
+/** A public reading of the current watch, not a prediction of unplayed cards.
+ * The hull route is a reference course, not a recommendation. Some encounters
+ * have no hull route; those must wait for their actual choices.
+ */
+export function watchForecast(state: Voyage) {
+  if (!["board", "cards", "event"].includes(state.phase)) return null;
+  const boarding = state.phase === "board";
+  const position = boarding
+    ? { ...state, swimmer: null, guard: 0, acted: [], plays: [] }
+    : state;
+  const [event, , , incoming] = currentEvent(position);
+  const special = event === undertowTitle || event === driftingLocker[0];
+  const certainty = boarding
+    ? "boarding"
+    : state.phase === "cards"
+      ? "pending"
+      : "confirmed";
+  const grip = Boolean(underRaft(position));
+  const pressure = special
+    ? null
+    : {
+        incoming,
+        blocked: grip ? 0 : Math.min(incoming, position.guard),
+        spare: grip ? position.guard : Math.max(0, position.guard - incoming),
+        braceable: !grip,
+      };
+  const reference =
+    !special && position.swimmer !== null
+      ? projectTide(position, position.swimmer, {
+          id: "hull",
+          name: "",
+          detail: "",
+        })
+      : null;
+  // Do not query event move availability in cards: e.g. the locker contents and
+  // a swimmer's ability to sacrifice equipment are not public at this point.
+  return {
+    certainty,
+    pending: position.crew.flatMap((_, i) =>
+      position.acted.includes(i) ? [] : [i],
+    ),
+    pressure,
+    shelterTarget:
+      pressure && survivalRules(position) && event !== "The sheltered shoal"
+        ? (pressure.braceable ? pressure.incoming : 0) + 1
+        : null,
+    exposure: boarding
+      ? baseExposure(position)
+      : Math.max(0, swimmerExposure(position)),
+    raftCold: reference
+      ? (reference.result.raftCold ?? -1)
+      : pressure && boarding
+        ? event === "The sheltered shoal"
+          ? -1
+          : 0 - raftRecovery(position, pressure.blocked)
+        : null,
+    hullAfter: reference?.hull ?? null,
+    coldAfter: reference?.crew.map(({ cold }) => cold) ?? null,
+    warmthNeeded: position.crew.map(({ cold }) =>
+      Math.max(0, cold - (coldLimit - 1)),
+    ),
+    hullNeeded: Math.max(0, 1 - position.hull),
+  };
+}
+
+export type WatchForecast = NonNullable<ReturnType<typeof watchForecast>>;
+
+/** Only project actions the viewer is authorized to make. The projection
+ * contains no replacement card, hand, deck, future encounter or private move.
+ */
+export function previewWatchActions(state: Voyage, choices: readonly Move[]) {
+  if (state.phase !== "cards") return {};
+  return Object.fromEntries(
+    choices.map(({ id }) => [id, watchForecast(play(state, id))]),
+  );
+}
+
 export function play(state: Voyage, moveId: string): Voyage {
   const move = moves(state).find((option) => option.id === moveId);
   if (!move) throw new Error("This move is unavailable.");
