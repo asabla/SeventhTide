@@ -13,7 +13,7 @@ import {
 } from "../web/game/course-decision.ts";
 import {
   newTideResult,
-  settlementChanges,
+  settlementImpacts,
   settlementTiming,
   RESOURCE_FLOW_MS,
 } from "../web/game/motion-plan.ts";
@@ -93,7 +93,7 @@ await test("the confirmed settlement sound reaches the rail at the same time as 
   assert.ok(safe);
   const after = view(play(s, safe.id));
   assert.ok(newTideResult(crossing, after));
-  const changes = settlementChanges(crossing, after);
+  const changes = settlementImpacts(crossing, after);
   const cues = voyageCues(crossing, after);
   assert.ok(cues.some((c) => c.cue === "rope" && c.delay === 0));
   changes.forEach((change, index) => {

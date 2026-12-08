@@ -1,3 +1,4 @@
+import { weatherOutlook } from "./watch-receipt.ts";
 import {
   draftCourse,
   retainCourse,
@@ -1646,6 +1647,7 @@ function renderWatchReadings() {
       ),
     ),
   );
+  const outlook = weatherOutlook(s);
   const danger =
     watch && watchDangerReading(watch, !!projection, Object.values(forecasts));
   const watchText = select("watch-readings");
@@ -1654,6 +1656,7 @@ function renderWatchReadings() {
     ? [
         ...(projection ? ["If played"] : []),
         watchStatus(watch),
+        ...(outlook ? [outlook.detail] : []),
         ...(danger
           ? [danger.title, danger.detail, danger.alternative].filter(Boolean)
           : []),

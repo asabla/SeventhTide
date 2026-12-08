@@ -5,7 +5,7 @@ import {
   newPublicPlay,
   newTideResult,
   publicPlayTiming,
-  settlementChanges,
+  settlementImpacts,
   settlementTiming,
   RESOURCE_IMPACT_STAGGER_MS,
 } from "./motion-plan.ts";
@@ -92,7 +92,7 @@ export function voyageCues(
   const settled = newTideResult(previous, now);
   if (settled) {
     heard.push({ cue: "rope", delay: 0 });
-    settlementChanges(previous, now).forEach((change, index) => {
+    settlementImpacts(previous, now).forEach((change, index) => {
       impactVoices.push({
         cue: impactCue(change),
         delay: settlementTiming(index).impact / 1000,

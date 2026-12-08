@@ -171,6 +171,7 @@ function snapshot(row: Row, state: Voyage, token: string) {
     acted: state.acted,
     plays: state.plays,
     tideResult: state.tideResult,
+    watchReceipt: state.watchReceipt ?? null,
     guard: state.guard,
     log: state.log,
     forecast:

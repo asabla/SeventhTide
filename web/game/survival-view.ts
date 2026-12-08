@@ -74,42 +74,46 @@ export function raftForecast(
 }
 
 export function lastWatchReceipt(
-  v: Pick<GameView, "result" | "tide" | "mode" | "course" | "rulesVersion">,
+  v: Pick<
+    GameView,
+    "result" | "receipt" | "tide" | "mode" | "course" | "rulesVersion"
+  >,
 ) {
   const result = v.result;
   if (
     v.mode !== "board" ||
     result?.tide !== v.tide - 1 ||
-    result.raftCold === undefined
+    (result.raftCold === undefined && !v.receipt)
   )
     return undefined;
+  const raftCold = result.raftCold ?? v.receipt?.breakdown.raft.cold ?? 0;
+  const supply = v.receipt?.breakdown.supply;
+  const netRations = supply
+    ? supply.found +
+      supply.fitting -
+      supply.spent -
+      supply.stolen -
+      (v.receipt?.recoverySpent ?? 0)
+    : result.ration;
   return {
-    marker:
-      result.raftCold < 0
-        ? "shelter"
-        : result.raftCold > 0
-          ? "exposed"
-          : "brace",
+    marker: raftCold < 0 ? "shelter" : raftCold > 0 ? "exposed" : "brace",
     exposure:
       result.route.kind === "haul-locker" && result.route.rigFitted
         ? "Rig fitted"
-        : result.raftCold < 0
+        : raftCold < 0
           ? result.leeShelter
             ? "Shoal sheltered the raft"
             : "Raft sheltered"
-          : result.raftCold > 0
+          : raftCold > 0
             ? "Raft exposed"
             : result.rigUsed === "screen"
               ? "Lee screen held"
               : result.rigUsed === "ribs"
                 ? "Copper ribs absorbed 1"
                 : "Cold held",
-    supply:
-      result.route.kind === "haul-locker" && result.route.rigFitted
-        ? `+${result.ration} ration · 1 spent`
-        : result.ration
-          ? `+${result.ration} ration${result.ration === 1 ? "" : "s"}`
-          : "No rations",
+    supply: netRations
+      ? `${netRations > 0 ? "+" : "−"}${Math.abs(netRations)} net ration${Math.abs(netRations) === 1 ? "" : "s"}`
+      : "No net rations",
     pursuit: result.pursuitHull
       ? { marker: "hull", detail: "Maw −1 hull" }
       : result.pursuitRation
