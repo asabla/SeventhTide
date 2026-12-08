@@ -54,3 +54,34 @@ export function shelterTargetReading(watch: WatchForecast) {
     ? ""
     : `${watch.shelterTarget} brace to shelter`;
 }
+
+/** Do not claim an unplayed contribution is zero, or promise that a currently
+ * surviving course will still survive after the rest of the crew acts. */
+export function watchDangerReading(
+  watch: WatchForecast,
+  projection: boolean,
+  alternatives: readonly (WatchForecast | null)[] = [],
+) {
+  if (!watch.courses || watch.courses.surviving > 0) return null;
+  const remaining = watch.pending.length;
+  const alternative =
+    projection &&
+    alternatives.some((reading) => (reading?.courses?.surviving ?? 0) > 0);
+  return {
+    title: remaining
+      ? "No safe course yet"
+      : projection
+        ? "All courses fatal if played"
+        : "No surviving course",
+    detail: remaining
+      ? `${remaining} ${remaining === 1 ? "play remains" : "plays remain"}.`
+      : projection
+        ? "No course would save all three."
+        : "Every available course is fatal.",
+    alternative: alternative
+      ? remaining
+        ? "Another play may save the watch."
+        : "Another play can save the watch."
+      : "",
+  };
+}

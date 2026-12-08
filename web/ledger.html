@@ -377,6 +377,22 @@
       </section>
     </main>
     <dialog
+      class="voyage-dialog"
+      id="fatal-course"
+      aria-labelledby="fatal-course-title"
+    >
+      <div class="dialog-heading">
+        <h2 id="fatal-course-title">A fatal course</h2>
+      </div>
+      <p id="fatal-course-message"></p>
+      <div class="course-order">
+        <button type="button" id="fatal-course-return">Reconsider</button>
+        <button type="button" id="fatal-course-confirm">
+          Commit fatal course
+        </button>
+      </div>
+    </dialog>
+    <dialog
       class="voyage-dialog crew-roster"
       id="crew-roster"
       aria-labelledby="roster-heading"

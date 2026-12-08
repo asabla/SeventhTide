@@ -1,9 +1,20 @@
+import {
+  draftCourse,
+  retainCourse,
+  courseAction,
+  noSurvivingCourse,
+  confirmFatalCourse,
+  type CourseDraft,
+  type CourseView,
+} from "./game/course-decision.ts";
+import { routeDanger } from "./game/model.ts";
 import { courseReadings } from "./course-reading.ts";
 import {
   commonWatchForecast,
   shelterTargetReading,
   watchReadings,
   watchStatus,
+  watchDangerReading,
 } from "./watch-reading.ts";
 import {
   hostRoom,
@@ -206,6 +217,8 @@ shipLog.addEventListener("keydown", (event) => {
     compactLog.focus({ preventScroll: true });
   }
 });
+let routeDraft: CourseDraft | undefined;
+let fatalReview: { id: string; inevitable: boolean } | undefined;
 let selectedMove:
   | { button: HTMLButtonElement; moves: Move[]; targets: HTMLElement }
   | undefined;
@@ -249,6 +262,7 @@ function playSelection() {
   }
   const retaining = variants.some((move) => move.retain);
   const projections = turn?.actionPreviews ?? previewActions(state, variants);
+  const forecasts = turn?.watchActions ?? previewWatchActions(state, variants);
   const options = element("div", "", "ration-crew");
   for (const move of variants) {
     if (retaining) {
@@ -263,6 +277,10 @@ function playSelection() {
         `${move.retain ? "Refit · keep tool" : "Use · draw replacement"} · Rations ${held} → ${held + delta}`,
       );
       choice.type = "button";
+      const danger = forecasts[move.id];
+      const caution = danger && watchDangerReading(danger, true);
+      if (caution)
+        choice.append(element("span", caution.title, "route-warning"));
       choice.addEventListener("click", () => act(move.id, button));
       options.append(choice);
       continue;
@@ -291,6 +309,9 @@ function playSelection() {
         );
       target.prepend(crewPortrait(characterIdAt((turn ?? state).roster, seat)));
     }
+    const danger = forecasts[move.id];
+    const caution = danger && watchDangerReading(danger, true);
+    if (caution) target.append(element("span", caution.title, "route-warning"));
     target.addEventListener("click", () => act(move.id, button));
     options.append(target);
   }
@@ -487,6 +508,7 @@ async function recommendRoute(id: string) {
       showRoomError(error);
   } finally {
     recommending = false;
+    renderCourseOrder();
   }
 }
 
@@ -516,6 +538,7 @@ async function sendMove(action: RoomAction, origin?: CardOrigin) {
     assist.inert = false;
     deckSide.inert = false;
     sending = false;
+    renderCourseOrder();
   }
 }
 function act(id: string, source?: HTMLElement) {
@@ -784,6 +807,7 @@ function actionChoice(
       "",
       sharing ? "ration-crew" : "crew-commit-actions",
     );
+    const forecasts = turn?.watchActions ?? previewWatchActions(state, options);
     for (const move of options) {
       const target = sharing ? Number(move.id.split("-")[2]) : -1;
       const sailor = crew[target];
@@ -796,6 +820,10 @@ function actionChoice(
           element("strong", sailor.name),
         );
       } else action.textContent = name;
+      const danger = forecasts[move.id];
+      const caution = danger && watchDangerReading(danger, true);
+      if (caution)
+        action.append(element("span", caution.title, "route-warning"));
       action.addEventListener("click", () => act(move.id, action));
       actions.append(action);
     }
@@ -954,9 +982,13 @@ function routeOption(
     ];
     option.setAttribute("aria-describedby", describedBy.join(" "));
     option.setAttribute("aria-label", guest ? "Recommend " + name : name);
-    if (guest) {
-      option.addEventListener("click", () => void recommendRoute(id));
-    } else option.addEventListener("click", () => act(id));
+    option.dataset.course = id;
+    option.setAttribute("aria-pressed", "false");
+    option.addEventListener("click", () => {
+      routeDraft = draftCourse(currentCourseView(), id);
+      renderCourseOrder();
+      document.getElementById("course-order")?.querySelector("button")?.focus();
+    });
   }
   if (turn && turn.players > 1) {
     const pennants = element("span", "", "route-pennants");
@@ -966,6 +998,129 @@ function routeOption(
   }
   return option;
 }
+
+function currentCourseView(): CourseView & {
+  crew: { seat: number; name: string }[];
+} {
+  const s = turn ?? state;
+  const me = turn?.seat ?? 0;
+  return {
+    mode: s.phase,
+    tide: s.tide,
+    me,
+    courseSeat: turn?.courseSeat ?? 0,
+    helm: turn?.helmSeat ?? 0,
+    moves: turn?.choices ?? seatMoves(state, me, 1),
+    routes: turn?.event?.routes ?? previewRoutes(state),
+    recommendations: turn?.routeRecommendations ?? [null, null, null],
+    busy: sending || recommending,
+    crew: s.crew.map(({ name }, seat) => ({ name, seat })),
+  };
+}
+
+function renderCourseOrder() {
+  const current = currentCourseView();
+  routeDraft = retainCourse(current, routeDraft);
+  const action = courseAction(current, routeDraft);
+  const dialog = select("fatal-course");
+  if (!(dialog instanceof HTMLDialogElement)) return;
+  if (
+    dialog.open &&
+    (!fatalReview ||
+      !confirmFatalCourse(
+        current,
+        routeDraft,
+        fatalReview.id,
+        fatalReview.inevitable,
+      ))
+  ) {
+    dialog.close();
+    fatalReview = undefined;
+  }
+  for (const option of choiceArea.querySelectorAll<HTMLButtonElement>(
+    "[data-course]",
+  ))
+    option.setAttribute(
+      "aria-pressed",
+      String(option.dataset.course === routeDraft?.id),
+    );
+  const order = document.getElementById("course-order");
+  if (!order) return;
+  const existing = order.querySelector<HTMLButtonElement>("button");
+  const label = action ? `${action.label} · ${action.route.name}` : "";
+  if (existing && existing.textContent === label) {
+    existing.disabled = !!action?.disabled;
+    return;
+  }
+  if (!action) {
+    order.replaceChildren(element("p", "Select a course to review its order."));
+    return;
+  }
+  const button = element("button", label);
+  button.type = "button";
+  button.disabled = action.disabled;
+  button.addEventListener("click", () => {
+    const latest = currentCourseView();
+    const selected = courseAction(latest, routeDraft);
+    if (!selected || selected.disabled) return;
+    if (selected.kind === "review") {
+      fatalReview = { id: selected.route.id, inevitable: selected.inevitable };
+      select("fatal-course-title").textContent = selected.inevitable
+        ? "No safe passage"
+        : "A fatal course";
+      select("fatal-course-message").textContent =
+        `${selected.route.name} · ${routeDanger(latest, selected.route)}. ${selected.inevitable ? "No course saves all three. Choose how the voyage ends." : "The voyage ends if you commit this course."}`;
+      select("fatal-course-return").textContent = selected.inevitable
+        ? "Return to courses"
+        : "Reconsider";
+      select("fatal-course-confirm").textContent = selected.inevitable
+        ? "Accept the loss"
+        : "Commit fatal course";
+      dialog.showModal();
+      select("fatal-course-return").focus();
+    } else if (selected.kind === "commit") act(selected.route.id);
+    else void recommendRoute(selected.route.id);
+  });
+  order.replaceChildren(button);
+}
+
+const fatalDialog = select("fatal-course");
+if (!(fatalDialog instanceof HTMLDialogElement))
+  throw new Error("Missing fatal course dialog");
+fatalDialog.addEventListener("close", () => {
+  fatalReview = undefined;
+  document
+    .querySelector<HTMLButtonElement>("#course-order button")
+    ?.focus({ preventScroll: true });
+});
+select("fatal-course-return").addEventListener("click", () =>
+  fatalDialog.close(),
+);
+select("fatal-course-confirm").addEventListener("click", () => {
+  if (!fatalReview) return;
+  const route = confirmFatalCourse(
+    currentCourseView(),
+    routeDraft,
+    fatalReview.id,
+    fatalReview.inevitable,
+  );
+  if (!route) {
+    fatalDialog.close();
+    renderCourseOrder();
+    return;
+  }
+  fatalDialog.close();
+  act(route.id);
+});
+choiceArea.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !routeDraft) return;
+  const selected = routeDraft.id;
+  routeDraft = undefined;
+  renderCourseOrder();
+  [...choiceArea.querySelectorAll<HTMLButtonElement>("[data-course]")]
+    .find((button) => button.dataset.course === selected)
+    ?.focus();
+});
 
 function renderRouteRecommendations() {
   const snapshot = turn?.phase === "event" ? turn : undefined;
@@ -977,15 +1132,6 @@ function renderRouteRecommendations() {
       snapshot?.crew.flatMap(({ name }, seat) =>
         snapshot.routeRecommendations[seat] === route ? [{ name, seat }] : [],
       ) ?? [];
-    const pressed =
-      snapshot &&
-      snapshot.seat !== snapshot.courseSeat &&
-      snapshot.routeRecommendations[snapshot.seat] === route;
-    if (snapshot && snapshot.seat !== snapshot.courseSeat)
-      slot.parentElement?.setAttribute(
-        "aria-pressed",
-        String(Boolean(pressed)),
-      );
     const seats = supporters.map(({ seat }) => seat).join(" ");
     if (slot.dataset.supporters === seats) continue;
     slot.dataset.supporters = seats;
@@ -1008,6 +1154,7 @@ function renderRouteRecommendations() {
       .join(" ") ?? "";
   const announcement = select("route-announcement");
   if (announcement.textContent !== message) announcement.textContent = message;
+  renderCourseOrder();
 }
 
 const encounterLabels = {
@@ -1499,12 +1646,17 @@ function renderWatchReadings() {
       ),
     ),
   );
+  const danger =
+    watch && watchDangerReading(watch, !!projection, Object.values(forecasts));
   const watchText = select("watch-readings");
   watchText.hidden = !watch;
   watchText.textContent = watch
     ? [
         ...(projection ? ["If played"] : []),
         watchStatus(watch),
+        ...(danger
+          ? [danger.title, danger.detail, danger.alternative].filter(Boolean)
+          : []),
         ...watchReadings(watch).map(({ text }) => text),
         ...(shelterTargetReading(watch) ? [shelterTargetReading(watch)] : []),
         ...(watch.hullNeeded ? ["Hull needs repair before settlement"] : []),
@@ -1854,6 +2006,15 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     if (!keepHand) choiceArea.append(renderHand(s, seat, options));
   } else if (phase === "event") {
     const routes = turn?.event?.routes ?? previewRoutes(state);
+    const allFatal = noSurvivingCourse(routes);
+    if (allFatal)
+      choiceArea.append(
+        element(
+          "p",
+          "No course saves all three. Choose how the voyage ends.",
+          "route-omen",
+        ),
+      );
     const hazards = routes.map((route) => routeHazards(s, route));
     const commonHazards = (hazards[0] ?? []).filter((reason) =>
       hazards.every((route) => route.includes(reason)),
@@ -1883,6 +2044,9 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
       locker.append(lockerPrize(find), decision);
       choiceArea.append(locker);
     } else choiceArea.append(decision);
+    const order = element("div", "", "course-order");
+    order.id = "course-order";
+    choiceArea.append(order);
   } else if (cutting && options.length) {
     if (!keepRecovery) {
       const gear = equipmentChoices(seat, options, "Cut this card loose");

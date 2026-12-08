@@ -305,7 +305,10 @@ export function routeLines(
       : []),
   ];
 }
-export function routeDanger(view: Pick<GameView, "crew">, route: TideRoute) {
+export function routeDanger(
+  view: { crew: readonly { seat: number; name: string }[] },
+  route: TideRoute,
+) {
   const lost = view.crew
     .filter((p) => (route.forecast.cold[p.seat] ?? 0) >= coldLimit)
     .map((p) => p.name);
