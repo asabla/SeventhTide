@@ -11,6 +11,7 @@ import {
   type CharacterId,
   type CrewRoster,
   currentEvent,
+  encounterNarrative,
   handPreview,
   moves,
   play,
@@ -99,6 +100,7 @@ function crewChoices(row: Row, state: Voyage) {
 
 function snapshot(row: Row, state: Voyage, token: string) {
   const event = currentEvent(state);
+  const narrative = encounterNarrative(state);
   const routes = previewRoutes(state);
   const choices = crewChoices(row, state);
   return {
@@ -169,6 +171,12 @@ function snapshot(row: Row, state: Voyage, token: string) {
     log: state.log,
     forecast:
       state.phase === "salvage" || state.phase === "chart" ? null : event[1],
+    sceneForecast:
+      state.phase === "salvage" || state.phase === "chart"
+        ? null
+        : state.phase === "event"
+          ? narrative[2]
+          : narrative[1],
     forecastTitle:
       state.phase === "cards" || state.phase === "board" ? event[0] : null,
     event:

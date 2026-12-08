@@ -260,6 +260,9 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     value.plays.every(isCrewPlay) &&
     (value.tideResult === null || isTideResult(value.tideResult)) &&
     (value.forecast === null || typeof value.forecast === "string") &&
+    (value.sceneForecast === undefined ||
+      value.sceneForecast === null ||
+      typeof value.sceneForecast === "string") &&
     (value.forecastTitle === null || typeof value.forecastTitle === "string") &&
     (value.event === null ||
       (record(value.event) &&

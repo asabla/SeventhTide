@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   creatureIn,
   creaturePressure,
+  encounterNarrative,
+  currentEvent,
   courseCreature,
   play,
   start,
@@ -14,6 +16,12 @@ import {
   type Voyage,
 } from "@seventh-tide/rules";
 import { projectGame } from "../web/game/model.ts";
+import {
+  creatureSighting,
+  newSighting,
+  confirmedCreatureImpact,
+} from "../web/game/encounter-view.ts";
+import { lastWatchReceipt } from "../web/game/survival-view.ts";
 import { voyageCues } from "../web/game/audio-plan.ts";
 
 const setup = (course: CourseId, version = 28) => {
@@ -172,5 +180,138 @@ await test("creature-specific art and calls follow public state without replayin
     assert.equal(view.art, `creature-${id}.webp`);
     assert.ok(voyageCues(prior, view).some((c) => c.cue === cue));
     assert.deepEqual(voyageCues(view, view), []);
+  }
+});
+
+await test("sighting readings use public creature pressure, distinguish the ward, and preserve the narrative", () => {
+  for (const course of [
+    "course-wreck",
+    "course-refuge",
+    "course-open",
+  ] as const) {
+    const s = setup(course);
+    const creature = creatureIn(s);
+    assert.ok(creature);
+    const exposed = project(s);
+    assert.equal(exposed.forecast, encounterNarrative(s)[1]);
+    assert.ok(currentEvent(s)[1].includes(creature.name));
+    assert.equal(exposed.sighting?.state, "closing");
+    assert.deepEqual(exposed.sighting?.ward, {
+      brace: 0,
+      required: creature.brace,
+    });
+    assert.equal(exposed.sighting?.counter, creature.counterName);
+    assert.equal(exposed.sighting?.adverse, true);
+    s.guard = creature.brace;
+    const warded = project(s);
+    assert.equal(warded.sighting?.state, "held");
+    assert.equal(warded.sighting?.adverse, false);
+    assert.ok(newSighting(exposed, warded));
+    assert.ok(voyageCues(exposed, warded).some((c) => c.cue === "blocked"));
+    assert.equal(newSighting(warded, warded), undefined);
+    assert.equal(newSighting(undefined, warded), undefined);
+    assert.equal(newSighting({ ...warded, mode: "join" }, warded), undefined);
+    assert.deepEqual(voyageCues(warded, warded), []);
+    assert.ok(s.deck);
+    s.deck.hands[1] = [creature.counter, "line"];
+    const diverted = project(play(s, creature.counter + "-1"));
+    assert.equal(diverted.sighting?.state, "diverted");
+    assert.equal(diverted.sighting?.ward, undefined);
+    assert.equal(
+      creatureSighting({
+        id: creature.id,
+        phase: "board",
+        reef: "following",
+        brace: 5,
+      })?.state,
+      "crossing",
+    );
+    assert.match(
+      creatureSighting({
+        id: creature.id,
+        phase: "event",
+        reef: "drawn-off",
+        brace: 0,
+      })?.detail ?? "",
+      /echo crossing opens/,
+    );
+    assert.equal(
+      creatureSighting({
+        id: creature.id,
+        phase: "board",
+        grip: true,
+        brace: 0,
+      })?.state,
+      "gripping",
+    );
+    assert.equal(
+      creatureSighting({
+        id: creature.id,
+        phase: "lost",
+        pursuit: "closing",
+        brace: 0,
+      }),
+      undefined,
+    );
+  }
+  const mimic = {
+    id: "mimic" as const,
+    phase: "event" as const,
+    pursuit: "closing",
+    brace: 0,
+  };
+  assert.match(
+    creatureSighting({ ...mimic, swimmerRations: 1 })?.detail ?? "",
+    /held ration/,
+  );
+  assert.match(
+    creatureSighting({ ...mimic, swimmerRations: 0 })?.detail ?? "",
+    /swimmer cold/,
+  );
+  assert.match(
+    creatureSighting({ ...mimic, phase: "board" })?.detail ?? "",
+    /held ration or/,
+  );
+});
+
+await test("the last-watch receipt and creature impact report actual separate losses", () => {
+  for (const course of [
+    "course-wreck",
+    "course-refuge",
+    "course-open",
+  ] as const) {
+    const s = setup(course);
+    if (course === "course-wreck") s.guard = 1;
+    s.phase = "event";
+    s.acted = [0, 1, 2];
+    const before = project(s);
+    const after = project(settle(s));
+    assert.ok(after.result);
+    const impact = confirmedCreatureImpact(after.result);
+    assert.deepEqual(
+      impact,
+      course === "course-wreck"
+        ? { resource: "hull", sailor: null, amount: -1 }
+        : course === "course-refuge"
+          ? { resource: "ration", sailor: 0, amount: -1 }
+          : { resource: "cold", sailor: 0, amount: 1 },
+    );
+    const receipt = lastWatchReceipt({
+      ...after,
+      mode: "board",
+      tide: after.result.tide + 1,
+    });
+    assert.equal(receipt?.pursuit?.marker, impact?.resource);
+    assert.ok(
+      voyageCues(before, after).some(
+        (c) =>
+          c.cue ===
+          (impact?.resource === "hull"
+            ? "hull-hit"
+            : impact?.resource === "ration"
+              ? "ration-spent"
+              : "cold"),
+      ),
+    );
   }
 });

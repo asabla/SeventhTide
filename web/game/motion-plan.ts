@@ -64,6 +64,7 @@ export function settlementChanges(
 /** A practice start, retry or exit replaces the table, not its resources. */
 export function animationPrior(prior: GameView | undefined, now: GameView) {
   if (
+    prior?.mode === "join" ||
     Boolean(prior?.practice) !== Boolean(now.practice) ||
     (now.practice?.step === 1 && prior?.practice?.step !== 1)
   )
