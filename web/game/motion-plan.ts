@@ -97,3 +97,9 @@ export function publicPlayTiming(
     reveal,
   };
 }
+
+/** A confirmed course strikes the seal, then its resources reach the rail. */
+export function settlementTiming(index: number) {
+  const flow = 140 + index * RESOURCE_IMPACT_STAGGER_MS;
+  return { flow, impact: flow + RESOURCE_FLOW_MS };
+}

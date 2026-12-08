@@ -382,6 +382,7 @@ export class VoyageSurface extends Scene {
       primary?: boolean;
       art?: string;
       small?: boolean;
+      controlName?: string;
     } = {},
   ) {
     // Riveted brass-edged game control. Shape and material differ from the
@@ -453,7 +454,7 @@ export class VoyageSurface extends Scene {
       c.setAlpha(0.42);
       return c;
     }
-    this.zone(c, 0, 0, w, h, name, fn, (on) => {
+    this.zone(c, 0, 0, w, h, opts.controlName ?? name, fn, (on) => {
       this.tweens.killTweensOf(c);
       if (motion())
         this.tweens.add({
