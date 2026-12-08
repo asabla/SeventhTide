@@ -7,6 +7,11 @@ import {
   publicPlayTiming,
   RESOURCE_IMPACT_STAGGER_MS,
 } from "./motion-plan.ts";
+import {
+  newSighting,
+  sightingCue,
+  confirmedCreatureImpact,
+} from "./encounter-view.ts";
 import { stormStage } from "./survival-view.ts";
 import { playSeatX, BOARD_CENTER } from "./layout.ts";
 
@@ -134,6 +139,8 @@ export function voyageCues(
   )
     cues.push("ration-spent");
   const settled = newTideResult(previous, now);
+  const attack = settled && confirmedCreatureImpact(settled);
+  if (attack) cues.push(impactCue(attack));
   if (settled?.finalePrepared) cues.push("signal");
   if (now.rig && now.rig !== previous.rig) cues.push("repair", "stow");
   if (settled?.rigUsed)
@@ -170,19 +177,13 @@ export function voyageCues(
     else if (now.mode === "won") cues.push("victory");
     else if (now.mode === "lost") cues.push("defeat");
   }
-  if (previous.pursuit !== now.pursuit) {
-    const creatureCue =
-      now.creature === "maw"
-        ? "iron-maw"
-        : now.creature === "mimic"
-          ? "lantern-mimic"
-          : now.creature === "choir"
-            ? "drowned-choir"
-            : undefined;
-    if (now.pursuit === "closing") cues.push(creatureCue ?? "undertow");
-    else if (now.pursuit === "following") cues.push(creatureCue ?? "wake");
-    else if (now.pursuit === "drawn-off" && !now.creature)
-      cues.push("wake-bell");
+  const sighting = newSighting(previous, now);
+  const creatureCue = sighting && sightingCue(sighting);
+  if (creatureCue) cues.push(creatureCue);
+  if (!now.creature && previous.pursuit !== now.pursuit) {
+    if (now.pursuit === "closing") cues.push("undertow");
+    else if (now.pursuit === "following") cues.push("wake");
+    else if (now.pursuit === "drawn-off") cues.push("wake-bell");
   }
   const buoy = buoyClueCue(now.clue);
   if (

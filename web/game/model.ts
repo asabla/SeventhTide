@@ -22,6 +22,7 @@ import {
   coldLimit,
   tideName,
   currentEvent,
+  encounterNarrative,
   defaultRoster,
   handPreview,
   lockerFind,
@@ -50,6 +51,7 @@ import {
   type TideResult,
   type Phase,
 } from "@seventh-tide/rules";
+import { creatureSighting, type CreatureSighting } from "./encounter-view.ts";
 import { botIntent, channelScouts, seatMoves } from "@seventh-tide/rules/crew";
 import type { RoomSnapshot } from "../../server/voyages.ts";
 import {
@@ -112,6 +114,7 @@ export interface GameView {
   art: string;
   pursuit: string;
   creature?: CreatureId;
+  sighting?: CreatureSighting;
   clue: string;
   hull: number;
   brace: number;
@@ -501,8 +504,25 @@ export function projectGame(input: Projection): GameView {
   const grip = shared ? shared.underRaft : underRaft(state);
   const find = shared ? shared.lockerFind : lockerFind(state);
   const reef = shared ? shared.reefPursuit : reefPursuit(state);
-  const forecast =
-    mode === "event"
+  const sighting = creature
+    ? creatureSighting({
+        id: creature.id,
+        phase: mode,
+        pursuit,
+        reef,
+        grip: Boolean(grip),
+        brace: s.guard,
+        swimmerRations:
+          s.swimmer === null ? undefined : s.crew[s.swimmer]?.food,
+      })
+    : undefined;
+  const narrative = !online && sighting ? encounterNarrative(state) : undefined;
+  const forecast = sighting
+    ? (shared?.sceneForecast ??
+      narrative?.[mode === "event" ? 2 : 1] ??
+      (mode === "event" ? shared?.event?.description : shared?.forecast) ??
+      "")
+    : mode === "event"
       ? (shared?.event?.description ?? localEvent?.[2] ?? "")
       : (shared?.forecast ?? localEvent?.[1] ?? "");
   const eventTitle =
@@ -543,7 +563,7 @@ export function projectGame(input: Projection): GameView {
       ? chartArt
       : finale && s.tide >= 7 && chartArt
         ? chartArt
-        : creature && (grip || pursuit === "closing" || reef === "following")
+        : creature && sighting && sighting.state !== "diverted"
           ? `creature-${creature.id}.webp`
           : mode === "setup" || mode === "lobby" || mode === "salvage"
             ? "first-water.jpg"
@@ -708,17 +728,21 @@ export function projectGame(input: Projection): GameView {
             ? buoy === "chain"
               ? "Two chain knocks → Bell rings"
               : "Bell rings → Two chain knocks"
-            : pursuit === "closing"
-              ? creature
-                ? `${creature.name.toUpperCase()} CLOSING · ${pressure || `${creature.brace} BRACE HOLDS IT BACK`}`
-                : "CREATURE CLOSING · Brace holds it back"
-              : pursuit === "following"
+            : sighting
+              ? s.channelMarked
+                ? "Safe channel marked"
+                : ""
+              : pursuit === "closing"
                 ? creature
-                  ? `${creature.name.toUpperCase()} FOLLOWING · ${creature.brace} BRACE HOLDS IT BACK`
-                  : "CREATURE FOLLOWING · Brace holds it back"
-                : s.channelMarked
-                  ? "Safe channel marked"
-                  : "";
+                  ? `${creature.name.toUpperCase()} CLOSING · ${pressure || `${creature.brace} BRACE HOLDS IT BACK`}`
+                  : "CREATURE CLOSING · Brace holds it back"
+                : pursuit === "following"
+                  ? creature
+                    ? `${creature.name.toUpperCase()} FOLLOWING · ${creature.brace} BRACE HOLDS IT BACK`
+                    : "CREATURE FOLLOWING · Brace holds it back"
+                  : s.channelMarked
+                    ? "Safe channel marked"
+                    : "";
   return {
     mode,
     ...(practice ? { practice } : {}),
@@ -744,6 +768,7 @@ export function projectGame(input: Projection): GameView {
     art,
     pursuit: pursuit ?? "",
     ...(creature ? { creature: creature.id } : {}),
+    ...(sighting ? { sighting } : {}),
     clue,
     hull: s.hull,
     brace: mode === "cards" || mode === "event" ? s.guard : 0,

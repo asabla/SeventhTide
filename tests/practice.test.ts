@@ -96,6 +96,10 @@ await test("practice, retry and leaving never update the saved solo voyage or ch
   assert.equal(animationPrior(completedView, retryView), undefined);
   assert.equal(animationPrior(completedView, view(original, false)), undefined);
   assert.equal(animationPrior(retryView, retryView), retryView);
+  assert.equal(
+    animationPrior({ ...retryView, mode: "join" }, retryView),
+    undefined,
+  );
   session.act("swim-0");
   assert.deepEqual(session.state, settled);
   assert.equal(memory.get("seventh-tide-v1"), saved);
