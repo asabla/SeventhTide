@@ -30,6 +30,8 @@ import {
   maxHull,
   previewRoutes,
   watchForecast,
+  encounterRequirements,
+  type EncounterRequirement,
   actionAvailability,
   type EquipmentAccess,
   previewWatchActions,
@@ -139,6 +141,7 @@ export interface GameView {
   moves: Move[];
   actionPreviews: Record<string, ResourceChange[]>;
   watch: WatchForecast | null;
+  requirements: EncounterRequirement[];
   watchActions: Record<string, WatchForecast | null>;
   acted: number[];
   plays: CrewPlay[];
@@ -816,6 +819,9 @@ export function projectGame(input: Projection): GameView {
       mode === "recover" ? moves.filter((m) => m.id.startsWith("rig-")) : [],
     moves,
     actionPreviews,
+    requirements:
+      shared?.requirements ??
+      (online || setup ? [] : encounterRequirements(state)),
     watch: shared
       ? shared.watch
       : online || setup

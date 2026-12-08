@@ -51,7 +51,16 @@ export function spread(
     angle: 0,
   }));
 }
-export function routePlaces(count: number): Place[] {
+export function routePlaces(count: number, locked = 0): Place[] {
+  if (locked)
+    return spread(
+      count,
+      817,
+      506,
+      Math.min(363, 960 / Math.max(1, count) - 22),
+      358,
+      22,
+    );
   return spread(
     count,
     BOARD_CENTER,
@@ -60,6 +69,16 @@ export function routePlaces(count: number): Place[] {
     358,
     30,
   );
+}
+export function lockedCoursePlaces(count: number): Place[] {
+  const h = Math.min(158, 330 / Math.max(1, count) - 9);
+  return Array.from({ length: count }, (_, i) => ({
+    x: 1431,
+    y: 352 + h / 2 + i * (h + 9),
+    w: 230,
+    h,
+    angle: 0,
+  }));
 }
 export function insidePlayArea(x: number, y: number) {
   return (

@@ -58,6 +58,7 @@ import {
   play,
   previewRoutes,
   watchForecast,
+  encounterRequirements,
   actionAvailability,
   type CrewActionLock,
   previewWatchActions,
@@ -1068,7 +1069,30 @@ function encounterDecision(
       choice.setAttribute("data-marked", "");
     scene.append(choice);
   }
-  return scene;
+  const locked = element("section", "", "locked-courses");
+  locked.setAttribute("aria-label", "Unavailable courses");
+  for (const requirement of turn?.requirements ??
+    encounterRequirements(state)) {
+    if (
+      !requirement.route ||
+      requirement.state !== "locked" ||
+      routes.some(({ id }) => id === requirement.id)
+    )
+      continue;
+    const plate = element("div", "", "locked-course");
+    plate.setAttribute("aria-disabled", "true");
+    plate.append(
+      element("strong", requirement.name),
+      element("span", requirement.detail),
+      element("span", requirement.timing),
+      element("strong", "Unavailable", "route-warning"),
+    );
+    locked.append(plate);
+  }
+  if (!locked.childElementCount) return scene;
+  const courseTable = element("div");
+  courseTable.append(scene, locked);
+  return courseTable;
 }
 
 type LockerGear = NonNullable<ReturnType<typeof lockerFind>>;
@@ -1461,6 +1485,20 @@ function renderWatchReadings() {
     forecasts,
   );
   const watch = projection ?? (turn ? turn.watch : watchForecast(state));
+  const requirements = select("encounter-requirements");
+  const beforeEvent = s.phase === "board" || s.phase === "cards";
+  const conditions = beforeEvent
+    ? (turn?.requirements ?? encounterRequirements(state))
+    : [];
+  requirements.hidden = !conditions.length;
+  requirements.replaceChildren(
+    ...conditions.map((requirement) =>
+      element(
+        "li",
+        `${requirement.name}: ${requirement.detail} · ${requirement.state === "ready" ? "met" : requirement.timing}`,
+      ),
+    ),
+  );
   const watchText = select("watch-readings");
   watchText.hidden = !watch;
   watchText.textContent = watch
