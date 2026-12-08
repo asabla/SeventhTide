@@ -24,7 +24,7 @@ import {
   seatMoves,
 } from "@seventh-tide/rules/crew";
 import type { RoomSnapshot } from "../../server/voyages.ts";
-import type { CrewSignal } from "../../shared/crew-signals.ts";
+import type { CrewIntent } from "../../shared/crew-signals.ts";
 import { parseSavedRun, type SavedRun } from "../saved-run.ts";
 import {
   hostRoom,
@@ -430,12 +430,19 @@ export class VoyageSession {
   takeHelm() {
     return this.send("helm");
   }
-  signal(signal: CrewSignal) {
+  signal(intent: CrewIntent | null, tide: number, phase: string) {
     const s = this.shared;
-    if (s?.phase === "cards")
+    if (
+      s &&
+      s.tide === tide &&
+      s.phase === phase &&
+      (s.phase === "cards" || s.phase === "board")
+    )
       return this.send({
         tide: s.tide,
-        signal: s.signals[s.seat] === signal ? null : signal,
+        phase: s.phase,
+        signal: intent?.signal ?? null,
+        ...(intent ? { position: intent.position, target: intent.target } : {}),
       });
     return undefined;
   }

@@ -1,11 +1,10 @@
 import {
-  baseExposure,
   creatureIn,
-  coldLimit,
   lastWatch,
   survivalRules,
   stormWatch,
 } from "@seventh-tide/rules";
+import { swimmerSuitability } from "./crew-planning.ts";
 import type { GameView } from "./model.ts";
 
 export function watchSeals(
@@ -40,8 +39,8 @@ export function boardingForecast(
   v: Pick<GameView, "rulesVersion" | "tide">,
   cold: number,
 ) {
-  const projected = cold + baseExposure(v);
-  return { projected, needsWarmth: projected >= coldLimit };
+  const reading = swimmerSuitability(v, cold);
+  return { ...reading, needsWarmth: reading.warmth > 0 };
 }
 
 export function raftForecast(

@@ -333,3 +333,83 @@ export function playWithBots(state: Voyage, moveId: string, players: number) {
   const result = finishBotTurns(play(state, moveId), players);
   return { state: result.state, history: [moveId, ...result.history] };
 }
+
+export interface BotPlan {
+  goal: "repair" | "guard" | "warm" | "counter" | "supply" | "hold" | "adapt";
+  target: number | null;
+  risk: "cold" | "hull" | "both" | null;
+}
+
+/** A coarse, tentative reading, never an exact move or a hidden card. */
+export function botPlan(state: Voyage, seat: number): BotPlan | null {
+  if (state.phase !== "cards" || state.acted.includes(seat)) return null;
+  const move = botMove(state, seat);
+  if (!move) return null;
+  const next = play(state, move.id);
+  const warmed = next.crew.flatMap((sailor, i) =>
+    sailor.cold < (state.crew[i]?.cold ?? 0) ? [i] : [],
+  );
+  const committed = next.plays.at(-1);
+  const goal =
+    next.hull > state.hull
+      ? "repair"
+      : warmed.length
+        ? "warm"
+        : committed?.luredCreature || committed?.markedChannel
+          ? "counter"
+          : next.guard > state.guard
+            ? "guard"
+            : next.crew.some(
+                  (sailor, i) => sailor.food > (state.crew[i]?.food ?? 0),
+                )
+              ? "supply"
+              : "hold";
+  return {
+    goal,
+    target: goal === "warm" && warmed.length === 1 ? (warmed[0] ?? null) : null,
+    risk: planRisk(
+      next.hull < state.hull,
+      next.crew.some((sailor, i) => sailor.cold > (state.crew[i]?.cold ?? 0)),
+    ),
+  };
+}
+
+function planRisk(hull: boolean, cold: boolean): BotPlan["risk"] {
+  return hull ? (cold ? "both" : "hull") : cold ? "cold" : null;
+}
+
+export interface BotRoles {
+  water: BotPlan | null;
+  raft: BotPlan | null;
+}
+export function botRolePlans(state: Voyage, seat: number): BotRoles | null {
+  if (state.phase !== "board") return null;
+  const choices = moves(state).map((move) => ({
+    swimmer: Number(move.id.slice(5)),
+    plan: botPlan(play(state, move.id), seat),
+  }));
+  const water = choices.find(({ swimmer }) => swimmer === seat)?.plan ?? null;
+  const rafts = choices
+    .filter(({ swimmer }) => swimmer !== seat)
+    .map(({ plan }) => plan);
+  const first = rafts[0];
+  const risk = planRisk(
+    rafts.some((plan) => plan?.risk === "hull" || plan?.risk === "both"),
+    rafts.some((plan) => plan?.risk === "cold" || plan?.risk === "both"),
+  );
+  const raft =
+    first && rafts.every((plan) => plan?.goal === first.goal)
+      ? {
+          goal: first.goal,
+          target: rafts.every((plan) => plan?.target === first.target)
+            ? first.target
+            : null,
+          risk,
+        }
+      : {
+          goal: "adapt" as const,
+          target: null,
+          risk,
+        };
+  return { water, raft };
+}

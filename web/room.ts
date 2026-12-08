@@ -8,7 +8,12 @@ import {
   type CrewRoster,
   type CharacterId,
 } from "@seventh-tide/rules";
-import { isCrewSignal, type CrewSignal } from "../shared/crew-signals.ts";
+import {
+  isCrewSignal,
+  isCrewIntent,
+  type CrewSignal,
+  type IntentPosition,
+} from "../shared/crew-signals.ts";
 import type { RoomSnapshot } from "../server/voyages.ts";
 
 export interface Room {
@@ -47,6 +52,26 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isBotPlan(value: unknown) {
+  return (
+    record(value) &&
+    ["repair", "guard", "warm", "counter", "supply", "hold", "adapt"].some(
+      (goal) => goal === value.goal,
+    ) &&
+    (value.target === null || sailor(value.target)) &&
+    (value.risk === null ||
+      value.risk === "cold" ||
+      value.risk === "hull" ||
+      value.risk === "both")
+  );
+}
+function isBotRoles(value: unknown) {
+  return (
+    record(value) &&
+    (value.water === null || isBotPlan(value.water)) &&
+    (value.raft === null || isBotPlan(value.raft))
+  );
+}
 function sailor(value: unknown) {
   return (
     typeof value === "number" &&
@@ -334,6 +359,19 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     sailor(value.helmSeat) &&
     sailor(value.courseSeat) &&
     typeof value.helmAway === "boolean" &&
+    Array.isArray(value.botPlans) &&
+    value.botPlans.length === defaultRoster.length &&
+    value.botPlans.every((plan: unknown) => plan === null || isBotPlan(plan)) &&
+    Array.isArray(value.botRoles) &&
+    value.botRoles.length === defaultRoster.length &&
+    value.botRoles.every(
+      (roles: unknown) => roles === null || isBotRoles(roles),
+    ) &&
+    Array.isArray(value.intentions) &&
+    value.intentions.length === defaultRoster.length &&
+    value.intentions.every(
+      (intent: unknown) => intent === null || isCrewIntent(intent),
+    ) &&
     Array.isArray(value.signals) &&
     value.signals.length === defaultRoster.length &&
     value.signals.every(
@@ -602,7 +640,13 @@ export async function readTurn(
     | "helm"
     | (RoomAction & { expectedRevision: number })
     | { seat: number; character: CharacterId; expectedCrewRevision: number }
-    | { tide: number; signal: CrewSignal | null }
+    | {
+        tide: number;
+        signal: CrewSignal | null;
+        phase?: "board" | "cards";
+        position?: IntentPosition;
+        target?: number | null;
+      }
     | { expectedRevision: number; routeId: string | null },
 ): Promise<RoomSnapshot> {
   const path = "/api/voyages/" + encodeURIComponent(room.id);

@@ -1,3 +1,4 @@
+import { botPlanLabel } from "./crew-planning.ts";
 import { cardCopy } from "../equipment-copy.ts";
 import { reportVoyage, type VoyageReport } from "./journal.ts";
 import { challengeInfo, type ChallengeId } from "@seventh-tide/rules";
@@ -59,10 +60,20 @@ import {
   type Phase,
 } from "@seventh-tide/rules";
 import { creatureSighting, type CreatureSighting } from "./encounter-view.ts";
-import { botIntent, channelScouts, seatMoves } from "@seventh-tide/rules/crew";
+import {
+  botIntent,
+  botPlan,
+  botRolePlans,
+  channelScouts,
+  seatMoves,
+  type BotPlan,
+  type BotRoles,
+} from "@seventh-tide/rules/crew";
 import type { RoomSnapshot } from "../../server/voyages.ts";
 import {
   isPlanSignal,
+  intentLabel,
+  type CrewIntent,
   signalLabels,
   type CrewSignal,
 } from "../../shared/crew-signals.ts";
@@ -100,6 +111,9 @@ export interface Player {
   role: string;
   signal: string;
   plan: CrewSignal | null;
+  intention?: CrewIntent;
+  botPlan?: BotPlan;
+  botRoles?: BotRoles;
   signature: string;
   signatureDetail: string;
   signaturePosition: string;
@@ -611,6 +625,13 @@ export function projectGame(input: Projection): GameView {
       (!online && (s.rulesVersion ?? 1) >= 26 && seat >= humans
         ? botIntent(state, seat)
         : null);
+    const intention = shared?.intentions[seat] ?? null;
+    const currentPlan =
+      shared?.botPlans[seat] ??
+      (!online && seat >= humans ? botPlan(state, seat) : null);
+    const roles =
+      shared?.botRoles[seat] ??
+      (!online && seat >= humans ? botRolePlans(state, seat) : null);
     const auto =
       mode === "cards" && seat >= humans
         ? p.cold + (s.swimmer === seat ? baseExposure(s) : -raftRecovery(s)) >=
@@ -635,7 +656,16 @@ export function projectGame(input: Projection): GameView {
             : seat === helm
               ? "HELM"
               : "CREW",
-      signal: signal ? signalLabels[signal] : auto,
+      signal: intention
+        ? intentLabel(intention, s.crew, true)
+        : currentPlan
+          ? "Bot may " + botPlanLabel(currentPlan, s.crew)
+          : signal
+            ? signalLabels[signal]
+            : auto,
+      ...(intention ? { intention } : {}),
+      ...(currentPlan ? { botPlan: currentPlan } : {}),
+      ...(roles ? { botRoles: roles } : {}),
       plan: isPlanSignal(signal) ? signal : null,
       signature: char.signature.name,
       signatureDetail: char.signature.detail,

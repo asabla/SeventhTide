@@ -9,6 +9,11 @@ import {
   type CourseDraft,
   type CourseView,
 } from "./game/course-decision.ts";
+import {
+  swimmerSuitability,
+  sameIntent,
+  botPlanLabel,
+} from "./game/crew-planning.ts";
 import { routeDanger } from "./game/model.ts";
 import { courseReadings } from "./course-reading.ts";
 import {
@@ -99,6 +104,7 @@ import {
 } from "@seventh-tide/rules";
 import {
   channelScouts,
+  botRolePlans,
   finishBotTurns,
   playWithBots,
   seatMoves,
@@ -467,14 +473,38 @@ async function takeHelm() {
   }
 }
 
-async function sendSignal(signal: CrewSignal) {
-  if (!room || turn?.phase !== "cards" || signaling) return false;
+async function sendSignal(
+  signal: CrewSignal,
+  position: import("../shared/crew-signals.ts").IntentPosition,
+  target: number | null,
+) {
+  if (
+    !room ||
+    !turn ||
+    (turn.phase !== "cards" && turn.phase !== "board") ||
+    signaling
+  )
+    return false;
   const status = select("signal-status");
   signaling = true;
   status.textContent = "";
   try {
-    const selected = signal === turn.signals[turn.seat] ? null : signal;
-    setTurn(await readTurn(room, { tide: turn.tide, signal: selected }));
+    const selected = sameIntent(turn.intentions[turn.seat], {
+      signal,
+      position,
+      target,
+    })
+      ? null
+      : signal;
+    setTurn(
+      await readTurn(room, {
+        tide: turn.tide,
+        phase: turn.phase,
+        signal: selected,
+        position,
+        target,
+      }),
+    );
     return true;
   } catch (error) {
     if (error instanceof TurnConflict) await refreshRoom();
@@ -1370,7 +1400,7 @@ function boarding(s: Voyage | RoomSnapshot) {
     );
     const offered = element("span", "Volunteered", "volunteer-mark");
     offered.hidden = true;
-    const projected = sailor.cold + baseExposure(s);
+    const { projected, warmth, margin } = swimmerSuitability(s, sailor.cold);
     const cold = element("p", "", "boarding-cold");
     const reading = element(
       "span",
@@ -1382,15 +1412,33 @@ function boarding(s: Voyage | RoomSnapshot) {
       reading,
       element(
         "span",
-        `${sailor.cold} of ${coldLimit} cold now. ${projected} of ${coldLimit} after exposure.`,
+        `${sailor.cold} of ${coldLimit} cold now. Baseline ${projected} before card plays and course.`,
         "signal-announcement",
       ),
     );
     seat.append(cold, offered);
-    if (projected >= coldLimit)
-      seat.append(element("p", "Needs warmth", "exposure-warning"));
+    seat.append(
+      element(
+        "p",
+        warmth
+          ? `Need ${warmth} warmth to reach 4/5 baseline`
+          : `No warmth needed · ${margin} margin`,
+        warmth ? "exposure-warning" : "signature-note",
+      ),
+    );
     if (scouts.includes(i))
       seat.append(element("p", "Can mark channel", "channel-mark"));
+    const roles =
+      turn?.botRoles[i] ??
+      (!turn && i >= players ? botRolePlans(state, i) : null);
+    if (roles)
+      seat.append(
+        element(
+          "p",
+          `Water plan: ${botPlanLabel(roles.water, s.crew)}. Raft plan: ${botPlanLabel(roles.raft, s.crew)}.`,
+          "signature-note",
+        ),
+      );
     const signature = characters[id].signature;
     if (s.signaturesUsed) {
       const used = s.signaturesUsed.includes(i);
@@ -2108,7 +2156,14 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     );
     crew.append(row);
   });
-  renderSignals(s, seat, players, Boolean(turn), turn?.signals ?? []);
+  renderSignals(
+    s,
+    seat,
+    players,
+    Boolean(turn),
+    turn?.signals ?? [],
+    turn?.intentions ?? [],
+  );
   select("hull").textContent = `${s.hull} / ${maxHull}`;
   select("brace").textContent = String(
     phase === "cards" || phase === "event" ? s.guard : 0,

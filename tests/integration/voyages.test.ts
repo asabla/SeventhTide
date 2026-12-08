@@ -2894,3 +2894,146 @@ await test("a last-play loss warning is private to its actor until commitment, a
   );
   assert.equal(lost.phase, "lost");
 });
+
+await test("boarding flags are public position and target intentions, not assignments or private hands", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const guest: unknown = room.invites[0],
+    third: unknown = room.invites[1];
+  assert.ok(typeof guest === "string" && typeof third === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  await pool.query("UPDATE voyages SET seed=11,moves=$1 WHERE id=$2", [
+    ["canvas", "course-refuge"],
+    room.id,
+  ]);
+  const url = base + "/" + room.id;
+  const read = async (token: string) => {
+    const s = await fetch(url, {
+      headers: { Authorization: "Bearer " + token },
+    }).then(readSnapshot);
+    assert.ok(isSnapshot(s));
+    return s;
+  };
+  const send = (
+    token: string,
+    endpoint: string,
+    method: string,
+    body: object,
+  ) =>
+    fetch(url + "/" + endpoint, {
+      method,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  const flag = (
+    token: string,
+    signal: string | null,
+    position = "either",
+    target: number | null = null,
+    phase = "board",
+  ) =>
+    send(token, "signal", "PUT", { tide: 1, phase, signal, position, target });
+  const before = await read(room.token);
+  assert.equal(before.phase, "board");
+  assert.equal((await flag(guest, "warm", "raft", 2)).status, 200);
+  const shared = await read(room.token);
+  assert.deepEqual(shared.intentions[1], {
+    signal: "warm",
+    position: "raft",
+    target: 2,
+  });
+  assert.equal(shared.signals[1], "warm");
+  assert.equal(shared.revision, before.revision);
+  assert.deepEqual(shared.volunteers, []);
+  assert.deepEqual(shared.hands[1], []);
+  assert.deepEqual(shared.choices, before.choices);
+  assert.deepEqual((await read(third)).intentions, shared.intentions);
+  assert.equal((await flag(guest, "guard", "raft", 2)).status, 422);
+  assert.equal((await flag(guest, null)).status, 200);
+  assert.equal((await read(room.token)).intentions[1], null);
+  assert.equal((await flag(guest, "warm", "raft", 2)).status, 200);
+  assert.equal((await flag(third, "counter", "water")).status, 200);
+  assert.equal(
+    (
+      await send(room.token, "moves", "POST", {
+        expectedRevision: before.revision,
+        moveId: "swim-2",
+      })
+    ).status,
+    200,
+  );
+  const assigned = await read(guest);
+  assert.deepEqual(assigned.intentions[1], {
+    signal: "warm",
+    position: "raft",
+    target: 2,
+  });
+  assert.deepEqual(assigned.intentions[2], {
+    signal: "counter",
+    position: "water",
+    target: null,
+  });
+  assert.equal((await flag(guest, "warm", "raft", 2)).status, 409);
+  assert.equal((await flag(guest, "warm", "water", 2, "cards")).status, 422);
+  assert.equal(
+    (
+      await send(guest, "moves", "POST", {
+        expectedRevision: assigned.revision,
+        moveId: assigned.choices[0]?.id,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await read(room.token)).intentions[1], null);
+  // A later boarding still has the previous watch's acted seats. The
+  // new watch may accept plans, but the other player's hand stays private.
+  const scoutHistory =
+    "spar course-wreck swim-0 lantern-0 patch-1 lull-2 dive swim-2 glass-0 hatch-1 float-2 dive swim-1 feed-0-2 mitts-1 patch-2 haul-locker rig-screen swim-0 wrap-0 seam-1 kettle-2 cut-gear sever-net swim-2 line-0 patch-1 feed-2-0 dive".split(
+      " ",
+    );
+  await pool.query(
+    "UPDATE voyages SET seed=3,moves=$1,crew_signals='{}' WHERE id=$2",
+    [scoutHistory, room.id],
+  );
+  const late = await read(room.token);
+  assert.equal(late.phase, "board");
+  assert.equal(late.tide, 6);
+  assert.deepEqual(late.channelScouts, []);
+  assert.deepEqual((await read(guest)).channelScouts, [1]);
+  assert.deepEqual((await read(third)).channelScouts, []);
+  assert.equal(
+    (
+      await send(guest, "signal", "PUT", {
+        tide: 6,
+        phase: "board",
+        signal: "counter",
+        position: "water",
+        target: null,
+      })
+    ).status,
+    200,
+  );
+  assert.deepEqual((await read(room.token)).intentions[1], {
+    signal: "counter",
+    position: "water",
+    target: null,
+  });
+});
