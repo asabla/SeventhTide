@@ -1,7 +1,12 @@
-import { finaleIn } from "@seventh-tide/rules";
+import { finaleIn, type ResourceChange } from "@seventh-tide/rules";
 import type { Cue } from "../sound.ts";
 import type { GameView } from "./model.ts";
-import { newPublicPlay, newTideResult } from "./motion-plan.ts";
+import {
+  newPublicPlay,
+  newTideResult,
+  publicPlayTiming,
+  RESOURCE_IMPACT_STAGGER_MS,
+} from "./motion-plan.ts";
 import { stormStage } from "./survival-view.ts";
 import { playSeatX, BOARD_CENTER } from "./layout.ts";
 
@@ -11,9 +16,20 @@ export interface PlannedCue {
   pan?: number;
 }
 
-/** A unique public arrival gets a short, seat-specific contact sound. */
-export function arrivalDelay(index: number) {
-  return Math.min(index, 2) * 0.16;
+/** A confirmed resource impact has its own material voice. */
+function impactCue(change: ResourceChange): Cue {
+  switch (change.resource) {
+    case "hull":
+      return change.amount > 0 ? "repair" : "hull-hit";
+    case "brace":
+      return change.amount > 0 ? "brace" : "rope";
+    case "cold":
+      return change.amount > 0 ? "cold" : "warmth";
+    case "ration":
+      return change.amount > 0 ? "ration-gain" : "ration-spent";
+    default:
+      throw new Error("Unknown resource impact.");
+  }
 }
 
 /** The two printed bell orders have distinct audible counterparts. */
@@ -42,11 +58,31 @@ export function voyageCues(
       const pan = (playSeatX(now.me, play.actor) - BOARD_CENTER) / 630;
       heard.push({
         cue: play.card ? "flip" : "medallion",
-        delay: arrivalDelay(i) + (play.card ? 0.295 : 0.21),
+        delay: publicPlayTiming(i, false, Boolean(play.card)).contact / 1000,
         pan,
       });
     });
-  // Include confirmed net-zero exchanges that occurred within one bot batch.
+  // Schedule actual resource consequences on the same clock as the travelling
+  // glints. Preserve separate gains and losses even if a bot batch nets to zero.
+  const impactVoices: PlannedCue[] = [];
+  let remoteIndex = 0;
+  for (const arrival of arrivals) {
+    const local = arrival.actor === now.me;
+    const timing = publicPlayTiming(
+      local ? 0 : remoteIndex++,
+      local,
+      Boolean(arrival.card),
+    );
+    arrival.changes.forEach((change, i) => {
+      if (change.amount)
+        impactVoices.push({
+          cue: impactCue(change),
+          delay: (timing.impact + i * RESOURCE_IMPACT_STAGGER_MS) / 1000,
+          pan: -0.65,
+        });
+    });
+  }
+  const impacts = new Set(impactVoices.map(({ cue }) => cue));
   const deltas = arrivals.flatMap((play) => play.changes);
   if (arrivals.some((play) => play.retained)) cues.push("stow");
   if (arrivals.some((play) => play.pair)) cues.push("rope");
@@ -178,8 +214,10 @@ export function voyageCues(
   if (now.clue === "Safe channel marked" && previous.clue !== now.clue)
     cues.push("channel");
   const start = heard.length ? 0.58 : 0;
-  return [
-    ...heard,
-    ...[...new Set(cues)].map((cue, i) => ({ cue, delay: start + i * 0.16 })),
-  ];
+  const ordinary = [...new Set(cues)]
+    .filter((cue) => !impacts.has(cue))
+    .map((cue, i) => ({ cue, delay: start + i * 0.16 }));
+  return [...heard, ...impactVoices, ...ordinary].toSorted(
+    (a, b) => a.delay - b.delay,
+  );
 }

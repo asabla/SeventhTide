@@ -70,3 +70,29 @@ export function animationPrior(prior: GameView | undefined, now: GameView) {
     return undefined;
   return prior;
 }
+
+export const RESOURCE_FLOW_MS = 680;
+export const RESOURCE_IMPACT_STAGGER_MS = 65;
+
+/** Keep the contact, resource travel, and impact on one shared clock. */
+export function publicPlayTiming(
+  index: number,
+  local: boolean,
+  equipment: boolean,
+) {
+  const delay = local ? 0 : Math.min(index, 2) * 160;
+  const approach = 210,
+    fold = 85,
+    reveal = 145;
+  const contact = local ? 0 : delay + approach + (equipment ? fold : 0);
+  const flow = local ? 80 : contact + (equipment ? reveal : 20);
+  return {
+    delay,
+    contact,
+    flow,
+    impact: flow + RESOURCE_FLOW_MS,
+    approach,
+    fold,
+    reveal,
+  };
+}
