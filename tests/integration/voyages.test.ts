@@ -12,6 +12,7 @@ import {
   rulesVersion,
   currentEvent,
   previewRoutes,
+  previewActions,
   isCrewRoster,
   crewMember,
   challengeSeed,
@@ -1589,6 +1590,23 @@ await test("a stored version-one room can rejoin and complete all seven tides", 
     assert.equal(next.phase, expected.phase);
     assert.deepEqual(next.crew, expected.crew);
   }
+  const opening = await readSnapshot(
+    await fetch(base + "/" + room.id, {
+      headers: { Authorization: "Bearer " + host },
+    }),
+  );
+  const waiting = await readSnapshot(
+    await fetch(base + "/" + room.id, {
+      headers: { Authorization: "Bearer " + guest },
+    }),
+  );
+  assert.ok(isSnapshot(opening) && isSnapshot(waiting));
+  assert.deepEqual(
+    opening.actionPreviews,
+    previewActions(expected, seatMoves(expected, 0, 3)),
+  );
+  assert.deepEqual(waiting.choices, []);
+  assert.deepEqual(waiting.actionPreviews, {});
   const salvage = expected.salvage[0];
   assert.ok(salvage);
   await act(salvage.id, host);
