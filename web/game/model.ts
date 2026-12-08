@@ -55,6 +55,7 @@ import {
   type CrewRoster,
   type TideResult,
   type WatchReceipt,
+  type WatchRecord,
   type Phase,
 } from "@seventh-tide/rules";
 import { creatureSighting, type CreatureSighting } from "./encounter-view.ts";
@@ -158,6 +159,7 @@ export interface GameView {
   log: string[];
   result: TideResult | null;
   receipt: WatchReceipt | null;
+  watchHistory: readonly WatchRecord[];
   rematch: boolean;
   resume: boolean;
   busy: boolean;
@@ -526,7 +528,9 @@ export function projectGame(input: Projection): GameView {
     : mode === "event"
       ? (shared?.event?.description ?? localEvent?.[2] ?? "")
       : (shared?.forecast ?? localEvent?.[1] ?? "");
+  const ended = mode === "won" || mode === "lost";
   const eventTitle =
+    (ended ? s.tideResult?.event : undefined) ??
     shared?.event?.title ??
     shared?.forecastTitle ??
     localEvent?.[0] ??
@@ -550,17 +554,24 @@ export function projectGame(input: Projection): GameView {
                   ? s.tideResult?.route.kind === "cut-gear"
                     ? "What goes overboard?"
                     : "Stow the find"
-                  : mode === "won"
-                    ? "Three souls ashore"
-                    : mode === "lost"
-                      ? "Lost at sea"
-                      : eventTitle;
+                  : eventTitle;
   const chartArt =
     chartArtwork[
       practice?.complete ? (s.tideResult?.event ?? eventTitle) : eventTitle
     ];
-  const art =
-    practice?.complete && chartArt
+  const encounterArt: Record<string, string> = {
+    "The second wake": "second-wake.webp",
+    "The bell buoy": "bell-buoy.webp",
+    "Something under the raft": "under-raft.webp",
+    "The drifting locker": "drifting-locker.webp",
+    "The undertow": "undertow.webp",
+    "The wreck field": "first-water.jpg",
+    "The outer breakers": "answering-light-reef.webp",
+    "The answering light": "answering-light.jpg",
+  };
+  const art = ended
+    ? (chartArt ?? encounterArt[eventTitle] ?? "first-water.jpg")
+    : practice?.complete && chartArt
       ? chartArt
       : finale && s.tide >= 7 && chartArt
         ? chartArt
@@ -572,8 +583,7 @@ export function projectGame(input: Projection): GameView {
               ? "first-water.jpg"
               : (chartArt ??
                 (eventTitle === "The undertow" ||
-                ((mode === "recover" || mode === "lost") &&
-                  s.tideResult?.route.kind === "cut-gear")
+                (mode === "recover" && s.tideResult?.route.kind === "cut-gear")
                   ? "undertow.webp"
                   : grip
                     ? "under-raft.webp"
@@ -800,7 +810,7 @@ export function projectGame(input: Projection): GameView {
           : mode === "setup" || mode === "lobby" || mode === "join"
             ? ""
             : mode === "won" || mode === "lost"
-              ? (s.log.at(-1) ?? "")
+              ? (s.tideResult?.choice ?? "Voyage settled")
               : forecast,
     art,
     pursuit: pursuit ?? "",
@@ -850,6 +860,7 @@ export function projectGame(input: Projection): GameView {
     log: s.log,
     result: s.tideResult,
     receipt: s.watchReceipt ?? null,
+    watchHistory: s.watchHistory ?? [],
     rematch: Boolean(
       shared &&
       (shared.rematchId ||

@@ -406,6 +406,21 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     value.plays.every(isCrewPlay) &&
     (value.tideResult === null || isTideResult(value.tideResult)) &&
     (value.watchReceipt === null || isWatchReceipt(value.watchReceipt)) &&
+    Array.isArray(value.watchHistory) &&
+    value.watchHistory.length <= 8 &&
+    value.watchHistory.every(
+      (watch: unknown) =>
+        record(watch) &&
+        isTideResult(watch.result) &&
+        isWatchReceipt(watch.receipt) &&
+        Array.isArray(watch.plays) &&
+        watch.plays.length <= 3 &&
+        watch.plays.every(isCrewPlay) &&
+        Array.isArray(watch.survivingCourses) &&
+        watch.survivingCourses.every(
+          (name: unknown) => typeof name === "string",
+        ),
+    ) &&
     (value.forecast === null || typeof value.forecast === "string") &&
     (value.sceneForecast === undefined ||
       value.sceneForecast === null ||

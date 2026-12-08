@@ -142,6 +142,14 @@ await test("completed run is recorded once on restore and practice cannot pollut
   assert.equal(session.journal.length, 1);
   assert.equal(new VoyageSession().journal.length, 1);
   assert.equal(session.journal[0]?.challengeStatus, "met");
+  session.retryDeal();
+  assert.equal(session.state.phase, "salvage");
+  assert.equal(session.state.rulesVersion, 30);
+  assert.equal(session.setup, false);
+  const retried = parseSavedRun(storage.get("seventh-tide-v1") ?? "");
+  assert.equal(retried.seed, contract.seed);
+  assert.deepEqual(retried.history, []);
+  assert.equal(session.journal.length, 1);
   session.restart();
   assert.equal(session.challengeId, contract.id);
   session.beginPractice();

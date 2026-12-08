@@ -226,6 +226,7 @@ export interface Voyage {
   plays: CrewPlay[];
   tideResult: TideResult | null;
   watchReceipt?: WatchReceipt | null;
+  watchHistory?: readonly WatchRecord[];
   guard: number;
   crew: { name: string; cold: number; food: number }[];
   salvage: Move[];
@@ -1807,6 +1808,14 @@ export interface WatchReceipt {
   recoverySpent: number;
 }
 
+/** Only confirmed public plays and the legal courses at settlement. */
+export interface WatchRecord {
+  result: TideResult;
+  receipt: WatchReceipt;
+  plays: CrewPlay[];
+  survivingCourses: string[];
+}
+
 function watchCondition(
   state: Pick<Voyage, "hull" | "guard" | "crew">,
 ): WatchCondition {
@@ -2195,7 +2204,11 @@ export function previewWatchActions(state: Voyage, choices: readonly Move[]) {
 export function play(state: Voyage, moveId: string): Voyage {
   const move = moves(state).find((option) => option.id === moveId);
   if (!move) throw new Error("This move is unavailable.");
-  const s = structuredClone(state);
+  // The completed watches are append-only public records. Do not repeatedly
+  // clone the full voyage journal for each projected or confirmed card play.
+  const { watchHistory, ...position } = state;
+  const s: Voyage = structuredClone(position);
+  if (watchHistory) s.watchHistory = watchHistory;
   const [action, who, target] = move.id.split("-");
   const cold = (i: number, amount: number) => {
     const member = crewMember(s, i);
@@ -2346,6 +2359,17 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.crew = projected.crew;
     s.tideResult = result;
     s.watchReceipt = settledReceipt(state, projected);
+    s.watchHistory = [
+      ...(watchHistory ?? []),
+      {
+        result,
+        receipt: s.watchReceipt,
+        plays: s.plays,
+        survivingCourses: previewRoutes(state)
+          .filter(({ forecast }) => forecast.outcome !== "lost")
+          .map(({ name }) => name),
+      },
+    ];
     if (result.finalePrepared) {
       s.finalePrepared = true;
       s.log.push(finaleIn(s)?.ready ?? "Final approach prepared.");
@@ -2467,6 +2491,12 @@ export function play(state: Voyage, moveId: string): Voyage {
         s.log.push(`${sailor} left ${route.find} in the locker.`);
       }
     }
+    const recovered = watchHistory?.at(-1);
+    if (watchHistory && recovered && s.tideResult && s.watchReceipt)
+      s.watchHistory = [
+        ...watchHistory.slice(0, -1),
+        { ...recovered, result: s.tideResult, receipt: s.watchReceipt },
+      ];
     s.tide++;
     s.phase = "board";
     s.swimmer = null;
