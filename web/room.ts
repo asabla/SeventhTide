@@ -403,6 +403,19 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
       (hand: unknown) => Array.isArray(hand) && hand.every(isEquipmentPreview),
     ) &&
     isWatchForecast(value.watch) &&
+    Array.isArray(value.requirements) &&
+    value.requirements.every(
+      (item: unknown) =>
+        record(item) &&
+        typeof item.id === "string" &&
+        typeof item.name === "string" &&
+        (item.state === "ready" ||
+          item.state === "pending" ||
+          item.state === "locked") &&
+        typeof item.detail === "string" &&
+        typeof item.timing === "string" &&
+        typeof item.route === "boolean",
+    ) &&
     isActionAvailability(value.availability) &&
     record(value.watchActions) &&
     Object.values(value.watchActions).every(isWatchForecast) &&
