@@ -297,6 +297,25 @@ export class VoyageSession {
     this.save();
     this.changed();
   }
+  retryDeal() {
+    if (
+      this.room ||
+      this.practiceActive ||
+      this.busy ||
+      (this.state.phase !== "won" && this.state.phase !== "lost")
+    )
+      return;
+    this.run = { ...this.run, runId: crypto.randomUUID(), history: [] };
+    this.state = start(
+      this.run.seed,
+      this.run.rulesVersion ?? 1,
+      this.run.roster,
+    );
+    this.setup = false;
+    this.error = "";
+    this.save();
+    this.changed();
+  }
   restart() {
     if (this.practiceActive) {
       this.endPractice();

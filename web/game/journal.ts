@@ -1,10 +1,12 @@
 import {
+  challengeInfo,
   challengeOutcome,
   isChallenge,
   isCrewRoster,
   isRig,
   isRulesVersion,
   courses,
+  rigs,
   defaultRoster,
   coldLimit,
   type ChallengeId,
@@ -14,7 +16,10 @@ import {
   type RigId,
   type Phase,
   type TideResult,
+  type WatchRecord,
 } from "@seventh-tide/rules";
+
+import { debrief, watchSections, type JournalSection } from "./debrief.ts";
 
 const key = "seventh-tide-journal-v1";
 const limit = 36;
@@ -31,6 +36,7 @@ interface ReportSource {
   channelMarked?: boolean | undefined;
   finalePrepared?: true | undefined;
   tideResult: TideResult | null;
+  watchHistory?: readonly WatchRecord[];
   log: readonly string[];
 }
 export interface VoyageReport {
@@ -50,6 +56,8 @@ export interface VoyageReport {
   challengeId?: ChallengeId;
   challengeStatus?: ChallengeOutcome;
   log: string[];
+  watches?: JournalSection[];
+  findings?: string[];
 }
 export interface JournalEntry extends VoyageReport {
   id: string;
@@ -71,6 +79,12 @@ export function reportVoyage(
           ? "both"
           : "hull"
         : "cold";
+  const account = debrief(
+    state.watchHistory ?? [],
+    state.crew,
+    state.hull,
+    state.phase === "won",
+  );
   return {
     rulesVersion: state.rulesVersion ?? 1,
     roster: state.roster ?? defaultRoster,
@@ -89,6 +103,18 @@ export function reportVoyage(
       ? { challengeId, challengeStatus: challengeOutcome(challengeId, state) }
       : {}),
     log: state.log.slice(-180),
+    ...(account
+      ? {
+          findings: [
+            ...account.thresholds,
+            account.alternative || account.margin,
+            ...account.related,
+          ],
+        }
+      : {}),
+    ...(state.watchHistory?.length
+      ? { watches: watchSections(state.watchHistory, state.crew) }
+      : {}),
   };
 }
 export function reportTitle(report: VoyageReport) {
@@ -100,7 +126,7 @@ export function reportTitle(report: VoyageReport) {
     ? "Lost to cold"
     : report.outcome === "hull"
       ? "The raft broke"
-      : "The raft and crew were lost";
+      : "Raft lost · fatal cold";
 }
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null;
@@ -144,6 +170,18 @@ export function parseJournal(raw: string): JournalEntry[] {
       const course = courses.find((c) => c.id === v.course)?.id;
       const rig = isRig(v.rig) ? v.rig : undefined;
       const id = isChallenge(v.challengeId) ? v.challengeId : undefined;
+      const watches =
+        Array.isArray(v.watches) && v.watches.length <= 8
+          ? v.watches.flatMap((watch: unknown) =>
+              record(watch) &&
+              shortText(watch.title) &&
+              Array.isArray(watch.notes) &&
+              watch.notes.length <= 24 &&
+              watch.notes.every(shortText)
+                ? [{ title: watch.title, notes: [...watch.notes] as string[] }]
+                : [],
+            )
+          : [];
       entries.push({
         id: v.id,
         time: v.time,
@@ -160,6 +198,12 @@ export function parseJournal(raw: string): JournalEntry[] {
         event: v.event,
         choice: v.choice,
         log: [...v.log],
+        ...(watches.length ? { watches } : {}),
+        ...(Array.isArray(v.findings) &&
+        v.findings.length <= 10 &&
+        v.findings.every(shortText)
+          ? { findings: [...v.findings] as string[] }
+          : {}),
         ...(course ? { course } : {}),
         ...(rig ? { rig } : {}),
         ...(id &&
@@ -193,4 +237,81 @@ export function saveJournal(entries: readonly JournalEntry[]) {
   } catch {
     return false;
   }
+}
+
+/** Archived journals remain readable even if they predate structured receipts. */
+function groupLog(log: readonly string[]): JournalSection[] {
+  const groups: JournalSection[] = [{ title: "Departure", notes: [] }];
+  for (const line of log) {
+    const boundary = /^(Tide .+?) — (.+)$/.exec(line);
+    if (boundary)
+      groups.push({
+        title: boundary[1] ?? "Watch",
+        notes: [boundary[2] ?? line],
+      });
+    else groups.at(-1)?.notes.push(line);
+  }
+  return groups.filter(({ notes }) => notes.length);
+}
+
+interface CurrentJournal {
+  log: readonly string[];
+  watchHistory: readonly WatchRecord[];
+  crew: readonly { name: string }[];
+  report?: VoyageReport | undefined;
+}
+export function journalSections(
+  source: JournalEntry | CurrentJournal,
+): JournalSection[] {
+  const archived = "outcome" in source;
+  const report = archived ? source : source.report;
+  const raw = groupLog(source.log);
+  const watches = archived
+    ? source.watches
+    : watchSections(source.watchHistory, source.crew);
+  const summary = report
+    ? [
+        {
+          title: reportTitle(report),
+          notes: [
+            `${report.event} · ${report.choice}`,
+            `Hull ${report.hull}/5 · ${report.outcome === "rescued" ? "All three rescued" : "No sailor rescued"}.`,
+            ...(report.challengeId
+              ? [
+                  `Charter ${challengeInfo(report.challengeId)?.name ?? report.challengeId}: ${report.challengeStatus === "met" ? "met" : "not met"}.`,
+                ]
+              : []),
+            ...(report.rig
+              ? [`Permanent fitting: ${rigs[report.rig].name}.`]
+              : []),
+            report.prepared
+              ? "Crossing prepared."
+              : "No prepared crossing recorded.",
+            ...(report.findings ?? []),
+          ],
+        },
+      ]
+    : [];
+  if (!watches?.length) return [...summary, ...raw];
+  const underway = archived
+    ? []
+    : raw.filter(
+        ({ title }) =>
+          title !== "Departure" &&
+          !watches.some((watch) => watch.title === title),
+      );
+  return [
+    ...summary,
+    ...raw.filter(({ title }) => title === "Departure"),
+    ...watches.flatMap((watch) => {
+      const narrative = raw.find(({ title }) => title === watch.title);
+      const notes =
+        narrative?.notes.filter(
+          (line) =>
+            !line.includes(" played ") && !line.endsWith(" took the line."),
+        ) ?? [];
+      return [{ ...watch, notes: [...watch.notes, ...notes] }];
+    }),
+    ...underway,
+  ];
 }

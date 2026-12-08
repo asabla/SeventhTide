@@ -2578,6 +2578,8 @@ await test("a creature's ration theft is public in every route forecast and sett
   const sharedReceipt = await read(room.token);
   assert.deepEqual(sharedReceipt.tideResult, after.tideResult);
   assert.deepEqual(sharedReceipt.watchReceipt, after.watchReceipt);
+  assert.deepEqual(sharedReceipt.watchHistory, after.watchHistory);
+  assert.deepEqual(after.watchHistory.at(-1)?.receipt, after.watchReceipt);
   assert.ok(after.watchReceipt);
   assert.equal(after.watchReceipt.breakdown.supply.stolen, 1);
 });
