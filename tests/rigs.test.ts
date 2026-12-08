@@ -67,6 +67,7 @@ await test("ribs reduce ordinary damage by one but never resurrect an overpowere
   const forecast = previewRoutes(s).find((r) => r.id === "hull");
   assert.equal(forecast?.forecast.hull, 0);
   assert.equal(forecast?.forecast.rigUsed, "ribs");
+  assert.equal(forecast?.breakdown.rigHull, 1);
   assert.equal(play(s, "hull").phase, "lost");
   s.hull = 4;
   const after = play(s, "hull");
@@ -83,6 +84,10 @@ await test("screen prevents only late storm exposure and keeps ordinary spare-br
   s.events[4] = ["Test", "", "", 1, 0];
   s.rig = "screen";
   assert.equal(raftRecovery(s), 0);
+  assert.equal(
+    previewRoutes(s).find((r) => r.id === "dive")?.breakdown.raft.source,
+    "screen",
+  );
   const protectedRoute = play(s, "dive");
   assert.equal(protectedRoute.tideResult?.rigUsed, "screen");
   assert.equal(protectedRoute.tideResult?.raftCold, 0);
@@ -95,6 +100,9 @@ await test("cradle adds only to successful supply recovery, not a hull route or 
   const s = event();
   s.events[0] = ["Test", "", "", 1, 0];
   s.rig = "basket";
+  const supply = previewRoutes(s).find((r) => r.id === "dive")?.breakdown
+    .supply;
+  assert.deepEqual(supply, { found: 1, fitting: 1, spent: 0, stolen: 0 });
   const risky = play(s, "dive");
   assert.equal(risky.tideResult?.ration, 2);
   assert.equal(risky.tideResult?.rigUsed, "basket");

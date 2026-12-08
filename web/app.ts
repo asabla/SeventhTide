@@ -1,3 +1,4 @@
+import { courseReadings } from "./course-reading.ts";
 import {
   commonWatchForecast,
   shelterTargetReading,
@@ -884,6 +885,10 @@ function routeOption(
     cost.append(element("span", "The creature takes the lost gear."));
   if (id === "haul-locker" && forecast.outcome === "recover")
     cost.append(element("span", `${sailor?.name} may swap one card.`));
+  const breakdown = element("span", "", "course-breakdown");
+  for (const reading of courseReadings(route.breakdown))
+    breakdown.append(element("span", reading.text));
+  cost.append(breakdown);
   const hazards = routeHazards(position, route).filter(
     (reason) => !commonHazards.includes(reason),
   );

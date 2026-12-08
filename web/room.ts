@@ -106,6 +106,42 @@ function isWatchForecast(value: unknown) {
   );
 }
 
+function isRouteBreakdown(value: unknown) {
+  if (!record(value)) return false;
+  const { water, raft, supply } = value;
+  return (
+    nonnegativeCount(value.pressure) &&
+    (value.pressureKind === "swell" ||
+      value.pressureKind === "timber" ||
+      value.pressureKind === "course") &&
+    nonnegativeCount(value.blocked) &&
+    nonnegativeCount(value.rigHull) &&
+    nonnegativeCount(value.creatureHull) &&
+    nonnegativeCount(value.braceSpent) &&
+    nonnegativeCount(value.braceSpare) &&
+    record(water) &&
+    [
+      "base",
+      "route",
+      "shelter",
+      "echo",
+      "relief",
+      "creature",
+      "exposure",
+    ].every((key) => nonnegativeCount(water[key])) &&
+    record(raft) &&
+    (raft.cold === -1 || raft.cold === 0 || raft.cold === 1) &&
+    typeof raft.source === "string" &&
+    ["lee", "screen", "legacy", "brace", "exposed", "none"].includes(
+      raft.source,
+    ) &&
+    record(supply) &&
+    ["found", "fitting", "spent", "stolen"].every((key) =>
+      nonnegativeCount(supply[key]),
+    )
+  );
+}
+
 function isRouteForecast(value: unknown) {
   return (
     record(value) &&
@@ -315,7 +351,8 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
             typeof route.id === "string" &&
             typeof route.name === "string" &&
             typeof route.detail === "string" &&
-            isRouteForecast(route.forecast),
+            isRouteForecast(route.forecast) &&
+            isRouteBreakdown(route.breakdown),
         ))) &&
     Array.isArray(value.crew) &&
     value.crew.length === defaultRoster.length &&

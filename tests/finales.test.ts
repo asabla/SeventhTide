@@ -109,6 +109,10 @@ await test("prepared crossings charge separate resources and project the exact s
     assert.equal(after.crew[0]?.food, ration - c.ration);
     assert.equal(after.crew[0]?.cold, 3 - c.relief);
     assert.equal(after.tideResult?.braceUsed, c.brace || undefined);
+    assert.equal(option.breakdown.pressure, c.hull);
+    assert.equal(option.breakdown.braceSpent, c.brace);
+    assert.equal(option.breakdown.supply.spent, c.ration);
+    assert.equal(option.breakdown.water.relief, c.relief);
     assert.equal(after.tideResult?.raftCold, 1);
     assert.equal(after.phase, "won");
     assert.deepEqual(
