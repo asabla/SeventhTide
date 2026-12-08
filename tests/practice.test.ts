@@ -76,7 +76,7 @@ await test("practice, retry and leaving never update the saved solo voyage or ch
     const move =
       session.state.phase === "cards" ? botMove(session.state, 0) : options[0];
     assert.ok(move);
-    session.act(move.id);
+    session.act(move.id, session.state);
   }
   assert.ok(practiceGuide(session.state).complete);
   const settled = structuredClone(session.state);
@@ -100,7 +100,7 @@ await test("practice, retry and leaving never update the saved solo voyage or ch
     animationPrior({ ...retryView, mode: "join" }, retryView),
     undefined,
   );
-  session.act("swim-0");
+  session.act("swim-0", session.state);
   assert.deepEqual(session.state, settled);
   assert.equal(memory.get("seventh-tide-v1"), saved);
   session.retryPractice();

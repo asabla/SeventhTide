@@ -1,3 +1,4 @@
+import { orderStamp, type OrderStamp } from "./crew-handoff.ts";
 import { botPlanLabel } from "./crew-planning.ts";
 import { cardCopy } from "../equipment-copy.ts";
 import { reportVoyage, type VoyageReport } from "./journal.ts";
@@ -124,6 +125,7 @@ export interface Player {
   professionLeft: number | null;
 }
 export interface GameView {
+  order: OrderStamp;
   mode: Phase | "setup" | "lobby" | "join";
   practice?: PracticeGuide;
   challengeId?: ChallengeId;
@@ -168,6 +170,7 @@ export interface GameView {
   assistSeats: number[];
   helmAway: boolean;
   joinedSeats: number[];
+  coveredSeats: number[];
   invites: number[];
   channelScouts: number[];
   log: string[];
@@ -821,6 +824,7 @@ export function projectGame(input: Projection): GameView {
                     ? "Safe channel marked"
                     : "";
   return {
+    order: orderStamp(state, shared),
     mode,
     ...(practice ? { practice } : {}),
     ...(challenge ? { challengeId: challenge.id } : {}),
@@ -884,6 +888,7 @@ export function projectGame(input: Projection): GameView {
     assistSeats: shared?.assistSeats ?? [],
     helmAway: shared?.helmAway ?? false,
     joinedSeats: shared?.joinedSeats ?? [],
+    coveredSeats: shared?.coveredSeats ?? [],
     invites: shared?.invites.map((_, i) => i + 1) ?? [],
     channelScouts:
       shared?.channelScouts ?? (online ? [] : channelScouts(state)),
