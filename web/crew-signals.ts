@@ -6,6 +6,11 @@ import {
 } from "@seventh-tide/rules";
 import {
   crewSignals,
+  canTarget,
+  intentPositions,
+  intentLabel,
+  type CrewIntent,
+  type IntentPosition,
   isPlanSignal,
   signalLabels as labels,
   type CrewSignal,
@@ -29,6 +34,7 @@ function currentSignals(
   players: number,
   manual: (CrewSignal | null)[],
 ) {
+  if (s.phase === "board") return manual;
   if (s.phase !== "cards" && s.phase !== "event") return [];
   if (s.phase === "event") return manual;
   const needWarmth = s.crew.map(
@@ -59,7 +65,11 @@ function currentSignals(
 }
 
 export function crewSignalStation(
-  onChange: (signal: CrewSignal) => Promise<boolean>,
+  onChange: (
+    signal: CrewSignal,
+    position: IntentPosition,
+    target: number | null,
+  ) => Promise<boolean>,
 ) {
   const control = select("signal-station");
   const flag = select("signal-flag");
@@ -77,8 +87,22 @@ export function crewSignalStation(
     station.open = false;
   }
 
+  const role = document.createElement("select");
+  role.setAttribute("aria-label", "Intended position");
+  for (const name of ["either", "raft", "water"])
+    role.append(new Option(name, name));
+  const target = document.createElement("select");
+  target.setAttribute("aria-label", "Warmth target");
+  options.append(role, target);
   async function selectFlag(signal: CrewSignal) {
-    if (await onChange(signal)) closeStation();
+    if (
+      await onChange(
+        signal,
+        intentPositions.find((position) => position === role.value) ?? "either",
+        canTarget(signal) && target.value !== "" ? Number(target.value) : null,
+      )
+    )
+      closeStation();
   }
 
   const choices = crewSignals.map((signal) => {
@@ -112,15 +136,20 @@ export function crewSignalStation(
     players: number,
     online: boolean,
     manual: (CrewSignal | null)[],
+    intentions: (CrewIntent | null)[] = [],
   ) {
     const signals = currentSignals(s, players, manual);
     const labelsBySeat = s.crew.map((_, i) => {
       const signal = signals[i];
-      return signal ? labels[signal] : "";
+      return intentions[i]
+        ? intentLabel(intentions[i], s.crew, true)
+        : signal
+          ? labels[signal]
+          : "";
     });
     const notes = s.crew.flatMap(({ name }, i) => {
       const signal = signals[i];
-      return signal ? [{ signal, text: `${name} · ${labels[signal]}` }] : [];
+      return signal ? [{ signal, text: `${name} · ${labelsBySeat[i]}` }] : [];
     });
     for (const [i, row] of Array.from(select("crew").children).entries()) {
       const badge = row.querySelector(".crew-signal-label");
@@ -130,7 +159,15 @@ export function crewSignalStation(
         badge.dataset.signal = signals[i] ?? "";
       }
     }
-    const canSend = online && s.phase === "cards";
+    const canSend = online && (s.phase === "cards" || s.phase === "board");
+    role.disabled = s.phase !== "board";
+    if (s.phase !== "board") role.value = s.swimmer === seat ? "water" : "raft";
+    if (target.options.length !== s.crew.length + 1) {
+      target.replaceChildren(
+        new Option("Any sailor", ""),
+        ...s.crew.map(({ name }, i) => new Option(name, String(i))),
+      );
+    }
     if (!canSend && station.contains(document.activeElement))
       select("heading").focus({ preventScroll: true });
     station.hidden = !canSend;
@@ -144,7 +181,8 @@ export function crewSignalStation(
       const signal = crewSignals[i];
       choice.hidden =
         isPlanSignal(signal) &&
-        ((s.rulesVersion ?? 1) < 26 || s.acted.includes(seat));
+        ((s.rulesVersion ?? 1) < 26 ||
+          (s.phase !== "board" && s.acted.includes(seat)));
       const pressed = signal === manual[seat];
       choice.setAttribute("aria-pressed", String(pressed));
       choice.title = pressed ? "Select again to clear the signal" : "";

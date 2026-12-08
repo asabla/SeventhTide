@@ -37,7 +37,6 @@ import {
   coldLimit,
   survivalRules,
   stormWatch,
-  swimmerRation,
   tideName,
   type Move,
   type CrewPlay,
@@ -49,6 +48,10 @@ import {
   isPlanSignal,
   needSignals,
   signalMarkers,
+  canTarget,
+  intentLabel,
+  intentPositions,
+  type CrewIntent,
 } from "../../shared/crew-signals.ts";
 import {
   audioSettings,
@@ -86,6 +89,7 @@ import {
   sightingAccent,
   confirmedCreatureImpact,
 } from "./encounter-view.ts";
+import { botPlanLabel, sameIntent, shortIntent } from "./crew-planning.ts";
 import { playPreview } from "./play-preview.ts";
 import {
   availableCourse,
@@ -208,6 +212,7 @@ export class VoyageScene extends VoyageSurface {
   private waitingKey = "";
   private assistKey = "";
   private lastPhase = "";
+  private signalDraft: CrewIntent | undefined;
   private lastEnding = "";
   private playOrigin: { x: number; y: number; key: string } | undefined;
   private focusedName = "";
@@ -336,6 +341,8 @@ export class VoyageScene extends VoyageSurface {
       playCue("page");
     if (!this.modal) this.returnFocus = this.focusedName;
     this.modal = panel;
+    if (panel === "signals")
+      this.signalDraft = this.view?.crew[this.view.me]?.intention ?? undefined;
     this.journalEntry = undefined;
     this.page = 0;
     this.focusedName = "";
@@ -846,7 +853,7 @@ export class VoyageScene extends VoyageSurface {
         label: "Signals",
         art: "mast-pennant.webp",
         fn: () => this.open("signals"),
-        show: v.online && v.mode === "cards",
+        show: v.online && (v.mode === "board" || v.mode === "cards"),
       },
       {
         label: this.audioOn ? "Sound on" : "Sound off",
@@ -2328,12 +2335,21 @@ export class VoyageScene extends VoyageSurface {
       readings.forEach((reading, i) => {
         const left = 345 + i * 409;
         this.image(p, `marker-${reading.icon}.webp`, left, 318, 24, 24, false);
-        this.label(p, reading.text, left + 31, 317, 365, {
-          size: 22,
-          bold: true,
-          color: reading.danger ? bronze : ivory,
-          maxHeight: 30,
-        });
+        this.label(
+          p,
+          i === 1
+            ? reading.text.replace("before course", "baseline")
+            : reading.text,
+          left + 31,
+          317,
+          365,
+          {
+            size: 22,
+            bold: true,
+            color: reading.danger ? bronze : ivory,
+            maxHeight: 30,
+          },
+        );
         if (i < 2) this.rect(p, left + 395, 316, 1, 29, 0xa58e63, 0.55);
       });
     }
@@ -2353,48 +2369,79 @@ export class VoyageScene extends VoyageSurface {
         tile,
         s,
         x,
-        516,
+        502,
         310,
-        320,
+        300,
         undefined,
         s.signatureUsed
           ? "Signature spent"
           : `${s.signatureDetail} · ${s.signaturePosition}`,
       );
-      const { projected: exposure, needsWarmth } = boardingForecast(v, s.cold);
+      const {
+        projected: exposure,
+        warmth,
+        margin,
+      } = boardingForecast(v, s.cold);
       this.rect(
         tile,
         x - 138,
-        686,
+        660,
         276,
-        43,
+        49,
         0x091b1c,
         0.87,
         5,
-        exposure >= coldLimit ? 0xaa674a : 0x657467,
+        warmth > 0 ? 0xaa674a : 0x657467,
       );
-      this.image(tile, "marker-cold.webp", x - 127, 696, 23, 23, false);
-      this.label(
+      this.image(tile, "marker-cold.webp", x - 127, 666, 23, 23, false);
+      this.label(tile, `Base cold ${s.cold} → ${exposure}`, x - 99, 664, 224, {
+        size: 20,
+        bold: true,
+        color: warmth > 0 ? red : ivory,
+      });
+      this.tag(
         tile,
-        `${s.cold} → ${exposure}/${coldLimit} cold`,
-        x - 99,
-        694,
-        176,
-        { size: 20, bold: true, color: exposure >= coldLimit ? red : ivory },
+        warmth
+          ? `NEED ${warmth} WARMTH TO 4/5`
+          : margin
+            ? `NO WARMTH NEEDED · ${margin} MARGIN`
+            : "AT 4/5 BASELINE · 0 MARGIN",
+        x,
+        688,
+        260,
+        warmth ? red : teal,
+        true,
       );
-      this.image(tile, "marker-ration.webp", x + 42, 696, 20, 20, false);
-      this.label(
-        tile,
-        survivalRules(v) ? `${s.ration} held` : `+${swimmerRation} ration`,
-        x + 66,
-        695,
-        72,
-        {
-          size: 17,
-          color: bronze,
-          bold: true,
-        },
-      );
+      if (s.botRoles) {
+        this.label(
+          tile,
+          `Water plan · ${botPlanLabel(s.botRoles.water, v.crew)}`,
+          x,
+          711,
+          290,
+          { center: true, size: 18, bold: true, color: teal, maxHeight: 22 },
+        );
+        this.label(
+          tile,
+          `Raft plan · ${botPlanLabel(s.botRoles.raft, v.crew)}`,
+          x,
+          732,
+          290,
+          { center: true, size: 17, color: ivory, maxHeight: 20 },
+        );
+      } else if (s.intention) {
+        this.image(tile, "marker-flag.webp", x - 133, 719, 22, 22, false);
+        this.label(
+          tile,
+          intentLabel(s.intention, v.crew, true),
+          x + 10,
+          718,
+          255,
+          { center: true, size: 19, bold: true, color: bronze, maxHeight: 30 },
+        );
+      } else if (v.online && s.seat < v.humans) {
+        this.tag(tile, "NO INTENT FLAG", x, 722, 275, muted, true);
+      }
       if (what) {
         this.rect(tile, x - 132, 369, 264, 30, 0x0b1a1b, 0.92, 4, 0x7e8e71);
         this.image(
@@ -2442,37 +2489,27 @@ export class VoyageScene extends VoyageSurface {
           : canOffer
             ? "Volunteer"
             : "Awaiting helm";
-      const fatal = needsWarmth;
+
       if (action && !v.busy && !(move && canOffer)) {
         const foot = this.rect(
           tile,
           x - 138,
-          741,
+          752,
           276,
           48,
-          fatal ? 0x4d2620 : 0x263831,
+          0x263831,
           0.92,
           5,
-          fatal ? 0xab674b : 0xb39563,
+          0xb39563,
         );
-        this.image(
-          tile,
-          fatal ? "marker-warning.webp" : "marker-water.webp",
-          x - 124,
-          750,
-          29,
-          29,
-          false,
-        );
-        this.label(tile, title, x + 10, fatal ? 742 : 749, 226, {
+        this.image(tile, "marker-water.webp", x - 124, 761, 29, 29, false);
+        this.label(tile, title, x + 10, 760, 226, {
           center: true,
-          size: fatal ? 22 : 26,
+          size: 25,
           bold: true,
-          color: fatal ? red : bronze,
+          color: bronze,
         });
-        if (fatal)
-          this.tag(tile, "Warm this watch", x + 11, 768, 224, red, true);
-        this.zone(tile, x - 155, 356, 310, 433, title, action, (on) => {
+        this.zone(tile, x - 155, 351, 310, 449, title, action, (on) => {
           foot.setAlpha(on ? 1 : 0.86);
           this.tweens.killTweensOf(tile);
           // Hover can interrupt the arrival tween; never leave a tile translucent.
@@ -2486,7 +2523,7 @@ export class VoyageScene extends VoyageSurface {
             });
         });
       } else if (move && canOffer) {
-        this.button(tile, title, x - 138, 741, 135, 54, send, {
+        this.button(tile, title, x - 138, 752, 135, 45, send, {
           primary: true,
           disabled: v.busy,
         });
@@ -2494,21 +2531,21 @@ export class VoyageScene extends VoyageSurface {
           tile,
           v.volunteers.includes(i) ? "Withdraw offer" : "Volunteer",
           x + 4,
-          741,
+          752,
           134,
-          54,
+          45,
           () => void this.session.volunteer(i),
           { disabled: v.busy },
         );
       } else {
-        this.tag(tile, title, x, 752, 276, muted, true);
+        this.tag(tile, title, x, 765, 276, muted, true);
       }
     });
     if (v.requirements.length) {
       const hint = v.requirements
         .map((requirement) => `${requirement.name}: ${requirement.detail}`)
         .join("  ·  ");
-      this.label(p, hint, BOARD_CENTER, 798, 1190, {
+      this.label(p, hint, BOARD_CENTER, 803, 1190, {
         center: true,
         size: 18,
         color: bronze,
@@ -3454,31 +3491,43 @@ export class VoyageScene extends VoyageSurface {
           );
           this.image(
             p,
-            s.plan
-              ? `marker-${signalMarkers[s.plan]}.webp`
-              : s.role === "BOT" || v.joinedSeats.includes(i)
-                ? "marker-anchor.webp"
-                : "marker-flag.webp",
+            s.intention
+              ? `marker-${signalMarkers[s.intention.signal]}.webp`
+              : s.plan
+                ? `marker-${signalMarkers[s.plan]}.webp`
+                : s.role === "BOT" || v.joinedSeats.includes(i)
+                  ? "marker-anchor.webp"
+                  : "marker-flag.webp",
             x - 70,
             y + h / 2 - 33,
             20,
             20,
             false,
           );
-          this.tag(
+          this.label(
             p,
-            s.plan
-              ? signalLabels[s.plan].toUpperCase()
-              : s.role === "BOT"
-                ? "BOT READY"
-                : v.joinedSeats.includes(i)
-                  ? "CHOOSING"
-                  : "AWAITING CREW",
+            s.botPlan
+              ? botPlanLabel(s.botPlan, v.crew).toUpperCase()
+              : s.intention
+                ? shortIntent(s.intention, v.crew).toUpperCase()
+                : s.plan
+                  ? signalLabels[s.plan].toUpperCase()
+                  : s.role === "BOT"
+                    ? "BOT READY"
+                    : v.joinedSeats.includes(i)
+                      ? "CHOOSING"
+                      : "AWAITING CREW",
             x + 13,
             y + h / 2 - 33,
             w - 50,
-            s.plan ? teal : ivory,
-            true,
+            {
+              center: true,
+              bold: true,
+              sans: true,
+              color: s.plan || s.botPlan || s.intention ? teal : ivory,
+              size: 17,
+              maxHeight: 22,
+            },
           );
         } else {
           const engraving = this.add.graphics();
@@ -3579,7 +3628,7 @@ export class VoyageScene extends VoyageSurface {
       });
       this.tag(
         p,
-        s.seat === v.me ? "YOU" : s.role,
+        (s.seat === v.me ? "YOU" : s.role) + (played ? " · PLAYED" : ""),
         x - 42,
         y + h / 2 + 39,
         145,
@@ -4940,107 +4989,7 @@ export class VoyageScene extends VoyageSurface {
       return;
     }
     if (modal === "signals") {
-      const plans = v.rulesVersion >= 26 && !v.acted.includes(v.me);
-      const flags = plans ? crewSignals : needSignals;
-      this.sheet(
-        p,
-        350,
-        plans ? 135 : 271,
-        900,
-        plans ? 740 : 458,
-        "SIGNAL THE CREW",
-      );
-      this.label(
-        p,
-        plans
-          ? "Ask for help or announce a plan. No play is committed."
-          : "Raise a signal for your friends. Select it again to lower it.",
-        800,
-        plans ? 238 : 374,
-        800,
-        { center: true, size: 22, italic: true, color: muted },
-      );
-      if (plans) {
-        this.tag(p, "REQUESTS & OFFERS", 800, 276, 800, bronze, true);
-        this.tag(p, "TENTATIVE PLANS", 800, 561, 800, teal, true);
-      }
-      flags.forEach((signal, i) => {
-        const x = 505 + (i % 3) * 295;
-        const offset = plans ? (isPlanSignal(signal) ? 176 : -115) : 0;
-        const active = v.crew[v.me]?.signal === signalLabels[signal];
-        const marker = signalMarkers[signal];
-        const tile = this.add.container(0, 0);
-        p.add(tile);
-        this.metal(tile, x - 130, 421 + offset, 260, 252);
-        if (active)
-          this.rect(
-            tile,
-            x - 126,
-            425 + offset,
-            252,
-            244,
-            0x7e6845,
-            0.19,
-            6,
-            0xe2b972,
-          );
-        const g = this.add.graphics();
-        tile.add(g);
-        g.fillStyle(0x07181a, 1).fillCircle(x, 490 + offset, 49);
-        g.lineStyle(2, 0xad8f56, 0.95).strokeCircle(x, 490 + offset, 49);
-        this.image(
-          tile,
-          `marker-${marker}.webp`,
-          x - 36,
-          454 + offset,
-          72,
-          72,
-          false,
-        );
-        this.label(tile, signalLabels[signal], x, 552 + offset, 235, {
-          center: true,
-          size: 27,
-          bold: true,
-          maxHeight: 60,
-        });
-        this.rule(tile, x - 112, 610 + offset, 224);
-        this.tag(
-          tile,
-          active
-            ? "LOWER FLAG"
-            : isPlanSignal(signal)
-              ? "ANNOUNCE PLAN"
-              : "RAISE FLAG",
-          x,
-          629 + offset,
-          232,
-          active || isPlanSignal(signal) ? teal : bronze,
-          true,
-        );
-        if (!v.busy)
-          this.zone(
-            tile,
-            x - 130,
-            421 + offset,
-            260,
-            252,
-            signalLabels[signal],
-            () => {
-              void this.session.signal(signal);
-              this.close();
-            },
-            (on) => {
-              g.setAlpha(on ? 0.7 : 1);
-              this.tweens.killTweensOf(tile);
-              if (motion())
-                this.tweens.add({
-                  targets: tile,
-                  y: on ? -5 : 0,
-                  duration: 120,
-                });
-            },
-          );
-      });
+      this.signalDialog(p, v);
       return;
     }
     if (modal === "invites") {
@@ -6424,6 +6373,187 @@ export class VoyageScene extends VoyageSurface {
           move.retain ? "Refit and retain" : "Use and replace",
           () => this.playMove(move, card),
         );
+    });
+  }
+  private signalDialog(p: Layer, v: GameView) {
+    const plans =
+      v.rulesVersion >= 26 && (v.mode === "board" || !v.acted.includes(v.me));
+    const active = v.crew[v.me]?.intention;
+    const draft =
+      !plans && this.signalDraft && isPlanSignal(this.signalDraft.signal)
+        ? undefined
+        : this.signalDraft;
+    this.sheet(p, 170, 128, 1260, 755, "SIGNAL THE CREW");
+    this.label(
+      p,
+      "Raise an intention; no resource is reserved and no play is committed.",
+      800,
+      230,
+      1120,
+      { center: true, italic: true, size: 23, color: muted },
+    );
+    this.tag(p, "REQUESTS & OFFERS", 360, 283, 290, bronze, true);
+    if (plans) this.tag(p, "TENTATIVE PLANS", 655, 283, 290, teal, true);
+    const setDraft = (signal: CrewIntent["signal"]) => {
+      const position =
+        v.mode === "board" ? "either" : v.swimmer === v.me ? "water" : "raft";
+      this.signalDraft =
+        active?.signal === signal ? active : { signal, position, target: null };
+      this.dirty = true;
+    };
+    const drawFlag = (signal: CrewIntent["signal"], x: number, y: number) => {
+      this.button(
+        p,
+        signalLabels[signal],
+        x,
+        y,
+        270,
+        78,
+        () => setDraft(signal),
+        {
+          art: `marker-${signalMarkers[signal]}.webp`,
+          primary: draft?.signal === signal,
+          disabled: v.busy,
+        },
+      );
+    };
+    needSignals.forEach((signal, i) => drawFlag(signal, 225, 315 + i * 98));
+    if (plans)
+      crewSignals
+        .filter(isPlanSignal)
+        .forEach((signal, i) => drawFlag(signal, 520, 315 + i * 98));
+    this.rect(p, 821, 284, 1, 468, 0x9b835f, 0.55);
+    if (!draft) {
+      this.image(p, "mast-pennant.webp", 1044, 338, 90, 90, false);
+      this.label(p, "Choose a signal", 1090, 448, 480, {
+        center: true,
+        size: 32,
+        bold: true,
+        color: bronze,
+      });
+      this.label(
+        p,
+        "Tell the crew what you need or what you may be able to do before the next play.",
+        1090,
+        510,
+        460,
+        { center: true, size: 23, color: ivory, maxHeight: 110 },
+      );
+    } else {
+      this.label(p, signalLabels[draft.signal], 1090, 295, 470, {
+        center: true,
+        size: 29,
+        bold: true,
+        color: bronze,
+      });
+      this.tag(p, "POSITION", 1090, 350, 460, muted, true);
+      const positions =
+        v.mode === "board"
+          ? intentPositions
+          : ([v.swimmer === v.me ? "water" : "raft"] as const);
+      positions.forEach((position, i) => {
+        const w = positions.length === 1 ? 450 : 145;
+        this.button(
+          p,
+          position === "either"
+            ? "Either"
+            : position === "raft"
+              ? "Raft"
+              : "Water",
+          865 + i * (w + 7),
+          380,
+          w,
+          55,
+          () => {
+            this.signalDraft = { ...draft, position };
+            this.dirty = true;
+          },
+          { small: true, primary: draft.position === position },
+        );
+      });
+      if (canTarget(draft.signal)) {
+        this.tag(p, "WARMTH TARGET", 1090, 458, 460, muted, true);
+        const targets = [
+          { name: "Any sailor", seat: null },
+          ...v.crew.map(({ name, seat }) => ({ name, seat })),
+        ];
+        targets.forEach(({ name, seat }, i) => {
+          this.button(
+            p,
+            name,
+            865 + (i % 2) * 229,
+            489 + Math.floor(i / 2) * 58,
+            222,
+            52,
+            () => {
+              this.signalDraft = { ...draft, target: seat };
+              this.dirty = true;
+            },
+            {
+              small: true,
+              primary: draft.target === seat,
+              art:
+                seat === null
+                  ? "marker-flag.webp"
+                  : `${v.crew[seat]?.id}-badge.webp`,
+            },
+          );
+        });
+      } else {
+        this.label(
+          p,
+          draft.signal === "counter"
+            ? "Check the public encounter requirements for the required position. This flag does not prove the counter is available."
+            : "The crew can still change the plan after assignment.",
+          1090,
+          470,
+          460,
+          { center: true, size: 23, color: ivory, maxHeight: 110 },
+        );
+      }
+      this.label(p, intentLabel(draft, v.crew), 1090, 631, 470, {
+        center: true,
+        size: 22,
+        bold: true,
+        color: teal,
+        maxHeight: 44,
+      });
+      this.button(
+        p,
+        active && sameIntent(active, draft)
+          ? "Flag already raised"
+          : "Raise flag",
+        865,
+        685,
+        450,
+        60,
+        () => {
+          void this.session.signal(draft, v.tide, v.mode);
+          this.close();
+        },
+        {
+          primary: true,
+          art: "marker-flag.webp",
+          disabled: v.busy || sameIntent(active, draft),
+        },
+      );
+    }
+    if (active)
+      this.button(
+        p,
+        "Lower my flag",
+        225,
+        765,
+        270,
+        56,
+        () => {
+          void this.session.signal(null, v.tide, v.mode);
+          this.close();
+        },
+        { small: true, art: "marker-flag.webp", disabled: v.busy },
+      );
+    this.button(p, "Close", 520, 765, 270, 56, () => this.close(), {
+      small: true,
     });
   }
   private assistDialog(p: Layer, v: GameView) {
