@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from "phaser";
 import type { GameView } from "./model.ts";
 import { WIDTH, HEIGHT } from "./layout.ts";
+import { RESOURCE_FLOW_MS } from "./motion-plan.ts";
 import { stormStage, weatherIntensity } from "./survival-view.ts";
 
 const mistKey = "weather:mist";
@@ -217,7 +218,14 @@ export class TableEffects {
     });
   }
   flow(from: Point, to: Point, color: number, delay = 0) {
-    this.add({ from, to, color, age: -delay, duration: 680, kind: "flow" });
+    this.add({
+      from,
+      to,
+      color,
+      age: -delay,
+      duration: RESOURCE_FLOW_MS,
+      kind: "flow",
+    });
   }
   private add(impulse: Impulse) {
     this.impulses.push(impulse);

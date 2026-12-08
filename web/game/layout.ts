@@ -82,10 +82,20 @@ export function dragPosition(
   grip: { x: number; y: number },
 ) {
   const over = insidePlayArea(pointer.x, pointer.y);
+  // The acceptance boundary does not pull the card abruptly out of the
+  // player's grip. The magnet gains strength towards the engraved center.
+  const distance = Math.max(
+    Math.abs(pointer.x - BOARD_CENTER) / (TABLEAU_WIDTH / 2 + DROP_MARGIN),
+    Math.abs(pointer.y - TIDE_ROW) / (TABLEAU_HEIGHT / 2 + DROP_MARGIN),
+  );
+  const snap = Math.max(0, 1 - distance) ** 2;
+  const heldX = pointer.x + grip.x;
+  const heldY = pointer.y + grip.y;
   return {
-    x: pointer.x + (over ? 0 : grip.x),
-    y: pointer.y + (over ? 0 : grip.y),
+    x: heldX + (BOARD_CENTER - heldX) * snap,
+    y: heldY + (TIDE_ROW - heldY) * snap,
     over,
+    snap,
   };
 }
 

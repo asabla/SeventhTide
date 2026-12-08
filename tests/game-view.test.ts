@@ -15,8 +15,13 @@ import {
   equipmentCard,
   salvageReadings,
 } from "../web/game/model.ts";
+import { playPreview } from "../web/game/play-preview.ts";
 import { buoyClueCue, voyageCues } from "../web/game/audio-plan.ts";
-import { newPublicPlay, resourceImpact } from "../web/game/motion-plan.ts";
+import {
+  newPublicPlay,
+  resourceImpact,
+  publicPlayTiming,
+} from "../web/game/motion-plan.ts";
 import {
   handPlaces,
   routePlaces,
@@ -361,9 +366,18 @@ await test("new seat-specific foley distinguishes cards and actions and includes
       { cue: "flip", pan: 0.5 },
     ],
   );
-  assert.ok(planned.some((p) => p.cue === "repair"));
-  assert.ok(planned.some((p) => p.cue === "hull-hit"));
-  assert.ok(planned.some((p) => p.cue === "warmth"));
+  assert.equal(
+    planned.find((p) => p.cue === "repair")?.delay,
+    publicPlayTiming(0, false, false).impact / 1000,
+  );
+  assert.equal(
+    planned.find((p) => p.cue === "hull-hit")?.delay,
+    publicPlayTiming(1, false, true).impact / 1000,
+  );
+  assert.equal(
+    planned.find((p) => p.cue === "warmth")?.delay,
+    (publicPlayTiming(1, false, true).impact + 65) / 1000,
+  );
   assert.deepEqual(voyageCues(next, next), []);
 });
 
@@ -398,7 +412,78 @@ await test("card grip keeps a bounded offset until the pointer reaches the visib
     x: outer.x - 90,
     y: outer.y - 100,
     over: false,
+    snap: 0,
   });
-  const inner = { x: outer.x - 1, y: TIDE_ROW };
-  assert.deepEqual(dragPosition(inner, grip), { ...inner, over: true });
+  const edge = { x: outer.x - 1, y: TIDE_ROW };
+  assert.deepEqual(dragPosition(edge, grip), {
+    x: edge.x + grip.x,
+    y: edge.y + grip.y,
+    over: true,
+    snap: 0,
+  });
+  const half = dragPosition(
+    { x: BOARD_CENTER + (TABLEAU_WIDTH / 2 + DROP_MARGIN) / 2, y: TIDE_ROW },
+    grip,
+  );
+  assert.equal(half.snap, 0.25);
+  assert.deepEqual(dragPosition({ x: BOARD_CENTER, y: TIDE_ROW }, grip), {
+    x: BOARD_CENTER,
+    y: TIDE_ROW,
+    over: true,
+    snap: 1,
+  });
+});
+
+await test("selected card forecasts show only immediate authorized changes and leave live values intact", () => {
+  let checked = 0,
+    choices = 0;
+  for (let seed = 0; seed < 24; seed++) {
+    let state = start(seed * 7123 + 123);
+    for (let i = 0; i < 3; i++) {
+      const move = seatMoves(state, 0, 1)[0];
+      assert.ok(move);
+      state = playWithBots(state, move.id, 1).state;
+    }
+    assert.equal(state.phase, "cards");
+    const current = view(state);
+    for (const card of [...current.hand, ...current.tools]) {
+      const preview = playPreview(current, card);
+      if (!card.moves.length) {
+        assert.equal(preview, undefined);
+        continue;
+      }
+      assert.equal(playPreview({ ...current, busy: true }, card), undefined);
+      assert.equal(playPreview({ ...current, moves: [] }, card), undefined);
+      if (card.moves.length > 1) {
+        assert.equal(preview?.kind, "choice");
+        choices++;
+        continue;
+      }
+      const move = card.moves[0];
+      assert.ok(move && preview?.kind === "readings");
+      const next = commitMove(state, move.id);
+      assert.deepEqual(
+        preview.readings.map((r) => r.change),
+        current.actionPreviews[move.id],
+      );
+      for (const r of preview.readings) {
+        const sailor = r.change.sailor;
+        const after =
+          r.change.resource === "hull"
+            ? next.hull
+            : r.change.resource === "brace"
+              ? next.guard
+              : sailor === null
+                ? undefined
+                : r.change.resource === "cold"
+                  ? next.crew[sailor]?.cold
+                  : next.crew[sailor]?.food;
+        assert.equal(r.after, after);
+        assert.equal(r.after - r.before, r.change.amount);
+      }
+      assert.deepEqual(view(state), current);
+      checked++;
+    }
+  }
+  assert.ok(checked > 60 && choices > 0);
 });
