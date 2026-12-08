@@ -78,6 +78,40 @@ function crewCounts(n: unknown) {
   );
 }
 
+function isIntegerValue(n: unknown) {
+  return typeof n === "number" && Number.isInteger(n);
+}
+function isRestriction(r: unknown) {
+  return r === null || typeof r === "string";
+}
+function isActionAvailability(value: unknown) {
+  return (
+    record(value) &&
+    Array.isArray(value.equipment) &&
+    value.equipment.every(
+      (item: unknown) =>
+        record(item) &&
+        typeof item.card === "string" &&
+        isRestriction(item.reason) &&
+        isIntegerValue(item.rationAfter) &&
+        (item.refit === undefined ||
+          (record(item.refit) &&
+            isRestriction(item.refit.reason) &&
+            nonnegativeCount(item.refit.required) &&
+            isIntegerValue(item.refit.rationAfter))),
+    ) &&
+    Array.isArray(value.locked) &&
+    value.locked.every(
+      (item: unknown) =>
+        record(item) &&
+        typeof item.id === "string" &&
+        typeof item.name === "string" &&
+        typeof item.detail === "string" &&
+        typeof item.reason === "string",
+    )
+  );
+}
+
 function isWatchForecast(value: unknown) {
   return (
     value === null ||
@@ -369,6 +403,7 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
       (hand: unknown) => Array.isArray(hand) && hand.every(isEquipmentPreview),
     ) &&
     isWatchForecast(value.watch) &&
+    isActionAvailability(value.availability) &&
     record(value.watchActions) &&
     Object.values(value.watchActions).every(isWatchForecast) &&
     record(value.actionPreviews) &&
