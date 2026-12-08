@@ -1,3 +1,4 @@
+import { debrief } from "./game/debrief.ts";
 import { watchReceiptReadings, signedDelta } from "./watch-receipt.ts";
 import {
   coldLimit,
@@ -23,6 +24,7 @@ export type TableState = Pick<
   | "plays"
   | "tideResult"
   | "watchReceipt"
+  | "watchHistory"
 >;
 
 export interface CardOrigin {
@@ -251,9 +253,22 @@ function tideResult(s: TableState, previous?: TableState) {
     archive.replaceChildren(receipt);
   } else {
     const loss = s.phase === "lost" ? lossDetails(s) : [];
+    const account = debrief(
+      s.watchHistory ?? [],
+      s.crew,
+      s.hull,
+      s.phase === "won",
+    );
+
     detail.replaceChildren(
       element("h3", `${tideName(result.tide)} result`),
       ...loss,
+      ...(account
+        ? [
+            element("p", account.alternative || account.margin),
+            ...account.related.map((line) => element("p", line)),
+          ]
+        : []),
       element("p", `${result.event} · ${result.choice}`),
       details,
     );

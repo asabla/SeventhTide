@@ -12,7 +12,8 @@ import {
   watchDangerReading,
 } from "../watch-reading.ts";
 import { challenges, challengeInfo } from "@seventh-tide/rules";
-import { reportTitle, type JournalEntry } from "./journal.ts";
+import { reportTitle, journalSections, type JournalEntry } from "./journal.ts";
+import { debrief, sailorEnding } from "./debrief.ts";
 import { GameObjects } from "phaser";
 import {
   characterIds,
@@ -991,9 +992,7 @@ export class VoyageScene extends VoyageSurface {
             ? "YOU · ASHORE"
             : "ASHORE"
           : v.mode === "lost"
-            ? s.cold >= coldLimit
-              ? "LOST TO COLD"
-              : "AT SEA"
+            ? "NOT RESCUED"
             : s.seat === v.swimmer
               ? s.seat === v.me
                 ? "YOU · WATER"
@@ -4611,6 +4610,30 @@ export class VoyageScene extends VoyageSurface {
   private ending(p: Layer, v: GameView) {
     const won = v.mode === "won";
     const accent = won ? teal : red;
+    const account = debrief(v.watchHistory, v.crew, v.hull, won);
+    const outcomeArt = won
+      ? "ending-rescue.webp"
+      : v.hull === 0
+        ? "ending-raft-lost.webp"
+        : "ending-fatal-cold.webp";
+    const scene = this.fadedArt(
+      p,
+      outcomeArt,
+      320,
+      285,
+      1235,
+      620,
+      true,
+    ).setAlpha(won ? 0.66 : 0.55);
+    if (motion() && this.lastEnding !== v.mode) {
+      scene.setAlpha(0);
+      this.tweens.add({
+        targets: scene,
+        alpha: won ? 0.66 : 0.55,
+        duration: 1100,
+        ease: "Sine.easeOut",
+      });
+    }
     const wash = this.add.graphics();
     p.add(wash);
     for (let i = 0; i < 8; i++)
@@ -4706,7 +4729,7 @@ export class VoyageScene extends VoyageSurface {
       });
       this.tag(
         c,
-        won ? "ASHORE" : lost ? "LOST TO COLD" : "AT SEA",
+        sailorEnding(won, s.cold).status.toUpperCase(),
         0,
         76,
         242,
@@ -4714,10 +4737,28 @@ export class VoyageScene extends VoyageSurface {
         true,
       );
       this.rule(c, -116, 99, 232, 0x81643d, 0.55);
+      if (!won && lost) {
+        this.rect(c, -122, 4, 244, 30, 0x3b211b, 0.94, 2);
+        this.label(c, "FATAL COLD", 0, 8, 230, {
+          center: true,
+          size: 20,
+          bold: true,
+          color: "#f2c6a9",
+          maxHeight: 22,
+        });
+      }
+
       this.image(c, "marker-ink-cold.webp", -110, 106, 20, 20, false);
-      this.label(c, `Cold ${s.cold}/${coldLimit}`, -85, 105, 110, {
+      const opening = v.receipt?.opening.crew[i];
+      const final = v.receipt?.after.crew[i];
+      const before = v.receipt?.before.crew[i];
+      const coldReading =
+        opening && before && final
+          ? `${opening.cold}→${before.cold}→${final.cold}`
+          : `${s.cold}/${coldLimit}`;
+      this.label(c, coldReading, -85, 105, 110, {
         size: 18,
-        color: ink,
+        color: lost ? "#8d382c" : ink,
         bold: true,
       });
       this.image(c, "marker-ink-ration.webp", 18, 106, 20, 20, false);
@@ -4753,51 +4794,54 @@ export class VoyageScene extends VoyageSurface {
       v.report?.challengeStatus === "failed" ? red : bronze,
       true,
     );
-    const details = recap(v.result, v.crew);
-    const headline = details.slice(0, 2).join("  ·  ");
-    this.label(p, headline || (v.log.at(-1) ?? ""), BOARD_CENTER, 694, 1050, {
+    const finalLine = account
+      ? account.title + " · " + account.course
+      : recap(v.result, v.crew).slice(0, 2).join(" · ");
+    this.label(p, finalLine, BOARD_CENTER, 694, 1080, {
       center: true,
-      size: 25,
+      size: 27,
       bold: true,
-      maxHeight: 40,
+      maxHeight: 38,
     });
-    const readings = endingReadings(v);
-    if (readings.length) {
-      readings.forEach((reading, i) => {
-        const x = 940 + (i - (readings.length - 1) / 2) * 265;
-        this.image(
-          p,
-          `marker-${reading.marker}.webp`,
-          x - 117,
-          748,
-          35,
-          35,
-          false,
-        );
-        this.tag(p, reading.title, x - 72, 738, 195, muted);
-        this.label(p, reading.detail, x - 72, 763, 205, {
-          size: 25,
+    if (account) {
+      this.rule(p, 434, 733, 1012, 0x9b875c, 0.48);
+      this.label(
+        p,
+        won
+          ? account.margin + " · Opening → plays → settled"
+          : v.receipt
+            ? `Hull ${v.receipt.opening.hull} → ${v.receipt.before.hull} → ${v.receipt.after.hull}  ·  Cold limit ${coldLimit}  ·  Opening → plays → settled`
+            : account.thresholds.join("  ·  "),
+        BOARD_CENTER,
+        741,
+        1090,
+        {
+          center: true,
+          size: 24,
           bold: true,
-          color: reading.adverse ? red : ivory,
-        });
-        if (i < readings.length - 1)
-          this.rect(p, x + 126, 744, 1, 50, 0xa58e63, 0.48);
-      });
-    } else
-      this.label(p, details.slice(2).join("  ·  "), BOARD_CENTER, 734, 1020, {
+          color: won ? teal : red,
+          maxHeight: 38,
+        },
+      );
+      const detail = won
+        ? (account.related.at(-1) ??
+          "The crew kept hull and cold within the survival limits.")
+        : account.alternative;
+      this.label(p, detail, BOARD_CENTER, 782, 1060, {
         center: true,
-        size: 23,
+        size: 22,
         color: ivory,
-        maxHeight: 84,
+        maxHeight: 46,
       });
+    }
     const rematch = v.online && v.rematch;
     const actions = [
       {
-        name: "Review final entries",
+        name: "Review voyage",
         art: "mast-entries.webp",
         run: () => {
           this.open("entries");
-          this.page = Math.floor(v.log.length / 12);
+          this.page = 0;
         },
         primary: false,
       },
@@ -4811,15 +4855,25 @@ export class VoyageScene extends VoyageSurface {
             },
           ]
         : []),
+      ...(!v.online
+        ? [
+            {
+              name: "Retry this deal",
+              art: "marker-helm.webp",
+              run: () => this.session.retryDeal(),
+              primary: true,
+            },
+          ]
+        : []),
       {
         name: v.online ? "Return to harbour" : "Choose your crew",
         art: "marker-anchor.webp",
         run: () => this.session.restart(),
-        primary: !v.online,
+        primary: false,
       },
     ];
     actions.forEach((action, i) => {
-      const w = rematch ? 330 : 355;
+      const w = actions.length === 3 ? 330 : 355;
       const x =
         BOARD_CENTER + (i - (actions.length - 1) / 2) * (w + 25) - w / 2;
       this.button(p, action.name, x, 844, w, 66, action.run, {
@@ -5690,6 +5744,16 @@ export class VoyageScene extends VoyageSurface {
     );
   }
   private book(p: Layer, v: GameView, entries: boolean) {
+    const sections = entries ? journalSections(this.journalEntry ?? v) : [];
+    const entryLeaves = sections.flatMap(({ title, notes }, section) => {
+      const pages = Math.max(1, Math.ceil(notes.length / 12)) * 2;
+      return Array.from({ length: pages }, (_, index) => ({
+        section,
+        numberOffset: index * 6,
+        title: index ? title + " · Continued" : title,
+        notes: notes.slice(index * 6, index * 6 + 6),
+      }));
+    });
     const notes = this.journalEntry
       ? this.journalEntry.log
       : entries
@@ -5730,7 +5794,9 @@ export class VoyageScene extends VoyageSurface {
       );
     const perLeaf = entries ? 6 : 2;
     const limit = perLeaf * 2;
-    const pages = pageCount(notes.length, limit);
+    const pages = entries
+      ? pageCount(entryLeaves.length, 2)
+      : pageCount(notes.length, limit);
     this.page = Math.min(this.page, pages - 1);
     const items = notes.slice(this.page * limit, (this.page + 1) * limit);
     this.image(p, "voyage-book.webp", 162, 83, 1276, 850, false);
@@ -5755,25 +5821,33 @@ export class VoyageScene extends VoyageSurface {
       );
       this.label(
         leaves,
-        leaf === 0 ? heading : entries ? "Continued" : "Seamanship",
+        entries
+          ? (entryLeaves[this.page * 2 + leaf]?.title ?? "End of entries")
+          : leaf === 0
+            ? heading
+            : "Seamanship",
         x,
         166,
         width,
         { size: 40, bold: true, color: ink, maxHeight: 57 },
       );
       this.rule(leaves, x, 227, width, 0x785b38, 0.7);
-      const lines = items.slice(leaf * perLeaf, (leaf + 1) * perLeaf);
+      const lines = entries
+        ? (entryLeaves[this.page * 2 + leaf]?.notes ?? [])
+        : items.slice(leaf * perLeaf, (leaf + 1) * perLeaf);
       if (!lines.length)
         this.label(
           leaves,
-          entries ? "No further entries." : "End of this spread.",
+          entries ? "End of this entry." : "End of this spread.",
           x + 45,
           265,
           width - 80,
           { size: 25, color: "#765e3e", italic: true },
         );
       lines.forEach((note, i) => {
-        const line = i + leaf * perLeaf + this.page * limit + 1;
+        const line = entries
+          ? i + 1 + (entryLeaves[this.page * 2 + leaf]?.numberOffset ?? 0)
+          : i + leaf * perLeaf + this.page * limit + 1;
         const y = 251 + i * (entries ? 89 : 242);
         this.tag(
           leaves,
@@ -5838,12 +5912,52 @@ export class VoyageScene extends VoyageSurface {
         playCue("page");
         this.dirty = true;
       });
-    this.label(p, `Spread ${this.page + 1} of ${pages}`, 800, 943, 300, {
-      center: true,
-      size: 18,
-      italic: true,
-      color: bronze,
-    });
+    if (entries) {
+      const current = entryLeaves[this.page * 2]?.section;
+      const tabs = sections.flatMap(({ title }, index) => {
+        const watch = /^Tide (\d+)$/.exec(title);
+        const caption = watch
+          ? (["I", "II", "III", "IV", "V", "VI", "VII"][Number(watch[1]) - 1] ??
+            title)
+          : title === "Tide VII · Crossing"
+            ? "Crossing"
+            : title === "Departure"
+              ? "Departure"
+              : "Overview";
+        const page = Math.floor(
+          entryLeaves.findIndex((leaf) => leaf.section === index) / 2,
+        );
+        return page >= 0 ? [{ caption, page, index }] : [];
+      });
+      const step = Math.min(119, 1200 / Math.max(1, tabs.length));
+      tabs.forEach(({ caption, page, index }, i) => {
+        this.button(
+          p,
+          caption,
+          800 - (tabs.length * step) / 2 + i * step,
+          938,
+          step - 5,
+          44,
+          () => {
+            this.bookTurn = page < this.page ? -1 : 1;
+            this.page = page;
+            playCue("page");
+            this.dirty = true;
+          },
+          {
+            small: true,
+            primary: index === current,
+            controlName: "Journal " + caption,
+          },
+        );
+      });
+    } else
+      this.label(p, `Spread ${this.page + 1} of ${pages}`, 800, 943, 300, {
+        center: true,
+        size: 18,
+        italic: true,
+        color: bronze,
+      });
     if (this.journalEntry)
       this.button(
         p,

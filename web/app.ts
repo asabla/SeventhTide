@@ -1,3 +1,4 @@
+import { journalSections, reportVoyage } from "./game/journal.ts";
 import { weatherOutlook } from "./watch-receipt.ts";
 import {
   draftCourse,
@@ -1915,7 +1916,12 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
           : `${s.crew[s.swimmer ?? -1]?.name} is choosing what to stow.`,
     won:
       landing === "reef" ? "" : "All three sailors survived the seventh tide.",
-    lost: s.log.at(-1) ?? "",
+    lost:
+      s.hull === 0
+        ? s.crew.some((p) => p.cold >= coldLimit)
+          ? "Raft lost and fatal cold. No sailor rescued."
+          : "Raft lost. No sailor rescued."
+        : "Fatal cold. No sailor rescued.",
   };
   const numerals = ["", "I", "II", "III", "IV", "V", "VI", "VII"];
   select("step").textContent = showLobby
@@ -2076,11 +2082,15 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     const location =
       phase === "won"
         ? "Ashore"
-        : s.swimmer === null
-          ? characters[characterIdAt(s.roster, i)].job
-          : i === s.swimmer
-            ? "In the water"
-            : "On the raft";
+        : phase === "lost"
+          ? p.cold >= coldLimit
+            ? "Not rescued · fatal cold"
+            : "Not rescued"
+          : s.swimmer === null
+            ? characters[characterIdAt(s.roster, i)].job
+            : i === s.swimmer
+              ? "In the water"
+              : "On the raft";
     identity.append(
       element(
         "small",
@@ -2104,8 +2114,25 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     phase === "cards" || phase === "event" ? s.guard : 0,
   );
   const entries = select("entries");
-  if (entries.childElementCount !== s.log.length)
-    entries.replaceChildren(...s.log.map((line) => element("li", line)));
+  const sections = journalSections({
+    log: s.log,
+    watchHistory: s.watchHistory ?? [],
+    crew: s.crew,
+    report: reportVoyage(s, turn ? turn.challengeId : run.challengeId),
+  });
+  const entryKey = JSON.stringify(sections);
+  if (entries.dataset.entries !== entryKey) {
+    entries.dataset.entries = entryKey;
+    entries.replaceChildren(
+      ...sections.map(({ title, notes }) => {
+        const group = element("li");
+        const lines = element("ul");
+        lines.append(...notes.map((line) => element("li", line)));
+        group.append(element("strong", title), lines);
+        return group;
+      }),
+    );
+  }
   select("empty-entries").hidden = s.log.length > 0;
   renderTable(
     s,
