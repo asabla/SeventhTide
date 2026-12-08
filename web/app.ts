@@ -1,4 +1,10 @@
 import {
+  commonWatchForecast,
+  shelterTargetReading,
+  watchReadings,
+  watchStatus,
+} from "./watch-reading.ts";
+import {
   hostRoom,
   prepareRematch,
   readRoom,
@@ -50,6 +56,8 @@ import {
   salvagePreview,
   play,
   previewRoutes,
+  watchForecast,
+  previewWatchActions,
   previewActions,
   currentEvent,
   characterIdAt,
@@ -198,7 +206,7 @@ let selectedMove:
   | { button: HTMLButtonElement; moves: Move[]; targets: HTMLElement }
   | undefined;
 let selectedTool:
-  { button: HTMLButtonElement; commit: HTMLElement } | undefined;
+  { button: HTMLButtonElement; commit: HTMLElement; moves: Move[] } | undefined;
 
 function setLogOpen(open: boolean) {
   shipLog.toggleAttribute("data-open", open);
@@ -214,6 +222,7 @@ function clearSelection() {
   placeCard.disabled = true;
   tray.classList.remove("ready");
   trayNote.textContent = trayHint;
+  renderWatchReadings();
 }
 
 function clearTool() {
@@ -222,6 +231,7 @@ function clearTool() {
   selectedTool.commit.hidden = true;
   selectedTool.commit.replaceChildren();
   selectedTool = undefined;
+  renderWatchReadings();
 }
 
 function playSelection() {
@@ -299,6 +309,7 @@ function selectMove(
   trayNote.textContent = `${name} selected.`;
   placeCard.disabled = false;
   tray.classList.add("ready");
+  renderWatchReadings();
 }
 
 function showRoomError(error: unknown) {
@@ -716,7 +727,8 @@ function actionChoice(
     const alreadySelected = selectedTool?.button === button;
     clearSelection();
     if (alreadySelected) return;
-    selectedTool = { button, commit };
+    selectedTool = { button, commit, moves: options };
+    renderWatchReadings();
     button.setAttribute("aria-pressed", "true");
     const sharing = options[0]?.id.startsWith("feed-");
     const actions = element(
@@ -1386,6 +1398,43 @@ function renderAssists(
   assist.append(controls);
 }
 
+function renderWatchReadings() {
+  const s = turn ?? state;
+  const variants = selectedMove?.moves ?? selectedTool?.moves ?? [];
+  const legal = variants.filter(({ id }) =>
+    (turn?.choices ?? seatMoves(state, 0, 1)).some((move) => move.id === id),
+  );
+  const forecasts = turn?.watchActions ?? previewWatchActions(state, legal);
+  const projection = commonWatchForecast(
+    variants.map(({ id }) => id),
+    forecasts,
+  );
+  const watch = projection ?? (turn ? turn.watch : watchForecast(state));
+  const watchText = select("watch-readings");
+  watchText.hidden = !watch;
+  watchText.textContent = watch
+    ? [
+        ...(projection ? ["If played"] : []),
+        watchStatus(watch),
+        ...watchReadings(watch).map(({ text }) => text),
+        ...(shelterTargetReading(watch) ? [shelterTargetReading(watch)] : []),
+        ...(watch.hullNeeded ? ["Hull needs repair before settlement"] : []),
+        ...watch.warmthNeeded.flatMap((count, i) =>
+          count
+            ? [`${s.crew[i]?.name} needs ${count} warmth before settlement`]
+            : [],
+        ),
+        ...(watch.hullAfter !== null && watch.coldAfter
+          ? [
+              `If taking ${watch.pressure?.braceable ? "the hull course" : "the cut timber course"}: hull ${watch.hullAfter}/${maxHull}`,
+              ...watch.coldAfter.map(
+                (cold, i) => `${s.crew[i]?.name} ${cold}/${coldLimit} cold`,
+              ),
+            ]
+          : []),
+      ].join(" · ")
+    : "";
+}
 function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   showPlayMode();
   if (turn && !turn.crewLaunched) {
@@ -1584,6 +1633,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   clue.hidden =
     !forecast || (!choosingRoute && phase !== "cards" && phase !== "board");
   if (clue.textContent !== forecast) clue.textContent = forecast;
+  renderWatchReadings();
   select("deck-rules").hidden = !usesCrewDeck();
   const heads = {
     salvage: "What can you save?",
