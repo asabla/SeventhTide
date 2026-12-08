@@ -60,6 +60,7 @@ import {
   newTideResult,
   resourceImpact,
   settlementChanges,
+  settlementTiming,
   publicPlayTiming,
   RESOURCE_IMPACT_STAGGER_MS,
 } from "./motion-plan.ts";
@@ -70,6 +71,13 @@ import {
   confirmedCreatureImpact,
 } from "./encounter-view.ts";
 import { playPreview } from "./play-preview.ts";
+import {
+  availableCourse,
+  courseAction,
+  draftCourse,
+  retainCourse,
+  type CourseDraft,
+} from "./course-decision.ts";
 import { VoyageSession } from "./session.ts";
 import {
   projectGame,
@@ -191,6 +199,7 @@ export class VoyageScene extends VoyageSurface {
   private forecastMarks: GameObjects.Graphics | undefined;
   private renderPlaySlot: ((card: Card | undefined) => void) | undefined;
   private routePreview = "";
+  private courseDraft: CourseDraft | undefined;
   private fatalCourse = "";
 
   constructor() {
@@ -253,6 +262,7 @@ export class VoyageScene extends VoyageSurface {
       }
       this.selected = "";
       this.selectedTool = false;
+      this.courseDraft = undefined;
       this.dirty = true;
     });
     this.input.keyboard?.on("keydown-F2", () => this.ledger());
@@ -338,6 +348,7 @@ export class VoyageScene extends VoyageSurface {
       this.selectedTool = false;
       this.pending = undefined;
       this.fatalCourse = "";
+      this.courseDraft = undefined;
       if (
         this.modal === "target" ||
         this.modal === "assist" ||
@@ -358,6 +369,13 @@ export class VoyageScene extends VoyageSurface {
     ) {
       this.selected = "";
       this.selectedTool = false;
+    }
+    this.courseDraft = retainCourse(v, this.courseDraft);
+    if (this.modal === "fatal-course" && !this.courseDraft) {
+      this.modal = undefined;
+      this.fatalCourse = "";
+      this.focusedName = "";
+      this.returnFocus = "";
     }
     if (this.pending) {
       const current = [...v.hand, ...v.tools].find(
@@ -529,6 +547,8 @@ export class VoyageScene extends VoyageSurface {
         const index = prior.routes.findIndex((r) => r.name === result.choice);
         const place = routePlaces(prior.routes.length)[index];
         const source = { x: place?.x ?? BOARD_CENTER, y: place?.y ?? 500 };
+        this.effects.burst(source.x, source.y, 0xd9bd7b, "stamp");
+
         this.effects.burst(
           source.x,
           source.y,
@@ -565,13 +585,14 @@ export class VoyageScene extends VoyageSurface {
               : impact.favorable
                 ? 0xc2d8a7
                 : 0xd28c69;
-          this.effects.flow(source, impact.destination, color, i * 60);
+          const timing = settlementTiming(i);
+          this.effects.flow(source, impact.destination, color, timing.flow);
           this.effects.burst(
             impact.destination.x,
             impact.destination.y,
             color,
             change.resource === "cold" && change.amount > 0 ? "frost" : "stamp",
-            520 + i * 60,
+            timing.impact,
           );
         });
         if (result.raftCold === -1)
@@ -3638,6 +3659,11 @@ export class VoyageScene extends VoyageSurface {
   }
   private resolution(p: Layer, v: GameView, prior?: GameView) {
     const owner = v.crew[v.courseSeat]?.name ?? "The helm";
+    const action = courseAction(v, this.courseDraft);
+    const selected = action?.route;
+    const selectionHeading = selected
+      ? `${v.me === v.courseSeat ? "SELECTED" : "FLAG FOR " + owner.toUpperCase()} · ${selected.name.toUpperCase()}`
+      : "";
     const courseHeading =
       v.me === v.courseSeat
         ? v.courseSeat === v.helm
@@ -3646,7 +3672,7 @@ export class VoyageScene extends VoyageSurface {
         : `RECOMMEND A COURSE TO ${owner.toUpperCase()}`;
     const heading = this.tag(
       p,
-      courseHeading,
+      selectionHeading || courseHeading,
       BOARD_CENTER,
       299,
       1000,
@@ -3654,6 +3680,11 @@ export class VoyageScene extends VoyageSurface {
       true,
     );
     const places = routePlaces(v.routes.length);
+    const readingGlows = new Map<string, GameObjects.Graphics>();
+    const preview = (route: GameView["routes"][number] | undefined) => {
+      for (const [id, glow] of readingGlows) glow.setVisible(id === route?.id);
+      this.showRouteForecast(v, route);
+    };
     v.routes.forEach((r, i) => {
       const place = places[i];
       if (!place) return;
@@ -3661,6 +3692,7 @@ export class VoyageScene extends VoyageSurface {
       p.add(c);
       const x = place.x - place.w / 2,
         y = place.y - place.h / 2;
+      const isSelected = selected?.id === r.id;
       const danger = routeDanger(v, r),
         supporters = v.crew
           .filter((s) => v.recommendations[s.seat] === r.id)
@@ -3814,7 +3846,8 @@ export class VoyageScene extends VoyageSurface {
         0xc3aa72,
         0.095,
         4,
-      ).setVisible(false);
+      ).setVisible(isSelected);
+      readingGlows.set(r.id, forecastGlow);
       rows.forEach((row, j) => {
         const ry = lineY + 10 + j * 29;
         this.image(
@@ -3914,28 +3947,21 @@ export class VoyageScene extends VoyageSurface {
           20,
           false,
         );
-        this.label(
-          c,
-          `${note}  ›`,
-          place.x + 10,
-          y + place.h - 36,
-          place.w - 66,
-          {
-            size: 18,
-            bold: true,
-            color: danger ? red : bronze,
-            center: true,
-            maxHeight: 26,
-          },
-        );
+        this.label(c, note, place.x + 10, y + place.h - 36, place.w - 66, {
+          size: 18,
+          bold: true,
+          color: danger ? red : bronze,
+          center: true,
+          maxHeight: 26,
+        });
       } else
         this.tag(
           c,
-          v.me === v.courseSeat
-            ? "CHOOSE COURSE  ›"
+          isSelected
+            ? "SELECTED"
             : recommended
-              ? "WITHDRAW  ›"
-              : "RECOMMEND  ›",
+              ? "FLAG RAISED"
+              : "SELECT COURSE",
           place.x,
           y + place.h - 31,
           place.w - 40,
@@ -3969,9 +3995,7 @@ export class VoyageScene extends VoyageSurface {
           c,
           supporters
             .map((name) =>
-              name === v.crew[v.me]?.name && recommended
-                ? "You · lower flag"
-                : name,
+              name === v.crew[v.me]?.name && recommended ? "Your flag" : name,
             )
             .join(" · "),
           place.x + 12,
@@ -3990,61 +4014,125 @@ export class VoyageScene extends VoyageSurface {
         0,
         0,
         8,
-        0xe2be7b,
-      ).setVisible(false);
-      if (
-        !v.busy &&
-        (v.me !== v.courseSeat || v.moves.some((m) => m.id === r.id))
-      )
+        isSelected ? 0xffd68b : 0xe2be7b,
+      ).setVisible(isSelected);
+      if (isSelected) {
+        // The seal stays on the selected plate while another is previewed.
+        const seal = this.add.graphics();
+        seal
+          .fillStyle(0x0d2525, 0.98)
+          .fillCircle(x + place.w - 33, y + artHeight - 9, 21);
+        seal
+          .lineStyle(2, 0xe0bd79, 1)
+          .strokeCircle(x + place.w - 33, y + artHeight - 9, 20);
+        c.add(seal);
+        this.image(
+          c,
+          v.me === v.courseSeat ? "marker-helm.webp" : "marker-flag.webp",
+          x + place.w - 48,
+          y + artHeight - 24,
+          30,
+          30,
+          false,
+        );
+      }
+      if (!v.busy && availableCourse(v, r.id))
         this.zone(
           c,
           x,
           y,
           place.w,
           place.h,
-          recommended ? `Withdraw ${r.name}` : r.name,
+          `Select ${r.name}`,
           () => {
-            playCue("rope");
-            this.effects.burst(
-              place.x,
-              place.y + 105,
-              danger ? 0xcb825e : 0xc7ab73,
-              "water",
-            );
-            if (v.me === v.courseSeat && danger) {
-              this.fatalCourse = r.id;
-              this.open("fatal-course");
-              this.focusedName = "Reconsider";
-            } else if (v.me === v.courseSeat) this.session.act(r.id);
-            else void this.session.recommend(r.id);
+            const current = this.refreshView();
+            this.courseDraft = draftCourse(current, r.id);
+            const next = courseAction(current, this.courseDraft);
+            this.focusedName = next ? "Course order" : "";
+            this.dirty = true;
           },
           (on) => {
-            courseGlow.setVisible(on);
-            forecastGlow.setVisible(on);
+            courseGlow.setVisible(on || isSelected);
             if (on) {
               this.routePreview = r.id;
-              this.showRouteForecast(v, r);
+              preview(r);
               heading.setText(
-                "COURSE PREVIEW · RAIL MARKS SHOW POSSIBLE CHANGE",
+                isSelected
+                  ? selectionHeading
+                  : `PREVIEW · ${r.name.toUpperCase()}`,
               );
             } else if (this.routePreview === r.id) {
               this.routePreview = "";
-              this.showRouteForecast(v, undefined);
-              heading.setText(courseHeading);
+              preview(selected);
+              heading.setText(selectionHeading || courseHeading);
             }
             this.tweens.killTweensOf(c);
             if (motion())
               this.tweens.add({
                 targets: c,
-                y: on ? -10 : 0,
+                y: on ? -8 : 0,
                 duration: 120,
                 ease: "Cubic.easeOut",
               });
           },
+          "click",
         );
     });
-    this.tag(p, "PLAYED THIS TIDE", BOARD_CENTER, 693, 830, muted, true);
-    this.tableau(p, v, 824, prior, true);
+    preview(selected);
+    // The brass order sits between the fate plates and the completed plays.
+    // Selecting a plate never advances the voyage or sends a flag.
+    if (action) {
+      this.button(
+        p,
+        `${action.label} · ${action.route.name}`,
+        BOARD_CENTER - 235,
+        689,
+        470,
+        43,
+        () => {
+          const current = this.refreshView();
+          const next = courseAction(current, this.courseDraft);
+          if (!next || next.disabled) return;
+          if (next.kind === "review") {
+            this.fatalCourse = next.route.id;
+            this.open("fatal-course");
+            this.focusedName = "Reconsider";
+          } else if (next.kind === "commit") {
+            this.session.act(next.route.id);
+          } else {
+            void this.session.recommend(next.route.id);
+          }
+        },
+        {
+          primary: true,
+          small: true,
+          disabled: action.disabled,
+          controlName: "Course order",
+          art:
+            action.kind === "review"
+              ? "marker-warning.webp"
+              : v.me === v.courseSeat
+                ? "marker-helm.webp"
+                : "marker-flag.webp",
+        },
+      );
+    } else {
+      this.tag(
+        p,
+        v.busy
+          ? "SENDING ORDER…"
+          : v.me === v.courseSeat
+            ? "SELECT A PLATE TO SET COURSE"
+            : "SELECT A PLATE TO RAISE A FLAG",
+        BOARD_CENTER,
+        700,
+        600,
+        bronze,
+        true,
+      );
+    }
+    this.tag(p, "PLAYED THIS TIDE", 350, 700, 350, muted);
+    this.tableau(p, v, 837, prior, true);
   }
   private recovery(p: Layer, v: GameView, animate: boolean) {
     const keep = v.moves.find((m) => m.id === "keep-hand");

@@ -5,6 +5,8 @@ import {
   newPublicPlay,
   newTideResult,
   publicPlayTiming,
+  settlementChanges,
+  settlementTiming,
   RESOURCE_IMPACT_STAGGER_MS,
 } from "./motion-plan.ts";
 import {
@@ -87,6 +89,17 @@ export function voyageCues(
         });
     });
   }
+  const settled = newTideResult(previous, now);
+  if (settled) {
+    heard.push({ cue: "rope", delay: 0 });
+    settlementChanges(previous, now).forEach((change, index) => {
+      impactVoices.push({
+        cue: impactCue(change),
+        delay: settlementTiming(index).impact / 1000,
+        pan: -0.65,
+      });
+    });
+  }
   const impacts = new Set(impactVoices.map(({ cue }) => cue));
   const deltas = arrivals.flatMap((play) => play.changes);
   if (arrivals.some((play) => play.retained)) cues.push("stow");
@@ -138,7 +151,6 @@ export function voyageCues(
     deltas.some((d) => d.resource === "ration" && d.amount < 0)
   )
     cues.push("ration-spent");
-  const settled = newTideResult(previous, now);
   const attack = settled && confirmedCreatureImpact(settled);
   if (attack) cues.push(impactCue(attack));
   if (settled?.finalePrepared) cues.push("signal");
