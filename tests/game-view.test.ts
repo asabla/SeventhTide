@@ -25,6 +25,7 @@ import {
 import {
   handPlaces,
   routePlaces,
+  lockedCoursePlaces,
   playSeatX,
   insidePlayArea,
   dragGrip,
@@ -486,4 +487,22 @@ await test("selected card forecasts show only immediate authorized changes and l
     }
   }
   assert.ok(checked > 60 && choices > 0);
+});
+
+await test("locked course notices reserve separate space without covering legal plates", () => {
+  for (let locked = 1; locked <= 3; locked++) {
+    const notices = lockedCoursePlaces(locked);
+    const left = Math.min(...notices.map((p) => p.x - p.w / 2));
+    for (const n of notices) {
+      assert.ok(n.x + n.w / 2 < WIDTH);
+      assert.ok(n.y + n.h / 2 < 693);
+    }
+    for (let legal = 2; legal <= 5 - locked; legal++) {
+      const plates = routePlaces(legal, locked);
+      for (const p of plates) {
+        assert.ok(p.x - p.w / 2 > 310);
+        assert.ok(p.x + p.w / 2 < left);
+      }
+    }
+  }
 });

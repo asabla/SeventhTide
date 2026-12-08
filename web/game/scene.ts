@@ -33,6 +33,7 @@ import {
   swimmerRation,
   type Move,
   type CrewPlay,
+  type EncounterRequirement,
   type ResourceChange,
 } from "@seventh-tide/rules";
 import {
@@ -115,6 +116,7 @@ import {
   handPlaces,
   spread,
   routePlaces,
+  lockedCoursePlaces,
   insidePlayArea,
   pageCount,
   type Place,
@@ -2476,11 +2478,22 @@ export class VoyageScene extends VoyageSurface {
         this.tag(tile, title, x, 752, 276, muted, true);
       }
     });
+    if (v.requirements.length) {
+      const hint = v.requirements
+        .map((requirement) => `${requirement.name}: ${requirement.detail}`)
+        .join("  ·  ");
+      this.label(p, hint, BOARD_CENTER, 798, 1190, {
+        center: true,
+        size: 18,
+        color: bronze,
+        maxHeight: 23,
+      });
+    }
     this.tag(
       p,
       "YOUR EQUIPMENT · RAFT / WATER",
       BOARD_CENTER,
-      816,
+      v.requirements.length ? 826 : 816,
       1000,
       muted,
       true,
@@ -2686,6 +2699,66 @@ export class VoyageScene extends VoyageSurface {
       });
     }
   }
+  private requirementsNote(p: Layer, v: GameView) {
+    if (!v.requirements.length) return;
+    const x = 1371,
+      width = 181;
+    this.tag(p, "COURSE OPTIONS", x, 335, width, bronze);
+    const step = Math.min(126, 263 / v.requirements.length);
+    v.requirements.forEach((requirement, i) => {
+      const y = 354 + i * step;
+      this.image(
+        p,
+        `marker-${requirement.state === "ready" ? "check" : requirement.state === "locked" ? "warning" : "anchor"}.webp`,
+        x,
+        y,
+        18,
+        18,
+        false,
+      );
+      const title =
+        requirement.id === "channel"
+          ? "Marked channel"
+          : requirement.id === "echo-crossing"
+            ? "Echo crossing"
+            : requirement.name;
+      this.label(p, title, x + 23, y, width - 23, {
+        size: 19,
+        bold: true,
+        color: requirement.state === "ready" ? teal : bronze,
+        maxHeight: 30,
+      });
+      this.label(p, requirement.detail, x, y + 30, width, {
+        size: 17,
+        color: ivory,
+        maxHeight: step - 54,
+      });
+      this.tag(
+        p,
+        requirement.state === "ready"
+          ? requirement.id === "prepare"
+            ? "CAN PREPARE"
+            : "MET NOW"
+          : requirement.state === "pending"
+            ? "THIS WATCH"
+            : requirement.id === "channel"
+              ? "EARLIER WATCH ONLY"
+              : requirement.timing === "Approach missed"
+                ? "APPROACH MISSED"
+                : "MISSED",
+        x,
+        y + step - 20,
+        width,
+        requirement.state === "ready"
+          ? teal
+          : requirement.state === "pending"
+            ? bronze
+            : red,
+      );
+      if (i < v.requirements.length - 1)
+        this.rule(p, x, y + step - 2, width, 0x9b8b62, 0.52);
+    });
+  }
   private playing(p: Layer, v: GameView, animate: boolean, prior?: GameView) {
     this.watchStrip = this.add.container(0, 0);
     p.add(this.watchStrip);
@@ -2699,6 +2772,7 @@ export class VoyageScene extends VoyageSurface {
       bronze,
     );
     this.tableau(p, v, TIDE_ROW, prior, false);
+    this.requirementsNote(p, v);
     this.rule(p, 332, 616, 1210, 0x9d8861, 0.75);
     if (!v.moves.length) {
       const played =
@@ -3771,6 +3845,75 @@ export class VoyageScene extends VoyageSurface {
       });
     }
   }
+  private lockedCourse(
+    p: Layer,
+    v: GameView,
+    requirement: EncounterRequirement,
+    place: Place,
+  ) {
+    const x = place.x - place.w / 2,
+      y = place.y - place.h / 2;
+    const plate = this.add.container(0, 0);
+    p.add(plate);
+    this.metal(plate, x, y, place.w, place.h);
+    const compact = place.h < 130;
+    if (!compact) {
+      this.image(
+        plate,
+        routeArt(requirement.id, v.title),
+        x + 7,
+        y + 7,
+        53,
+        53,
+        true,
+      ).setAlpha(0.46);
+      this.rect(plate, x + 7, y + 7, 53, 53, 0x0a1918, 0.35, 4, 0x7c6a50);
+    }
+    this.image(
+      plate,
+      "marker-warning.webp",
+      compact ? x + 8 : x + 24,
+      compact ? y + 8 : y + 24,
+      20,
+      20,
+      false,
+    );
+    this.label(
+      plate,
+      requirement.name,
+      x + (compact ? 32 : 68),
+      y + 7,
+      place.w - (compact ? 42 : 78),
+      {
+        size: compact ? 19 : 21,
+        bold: true,
+        maxHeight: compact ? 34 : 46,
+        color: muted,
+      },
+    );
+    this.label(
+      plate,
+      requirement.detail,
+      x + 11,
+      y + (compact ? 40 : 60),
+      place.w - 22,
+      {
+        size: compact ? 17 : 19,
+        bold: true,
+        maxHeight: compact ? 33 : place.h - 88,
+        color: bronze,
+      },
+    );
+    this.tag(
+      plate,
+      requirement.timing.toUpperCase(),
+      place.x,
+      y + place.h - 26,
+      place.w - 18,
+      red,
+      true,
+    );
+  }
   private resolution(p: Layer, v: GameView, prior?: GameView) {
     const owner = v.crew[v.courseSeat]?.name ?? "The helm";
     const action = courseAction(v, this.courseDraft);
@@ -3793,7 +3936,16 @@ export class VoyageScene extends VoyageSurface {
       bronze,
       true,
     );
-    const places = routePlaces(v.routes.length);
+    const locked = v.requirements.filter(
+      (requirement) =>
+        requirement.route &&
+        requirement.state === "locked" &&
+        !v.routes.some(({ id }) => id === requirement.id),
+    );
+    const places = routePlaces(v.routes.length, locked.length);
+    const lockedPlaces = lockedCoursePlaces(locked.length);
+    if (locked.length)
+      this.tag(p, "LOCKED COURSES", 1431, 328, 230, muted, true);
     const readingGlows = new Map<string, GameObjects.Graphics>();
     const readingPlates = new Map<string, Layer>();
     const preview = (route: GameView["routes"][number] | undefined) => {
@@ -4247,6 +4399,10 @@ export class VoyageScene extends VoyageSurface {
           },
           "click",
         );
+    });
+    locked.forEach((requirement, i) => {
+      const place = lockedPlaces[i];
+      if (place) this.lockedCourse(p, v, requirement, place);
     });
     preview(selected);
     // The brass order sits between the fate plates and the completed plays.

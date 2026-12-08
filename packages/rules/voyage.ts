@@ -1844,6 +1844,206 @@ export function previewRoutes(state: Voyage): TideRoute[] {
   });
 }
 
+export interface EncounterRequirement {
+  id: string;
+  name: string;
+  state: "ready" | "pending" | "locked";
+  detail: string;
+  timing: string;
+  /** An actual conditional course, rather than a preparation or clue. */
+  route: boolean;
+}
+
+/** Public requirements for the current encounter. Never inspect a private hand
+ * to predict availability during play. The undertow route inventory check only
+ * becomes public when the legitimate event choices are published. */
+export function encounterRequirements(state: Voyage): EncounterRequirement[] {
+  if (
+    state.phase !== "board" &&
+    state.phase !== "cards" &&
+    state.phase !== "event"
+  )
+    return [];
+  const board = state.phase === "board";
+  const s = board
+    ? { ...state, swimmer: null, guard: 0, plays: [], acted: [] }
+    : state;
+  const open = s.phase !== "event";
+  const canAct = (water: boolean) =>
+    open &&
+    (board ||
+      s.crew.some(
+        (_, i) => !s.acted.includes(i) && (i === s.swimmer) === water,
+      ));
+  const canChange = open && (board || s.acted.length < s.crew.length);
+  const requirements: EncounterRequirement[] = [];
+  const add = (
+    id: string,
+    name: string,
+    ready: boolean,
+    possible: boolean,
+    detail: string,
+    timing: string,
+    route = true,
+  ) => {
+    requirements.push({
+      id,
+      name,
+      state: ready ? "ready" : possible ? "pending" : "locked",
+      detail,
+      timing: ready && id !== "prepare" ? "Requirement met" : timing,
+      route,
+    });
+  };
+  const grip = underRaft(s);
+  if (grip) {
+    const mayMeet = (grip.line || canAct(true)) && (grip.hook || canAct(false));
+    add(
+      "pry",
+      "Pry it loose",
+      grip.line && grip.hook,
+      mayMeet,
+      `Water · Sounding line ${grip.line ? "set" : "needed"}. Raft · Boathook ${grip.hook ? "set" : "needed"}.`,
+      mayMeet ? "Play both this watch" : "Required plays missed",
+    );
+  }
+  const wake = secondWake(s);
+  if (wake)
+    add(
+      "decoy",
+      "Haul in on the echo",
+      wake === "drawn-off",
+      canAct(false),
+      wake === "drawn-off"
+        ? "Wreck bell rang from the raft"
+        : "Wreck bell from the raft",
+      canAct(false) ? "Play this watch" : "Required raft play missed",
+    );
+  const buoy = bellBuoy(s);
+  if (buoy)
+    add(
+      "chain",
+      "True chain signal",
+      buoy === "chain",
+      canChange,
+      buoy === "chain"
+        ? "Chain knocks before bell"
+        : "Bell rings first · need 1 brace",
+      canChange
+        ? "Gain brace this watch"
+        : "Follow the chain still costs extra cold",
+      false,
+    );
+  if (s.events[s.tide - 1]?.[0] === undertowTitle) {
+    const available =
+      s.phase === "event" && moves(s).some(({ id }) => id === "cut-gear");
+    add(
+      "cut-gear",
+      "Cut the strap",
+      available,
+      open,
+      "Swimmer needs at least 2 equipment cards",
+      open ? "Checked when plays finish" : "Not enough gear to cut",
+    );
+  }
+  if (
+    s.channelMarked !== undefined &&
+    channelWindow(s) &&
+    s.tide !== lastWatch(s)
+  )
+    add(
+      "mark-channel",
+      "Mark the channel",
+      s.channelMarked,
+      canAct(true),
+      s.channelMarked ? "Safe channel marked" : "Sounding line from the water",
+      canAct(true) ? "Mark this watch" : "Marking opportunity missed",
+      false,
+    );
+  const finale = finaleIn(s);
+  if (finale && s.tide === 7) {
+    const course = s.course === "course-wreck" ? "hull" : "dive";
+    add(
+      "prepare",
+      finale.method,
+      preparesFinale(s.course, course, s.guard),
+      canChange,
+      finale.condition,
+      "Choose the required course and survive",
+      false,
+    );
+  }
+  if (s.tide === lastWatch(s) && s.channelMarked !== undefined) {
+    add(
+      "channel",
+      "Follow the marked channel",
+      s.channelMarked,
+      false,
+      s.channelMarked ? "Channel marked earlier" : "Safe channel not marked",
+      "Earlier watch only",
+    );
+    const reef = reefPursuit(s);
+    if (reef) {
+      const counter = creatureIn(s)?.counterName ?? "Wreck bell";
+      add(
+        "echo-crossing",
+        creatureIn(s) && creatureIn(s)?.id !== "choir"
+          ? "Cross while it turns"
+          : "Cross on the echo",
+        reef === "drawn-off",
+        canAct(false),
+        `${counter} from the raft`,
+        canAct(false) ? "Play this watch" : "Counter missed",
+      );
+    }
+    if (finale) {
+      const food = s.swimmer === null ? null : crewMember(s, s.swimmer).food;
+      const { brace, ration } = finale.cost;
+      const prepared = Boolean(s.finalePrepared);
+      const ready =
+        prepared &&
+        s.guard >= brace &&
+        (!ration || (food !== null && food >= ration));
+      const missing = !prepared
+        ? "Approach not prepared"
+        : [
+            ...(brace ? [`Brace ${s.guard}/${brace}`] : []),
+            ...(ration
+              ? [
+                  food === null
+                    ? `Swimmer needs ${ration} held ration`
+                    : `Swimmer ration ${food}/${ration}`,
+                ]
+              : []),
+          ].join(" · ") || finale.ready;
+      add(
+        "finale",
+        finale.route,
+        ready,
+        prepared && canChange,
+        missing,
+        !prepared
+          ? "Approach missed"
+          : canChange
+            ? "Meet cost this watch"
+            : "Crossing cost not met",
+      );
+    }
+  } else if (!wake && !grip && seaPursuit(s)) {
+    const counter = creatureIn(s)?.counterName ?? "Wreck bell";
+    add(
+      "counter",
+      "Draw the creature away",
+      seaPursuit(s) === "drawn-off",
+      canAct(false),
+      `${counter} from the raft`,
+      canAct(false) ? "Play this watch" : "Counter missed",
+      false,
+    );
+  }
+  return requirements;
+}
+
 /** A public reading of the current watch, not a prediction of unplayed cards.
  * The hull route is a reference course, not a recommendation. Some encounters
  * have no hull route; those must wait for their actual choices.

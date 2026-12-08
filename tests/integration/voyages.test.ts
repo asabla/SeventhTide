@@ -17,6 +17,7 @@ import {
   watchForecast,
   previewWatchActions,
   actionAvailability,
+  encounterRequirements,
   isCrewRoster,
   crewMember,
   challengeSeed,
@@ -2706,6 +2707,11 @@ await test("the prepared signal crossing is public, paid by the swimmer, and res
     ),
   );
   assert.deepEqual(aboard.event?.routes, before.event?.routes);
+  assert.deepEqual(aboard.requirements, before.requirements);
+  assert.deepEqual(
+    before.requirements,
+    encounterRequirements(history.reduce(play, start(387276917, 30))),
+  );
   assert.equal((await move(guest)).status, 422);
   const results = await Promise.all([move(host), move(host)]);
   assert.deepEqual(
