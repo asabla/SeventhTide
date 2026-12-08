@@ -1638,6 +1638,36 @@ body.voyage {
   border-color: #f2c984;
 }
 
+.course-order {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 0;
+  text-align: center;
+}
+
+.course-order > button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 3px double #a88b5e;
+  border-radius: 5px;
+  background: #1b2724 url("./assets/wet-tray.webp") center / 100% 100%;
+  color: #f5ddb6;
+  font:
+    700 1rem/1.2 Georgia,
+    serif;
+  box-shadow: 0 3px 5px #080c0b80;
+}
+
+.course-order > button:where(:enabled:is(:hover, :focus-visible)) {
+  filter: brightness(1.18);
+}
+
+.course-order > p {
+  color: #f0dbad;
+}
+
 .crew-commit-actions {
   display: flex;
   flex-wrap: wrap;

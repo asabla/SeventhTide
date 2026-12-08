@@ -1,12 +1,13 @@
 import type { GameView } from "./model.ts";
 import { routeDanger } from "./model.ts";
 
-type CourseView = Pick<
+export type CourseView = Pick<
   GameView,
   | "mode"
   | "tide"
   | "me"
   | "courseSeat"
+  | "helm"
   | "moves"
   | "routes"
   | "recommendations"
@@ -18,6 +19,7 @@ export interface CourseDraft {
   tide: number;
   seat: number;
   owner: number;
+  helm: number;
 }
 
 /** The chooser must still hold the course; other seats only raise flags. */
@@ -35,7 +37,7 @@ export function draftCourse(
   id: string,
 ): CourseDraft | undefined {
   if (v.busy || !availableCourse(v, id)) return undefined;
-  return { id, tide: v.tide, seat: v.me, owner: v.courseSeat };
+  return { id, tide: v.tide, seat: v.me, owner: v.courseSeat, helm: v.helm };
 }
 
 /** Keep a local draft through recommendation polls, not across watches or a change of helm. */
@@ -44,13 +46,21 @@ export function retainCourse(v: CourseView, draft: CourseDraft | undefined) {
     draft.tide === v.tide &&
     draft.seat === v.me &&
     draft.owner === v.courseSeat &&
+    draft.helm === v.helm &&
     availableCourse(v, draft.id)
     ? draft
     : undefined;
 }
 
+export function noSurvivingCourse(routes: GameView["routes"]) {
+  return (
+    routes.length > 0 &&
+    routes.every(({ forecast }) => forecast.outcome === "lost")
+  );
+}
+
 export function courseAction(
-  v: CourseView & Pick<GameView, "crew">,
+  v: CourseView & { crew: readonly { seat: number; name: string }[] },
   draft: CourseDraft | undefined,
 ) {
   const valid = retainCourse(v, draft);
@@ -58,17 +68,38 @@ export function courseAction(
   if (!route) return undefined;
   const owner = v.me === v.courseSeat;
   const danger = owner && Boolean(routeDanger(v, route));
+  const inevitable = danger && noSurvivingCourse(v.routes);
   const lower = !owner && v.recommendations[v.me] === route.id;
   return {
     route,
+    inevitable,
     kind: owner ? (danger ? "review" : "commit") : lower ? "lower" : "raise",
     label: owner
       ? danger
-        ? "Review fatal course"
+        ? inevitable
+          ? "Review final order"
+          : "Review fatal course"
         : "Set course"
       : lower
         ? "Lower flag"
         : "Raise flag",
     disabled: v.busy,
   } as const;
+}
+
+// The dialog is never authority. Revalidate the current draft, the fatal
+// status and the stated inevitability before sending its explicit order.
+export function confirmFatalCourse(
+  v: CourseView & { crew: readonly { seat: number; name: string }[] },
+  draft: CourseDraft | undefined,
+  id: string,
+  inevitable: boolean,
+) {
+  const action = courseAction(v, draft);
+  return action?.kind === "review" &&
+    !action.disabled &&
+    action.route.id === id &&
+    action.inevitable === inevitable
+    ? action.route
+    : undefined;
 }

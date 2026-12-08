@@ -2793,3 +2793,98 @@ await test("a fixed challenge is public to the crew and persists into a rematch"
   );
   assert.equal(Number(retry.rows[0]?.seed), seed);
 });
+
+await test("a last-play loss warning is private to its actor until commitment, and guest flags never settle defeat", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const host = room.token;
+  const guest: unknown = room.invites[0];
+  assert.ok(typeof guest === "string");
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  const history = ["spar", "course-wreck", "swim-0", "comb-2", "hook-1"];
+  await pool.query("UPDATE voyages SET seed=1013904226,moves=$1 WHERE id=$2", [
+    history,
+    room.id,
+  ]);
+  const url = base + "/" + room.id;
+  const read = (token: string) =>
+    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(
+      readSnapshot,
+    );
+  const request = (
+    token: string,
+    endpoint: string,
+    method: string,
+    body: object,
+  ) =>
+    fetch(url + "/" + endpoint, {
+      method,
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  const before = await read(host);
+  const friend = await read(guest);
+  assert.ok(isSnapshot(before) && isSnapshot(friend));
+  assert.deepEqual(before.watch, friend.watch);
+  assert.equal(before.watchActions["net-0"]?.courses?.surviving, 0);
+  assert.equal(before.watchActions["net-0"]?.pending.length, 0);
+  assert.ok((before.watchActions["float-0"]?.courses?.surviving ?? 0) > 0);
+  assert.equal(Object.hasOwn(friend.watchActions, "net-0"), false);
+  assert.deepEqual(friend.hands[0], []);
+  const fatal = await readSnapshot(
+    await request(host, "moves", "POST", {
+      expectedRevision: history.length,
+      moveId: "net-0",
+    }),
+  );
+  assert.ok(isSnapshot(fatal));
+  assert.equal(fatal.phase, "event");
+  assert.equal(fatal.watch?.courses?.surviving, 0);
+  assert.deepEqual(fatal.watch, (await read(guest)).watch);
+  const route = fatal.event?.routes[0];
+  assert.ok(route);
+  const flag = await readSnapshot(
+    await request(guest, "route-recommendation", "PUT", {
+      expectedRevision: fatal.revision,
+      routeId: route.id,
+    }),
+  );
+  assert.ok(isSnapshot(flag));
+  assert.equal(flag.revision, fatal.revision);
+  assert.equal(flag.phase, "event");
+  assert.equal(flag.routeRecommendations[1], route.id);
+  assert.equal(
+    (
+      await request(guest, "moves", "POST", {
+        expectedRevision: fatal.revision,
+        moveId: route.id,
+      })
+    ).status,
+    422,
+  );
+  const lost = await readSnapshot(
+    await request(host, "moves", "POST", {
+      expectedRevision: fatal.revision,
+      moveId: route.id,
+    }),
+  );
+  assert.equal(lost.phase, "lost");
+});
