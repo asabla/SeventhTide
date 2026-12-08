@@ -1327,7 +1327,9 @@ await test("one returning crewmate can take an empty helm and finish a tide", as
   const commit = (
     token: string,
     expectedRevision: number,
-    action: { moveId: string } | { assistSailor: number },
+    action: ({ moveId: string } | { assistSailor: number }) & {
+      expectedHelmSeat?: number;
+    },
   ) =>
     fetch(url + "/moves", {
       method: "POST",
@@ -1370,7 +1372,16 @@ await test("one returning crewmate can take an empty helm and finish a tide", as
   const opening = stateAtHelm.choices[0];
   assert.ok(opening);
   assert.equal((await commit(host, 0, { moveId: opening.id })).status, 422);
-  assert.equal((await commit(leader, 0, { moveId: opening.id })).status, 200);
+  assert.equal(
+    (await commit(leader, 0, { moveId: opening.id, expectedHelmSeat: 0 }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await commit(leader, 0, { moveId: opening.id, expectedHelmSeat: helm }))
+      .status,
+    200,
+  );
   assert.equal(
     (await commit(leader, 1, { moveId: `swim-${helm}` })).status,
     200,
@@ -1739,6 +1750,7 @@ await test("prepare a crew, launch with an open seat, and restore a covered turn
   assert.deepEqual(returned.coveredSeats, [1]);
   assert.deepEqual(returned.choices, []);
   assert.deepEqual(returned.acted, [0, 1]);
+  assert.equal((await act(ivo, 3, { moveId: "lash-1" })).status, 409);
   const lateGuest = await readSnapshot(await put(nell, "seat"));
   assert.deepEqual(lateGuest.joinedSeats, [0, 1, 2]);
   assert.equal(lateGuest.assistedTide, null);

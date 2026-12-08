@@ -1,3 +1,4 @@
+import { crewPlayStatus, handoffKey, waitingHumans } from "./crew-handoff.ts";
 import {
   watchReceiptReadings,
   signedDelta,
@@ -182,7 +183,7 @@ const help = [
   "The bell buoy's sequence matters. In a grip, the swimmer sets the Sounding line and a sailor on the raft sets the Boathook to pry free.",
   "The creature may follow the raft between tides. Brace holds it back; the Wreck bell from the raft or sacrificed equipment can draw it away.",
   "During the sixth tide, a swimmer with the Sounding line can mark the landing channel. Use the route forecasts to choose a safe landing.",
-  "In a shared voyage, the helm can let bots cover waiting sailors. If the helm is away, a joined friend can take the helm. Your own hand remains private.",
+  "An open seat has not joined. Friends can return with their private link. The helm can let a bot cover one decision; the sailor keeps their seat. A joined friend can take an unattended helm. At the end, the helm or host can prepare a rematch and the others can follow.",
   "Tab or Shift+Tab moves between controls. Enter or Space activates a control. Escape cancels a prompt or selected card. F2 opens the alternate ledger presentation.",
 ];
 
@@ -209,7 +210,6 @@ export class VoyageScene extends VoyageSurface {
   private dragging = false;
   private cancelDrag: (() => void) | undefined;
   private audioOn = audioSettings().enabled;
-  private waitingKey = "";
   private assistKey = "";
   private lastPhase = "";
   private signalDraft: CrewIntent | undefined;
@@ -351,7 +351,6 @@ export class VoyageScene extends VoyageSurface {
   private close() {
     this.settlementSerial++;
     this.settlementAutomatic = false;
-    if (this.modal === "assist") this.waitingKey = this.assistKey;
     this.modal = undefined;
     this.pending = undefined;
     this.fatalCourse = "";
@@ -378,6 +377,7 @@ export class VoyageScene extends VoyageSurface {
   private draw() {
     this.dirty = false;
     const v = this.refreshView();
+    const previousOrder = this.view?.order;
     const prior = animationPrior(this.view, v);
     this.view = v;
     const phase = `${v.mode}:${v.tide}`;
@@ -420,6 +420,10 @@ export class VoyageScene extends VoyageSurface {
       this.focusedName = "";
       this.returnFocus = "";
     }
+    if (this.pending && previousOrder !== v.order) {
+      this.pending = undefined;
+      if (this.modal === "target") this.close();
+    }
     if (this.pending) {
       const current = [...v.hand, ...v.tools].find(
         (card) => card.key === this.pending?.key,
@@ -429,20 +433,10 @@ export class VoyageScene extends VoyageSurface {
         if (this.modal === "target") this.modal = undefined;
       } else this.pending = current;
     }
-    const assistKey = v.helmAway
-      ? `helm:${v.helm}`
-      : v.assistSeats.length && (!v.moves.length || v.mode === "recover")
-        ? `${v.mode}:${v.tide}:${v.assistSeats.join()}`
-        : "";
+    const assistKey = handoffKey(v);
     if (assistKey !== this.assistKey) {
       this.assistKey = assistKey;
-      // The helm may still recommend a course while the swimmer decides.
-      // Do not cover the decisions with an automatic prompt.
-      if (assistKey && v.mode === "event" && !v.helmAway)
-        this.waitingKey = assistKey;
-      else if (assistKey && assistKey !== this.waitingKey && !this.modal)
-        this.modal = "assist";
-      else if (!assistKey && this.modal === "assist") this.modal = undefined;
+      if (this.modal === "assist") this.close();
     }
     const settled = newTideResult(prior, v);
     if (settled && v.receipt && !this.modal && !v.practice?.complete) {
@@ -1127,20 +1121,20 @@ export class VoyageScene extends VoyageSurface {
         });
       }
     });
-    if (this.assistKey && this.waitingKey === this.assistKey)
+    if (this.assistKey)
       this.button(
         p,
         v.helmAway
-          ? "Take the helm?"
+          ? "Helm unattended"
           : v.mode === "event"
-            ? "Cover the course?"
-            : "Cover a sailor?",
+            ? "Course handoff"
+            : "Crew handoff",
         40,
         910,
         238,
         44,
         () => this.open("assist"),
-        { small: true },
+        { small: true, art: "marker-helm.webp" },
       );
     if (prior && motion()) {
       if (prior.hull !== v.hull) {
@@ -2310,7 +2304,7 @@ export class VoyageScene extends VoyageSurface {
           351,
           course.name,
           () => {
-            this.session.act(move.id);
+            this.session.act(move.id, v.order);
           },
           trace,
         );
@@ -2474,13 +2468,13 @@ export class VoyageScene extends VoyageSurface {
       )
         this.effects.burst(x, 383, 0x9dc6a6, "water");
       const send = () => {
-        if (move) this.session.act(move.id);
+        if (move) this.session.act(move.id, v.order);
         this.effects.burst(x, 730, 0x9dc6b5, "water");
       };
       const action = move
         ? send
         : canOffer
-          ? () => void this.session.volunteer(i)
+          ? () => void this.session.volunteer(i, v.order)
           : undefined;
       const title = move
         ? `Send ${s.name}`
@@ -2488,7 +2482,7 @@ export class VoyageScene extends VoyageSurface {
           ? "Withdraw offer"
           : canOffer
             ? "Volunteer"
-            : "Awaiting helm";
+            : `Awaiting ${v.crew[v.helm]?.name ?? "helm"}`;
 
       if (action && !v.busy && !(move && canOffer)) {
         const foot = this.rect(
@@ -2534,7 +2528,7 @@ export class VoyageScene extends VoyageSurface {
           752,
           134,
           45,
-          () => void this.session.volunteer(i),
+          () => void this.session.volunteer(i, v.order),
           { disabled: v.busy },
         );
       } else {
@@ -2866,9 +2860,8 @@ export class VoyageScene extends VoyageSurface {
     if (!v.moves.length) {
       const played =
         v.acted.includes(v.me) || v.plays.some((play) => play.actor === v.me);
-      const waiting = v.crew
-        .filter((s) => !v.acted.includes(s.seat) && s.seat !== v.me)
-        .map((s) => s.name);
+      const waiting = waitingHumans(v);
+      const covered = v.coveredSeats.includes(v.me);
       this.image(
         p,
         played ? "marker-check.webp" : "marker-anchor.webp",
@@ -2880,7 +2873,11 @@ export class VoyageScene extends VoyageSurface {
       );
       this.label(
         p,
-        played ? "Your play is on the table" : "Waiting for the crew",
+        covered && played
+          ? "A bot covered your play"
+          : played
+            ? "Your play is on the table"
+            : "Waiting for the crew",
         BOARD_CENTER,
         717,
         850,
@@ -2888,9 +2885,11 @@ export class VoyageScene extends VoyageSurface {
       );
       this.label(
         p,
-        waiting.length
-          ? `Waiting for ${waiting.join(" and ")}`
-          : "The next decision will follow.",
+        covered && played
+          ? "You keep your seat. Wait for your next decision."
+          : waiting.length
+            ? `Waiting for ${waiting.join(" and ")}`
+            : "The next decision will follow.",
         BOARD_CENTER,
         757,
         850,
@@ -3352,7 +3351,8 @@ export class VoyageScene extends VoyageSurface {
       !v ||
       this.locked ||
       this.session.busy ||
-      !v.moves.some((m) => m.id === move.id)
+      !v.moves.some((m) => m.id === move.id) ||
+      !this.session.acceptsOrder(v.order)
     )
       return;
     this.modal = undefined;
@@ -3362,7 +3362,7 @@ export class VoyageScene extends VoyageSurface {
         playCue(
           v.tools.some((tool) => tool.key === card.key) ? "medallion" : "drop",
         );
-      this.session.act(move.id);
+      this.session.act(move.id, v.order);
       this.dirty = true;
       return;
     }
@@ -3405,9 +3405,14 @@ export class VoyageScene extends VoyageSurface {
       startScale = flying.scaleX;
     const targetScale = index >= 0 ? 0.78 : TABLEAU_HEIGHT / HAND_HEIGHT;
     const finish = this.onceAfter(420, () => {
-      playCue(index >= 0 ? "medallion" : "drop");
       this.locked = false;
-      this.session.act(move.id);
+      if (!this.session.acceptsOrder(v.order)) {
+        this.playOrigin = undefined;
+        this.dirty = true;
+        return;
+      }
+      playCue(index >= 0 ? "medallion" : "drop");
+      this.session.act(move.id, v.order);
       this.effects.burst(x, TIDE_ROW, 0xd2b47b, index >= 0 ? "stamp" : "dust");
       this.dirty = true;
     });
@@ -3516,7 +3521,7 @@ export class VoyageScene extends VoyageSurface {
                     ? "BOT READY"
                     : v.joinedSeats.includes(i)
                       ? "CHOOSING"
-                      : "AWAITING CREW",
+                      : "OPEN SEAT",
             x + 13,
             y + h / 2 - 33,
             w - 50,
@@ -3626,14 +3631,7 @@ export class VoyageScene extends VoyageSurface {
         bold: true,
         color: ivory,
       });
-      this.tag(
-        p,
-        (s.seat === v.me ? "YOU" : s.role) + (played ? " · PLAYED" : ""),
-        x - 42,
-        y + h / 2 + 39,
-        145,
-        muted,
-      );
+      this.tag(p, crewPlayStatus(v, i), x - 42, y + h / 2 + 39, 145, muted);
     });
   }
   private playSlotReading(
@@ -4520,6 +4518,7 @@ export class VoyageScene extends VoyageSurface {
         470,
         43,
         () => {
+          if (!this.session.acceptsOrder(v.order)) return;
           const current = this.refreshView();
           const next = courseAction(current, this.courseDraft);
           if (!next || next.disabled) return;
@@ -4530,9 +4529,9 @@ export class VoyageScene extends VoyageSurface {
               ? "Return to courses"
               : "Reconsider";
           } else if (next.kind === "commit") {
-            this.session.act(next.route.id);
+            this.session.act(next.route.id, v.order);
           } else {
-            void this.session.recommend(next.route.id);
+            void this.session.recommend(next.route.id, v.order);
           }
         },
         {
@@ -4640,7 +4639,7 @@ export class VoyageScene extends VoyageSurface {
         this.tag(p, "FIT FOR THE VOYAGE ›", x + 128, 849, 228, bronze);
         if (!v.busy)
           this.zone(p, x, 760, 365, 125, move.name + ". " + move.detail, () =>
-            this.session.act(move.id),
+            this.session.act(move.id, v.order),
           );
       });
     }
@@ -4652,7 +4651,7 @@ export class VoyageScene extends VoyageSurface {
         build.length ? 900 : 864,
         360,
         63,
-        () => this.session.act(keep.id),
+        () => this.session.act(keep.id, v.order),
         { primary: true, disabled: v.busy },
       );
   }
@@ -5457,7 +5456,7 @@ export class VoyageScene extends VoyageSurface {
           return;
         }
         this.close();
-        this.session.act(confirmed.id);
+        this.session.act(confirmed.id, v.order);
       },
       {
         primary: inevitable,
@@ -6568,7 +6567,7 @@ export class VoyageScene extends VoyageSurface {
     this.label(
       p,
       v.helmAway
-        ? `${v.crew[v.helm]?.name ?? "The helm"} is away. Take over the voyage?`
+        ? `${v.crew[v.helm]?.name ?? "The helm"} has not checked in. Take the helm?`
         : v.mode === "event"
           ? `Let a bot choose the course for ${v.crew[v.courseSeat]?.name}, or wait for your friend.`
           : "Let a bot cover a waiting sailor, or wait for your friend.",
@@ -6577,17 +6576,27 @@ export class VoyageScene extends VoyageSurface {
       820,
       { center: true, size: 28, bold: true, maxHeight: 65 },
     );
+    this.label(
+      p,
+      v.helmAway
+        ? "The helm passes to you. The former helm keeps their own sailor and equipment."
+        : "A bot makes one decision for the named sailor. They keep their seat and may return for the next decision.",
+      800,
+      450,
+      770,
+      { center: true, size: 21, color: muted, maxHeight: 52 },
+    );
     this.button(p, "Keep waiting", 610, 650, 380, 52, () => this.close());
     if (v.helmAway)
       this.button(
         p,
         "Take the helm",
         550,
-        505,
+        535,
         500,
         64,
         () => {
-          void this.session.takeHelm();
+          void this.session.takeHelm(v.order);
           this.close();
         },
         { primary: true, disabled: v.busy },
@@ -6598,11 +6607,11 @@ export class VoyageScene extends VoyageSurface {
           p,
           `Cover ${v.crew[seat]?.name ?? "sailor"}`,
           v.assistSeats.length === 1 ? 630 : 450 + i * 355,
-          505,
+          535,
           340,
           64,
           () => {
-            void this.session.assist(seat);
+            void this.session.assist(seat, v.order);
             this.close();
           },
           { primary: true, disabled: v.busy },
