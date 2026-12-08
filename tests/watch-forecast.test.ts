@@ -9,6 +9,7 @@ import {
   previewRoutes,
   type Voyage,
 } from "@seventh-tide/rules";
+import { watchDangerReading } from "../web/watch-reading.ts";
 import { watchReplays } from "./fixtures/watch-forecast.ts";
 import { projectGame } from "../web/game/model.ts";
 import { seatMoves } from "@seventh-tide/rules/crew";
@@ -118,4 +119,74 @@ await test("the solo view uses the same public readings and only previews author
     previewWatchActions(state, seatMoves(state, 0, 1)),
   );
   assert.equal(read({ ...state, phase: "board" }).certainty, "boarding");
+});
+
+await test("an exact final play can remove all surviving courses, with a legal alternative", () => {
+  const state = ["spar", "course-wreck", "swim-0", "comb-2", "hook-1"].reduce(
+    play,
+    start(1013904226, 31),
+  );
+  const forecasts = previewWatchActions(state, seatMoves(state, 0, 3));
+  const fatal = forecasts["net-0"];
+  const safe = forecasts["float-0"];
+  assert.ok(fatal && safe);
+  assert.deepEqual(fatal.courses, { total: 2, surviving: 0 });
+  assert.equal(fatal.pending.length, 0);
+  assert.equal(
+    watchDangerReading(fatal, true, Object.values(forecasts))?.alternative,
+    "Another play can save the watch.",
+  );
+  assert.match(watchDangerReading(fatal, true)?.title ?? "", /fatal if played/);
+  assert.ok((safe.courses?.surviving ?? 0) > 0);
+  assert.equal(state.phase, "cards");
+  assert.deepEqual(fatal, read(play(state, "net-0")));
+  assert.ok(
+    previewRoutes(play(state, "net-0")).every(
+      ({ forecast }) => forecast.outcome === "lost",
+    ),
+  );
+  assert.ok(
+    previewRoutes(play(state, "float-0")).some(
+      ({ forecast }) => forecast.outcome !== "lost",
+    ),
+  );
+});
+
+await test("a provisional losing reading does not treat two unknown plays as committed", () => {
+  const state = [
+    "spar",
+    "course-wreck",
+    "swim-0",
+    "lantern-0",
+    "line-1",
+    "line-2",
+    "dive",
+    "swim-1",
+  ].reduce(play, start(0, 31));
+  const forecasts = previewWatchActions(state, seatMoves(state, 0, 3));
+  const fatal = forecasts["lash-0"];
+  assert.ok(fatal && forecasts["anchor-0"]);
+  assert.equal(fatal.courses?.surviving, 0);
+  assert.equal(fatal.pending.length, 2);
+  assert.equal(watchDangerReading(fatal, true)?.detail, "2 plays remain.");
+  assert.equal(fatal.certainty, "pending");
+  assert.equal(play(state, "lash-0").phase, "cards");
+});
+
+await test("hypothetical final plays do not disclose private special-event eligibility", () => {
+  for (const key of ["journey-cards-3", "journey-cards-4"] as const) {
+    let state = replay(key);
+    while (state.acted.length < 2) {
+      const choice = moves(state)[0];
+      assert.ok(choice);
+      state = play(state, choice.id);
+    }
+    const choice = moves(state)[0];
+    assert.ok(choice);
+    const forecast = previewWatchActions(state, [choice])[choice.id];
+    assert.equal(forecast?.courses, null);
+    const event = play(state, choice.id);
+    assert.equal(event.phase, "event");
+    assert.ok(read(event).courses);
+  }
 });

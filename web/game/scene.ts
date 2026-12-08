@@ -4,6 +4,7 @@ import {
   shelterTargetReading,
   watchReadings,
   watchStatus,
+  watchDangerReading,
 } from "../watch-reading.ts";
 import { challenges, challengeInfo } from "@seventh-tide/rules";
 import { reportTitle, type JournalEntry } from "./journal.ts";
@@ -81,6 +82,8 @@ import { playPreview } from "./play-preview.ts";
 import {
   availableCourse,
   courseAction,
+  confirmFatalCourse,
+  noSurvivingCourse,
   draftCourse,
   retainCourse,
   type CourseDraft,
@@ -260,7 +263,7 @@ export class VoyageScene extends VoyageSurface {
     };
     this.input.keyboard?.on("keydown-ENTER", key);
     this.input.keyboard?.on("keydown-SPACE", key);
-    this.input.keyboard?.on("keydown-ESC", () => {
+    this.input.keyboard?.on("keyup-ESC", () => {
       if (this.cancelDrag) {
         this.cancelDrag();
         return;
@@ -271,6 +274,12 @@ export class VoyageScene extends VoyageSurface {
       }
       this.selected = "";
       this.selectedTool = false;
+      if (this.courseDraft) {
+        const course = this.view?.routes.find(
+          ({ id }) => id === this.courseDraft?.id,
+        );
+        this.focusedName = course ? `Select ${course.name}` : "";
+      }
       this.courseDraft = undefined;
       this.dirty = true;
     });
@@ -2655,6 +2664,32 @@ export class VoyageScene extends VoyageSurface {
       color: muted,
       maxHeight: 52,
     });
+    const warning = watchDangerReading(
+      watch,
+      Boolean(projection),
+      Object.values(v.watchActions),
+    );
+    if (warning) {
+      this.metal(layer, left - 4, 661, 242, 129);
+      this.image(layer, "marker-warning.webp", left + 5, 671, 22, 22, false);
+      this.label(layer, warning.title, left + 34, 670, 193, {
+        size: 19,
+        bold: true,
+        color: red,
+        maxHeight: 46,
+      });
+      this.label(layer, warning.detail, left + 7, 710, 218, {
+        size: 18,
+        color: ivory,
+        maxHeight: 42,
+      });
+      if (warning.alternative)
+        this.label(layer, warning.alternative, left + 7, 749, 218, {
+          size: 17,
+          color: teal,
+          maxHeight: 39,
+        });
+    }
     const shelter = shelterTargetReading(watch);
     if (shelter)
       this.label(layer, shelter, left, 414, width, {
@@ -3918,6 +3953,8 @@ export class VoyageScene extends VoyageSurface {
     const owner = v.crew[v.courseSeat]?.name ?? "The helm";
     const action = courseAction(v, this.courseDraft);
     const selected = action?.route;
+    const allFatal = noSurvivingCourse(v.routes);
+    const prefix = allFatal ? "NO COURSE SAVES ALL THREE · " : "";
     const selectionHeading = selected
       ? `${v.me === v.courseSeat ? "SELECTED" : "FLAG FOR " + owner.toUpperCase()} · ${selected.name.toUpperCase()}`
       : "";
@@ -3929,11 +3966,11 @@ export class VoyageScene extends VoyageSurface {
         : `RECOMMEND A COURSE TO ${owner.toUpperCase()}`;
     const heading = this.tag(
       p,
-      selectionHeading || courseHeading,
+      prefix + (selectionHeading || courseHeading),
       BOARD_CENTER,
       299,
-      1000,
-      bronze,
+      1100,
+      allFatal ? red : bronze,
       true,
     );
     const locked = v.requirements.filter(
@@ -4379,14 +4416,15 @@ export class VoyageScene extends VoyageSurface {
               this.routePreview = r.id;
               preview(r);
               heading.setText(
-                isSelected
-                  ? selectionHeading
-                  : `PREVIEW · ${r.name.toUpperCase()}`,
+                prefix +
+                  (isSelected
+                    ? selectionHeading
+                    : `PREVIEW · ${r.name.toUpperCase()}`),
               );
             } else if (this.routePreview === r.id) {
               this.routePreview = "";
               preview(selected);
-              heading.setText(selectionHeading || courseHeading);
+              heading.setText(prefix + (selectionHeading || courseHeading));
             }
             this.tweens.killTweensOf(c);
             if (motion())
@@ -4422,7 +4460,9 @@ export class VoyageScene extends VoyageSurface {
           if (next.kind === "review") {
             this.fatalCourse = next.route.id;
             this.open("fatal-course");
-            this.focusedName = "Reconsider";
+            this.focusedName = next.inevitable
+              ? "Return to courses"
+              : "Reconsider";
           } else if (next.kind === "commit") {
             this.session.act(next.route.id);
           } else {
@@ -5197,12 +5237,21 @@ export class VoyageScene extends VoyageSurface {
   private fatalCourseDialog(p: Layer, v: GameView) {
     const route = v.routes.find((r) => r.id === this.fatalCourse);
     const danger = route ? routeDanger(v, route) : "";
-    const legal =
-      route &&
-      danger &&
-      v.me === v.courseSeat &&
-      v.moves.some((m) => m.id === route.id);
-    this.sheet(p, 390, 265, 820, 470, "A FATAL COURSE");
+    const inevitable = noSurvivingCourse(v.routes);
+    const legal = confirmFatalCourse(
+      v,
+      this.courseDraft,
+      this.fatalCourse,
+      inevitable,
+    );
+    this.sheet(
+      p,
+      390,
+      265,
+      820,
+      470,
+      inevitable ? "NO SAFE PASSAGE" : "A FATAL COURSE",
+    );
     this.image(p, "marker-warning.webp", 763, 370, 74, 74, false);
     this.label(p, route?.name ?? "The course has changed", 800, 453, 728, {
       center: true,
@@ -5216,32 +5265,69 @@ export class VoyageScene extends VoyageSurface {
       800,
       519,
       730,
-      { center: true, size: 26, color: red, bold: true },
+      {
+        center: true,
+        size: 26,
+        color: red,
+        bold: true,
+        maxHeight: 40,
+      },
     );
-    this.label(p, "The voyage ends if you commit this course.", 800, 563, 720, {
-      center: true,
-      size: 23,
-      color: muted,
-      italic: true,
-    });
-    this.button(p, "Reconsider", 435, 630, 334, 61, () => this.close(), {
-      primary: true,
-      art: "marker-helm.webp",
-    });
+    this.label(
+      p,
+      inevitable
+        ? "No remaining course saves all three. Choose how the voyage ends."
+        : "The voyage ends if you commit this course.",
+      800,
+      563,
+      720,
+      {
+        center: true,
+        size: 23,
+        color: muted,
+        italic: true,
+        maxHeight: 52,
+      },
+    );
     this.button(
       p,
-      "Commit fatal course",
+      inevitable ? "Return to courses" : "Reconsider",
+      435,
+      630,
+      334,
+      61,
+      () => this.close(),
+      {
+        primary: !inevitable,
+        art: "marker-helm.webp",
+      },
+    );
+    this.button(
+      p,
+      inevitable ? "Accept the loss" : "Commit fatal course",
       830,
       630,
       334,
       61,
       () => {
-        if (!legal || !route) return;
-        const id = route.id;
+        const confirmed = confirmFatalCourse(
+          this.refreshView(),
+          this.courseDraft,
+          this.fatalCourse,
+          inevitable,
+        );
+        if (!confirmed) {
+          this.dirty = true;
+          return;
+        }
         this.close();
-        this.session.act(id);
+        this.session.act(confirmed.id);
       },
-      { disabled: !legal || v.busy, art: "marker-warning.webp" },
+      {
+        primary: inevitable,
+        disabled: !legal || v.busy,
+        art: "marker-warning.webp",
+      },
     );
   }
   private audioDialog(p: Layer) {
@@ -5984,13 +6070,21 @@ export class VoyageScene extends VoyageSurface {
           color: sideEffects.length ? bronze : muted,
         },
       );
+      const danger = v.watchActions[move.id];
+      const caution = danger && watchDangerReading(danger, true);
       this.tag(
         cardLayer,
-        delta === 0 ? "CHOOSE · NO NET WARMTH" : "CHOOSE  ›",
+        caution
+          ? danger.pending.length
+            ? "NO SAFE COURSE YET"
+            : "ALL COURSES FATAL"
+          : delta === 0
+            ? "CHOOSE · NO NET WARMTH"
+            : "CHOOSE  ›",
         x,
         675,
         215,
-        delta === 0 ? muted : bronze,
+        caution ? red : delta === 0 ? muted : bronze,
         true,
       );
       if (!v.busy)
@@ -6051,13 +6145,15 @@ export class VoyageScene extends VoyageSurface {
         v.actionPreviews[move.id]?.find(
           (change) => change.sailor === v.me && change.resource === "ration",
         )?.amount ?? 0;
+      const danger = v.watchActions[move.id];
+      const caution = danger && watchDangerReading(danger, true);
       this.tag(
         layer,
-        `${move.retain ? "KEEP TOOL" : "DRAW EQUIPMENT"} · RATION ${food} → ${after ?? food + delta}  ›`,
+        `RATION ${food} → ${after ?? food + delta} · ${caution ? (danger.pending.length ? "NO SAFE COURSE YET" : "ALL COURSES FATAL") : move.retain ? "KEEP TOOL" : "DRAW EQUIPMENT"}  ›`,
         x + 230,
         y + 116,
         420,
-        bronze,
+        caution ? red : bronze,
         true,
       );
       if (!v.busy)

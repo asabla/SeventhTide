@@ -119,6 +119,14 @@ function isWatchForecast(value: unknown) {
       (value.certainty === "boarding" ||
         value.certainty === "pending" ||
         value.certainty === "confirmed") &&
+      (value.courses === null ||
+        (record(value.courses) &&
+          typeof value.courses.total === "number" &&
+          nonnegativeCount(value.courses.total) &&
+          value.courses.total > 0 &&
+          typeof value.courses.surviving === "number" &&
+          nonnegativeCount(value.courses.surviving) &&
+          value.courses.surviving <= value.courses.total)) &&
       Array.isArray(value.pending) &&
       value.pending.every(sailor) &&
       (value.pressure === null ||

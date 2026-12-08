@@ -6,6 +6,8 @@ import { projectGame } from "../web/game/model.ts";
 import {
   availableCourse,
   courseAction,
+  confirmFatalCourse,
+  noSurvivingCourse,
   draftCourse,
   retainCourse,
 } from "../web/game/course-decision.ts";
@@ -56,6 +58,7 @@ await test("a course draft is local, reversible and limited to the current owner
   );
   assert.equal(retainCourse({ ...crossing, tide: 9 }, draft), undefined);
   assert.equal(retainCourse({ ...crossing, courseSeat: 1 }, draft), undefined);
+  assert.equal(retainCourse({ ...crossing, helm: 1 }, draft), undefined);
   assert.equal(retainCourse({ ...crossing, moves: [] }, draft), undefined);
   assert.equal(retainCourse({ ...crossing, mode: "won" }, draft), undefined);
   assert.equal(availableCourse(crossing, "unknown"), undefined);
@@ -117,4 +120,74 @@ await test("the confirmed settlement sound reaches the rail at the same time as 
     );
   });
   assert.deepEqual(voyageCues(after, after), []);
+});
+
+await test("inevitable loss has its own order, and the current authority must confirm it", () => {
+  const terminal = [
+    "spar",
+    "course-wreck",
+    "swim-0",
+    "comb-2",
+    "hook-1",
+    "net-0",
+  ].reduce(play, start(1013904226, 31));
+  const fatal = view(terminal);
+  assert.ok(noSurvivingCourse(fatal.routes));
+  assert.ok(!noSurvivingCourse(crossing.routes));
+  assert.ok(!noSurvivingCourse([]));
+  const route = fatal.routes[0];
+  assert.ok(route);
+  const draft = draftCourse(fatal, route.id);
+  const action = courseAction(fatal, draft);
+  assert.equal(action?.kind, "review");
+  assert.equal(action?.inevitable, true);
+  assert.equal(action?.label, "Review final order");
+  assert.equal(confirmFatalCourse(fatal, draft, route.id, true), route);
+  assert.equal(confirmFatalCourse(fatal, draft, route.id, false), undefined);
+  assert.equal(
+    confirmFatalCourse({ ...fatal, busy: true }, draft, route.id, true),
+    undefined,
+  );
+  assert.equal(
+    confirmFatalCourse({ ...fatal, courseSeat: 1 }, draft, route.id, true),
+    undefined,
+  );
+  assert.equal(
+    confirmFatalCourse({ ...fatal, helm: 1 }, draft, route.id, true),
+    undefined,
+  );
+  assert.equal(
+    confirmFatalCourse({ ...fatal, moves: [] }, draft, route.id, true),
+    undefined,
+  );
+  assert.equal(terminal.phase, "event");
+  assert.equal(play(terminal, route.id).phase, "lost");
+  const guest = { ...fatal, me: 1, moves: [] };
+  assert.equal(
+    courseAction(guest, draftCourse(guest, route.id))?.kind,
+    "raise",
+  );
+});
+
+await test("the final crossing allows choosing either inevitable consequence, without removing legal courses", () => {
+  const history =
+    "spar course-wreck swim-0 patch-0 bell-1 lantern-2 hull swim-2 wrap-0-0 comb-1 hook-2 dive swim-0 mitts-0 feed-1-2 line-2-keep dive swim-1 feed-0-1 feed-1-0 craftnell-2 haul-locker rig-basket swim-0 rig-0 block-1 lull-2 dive swim-2 hatch-0 patch-1 float-2 dive swim-0 craftmara-0 cask-1 feed-2-0 dive swim-1 feed-0-1 float-1 lash-2".split(
+      " ",
+    );
+  const state = history.reduce(play, start(2654435761, 31));
+  const final = view(state);
+  assert.equal(final.tide, 8);
+  assert.equal(final.mode, "event");
+  assert.ok(noSurvivingCourse(final.routes));
+  assert.equal(final.routes.length, 2);
+  for (const route of final.routes) {
+    assert.ok(
+      confirmFatalCourse(final, draftCourse(final, route.id), route.id, true),
+    );
+    assert.equal(play(state, route.id).phase, "lost");
+  }
+  const hull = final.routes.find(({ id }) => id === "hull");
+  const dive = final.routes.find(({ id }) => id === "dive");
+  assert.equal(hull?.forecast.hull, 0);
+  assert.ok((dive?.forecast.hull ?? 0) > 0);
 });

@@ -2048,7 +2048,7 @@ export function encounterRequirements(state: Voyage): EncounterRequirement[] {
  * The hull route is a reference course, not a recommendation. Some encounters
  * have no hull route; those must wait for their actual choices.
  */
-export function watchForecast(state: Voyage) {
+export function watchForecast(state: Voyage, publishEvent = true) {
   if (!["board", "cards", "event"].includes(state.phase)) return null;
   const boarding = state.phase === "board";
   const position = boarding
@@ -2078,10 +2078,26 @@ export function watchForecast(state: Voyage) {
           detail: "",
         })
       : null;
-  // Do not query event move availability in cards: e.g. the locker contents and
-  // a swimmer's ability to sacrifice equipment are not public at this point.
+  // For ordinary encounters the current public condition is sufficient to try
+  // each course. Do not assume any further contribution from the waiting crew.
+  // Hidden locker/undertow eligibility must wait for the actual event publication,
+  // including when a hypothetical final play would advance to that phase.
+  const routes =
+    !boarding &&
+    position.swimmer !== null &&
+    (!special || (state.phase === "event" && publishEvent))
+      ? previewRoutes({ ...position, phase: "event" })
+      : [];
+  const courseOutcomes = routes.length
+    ? {
+        total: routes.length,
+        surviving: routes.filter(({ forecast }) => forecast.outcome !== "lost")
+          .length,
+      }
+    : null;
   return {
     certainty,
+    courses: courseOutcomes,
     pending: position.crew.flatMap((_, i) =>
       position.acted.includes(i) ? [] : [i],
     ),
@@ -2117,7 +2133,7 @@ export type WatchForecast = NonNullable<ReturnType<typeof watchForecast>>;
 export function previewWatchActions(state: Voyage, choices: readonly Move[]) {
   if (state.phase !== "cards") return {};
   return Object.fromEntries(
-    choices.map(({ id }) => [id, watchForecast(play(state, id))]),
+    choices.map(({ id }) => [id, watchForecast(play(state, id), false)]),
   );
 }
 
