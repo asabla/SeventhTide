@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { start, rulesVersion, type Voyage } from "@seventh-tide/rules";
+import {
+  start,
+  play as commitMove,
+  previewActions,
+  rulesVersion,
+  type Voyage,
+} from "@seventh-tide/rules";
 import { botMove, playWithBots, seatMoves } from "@seventh-tide/rules/crew";
 import {
   projectGame,
   routeDanger,
   routeLines,
   equipmentCard,
+  salvageReadings,
 } from "../web/game/model.ts";
 import { buoyClueCue, voyageCues } from "../web/game/audio-plan.ts";
 import { newPublicPlay, resourceImpact } from "../web/game/motion-plan.ts";
@@ -119,6 +126,51 @@ await test("the canvas view exposes every legal move at every phase without usin
     }
   for (const mode of ["salvage", "board", "cards", "event", "recover"])
     assert.ok(modes.has(mode), mode);
+});
+await test("salvage readings match immediate public outcomes for every opening supply", () => {
+  for (const version of [1, 2, 10, 11, rulesVersion]) {
+    const offered = new Set<string>();
+    for (let seed = 0; seed < 24; seed++) {
+      const state = start(seed * 7123 + 123, version);
+      const decision = view(state);
+      for (const card of decision.decisions) {
+        offered.add(card.key);
+        const next = commitMove(state, card.key);
+        assert.deepEqual(card.salvageReadings, [
+          {
+            resource: "hull",
+            label: "Hull",
+            before: state.hull,
+            after: next.hull,
+          },
+          {
+            resource: "cold",
+            label: "Cold each",
+            before: state.crew[0]?.cold,
+            after: next.crew[0]?.cold,
+          },
+          {
+            resource: "ration",
+            label: "Rations each",
+            before: state.crew[0]?.food,
+            after: next.crew[0]?.food,
+          },
+        ]);
+        for (let seat = 0; seat < state.crew.length; seat++) {
+          assert.equal(next.crew[seat]?.cold, card.salvageReadings?.[1]?.after);
+          assert.equal(next.crew[seat]?.food, card.salvageReadings?.[2]?.after);
+        }
+        assert.equal(Boolean(card.positions), version >= 2);
+      }
+      assert.deepEqual(previewActions(state, []), {});
+      assert.equal(salvageReadings(state, undefined), undefined);
+      assert.equal(
+        salvageReadings(state, [{ resource: "cold", sailor: 1, amount: 1 }]),
+        undefined,
+      );
+    }
+    assert.deepEqual([...offered].toSorted(), ["canvas", "locker", "spar"]);
+  }
 });
 await test("an equipment face retains dynamic effects, costs, and target variants", () => {
   const held = {

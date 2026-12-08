@@ -1447,7 +1447,7 @@ function resourceChanges(before: Voyage, after: Voyage) {
 // Preview only immediate public resource changes. No drawn card or private
 // hand is returned. The caller supplies the moves authorised for that seat.
 export function previewActions(state: Voyage, choices: readonly Move[]) {
-  if (state.phase !== "cards") return {};
+  if (state.phase !== "cards" && state.phase !== "salvage") return {};
   return Object.fromEntries(
     choices.map((move) => [
       move.id,

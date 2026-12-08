@@ -499,7 +499,7 @@ export class VoyageSurface extends Scene {
     if (opts.back) this.image(c, "abyss-back.webp", l, t, w, h, false);
     else {
       this.image(c, "abyss-face.webp", l, t, w, h, false);
-      if (card.positions) {
+      if (card.flavor === "Salvage" || card.positions) {
         if (card.flavor === "Salvage") this.salvageFace(c, card, w, h);
         else this.roleFace(c, card, w, h);
         if (opts.disabled) c.setAlpha(0.73);
@@ -684,54 +684,124 @@ export class VoyageSurface extends Scene {
     });
   }
   private salvageFace(c: Layer, card: Card, w: number, h: number) {
-    const left = -w / 2 + 23,
-      top = -h / 2 + 15,
-      width = w - 46;
-    const title = this.label(c, card.name, 0, top + 4, width, {
+    const left = -w / 2 + 24,
+      top = -h / 2 + 18,
+      width = w - 48;
+    this.label(c, card.name, 0, top, width, {
       center: true,
-      size: 34,
+      size: 36,
       bold: true,
       color: ink,
-      maxHeight: 42,
+      maxHeight: 44,
     });
-    const artTop = top + title.height + 14;
-    this.image(c, card.art, left, artTop, width, 142, true);
-    this.rect(c, left, artTop, width, 142, 0, 0, 0, 0x625037);
-    const detail = this.label(c, card.effect, left, artTop + 154, width, {
-      size: 21,
-      bold: true,
-      color: ink,
-      maxHeight: 86,
-    });
-    const previewTop = artTop + 162 + detail.height;
-    this.rule(c, left, previewTop, width, 0x745c3e, 0.9);
-    const grant = card.positions;
-    if (!grant) return;
-    this.label(c, grant.name, 0, previewTop + 8, width, {
-      center: true,
-      size: 24,
-      bold: true,
-      color: "#37584f",
-    });
-    const rowTop = previewTop + 43;
-    const half = (width - 18) / 2;
-    for (const [i, label, description] of [
-      [0, "ON THE RAFT", grant.raft],
-      [1, "IN THE WATER", grant.water],
-    ] as const) {
-      const x = left + i * (half + 18);
-      this.tag(c, label, x, rowTop, half, "#795033");
-      this.label(c, description, x, rowTop + 22, half, {
-        size: 17,
+    const artTop = top + 53;
+    this.image(c, card.art, left, artTop, width, 134, true);
+    this.rect(c, left, artTop, width, 134, 0, 0, 0, 0x625037);
+    const readingTop = artTop + 142;
+    if (card.salvageReadings) {
+      this.tag(c, "AFTER SALVAGE", 0, readingTop, width, "#795033", true);
+      const cell = width / 3;
+      card.salvageReadings.forEach((r, i) => {
+        const x = left + i * cell;
+        const good =
+          r.resource === "cold" ? r.after < r.before : r.after > r.before;
+        const color = r.after === r.before ? ink : good ? "#34584c" : "#87402c";
+        if (i) this.rect(c, x, readingTop + 29, 1, 57, 0x92734b, 0.55, 0);
+        this.image(
+          c,
+          `marker-ink-${r.resource}.webp`,
+          x + cell / 2 - 9,
+          readingTop + 26,
+          18,
+          18,
+          false,
+        );
+        this.tag(
+          c,
+          r.label,
+          x + cell / 2,
+          readingTop + 43,
+          cell - 6,
+          "#795033",
+          true,
+        );
+        this.label(
+          c,
+          `${r.before} → ${r.after}`,
+          x + cell / 2,
+          readingTop + 64,
+          cell - 10,
+          { center: true, size: 30, bold: true, color },
+        );
+      });
+    } else {
+      this.label(c, card.effect, left, readingTop, width, {
+        size: 23,
+        bold: true,
         color: ink,
-        maxHeight: h / 2 - rowTop - 65,
+        maxHeight: 99,
       });
     }
-    this.label(c, "Take this supply  ›", 0, h / 2 - 55, width, {
+    const grant = card.positions;
+    const grantTop = readingTop + 106;
+    this.rule(c, left, grantTop - 5, width, 0x745c3e, 0.9);
+    if (grant) {
+      this.tag(
+        c,
+        "TWO COPIES ADDED TO THE DECK",
+        0,
+        grantTop,
+        width,
+        "#795033",
+        true,
+      );
+      this.label(c, grant.name, 0, grantTop + 21, width, {
+        center: true,
+        size: 28,
+        bold: true,
+        color: "#37584f",
+        maxHeight: 35,
+      });
+      const roles = [
+        {
+          heading: "ON RAFT",
+          description: grant.raft,
+          marker: "marker-anchor.webp",
+        },
+        {
+          heading: "IN WATER",
+          description: grant.water,
+          marker: "marker-water.webp",
+        },
+      ];
+      roles.forEach((role, i) => {
+        const y = grantTop + 57 + i * 57;
+        this.image(c, role.marker, left + 2, y + 2, 22, 22, false);
+        this.tag(c, role.heading, left + 30, y + 3, 91, "#795033");
+        this.label(c, role.description, left + 126, y, width - 126, {
+          size: 20,
+          color: ink,
+          maxHeight: 51,
+        });
+        if (!i) this.rule(c, left, y + 54, width, 0x967c55, 0.55);
+      });
+    } else
+      this.label(
+        c,
+        "The choice affects the raft and all three sailors.",
+        0,
+        grantTop + 28,
+        width,
+        { size: 24, color: ink, center: true, italic: true },
+      );
+    // The lower engraving is part of the card, not a separate web button.
+    const footer = h / 2 - 51;
+    this.rule(c, left, footer, width, 0x967c55, 0.6);
+    this.label(c, "Take this supply  ›", 0, footer + 4, width, {
       center: true,
-      color: "#795033",
-      size: 18,
+      size: 23,
       bold: true,
+      color: "#69462c",
     });
   }
   protected deal(c: Layer, w: number, h: number, delay = 0) {

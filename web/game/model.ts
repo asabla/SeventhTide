@@ -59,6 +59,12 @@ import {
 } from "../../shared/crew-signals.ts";
 export { signalLabels } from "../../shared/crew-signals.ts";
 
+export interface SalvageReading {
+  resource: "hull" | "cold" | "ration";
+  label: string;
+  before: number;
+  after: number;
+}
 export interface Card {
   key: string;
   name: string;
@@ -70,6 +76,7 @@ export interface Card {
   positions?: { name: string; raft: string; water: string };
   tool?: boolean;
   pairHint?: string;
+  salvageReadings?: SalvageReading[];
 }
 export interface Player {
   id: CharacterId;
@@ -418,6 +425,49 @@ export interface Projection {
   error: string;
   notice: string;
 }
+// Salvage is a public decision. Read actual legal-move deltas from the
+// shared rules or authenticated snapshot, never from the printed prose.
+export function salvageReadings(
+  state: Pick<Voyage, "hull" | "crew">,
+  changes: readonly ResourceChange[] | undefined,
+): SalvageReading[] | undefined {
+  if (!changes) return undefined;
+  const hull =
+    state.hull + (changes.find((c) => c.resource === "hull")?.amount ?? 0);
+  const readings: SalvageReading[] = [
+    { resource: "hull", label: "Hull", before: state.hull, after: hull },
+  ];
+  for (const resource of ["cold", "ration"] as const) {
+    const before = state.crew.map((s) =>
+      resource === "cold" ? s.cold : s.food,
+    );
+    const after = before.map(
+      (value, seat) =>
+        value +
+        (changes.find((c) => c.resource === resource && c.sailor === seat)
+          ?.amount ?? 0),
+    );
+    // All starting sailors share a condition. If that ever changes, preserve
+    // the full descriptive fallback rather than misrepresenting their values.
+    const from = before[0],
+      to = after[0];
+    if (
+      from === undefined ||
+      to === undefined ||
+      !before.every((v) => v === from) ||
+      !after.every((v) => v === to)
+    )
+      return undefined;
+    readings.push({
+      resource,
+      label: resource === "cold" ? "Cold each" : "Rations each",
+      before: from,
+      after: to,
+    });
+  }
+  return readings;
+}
+
 export function projectGame(input: Projection): GameView {
   const { state, shared, online, setup } = input;
   const s = shared ?? state;
@@ -439,6 +489,9 @@ export function projectGame(input: Projection): GameView {
     ? []
     : (shared?.choices ??
       (online || setup ? [] : seatMoves(state, me, humans)));
+  const actionPreviews =
+    shared?.actionPreviews ??
+    (online || setup ? {} : previewActions(state, moves));
   const localEvent = !online ? currentEvent(state) : undefined;
   const pursuit = shared ? shared.seaPursuit : seaPursuit(state);
   const creature = creatureIn(s);
@@ -580,24 +633,28 @@ export function projectGame(input: Projection): GameView {
   if (mode === "cards" && !held.length) tools = actionCards(moves);
   const decisions: Card[] =
     mode === "salvage"
-      ? moves.map((move) => ({
-          key: move.id,
-          name: move.name,
-          art: `salvage:${move.id}`,
-          flavor: "Salvage",
-          effect: move.detail,
-          ...((s.rulesVersion ?? 1) >= 2
-            ? {
-                positions: {
-                  name: salvagePreview(move.id).name,
-                  raft: salvagePreview(move.id).raft.text,
-                  water: salvagePreview(move.id).water.text,
-                },
-              }
-            : {}),
-          cost: "",
-          moves: [move],
-        }))
+      ? moves.map((move) => {
+          const readings = salvageReadings(s, actionPreviews[move.id]);
+          return {
+            key: move.id,
+            name: move.name,
+            art: `salvage:${move.id}`,
+            flavor: "Salvage",
+            effect: move.detail,
+            ...(readings ? { salvageReadings: readings } : {}),
+            ...((shared ? (shared.rulesVersion ?? 1) >= 2 : Boolean(state.deck))
+              ? {
+                  positions: {
+                    name: salvagePreview(move.id).name,
+                    raft: salvagePreview(move.id).raft.text,
+                    water: salvagePreview(move.id).water.text,
+                  },
+                }
+              : {}),
+            cost: "",
+            moves: [move],
+          };
+        })
       : mode === "recover"
         ? [
             ...(find ? [equipmentCard(find, false, [], true)] : []),
@@ -704,9 +761,7 @@ export function projectGame(input: Projection): GameView {
     rigMoves:
       mode === "recover" ? moves.filter((m) => m.id.startsWith("rig-")) : [],
     moves,
-    actionPreviews:
-      shared?.actionPreviews ??
-      (online || setup ? {} : previewActions(state, moves)),
+    actionPreviews,
     acted: s.acted,
     plays: s.plays,
     routes: shared?.event?.routes ?? (online ? [] : previewRoutes(state)),
