@@ -45,6 +45,7 @@ import {
   toggleAudio,
 } from "../sound.ts";
 import { SeaWeather, TableEffects } from "./effects.ts";
+import { seaState } from "./weather-plan.ts";
 import {
   boardingForecast,
   endingReadings,
@@ -496,21 +497,8 @@ export class VoyageScene extends VoyageSurface {
         ease: "Cubic.easeOut",
       });
     }
-    if (changed || prior?.pursuit !== v.pursuit) {
-      const stage = stormStage(v);
-      setSeaAtmosphere(
-        v.mode === "won"
-          ? "shore"
-          : v.mode === "lost"
-            ? "lost"
-            : ["setup", "lobby", "join"].includes(v.mode)
-              ? "harbour"
-              : stage !== "open"
-                ? stage
-                : v.pursuit === "closing" || v.mode === "event"
-                  ? "storm"
-                  : "open",
-      );
+    if (seaState(prior) !== seaState(v) || !prior) {
+      setSeaAtmosphere(seaState(v));
     }
     if (
       changed ||

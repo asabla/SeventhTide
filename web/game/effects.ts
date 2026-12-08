@@ -2,7 +2,7 @@ import type { GameObjects, Scene } from "phaser";
 import type { GameView } from "./model.ts";
 import { WIDTH, HEIGHT } from "./layout.ts";
 import { RESOURCE_FLOW_MS } from "./motion-plan.ts";
-import { stormStage, weatherIntensity } from "./survival-view.ts";
+import { approachWeather, weatherProfile } from "./weather-plan.ts";
 
 const mistKey = "weather:mist";
 function mistTexture(scene: Scene) {
@@ -19,6 +19,23 @@ function mistTexture(scene: Scene) {
   texture.refresh();
 }
 
+// White radial falloff permits separate, restrained colour washes without
+// tinting the cards or altering the original chart illustration.
+const glowKey = "weather:glow";
+function glowTexture(scene: Scene) {
+  if (scene.textures.exists(glowKey)) return;
+  const texture = scene.textures.createCanvas(glowKey, 256, 256);
+  if (!texture) return;
+  const ctx = texture.getContext();
+  const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gradient.addColorStop(0, "rgba(255,255,255,1)");
+  gradient.addColorStop(0.32, "rgba(255,255,255,0.55)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 256, 256);
+  texture.refresh();
+}
+
 /** A bounded, noninteractive sea layer below the playing surface. */
 export class SeaWeather {
   private readonly wake: GameObjects.Graphics;
@@ -27,9 +44,31 @@ export class SeaWeather {
   private readonly foam: GameObjects.Graphics;
   private readonly mist: GameObjects.Image[];
   private elapsed = 0;
-  private intensity = 0.5;
+  private profile = weatherProfile(undefined);
+  private target = this.profile;
+  private lastView: GameView | undefined;
+  private readonly cold: GameObjects.Image;
+  private readonly dusk: GameObjects.Image;
+  private readonly dawn: GameObjects.Image;
+  private travel = 0;
   constructor(scene: Scene) {
     mistTexture(scene);
+    glowTexture(scene);
+    this.cold = scene.add
+      .image(WIDTH * 0.48, HEIGHT * 0.51, glowKey)
+      .setDisplaySize(2200, 1800)
+      .setTint(0x436b83)
+      .setAlpha(0);
+    this.dusk = scene.add
+      .image(WIDTH, HEIGHT * 0.78, glowKey)
+      .setDisplaySize(1650, 1500)
+      .setTint(0x020b14)
+      .setAlpha(0);
+    this.dawn = scene.add
+      .image(WIDTH * 0.9, 100, glowKey)
+      .setDisplaySize(1750, 1000)
+      .setTint(0xd4a66a)
+      .setAlpha(0);
     this.mist = [0, 1, 2].map(() =>
       scene.add.image(0, 0, mistKey).setDisplaySize(740, 370).setAlpha(0),
     );
@@ -37,8 +76,8 @@ export class SeaWeather {
     this.rain = scene.add.graphics();
     this.foam = scene.add.graphics();
     this.light = scene.add
-      .image(WIDTH - 150, 170, mistKey)
-      .setDisplaySize(820, 510)
+      .image(WIDTH - 150, 170, glowKey)
+      .setDisplaySize(870, 630)
       .setTint(0xe3af64)
       .setAlpha(0);
   }
@@ -46,32 +85,50 @@ export class SeaWeather {
     this.rain.clear();
     this.wake.clear();
     this.foam.clear();
+    const sec = Math.min(dt, 50) / 1000;
+    if (view !== this.lastView) {
+      this.lastView = view;
+      this.target = weatherProfile(view);
+    }
+    this.profile = animated
+      ? approachWeather(this.profile, this.target, sec)
+      : this.target;
+    const p = this.profile;
+    if (animated) {
+      this.elapsed += sec;
+      this.travel += sec * p.drift;
+    }
+    const t = this.elapsed;
+    const travel = this.travel;
+    // Two slow, uneven swells; the lantern never flashes or moves the table.
+    const swell = 0.72 + 0.16 * Math.sin(t * 0.77) + 0.12 * Math.sin(t * 1.31);
+    const force = p.surge * (animated ? swell : 0.72);
+    this.cold.setAlpha(p.shadow * 0.42);
+    this.dusk.setAlpha(p.shadow * 0.59);
+    this.dawn.setAlpha(p.dawn * 0.44);
+    this.light.setAlpha(
+      p.lantern *
+        (animated
+          ? 0.18 + 0.025 * Math.sin(t * 2.1) + 0.013 * Math.sin(t * 4.1)
+          : 0.18),
+    );
     if (!animated) {
-      this.light.setAlpha(0);
-      this.mist.forEach((image) => image.setAlpha(0));
+      // Keep the watch's colour and an unmoving edge haze with motion disabled.
+      this.mist.forEach((image, i) =>
+        image
+          .setPosition(i % 2 ? WIDTH - 70 : 50, 180 + i * 340)
+          .setAlpha(p.mist * 0.28),
+      );
       return;
     }
-    const sec = Math.min(dt, 50) / 1000;
-    this.elapsed += sec;
-    const target = weatherIntensity(view);
-    this.intensity += (target - this.intensity) * Math.min(1, sec * 1.5);
-    const t = this.elapsed,
-      force = this.intensity;
-    this.light.setAlpha(
-      view?.mode === "won"
-        ? 0.28
-        : view?.mode === "lost"
-          ? 0
-          : 0.12 + 0.045 * Math.sin(t * 1.8) + 0.024 * Math.sin(t * 4.7),
-    );
     // Broken surface foam follows the perimeter and leaves the chart still.
     for (let i = 0; i < 14; i++) {
-      const phase = (t * 0.11 + i * 0.073) % 1;
-      const y = ((i * 109 + t * 19) % (HEIGHT + 60)) - 30;
+      const phase = (travel * 0.11 + i * 0.073) % 1;
+      const y = ((i * 109 + travel * 19) % (HEIGHT + 60)) - 30;
       const x =
         (i % 2 ? WIDTH - 60 : 24) +
         (i % 2 ? -1 : 1) * phase * (45 + force * 55);
-      const alpha = Math.sin(phase * Math.PI) * 0.17 * force;
+      const alpha = Math.sin(phase * Math.PI) * 0.32 * force;
       for (let j = 0; j < 5; j++) {
         const xx = x + j * 4;
         const yy = y + j * 6 + Math.sin(t + j) * 3;
@@ -80,13 +137,33 @@ export class SeaWeather {
           .lineBetween(xx, yy, xx + 3 + j, yy + 4);
       }
     }
+    // Broad crests advance from the margins in broken, uneven strokes.
+    for (let i = 0; i < 5; i++) {
+      const phase = (travel * 0.085 + i * 0.21) % 1;
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = side < 0 ? 20 + phase * 125 : WIDTH - 20 - phase * 125;
+      const y = ((i * 211 + travel * 27) % (HEIGHT + 160)) - 80;
+      const fade = Math.sin(phase * Math.PI) * force * 0.31;
+      for (let j = 0; j < 18; j++) {
+        const yy = y + j * 9;
+        const xx = x + side * (Math.sin(j * 0.31 + t * 0.4) * 17 + j * 0.6);
+        if (j % 5 === 4) continue;
+        this.foam
+          .lineStyle(
+            j % 3 === 0 ? 2 : 1,
+            0xa8c6c6,
+            fade * (0.45 + 0.55 * Math.sin(j * 1.6) ** 2),
+          )
+          .lineBetween(xx, yy, xx + side * 5, yy + 8);
+      }
+    }
     this.mist.forEach((image, i) => {
-      const phase = (t * 0.065 + i * 0.34) % 1;
+      const phase = (travel * 0.065 + i * 0.34) % 1;
       image.setPosition(
         i % 2 ? WIDTH - 90 - phase * 180 : 65 + phase * 130,
-        ((i * 287 + t * 20) % (HEIGHT + 240)) - 120,
+        ((i * 287 + travel * 20) % (HEIGHT + 240)) - 120,
       );
-      image.setAlpha(Math.sin(phase * Math.PI) * (0.18 + force * 0.24));
+      image.setAlpha(Math.sin(phase * Math.PI) * (0.15 + p.mist * 0.42));
     });
     // A second wake approaches from the unoccupied outer chart, never over
     // cards. Its amplitude is a public creature-distance cue.
@@ -154,39 +231,38 @@ export class SeaWeather {
       }
     }
     // Cold spray gathers at the outer edge from the first storm watch.
-    if (
-      view &&
-      view.mode !== "won" &&
-      view.mode !== "lost" &&
-      stormStage(view) !== "open"
-    ) {
+    if (view && view.mode !== "won" && view.mode !== "lost" && p.surge > 0.55) {
       for (let i = 0; i < 28; i++) {
         const phase = (t * 0.14 + i * 0.167) % 1;
         const x = WIDTH - (13 + 86 * phase);
         const y = (i * 93 + t * 47) % HEIGHT;
         this.foam
-          .lineStyle(1.2, 0xc6e1df, Math.sin(phase * Math.PI) * force * 0.2)
+          .lineStyle(
+            1.2,
+            0xc6e1df,
+            Math.sin(phase * Math.PI) * Math.max(0, p.surge - 0.55) * 0.55,
+          )
           .lineBetween(x, y, x + 8, y - 9);
       }
     }
-    for (let i = 0; i < 64; i++) {
-      const x = (((i * 137.9 - t * (45 + force * 33)) % WIDTH) + WIDTH) % WIDTH;
-      const y = (i * 89.7 + t * (115 + force * 120)) % HEIGHT;
-      const length = 12 + force * 17 + (i % 4) * 3;
+    for (let i = 0; i < 92; i++) {
+      const x = (((i * 137.9 - travel * 65) % WIDTH) + WIDTH) % WIDTH;
+      const y = (i * 89.7 + travel * 180) % HEIGHT;
+      const length = 11 + p.rain * 23 + (i % 4) * 3;
       this.rain
         .lineStyle(
           i % 7 === 0 ? 1.35 : 0.8,
           0xb1dac8,
-          (0.035 + (i % 3) * 0.019) * force,
+          (0.09 + (i % 3) * 0.035) * p.rain,
         )
-        .lineBetween(x, y, x - length * 0.43, y + length);
+        .lineBetween(x, y, x - length * (0.25 + p.rain * 0.45), y + length);
     }
     for (let i = 0; i < 28; i++) {
       const phase = (t * 0.23 + i * 0.143) % 1;
       const x = i % 2 ? 20 + phase * 130 : WIDTH - 20 - phase * 130;
       const y = (i * 83.1 + t * 34) % HEIGHT;
       this.rain
-        .fillStyle(0xaadad0, Math.sin(phase * Math.PI) * force * 0.24)
+        .fillStyle(0xaadad0, Math.sin(phase * Math.PI) * p.rain * 0.26)
         .fillCircle(x, y, 1 + phase * 1.8);
     }
   }
