@@ -718,7 +718,11 @@ export async function voyageRoutes(
 
   app.put<{
     Params: { id: string };
-    Body: { expectedRevision: number; routeId: string | null };
+    Body: {
+      expectedRevision: number;
+      expectedHelmSeat?: number;
+      routeId: string | null;
+    };
   }>(
     "/:id/route-recommendation",
     {
@@ -734,6 +738,7 @@ export async function voyageRoutes(
               minimum: 0,
               maximum: 2147483647,
             },
+            expectedHelmSeat: { type: "integer", minimum: 0, maximum: 2 },
             routeId: {
               anyOf: [
                 { type: "string", minLength: 1, maxLength: 64 },
@@ -751,7 +756,12 @@ export async function voyageRoutes(
       const { expectedRevision, routeId } = request.body;
       const conflict = () =>
         reply.code(409).send({ error: "The route decision has changed." });
-      if (!row.crew_launched || row.revision !== expectedRevision)
+      if (
+        !row.crew_launched ||
+        row.revision !== expectedRevision ||
+        (request.body.expectedHelmSeat !== undefined &&
+          request.body.expectedHelmSeat !== row.helm_seat)
+      )
         return conflict();
       const state = replay(row);
       if (state.phase !== "event") return conflict();
@@ -833,6 +843,7 @@ export async function voyageRoutes(
       moveId?: string;
       assistSailor?: number;
       expectedOfferRevision?: number;
+      expectedHelmSeat?: number;
     };
   }>(
     "/:id/moves",
@@ -849,6 +860,7 @@ export async function voyageRoutes(
               minimum: 0,
               maximum: 2147483647,
             },
+            expectedHelmSeat: { type: "integer", minimum: 0, maximum: 2 },
             expectedOfferRevision: {
               type: "integer",
               minimum: 0,
@@ -871,6 +883,8 @@ export async function voyageRoutes(
           .send({ error: "Voyage changed. Reload before choosing a move." });
       if (
         row.revision !== expectedRevision ||
+        (request.body.expectedHelmSeat !== undefined &&
+          request.body.expectedHelmSeat !== row.helm_seat) ||
         (request.body.expectedOfferRevision !== undefined &&
           request.body.expectedOfferRevision !== row.offer_revision)
       )

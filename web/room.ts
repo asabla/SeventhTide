@@ -638,7 +638,7 @@ export async function readTurn(
     | "launch"
     | "presence"
     | "helm"
-    | (RoomAction & { expectedRevision: number })
+    | (RoomAction & { expectedRevision: number; expectedHelmSeat?: number })
     | { seat: number; character: CharacterId; expectedCrewRevision: number }
     | {
         tide: number;
@@ -647,7 +647,11 @@ export async function readTurn(
         position?: IntentPosition;
         target?: number | null;
       }
-    | { expectedRevision: number; routeId: string | null },
+    | {
+        expectedRevision: number;
+        expectedHelmSeat?: number;
+        routeId: string | null;
+      },
 ): Promise<RoomSnapshot> {
   const path = "/api/voyages/" + encodeURIComponent(room.id);
   const move = typeof action === "object" ? action : undefined;

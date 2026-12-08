@@ -1,3 +1,4 @@
+import { orderStamp, type OrderStamp } from "./crew-handoff.ts";
 import {
   reportVoyage,
   readJournal,
@@ -377,7 +378,14 @@ export class VoyageSession {
   launch() {
     return this.send("launch");
   }
-  act(id: string) {
+  acceptsOrder(expected: OrderStamp): boolean {
+    if (expected === orderStamp(this.state, this.shared)) return true;
+    this.notice = "The watch changed. Choose again.";
+    this.changed();
+    return false;
+  }
+  act(id: string, expected: OrderStamp) {
+    if (!this.acceptsOrder(expected)) return;
     if (
       this.busy ||
       (this.practiceActive && practiceGuide(this.state).complete)
@@ -389,6 +397,7 @@ export class VoyageSession {
       void this.send({
         moveId: id,
         expectedRevision: s.revision,
+        expectedHelmSeat: s.helmSeat,
         ...(s.phase === "board"
           ? { expectedOfferRevision: s.offerRevision }
           : {}),
@@ -402,6 +411,7 @@ export class VoyageSession {
     )
       return;
     try {
+      this.notice = "";
       const next = playWithBots(this.state, id, 1);
       if (this.practiceActive) this.state = next.state;
       else this.record(next);
@@ -411,7 +421,8 @@ export class VoyageSession {
       this.fail(error);
     }
   }
-  volunteer(seat: number) {
+  volunteer(seat: number, expected: OrderStamp) {
+    if (!this.acceptsOrder(expected)) return undefined;
     const s = this.shared;
     if (s?.offerSeats.includes(seat))
       return this.send({
@@ -421,13 +432,19 @@ export class VoyageSession {
       });
     return undefined;
   }
-  assist(seat: number) {
+  assist(seat: number, expected: OrderStamp) {
+    if (!this.acceptsOrder(expected)) return undefined;
     const s = this.shared;
     if (s?.assistSeats.includes(seat))
-      return this.send({ assistSailor: seat, expectedRevision: s.revision });
+      return this.send({
+        assistSailor: seat,
+        expectedRevision: s.revision,
+        expectedHelmSeat: s.helmSeat,
+      });
     return undefined;
   }
-  takeHelm() {
+  takeHelm(expected: OrderStamp) {
+    if (!this.acceptsOrder(expected)) return undefined;
     return this.send("helm");
   }
   signal(intent: CrewIntent | null, tide: number, phase: string) {
@@ -446,11 +463,13 @@ export class VoyageSession {
       });
     return undefined;
   }
-  recommend(route: string) {
+  recommend(route: string, expected: OrderStamp) {
+    if (!this.acceptsOrder(expected)) return undefined;
     const s = this.shared;
     if (s?.phase === "event" && s.seat !== s.courseSeat)
       return this.send({
         routeId: s.routeRecommendations[s.seat] === route ? null : route,
+        expectedHelmSeat: s.helmSeat,
         expectedRevision: s.revision,
       });
     return undefined;
