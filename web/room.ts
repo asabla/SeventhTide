@@ -66,6 +66,46 @@ function isEquipmentPreview(value: unknown) {
   );
 }
 
+function nonnegativeCount(n: unknown) {
+  return typeof n === "number" && Number.isInteger(n) && n >= 0;
+}
+
+function crewCounts(n: unknown) {
+  return (
+    Array.isArray(n) &&
+    n.length === defaultRoster.length &&
+    n.every(nonnegativeCount)
+  );
+}
+
+function isWatchForecast(value: unknown) {
+  return (
+    value === null ||
+    (record(value) &&
+      (value.certainty === "boarding" ||
+        value.certainty === "pending" ||
+        value.certainty === "confirmed") &&
+      Array.isArray(value.pending) &&
+      value.pending.every(sailor) &&
+      (value.pressure === null ||
+        (record(value.pressure) &&
+          nonnegativeCount(value.pressure.incoming) &&
+          nonnegativeCount(value.pressure.blocked) &&
+          nonnegativeCount(value.pressure.spare) &&
+          typeof value.pressure.braceable === "boolean")) &&
+      (value.shelterTarget === null || nonnegativeCount(value.shelterTarget)) &&
+      nonnegativeCount(value.exposure) &&
+      (value.raftCold === null ||
+        value.raftCold === -1 ||
+        value.raftCold === 0 ||
+        value.raftCold === 1) &&
+      (value.hullAfter === null || nonnegativeCount(value.hullAfter)) &&
+      (value.coldAfter === null || crewCounts(value.coldAfter)) &&
+      nonnegativeCount(value.hullNeeded) &&
+      crewCounts(value.warmthNeeded))
+  );
+}
+
 function isRouteForecast(value: unknown) {
   return (
     record(value) &&
@@ -291,6 +331,9 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     value.hands.every(
       (hand: unknown) => Array.isArray(hand) && hand.every(isEquipmentPreview),
     ) &&
+    isWatchForecast(value.watch) &&
+    record(value.watchActions) &&
+    Object.values(value.watchActions).every(isWatchForecast) &&
     record(value.actionPreviews) &&
     Object.values(value.actionPreviews).every(
       (preview: unknown) =>

@@ -1,3 +1,9 @@
+import {
+  commonWatchForecast,
+  shelterTargetReading,
+  watchReadings,
+  watchStatus,
+} from "../watch-reading.ts";
 import { challenges, challengeInfo } from "@seventh-tide/rules";
 import { reportTitle, type JournalEntry } from "./journal.ts";
 import { GameObjects } from "phaser";
@@ -21,7 +27,6 @@ import {
   characters,
   maxHull,
   coldLimit,
-  baseExposure,
   survivalRules,
   stormWatch,
   swimmerRation,
@@ -195,6 +200,7 @@ export class VoyageScene extends VoyageSurface {
   private cardSprites = new Map<string, Layer>();
   private dropGlow: GameObjects.Graphics | undefined;
   private playHeading: GameObjects.Text | undefined;
+  private watchStrip: Layer | undefined;
   private dropGuide: GameObjects.Graphics | undefined;
   private forecastMarks: GameObjects.Graphics | undefined;
   private renderPlaySlot: ((card: Card | undefined) => void) | undefined;
@@ -415,6 +421,7 @@ export class VoyageScene extends VoyageSurface {
     this.routePreview = "";
     this.dropHovered = false;
     this.playHeading = undefined;
+    this.watchStrip = undefined;
     const p = this.add.container(0, 0);
     this.stage = p;
     this.header(p, v, prior);
@@ -879,7 +886,14 @@ export class VoyageScene extends VoyageSurface {
     this.tag(p, `HULL / ${maxHull}`, 159, 261, 110, muted, true);
     if (v.hull <= 1 && v.mode !== "lost") {
       this.image(p, "marker-warning.webp", 55, 283, 20, 20, false);
-      this.tag(p, "Hull critical", 81, 284, 176, red);
+      this.tag(
+        p,
+        v.watch?.hullNeeded ? "Repair before settlement" : "Hull critical",
+        81,
+        284,
+        176,
+        red,
+      );
     }
     this.rect(p, 48, 318, 222, 65, 0x081719, 0.79, 6, 0x6b7a61);
     if (survivalRules(v)) {
@@ -1028,6 +1042,10 @@ export class VoyageScene extends VoyageSurface {
         s.cold >= 4 ? 0xd56a50 : s.cold === 3 ? 0xbba16d : 0x6e9a9e,
         before?.cold,
       );
+      const warmth = v.watch?.warmthNeeded[i] ?? 0;
+      if (warmth > 0) {
+        this.tag(p, `NEEDS ${warmth} WARMTH`, 121, y + 57, 153, red);
+      }
       if (before && motion()) {
         if (before.cold !== s.cold) {
           this.pulse(cold, before.cold - s.cold);
@@ -2276,44 +2294,20 @@ export class VoyageScene extends VoyageSurface {
     }
   }
   private boarding(p: Layer, v: GameView, changed: boolean, prior?: GameView) {
-    if (survivalRules(v)) {
-      const readings = [
-        {
-          icon: "cold",
-          text: `Swimmer +${baseExposure(v)} cold`,
-          color: v.tide >= stormWatch(v) ? red : ivory,
-        },
-        {
-          icon: v.tide >= stormWatch(v) ? "exposed" : "shelter",
-          text:
-            v.tide >= stormWatch(v)
-              ? v.rig === "screen"
-                ? "Lee screen holds cold"
-                : "Exposed raft +1 cold"
-              : "Spare brace shelters",
-          color: v.tide >= stormWatch(v) ? bronze : teal,
-        },
-        { icon: "ration", text: "Rations by course", color: ivory },
-      ];
+    if (v.watch) {
+      const readings = watchReadings(v.watch);
       readings.forEach((reading, i) => {
-        const left = 415 + i * 354;
+        const left = 345 + i * 409;
         this.image(p, `marker-${reading.icon}.webp`, left, 318, 24, 24, false);
-        this.label(p, reading.text, left + 31, 317, 309, {
-          size: 23,
+        this.label(p, reading.text, left + 31, 317, 365, {
+          size: 22,
           bold: true,
-          color: reading.color,
+          color: reading.danger ? bronze : ivory,
+          maxHeight: 30,
         });
-        if (i < 2) this.rect(p, left + 318, 316, 1, 29, 0xa58e63, 0.55);
+        if (i < 2) this.rect(p, left + 395, 316, 1, 29, 0xa58e63, 0.55);
       });
-    } else
-      this.label(
-        p,
-        `Swimmer: +${baseExposure(v)} cold, +${swimmerRation} ration. Other sailors recover warmth.`,
-        BOARD_CENTER,
-        321,
-        1100,
-        { center: true, size: 23, color: ivory },
-      );
+    }
     v.crew.forEach((s, i) => {
       const x = PLAY_CENTERS[i] ?? 940;
       const tile = this.add.container(0, 0);
@@ -2602,26 +2596,109 @@ export class VoyageScene extends VoyageSurface {
     if (animate) this.deal(layer, place.w, place.h, i * 110);
     return layer;
   }
+  private renderWatchStrip(v: GameView, candidate?: Card) {
+    const layer = this.watchStrip;
+    if (!layer) return;
+    layer.removeAll(true);
+    const projection = commonWatchForecast(
+      candidate?.moves.map(({ id }) => id) ?? [],
+      v.watchActions,
+    );
+    const watch = projection || v.watch;
+    if (!watch) return;
+    const readings = watchReadings(watch);
+    readings.forEach((reading, i) => {
+      const left = 345 + i * 409;
+      this.image(
+        layer,
+        `marker-${reading.icon}.webp`,
+        left,
+        302,
+        23,
+        23,
+        false,
+      );
+      this.label(layer, reading.text, left + 29, 301, 366, {
+        size: 20,
+        bold: true,
+        color: reading.danger ? bronze : ivory,
+        maxHeight: 26,
+      });
+      if (i < 2) this.rect(layer, left + 395, 302, 1, 23, 0xb59761, 0.5);
+    });
+    const left = 346,
+      width = 171;
+    this.tag(
+      layer,
+      projection ? "IF PLAYED" : "AS IT STANDS",
+      left,
+      361,
+      width,
+      projection ? teal : bronze,
+    );
+    this.label(layer, watchStatus(watch), left, 386, width, {
+      size: 19,
+      color: muted,
+      maxHeight: 52,
+    });
+    const shelter = shelterTargetReading(watch);
+    if (shelter)
+      this.label(layer, shelter, left, 414, width, {
+        size: 18,
+        color: bronze,
+        maxHeight: 24,
+      });
+    if (watch.hullAfter !== null && watch.coldAfter) {
+      this.rule(layer, left, 441, width, 0xb59761, 0.55);
+      this.tag(
+        layer,
+        watch.pressure?.braceable ? "IF HULL COURSE" : "IF CUT TIMBER",
+        left,
+        452,
+        width,
+        bronze,
+      );
+      const values = [
+        {
+          name: "Hull",
+          value: watch.hullAfter,
+          limit: maxHull,
+          danger: watch.hullAfter === 0,
+        },
+        ...v.crew.map((sailor, i) => ({
+          name: sailor.name,
+          value: watch.coldAfter?.[i] ?? sailor.cold,
+          limit: coldLimit,
+          danger: (watch.coldAfter?.[i] ?? sailor.cold) >= coldLimit,
+        })),
+      ];
+      values.forEach(({ name, value, limit, danger }, i) => {
+        this.label(layer, name, left, 478 + i * 26, 104, {
+          size: 19,
+          color: muted,
+        });
+        this.label(layer, `${value}/${limit}`, left + 108, 478 + i * 26, 62, {
+          size: 19,
+          bold: true,
+          color: danger ? red : ivory,
+        });
+      });
+    }
+  }
   private playing(p: Layer, v: GameView, animate: boolean, prior?: GameView) {
+    this.watchStrip = this.add.container(0, 0);
+    p.add(this.watchStrip);
+    this.renderWatchStrip(v);
     this.playHeading = this.tag(
       p,
-      "THE CREW'S PLAY",
-      BOARD_CENTER,
-      302,
-      900,
+      v.swimmer === v.me ? "YOU · IN THE WATER" : "YOU · ON THE RAFT",
+      355,
+      631,
+      300,
       bronze,
-      true,
     );
     this.tableau(p, v, TIDE_ROW, prior, false);
     this.rule(p, 332, 616, 1210, 0x9d8861, 0.75);
-    this.tag(
-      p,
-      `${v.crew[v.me]?.name ?? "Your"} · ${v.swimmer === v.me ? "IN THE WATER" : "ON THE RAFT"}`,
-      355,
-      631,
-      700,
-      bronze,
-    );
     if (!v.moves.length) {
       const played =
         v.acted.includes(v.me) || v.plays.some((play) => play.actor === v.me);
@@ -3041,7 +3118,13 @@ export class VoyageScene extends VoyageSurface {
   }
   private returnCard(c: Layer, home: Place) {
     playCue("reject");
-    this.playHeading?.setText("THE CREW'S PLAY").setColor(bronze);
+    this.playHeading
+      ?.setText(
+        this.view?.swimmer === this.view?.me
+          ? "YOU · IN THE WATER"
+          : "YOU · ON THE RAFT",
+      )
+      .setColor(bronze);
     if (this.view) {
       const selected = (
         this.selectedTool ? this.view.tools : this.view.hand
@@ -3317,6 +3400,7 @@ export class VoyageScene extends VoyageSurface {
               });
             }
             this.showPlayForecast(v, legal ? candidate : undefined);
+            this.renderWatchStrip(v, legal ? candidate : undefined);
           };
           this.renderPlaySlot(selected);
           if (selected && !v.busy)

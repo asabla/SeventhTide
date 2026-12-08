@@ -14,6 +14,8 @@ import {
   encounterNarrative,
   previewRoutes,
   previewActions,
+  watchForecast,
+  previewWatchActions,
   isCrewRoster,
   crewMember,
   challengeSeed,
@@ -2198,6 +2200,18 @@ await test("a tool refit exposes only the active seat's public forecasts and ret
   assert.ok(Object.hasOwn(before.actionPreviews, "line-0-keep"));
   assert.equal(Object.hasOwn(friend.actionPreviews, "line-0-keep"), false);
   assert.deepEqual(friend.hands[0], []);
+  const state = ["locker", "course-wreck", "swim-0"].reduce(play, start(318));
+  assert.deepEqual(before.watch, watchForecast(state));
+  assert.deepEqual(friend.watch, before.watch);
+  assert.deepEqual(
+    before.watchActions,
+    previewWatchActions(state, seatMoves(state, 0, 2)),
+  );
+  assert.deepEqual(
+    friend.watchActions,
+    previewWatchActions(state, friend.choices),
+  );
+  assert.equal(Object.hasOwn(friend.watchActions, "line-0-keep"), false);
   assert.equal((await act(guest, "line-0-keep", 3)).status, 422);
   const after = await readSnapshot(await act(host, "line-0-keep", 3));
   assert.ok(isSnapshot(after));

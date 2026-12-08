@@ -28,6 +28,9 @@ import {
   lockerFind,
   maxHull,
   previewRoutes,
+  watchForecast,
+  previewWatchActions,
+  type WatchForecast,
   previewActions,
   reefPursuit,
   secondWake,
@@ -132,6 +135,8 @@ export interface GameView {
   rigMoves: Move[];
   moves: Move[];
   actionPreviews: Record<string, ResourceChange[]>;
+  watch: WatchForecast | null;
+  watchActions: Record<string, WatchForecast | null>;
   acted: number[];
   plays: CrewPlay[];
   routes: TideRoute[];
@@ -787,6 +792,14 @@ export function projectGame(input: Projection): GameView {
       mode === "recover" ? moves.filter((m) => m.id.startsWith("rig-")) : [],
     moves,
     actionPreviews,
+    watch: shared
+      ? shared.watch
+      : online || setup
+        ? null
+        : watchForecast(state),
+    watchActions:
+      shared?.watchActions ??
+      (online || setup ? {} : previewWatchActions(state, moves)),
     acted: s.acted,
     plays: s.plays,
     routes: shared?.event?.routes ?? (online ? [] : previewRoutes(state)),
