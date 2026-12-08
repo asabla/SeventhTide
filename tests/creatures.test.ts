@@ -57,6 +57,15 @@ const settle = (s: Voyage) => {
   assert.ok(route);
   const next = play(s, route.id);
   assert.equal(next.hull, route.forecast.hull);
+  assert.equal(route.breakdown.creatureHull, next.tideResult?.pursuitHull ?? 0);
+  assert.equal(
+    route.breakdown.water.creature,
+    next.tideResult?.pursuitCold ?? 0,
+  );
+  assert.equal(
+    route.breakdown.supply.stolen,
+    next.tideResult?.pursuitRation ?? 0,
+  );
   assert.deepEqual(
     next.crew.map((p) => p.cold),
     route.forecast.cold,

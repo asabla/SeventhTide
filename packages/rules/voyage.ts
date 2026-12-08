@@ -1466,6 +1466,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   let route: TideResult["route"];
   let ration = swimmerRation;
   let hull = state.hull;
+  let hullPressure = 0;
   let swimmerColdCost = 0;
   let rationSpent = 0;
   let relief = 0;
@@ -1483,9 +1484,11 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   } else if (find) {
     route = { kind: "leave-locker" };
   } else if (move.id === "hull" && grip) {
+    hullPressure = incoming;
     hull = Math.max(0, hull - incoming);
     route = { kind: "cut", lost: state.hull - hull };
   } else if (move.id === "hull") {
+    hullPressure = incoming;
     const blocked = Math.min(incoming, state.guard);
     hull = Math.max(0, hull - (incoming - blocked));
     route = { kind: "hull", incoming, blocked, lost: state.hull - hull };
@@ -1497,6 +1500,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   } else if (move.id === "pry") {
     route = { kind: "pry" };
   } else if (move.id === "echo-crossing") {
+    hullPressure = echoCrossingDamage;
     hull = Math.max(0, hull - echoCrossingDamage);
     route = { kind: "echo-crossing", lost: state.hull - hull };
   } else if (move.id === "chain") {
@@ -1508,6 +1512,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     const finale = finaleIn(state);
     if (!finale) throw new Error("No finale.");
     const cost = finale.cost;
+    hullPressure = cost.hull;
     hull = Math.max(0, hull - cost.hull);
     rationSpent = cost.ration;
     relief = cost.relief;
@@ -1525,6 +1530,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     throw new Error("Unknown tide route: " + move.id);
   }
   ration = routeRations(state, route.kind, ration);
+  const routeSupply = ration;
   const leeShelter = event === "The sheltered shoal" && route.kind === "hull";
   let rest = leeShelter
     ? 1
@@ -1609,7 +1615,76 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     ...(braceUsed ? { braceUsed } : {}),
     ration,
   };
-  return { hull, crew, lost, outcome, result };
+  const blocked = route.kind === "hull" ? route.blocked : 0;
+  const breakdown: RouteBreakdown = {
+    pressure: hullPressure,
+    pressureKind:
+      route.kind === "hull"
+        ? "swell"
+        : route.kind === "cut"
+          ? "timber"
+          : "course",
+    blocked,
+    rigHull: benefit.hull,
+    creatureHull: pursuitHull,
+    braceSpent: braceUsed,
+    braceSpare: state.guard - blocked - braceUsed,
+    water: {
+      base: baseExposure(state),
+      route: swimmerColdCost,
+      shelter: Number(sheltersSwimmer(state)),
+      echo: Number(route.kind === "decoy"),
+      relief,
+      creature: pursuitCold,
+      exposure: exposureCost,
+    },
+    raft: {
+      cold: raftCold,
+      source: leeShelter
+        ? "lee"
+        : benefit.shelter
+          ? "screen"
+          : !survivalRules(state)
+            ? "legacy"
+            : rest > 0
+              ? "brace"
+              : rest < 0
+                ? "exposed"
+                : "none",
+    },
+    supply: {
+      found: routeSupply,
+      fitting: benefit.ration,
+      spent: rationSpent,
+      stolen: pressure.ration,
+    },
+  };
+  return { hull, crew, lost, outcome, result, breakdown };
+}
+
+/** Components of a single legal settlement, before resource limits clamp losses. */
+export interface RouteBreakdown {
+  pressure: number;
+  pressureKind: "swell" | "timber" | "course";
+  blocked: number;
+  rigHull: number;
+  creatureHull: number;
+  braceSpent: number;
+  braceSpare: number;
+  water: {
+    base: number;
+    route: number;
+    shelter: number;
+    echo: number;
+    relief: number;
+    creature: number;
+    exposure: number;
+  };
+  raft: {
+    cold: -1 | 0 | 1;
+    source: "lee" | "screen" | "legacy" | "brace" | "exposed" | "none";
+  };
+  supply: { found: number; fitting: number; spent: number; stolen: number };
 }
 
 export interface RouteForecast {
@@ -1629,17 +1704,23 @@ export interface RouteForecast {
 
 export type TideRoute = Pick<Move, "id" | "name" | "detail"> & {
   forecast: RouteForecast;
+  breakdown: RouteBreakdown;
 };
 
 export function previewRoutes(state: Voyage): TideRoute[] {
   const swimmer = state.swimmer;
   if (state.phase !== "event" || swimmer === null) return [];
   return moves(state).map((move) => {
-    const { hull, crew, outcome, result } = projectTide(state, swimmer, move);
+    const { hull, crew, outcome, result, breakdown } = projectTide(
+      state,
+      swimmer,
+      move,
+    );
     return {
       id: move.id,
       name: move.name,
       detail: move.detail,
+      breakdown,
       forecast: {
         hull,
         cold: crew.map((sailor) => sailor.cold),
