@@ -2807,7 +2807,7 @@ export class VoyageScene extends VoyageSurface {
     this.portrait(plate, tool.art, cx - 29, cy - 29, 58);
     if (active && motion() && this.drawnSelection !== this.selected)
       this.effects.burst(cx, cy, 0xd8b77b);
-    const profession = professionCharacter(tool.moves[0]?.id ?? "");
+    const profession = professionCharacter(tool.moves[0]?.id ?? tool.key);
     const trade = profession ? professions[profession] : undefined;
     if (active || tool.art.endsWith("-badge.webp")) {
       this.rect(plate, cx + 14, cy + 14, 25, 25, 0x122f2c, 1, 5, 0xb69b63);
@@ -2840,12 +2840,21 @@ export class VoyageScene extends VoyageSurface {
       color: active ? "#ffdb97" : profession ? teal : bronze,
       maxHeight: 30,
     });
-    this.label(plate, tool.effect, x + 76, y + (h < 70 ? 29 : 34), w - 85, {
-      size: h < 70 ? 16 : 17,
-      color: ivory,
-      maxHeight: tool.cost ? 23 : h - 32,
-    });
-    if (tool.cost) {
+    const locked = tool.restriction;
+    this.label(
+      plate,
+      locked || tool.effect,
+      x + 76,
+      y + (h < 70 ? 29 : 34),
+      w - 85,
+      {
+        size: h < 70 ? 17 : 19,
+        color: locked ? red : ivory,
+        maxHeight: tool.cost ? 23 : h - 32,
+        bold: Boolean(locked),
+      },
+    );
+    if (tool.cost && !locked) {
       this.image(
         plate,
         "marker-ration.webp",
@@ -2863,6 +2872,11 @@ export class VoyageScene extends VoyageSurface {
       });
     }
     this.rule(plate, x + 74, y + h - 1, w - 84, 0x82714c, 0.45);
+    if (locked || !tool.moves.length) {
+      this.image(plate, "marker-warning.webp", cx + 15, cy + 14, 21, 21, false);
+      plate.setAlpha(0.72);
+      return;
+    }
     this.zone(
       plate,
       x,
@@ -2971,12 +2985,13 @@ export class VoyageScene extends VoyageSurface {
       });
     }
     if (!card.moves.length) {
+      const blockedRefit = card.refit?.reason;
       this.rect(
         c,
         -place.w / 2 + 10,
         -place.h / 2 + 71,
         place.w - 20,
-        32,
+        blockedRefit ? 50 : 32,
         0x4b241b,
         0.93,
         4,
@@ -2993,13 +3008,23 @@ export class VoyageScene extends VoyageSurface {
       );
       this.tag(
         c,
-        "REQUIRES A RATION",
+        (card.restriction ?? "Unavailable").toUpperCase(),
         13,
         -place.h / 2 + 75,
         place.w - 45,
         "#ffe0b6",
         true,
       );
+      if (blockedRefit)
+        this.tag(
+          c,
+          `REFIT · ${blockedRefit.toUpperCase()}`,
+          13,
+          -place.h / 2 + 96,
+          place.w - 45,
+          "#e1b68c",
+          true,
+        );
       return;
     }
     const select = () => {
@@ -3508,7 +3533,11 @@ export class VoyageScene extends VoyageSurface {
     this.rule(p, left, y + h / 2 - 39, w - 22, 0xb59b69, 0.6);
     this.tag(
       p,
-      preview?.kind === "choice" ? "CHOOSE  ›" : "COMMIT PLAY  ›",
+      preview?.kind === "choice"
+        ? "CHOOSE  ›"
+        : card.refit
+          ? "USE · DRAW  ›"
+          : "COMMIT PLAY  ›",
       x,
       y + h / 2 - 32,
       w - 16,
@@ -5825,6 +5854,9 @@ export class VoyageScene extends VoyageSurface {
     this.sheet(p, 330, 215, 940, 560, "KEEP THE TOOL?");
     this.card(p, card, { x: 537, y: 526, w: 268, h: 346, angle: -3 });
     const variants = card.moves;
+    const food = v.crew[v.me]?.ration ?? 0;
+    const required = card.refit?.required ?? 1;
+    const normalCost = required - 1;
     variants.forEach((move, i) => {
       const x = 750,
         y = 360 + i * 166;
@@ -5851,21 +5883,21 @@ export class VoyageScene extends VoyageSurface {
       this.label(
         layer,
         move.retain
-          ? "Spend 1 extra ration. Keep this tool in your hand for future watches."
-          : "Resolve the printed effect. Discard this tool and draw equipment.",
+          ? `Spend ${required} held ration${required === 1 ? "" : "s"}. Keep this tool. No replacement drawn.`
+          : `${normalCost ? `Spend ${normalCost} held ration${normalCost === 1 ? "" : "s"}.` : "No ration cost."} Discard this tool and draw an unknown replacement.`,
         x + 81,
         y + 57,
         360,
         { size: 22, maxHeight: 65 },
       );
-      const food = v.crew[v.me]?.ration ?? 0;
+      const after = move.retain ? card.refit?.rationAfter : card.rationAfter;
       const delta =
         v.actionPreviews[move.id]?.find(
           (change) => change.sailor === v.me && change.resource === "ration",
         )?.amount ?? 0;
       this.tag(
         layer,
-        `${move.retain ? "KEEP TOOL" : "DRAW EQUIPMENT"} · RATION ${food} → ${food + delta}  ›`,
+        `${move.retain ? "KEEP TOOL" : "DRAW EQUIPMENT"} · RATION ${food} → ${after ?? food + delta}  ›`,
         x + 230,
         y + 116,
         420,

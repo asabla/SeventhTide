@@ -1,3 +1,4 @@
+import { cardCopy } from "../equipment-copy.ts";
 import { reportVoyage, type VoyageReport } from "./journal.ts";
 import { challengeInfo, type ChallengeId } from "@seventh-tide/rules";
 import { practiceGuide, type PracticeGuide } from "./practice.ts";
@@ -29,6 +30,8 @@ import {
   maxHull,
   previewRoutes,
   watchForecast,
+  actionAvailability,
+  type EquipmentAccess,
   previewWatchActions,
   type WatchForecast,
   previewActions,
@@ -40,9 +43,6 @@ import {
   professionCharges,
   professionCharacter,
   underRaft,
-  wreckBellWakeEffect,
-  gripLineEffect,
-  gripHookEffect,
   salvagePreview,
   type CrewPlay,
   type ResourceChange,
@@ -80,6 +80,9 @@ export interface Card {
   moves: Move[];
   positions?: { name: string; raft: string; water: string };
   tool?: boolean;
+  restriction?: string;
+  refit?: EquipmentAccess["refit"];
+  rationAfter?: number;
   pairHint?: string;
   salvageReadings?: SalvageReading[];
 }
@@ -180,21 +183,6 @@ export function toolKey(id: string) {
           : key === "sound"
             ? "sound-the-depths.jpg"
             : "abyss-back.webp";
-}
-const isEffect = (line: string) =>
-  line === wreckBellWakeEffect ||
-  line === gripLineEffect ||
-  line === gripHookEffect ||
-  line.startsWith("Mark the safe channel") ||
-  line.startsWith("Guided line:") ||
-  line.startsWith("Salvage rig:");
-function cardCopy(detail: string) {
-  const [flavor = "", effect = "", ...extra] = detail.split(/(?<=\.)\s+/);
-  return {
-    flavor,
-    effect: [effect, ...extra.filter(isEffect)].filter(Boolean).join(" "),
-    cost: extra.filter((line) => !isEffect(line)).join(" ") || "Card only",
-  };
 }
 // Preserve exact move descriptions; the split is presentation only. All
 // actions retain the rules-provided move(s), including target variants.
@@ -644,18 +632,54 @@ export function projectGame(input: Projection): GameView {
     };
   });
   const held = shared?.hands[me] ?? (online ? [] : handPreview(state.deck, me));
-  const hand = held.map((card, index) => ({
-    ...equipmentCard(
-      card,
-      s.swimmer === me,
-      mode === "cards" ? moves.filter((move) => move.card === card.id) : [],
-      mode === "board",
-      equipmentRules(s),
-    ),
-    key: `${card.id}:${index}`,
-  }));
+  const availability =
+    shared?.availability ??
+    (online || setup ? undefined : actionAvailability(state, me));
+  const hand = held.map((card, index) => {
+    const access = availability?.equipment.find(
+      ({ card: id }) => id === card.id,
+    );
+    return {
+      ...equipmentCard(
+        card,
+        s.swimmer === me,
+        mode === "cards" ? moves.filter((move) => move.card === card.id) : [],
+        mode === "board",
+        equipmentRules(s),
+      ),
+      key: `${card.id}:${index}`,
+      ...(access?.reason ? { restriction: access.reason } : {}),
+      ...(access?.refit
+        ? { refit: access.refit, rationAfter: access.rationAfter }
+        : {}),
+    };
+  });
   let tools = actionCards(moves.filter((move) => !move.card));
   if (mode === "cards" && !held.length) tools = actionCards(moves);
+  if (mode === "cards" && moves.length && availability) {
+    tools.push(
+      ...availability.locked.map((action): Card => ({
+        key: action.id,
+        name: action.name,
+        art: toolKey(action.id === "ration" ? "feed" : action.id),
+        flavor: "",
+        effect: action.detail,
+        cost: "",
+        moves: [],
+        restriction: action.reason,
+      })),
+    );
+  }
+  // The order of the rail must not change when an action becomes legal.
+  const actionRank = (card: Card) =>
+    card.key === "ration"
+      ? 3
+      : professionCharacter(card.key)
+        ? 2
+        : signatureCharacter(card.key)
+          ? 1
+          : 0;
+  tools = tools.toSorted((a, b) => actionRank(a) - actionRank(b));
   const decisions: Card[] =
     mode === "salvage"
       ? moves.map((move) => {

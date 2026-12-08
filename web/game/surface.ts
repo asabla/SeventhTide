@@ -514,12 +514,14 @@ export class VoyageSurface extends Scene {
         maxHeight: opts.compact ? 40 : 53,
       });
       let at = t + inset + title.height + 7;
-      if (card.tool && !opts.compact) {
+      if (card.tool && !opts.compact && !card.restriction) {
         const tool = this.tag(
           c,
-          card.moves.some((move) => move.retain)
-            ? "TOOL · REFIT AVAILABLE"
-            : "TOOL",
+          card.refit?.reason
+            ? `REFIT · ${card.refit.reason.toUpperCase()}`
+            : card.moves.some((move) => move.retain)
+              ? "TOOL · REFIT AVAILABLE"
+              : "TOOL",
           0,
           at - 2,
           w - 2 * inset,

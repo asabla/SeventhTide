@@ -1572,6 +1572,15 @@ body.voyage {
   font: 0.76rem/1.2 var(--sans);
 }
 
+.crew-tool-copy .card-lock {
+  color: #e9ad93;
+}
+
+.crew-tools > .crew-tool[aria-disabled="true"] {
+  background: transparent;
+  opacity: 0.72;
+}
+
 .crew-tool-copy small {
   color: #e2be8b;
   font:

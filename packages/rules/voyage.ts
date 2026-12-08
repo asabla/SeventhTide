@@ -1135,7 +1135,7 @@ function gripMoves(
   ];
 }
 
-function canUseCrewTrade(
+function tradeRestriction(
   s: Voyage,
   i: number,
   trade: {
@@ -1146,14 +1146,116 @@ function canUseCrewTrade(
   },
 ) {
   const hullChange = trade.hull ?? 0;
-  return (
-    trade.position === (i === s.swimmer ? "water" : "raft") &&
-    crewMember(s, i).food + (trade.food ?? 0) >= 0 &&
-    s.guard + (trade.brace ?? 0) >= 0 &&
-    (hullChange <= 0 || s.hull < maxHull) &&
-    (hullChange >= 0 || s.hull + hullChange > 0)
-  );
+  if (trade.position !== (i === s.swimmer ? "water" : "raft"))
+    return trade.position === "raft" ? "Only on the raft" : "Only in the water";
+  if (crewMember(s, i).food + (trade.food ?? 0) < 0)
+    return "Need " + -(trade.food ?? 0) + " held ration";
+  if (s.guard + (trade.brace ?? 0) < 0)
+    return "Need " + -(trade.brace ?? 0) + " brace";
+  if (hullChange > 0 && s.hull >= maxHull) return "Hull already full";
+  if (hullChange < 0 && s.hull + hullChange <= 0) return "Not enough hull";
+  return null;
 }
+
+function canUseCrewTrade(
+  s: Voyage,
+  i: number,
+  trade: Parameters<typeof tradeRestriction>[2],
+) {
+  return tradeRestriction(s, i, trade) === null;
+}
+
+function rationRestriction(held: number, required: number) {
+  return held < required
+    ? `Need ${required} held ration${required === 1 ? "" : "s"}`
+    : null;
+}
+
+export interface EquipmentAccess {
+  card: CardId;
+  reason: string | null;
+  rationAfter: number;
+  refit?: { reason: string | null; required: number; rationAfter: number };
+}
+
+export interface CrewActionLock {
+  id: string;
+  name: string;
+  detail: string;
+  reason: string;
+}
+
+/** Only the viewer's own equipment and action restrictions. These readings do
+ * not add legal moves, nor do they reveal what a replacement draw will be. */
+export function actionAvailability(s: Voyage, seat: number) {
+  const equipment: EquipmentAccess[] = [];
+  const locked: CrewActionLock[] = [];
+  if (s.phase !== "cards") return { equipment, locked };
+  const food = crewMember(s, seat).food;
+  const acted = s.acted.includes(seat);
+  const played = acted ? "Already played this watch" : null;
+  for (const card of new Set(s.deck?.hands[seat])) {
+    const effect = equipmentEffect(s, card, seat);
+    const cost = Math.max(0, -(effect.food ?? 0));
+    const reason = played ?? rationRestriction(food, cost);
+    const rationAfter = food + (effect.food ?? 0);
+    const required = cost + 1;
+    equipment.push({
+      card,
+      reason,
+      rationAfter,
+      ...(equipmentRules(s) && isTool(card) && !effect.targetCold
+        ? {
+            refit: {
+              reason: played ?? rationRestriction(food, required),
+              required,
+              rationAfter: rationAfter - 1,
+            },
+          }
+        : {}),
+    });
+  }
+  const identity = characterIdAt(s.roster, seat);
+  const signature = characters[identity].signature;
+  const profession = professions[identity];
+  const add = (
+    id: string,
+    name: string,
+    detail: string,
+    reason: string | null,
+  ) => {
+    if (reason) locked.push({ id, name, detail, reason });
+  };
+  if (s.signaturesUsed)
+    add(
+      signatureId(signature.key, seat),
+      signature.name,
+      signature.detail,
+      played ??
+        (s.signaturesUsed.includes(seat)
+          ? "Signature spent"
+          : tradeRestriction(s, seat, signature)),
+    );
+  if (s.professionUsed)
+    add(
+      professionId(identity, seat),
+      profession.name,
+      profession.detail,
+      played ??
+        ((s.professionUsed[seat] ?? 0) >= professionCharges
+          ? "No profession uses left"
+          : tradeRestriction(s, seat, profession)),
+    );
+  add(
+    "ration",
+    "Share a ration",
+    "Remove 2 cold. Spend 1 ration.",
+    played ?? rationRestriction(food, 1),
+  );
+  return { equipment, locked };
+}
+
+export type ActionAvailability = ReturnType<typeof actionAvailability>;
 
 export function moves(s: Voyage): Move[] {
   if (s.phase === "chart")
@@ -1256,7 +1358,8 @@ export function moves(s: Voyage): Move[] {
       for (const card of new Set(s.deck?.hands[i])) {
         const definition = cardInfo(card);
         const effect = equipmentEffect(s, card, i);
-        if (p.food + (effect.food ?? 0) < 0) continue;
+        if (rationRestriction(p.food, Math.max(0, -(effect.food ?? 0))))
+          continue;
         const option = {
           card,
           actor: i,
@@ -1297,7 +1400,7 @@ export function moves(s: Voyage): Move[] {
           if (
             equipmentRules(s) &&
             isTool(card) &&
-            p.food >= 1 + Math.max(0, -(effect.food ?? 0))
+            !rationRestriction(p.food, 1 + Math.max(0, -(effect.food ?? 0)))
           )
             hand.push({
               ...paired,

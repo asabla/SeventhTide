@@ -16,6 +16,7 @@ import {
   previewActions,
   watchForecast,
   previewWatchActions,
+  actionAvailability,
   isCrewRoster,
   crewMember,
   challengeSeed,
@@ -2203,6 +2204,13 @@ await test("a tool refit exposes only the active seat's public forecasts and ret
   const state = ["locker", "course-wreck", "swim-0"].reduce(play, start(318));
   assert.deepEqual(before.watch, watchForecast(state));
   assert.deepEqual(friend.watch, before.watch);
+  assert.deepEqual(before.availability, actionAvailability(state, 0));
+  assert.deepEqual(friend.availability, actionAvailability(state, 1));
+  assert.ok(
+    friend.availability.equipment.every((item) =>
+      friend.hands[1]?.some((card) => card.id === item.card),
+    ),
+  );
   assert.deepEqual(
     before.watchActions,
     previewWatchActions(state, seatMoves(state, 0, 2)),
