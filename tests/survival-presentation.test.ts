@@ -14,6 +14,11 @@ import {
 } from "../web/game/survival-view.ts";
 import { newTideResult, settlementChanges } from "../web/game/motion-plan.ts";
 import { voyageCues } from "../web/game/audio-plan.ts";
+import {
+  approachWeather,
+  seaState,
+  weatherProfile,
+} from "../web/game/weather-plan.ts";
 
 function view(state: ReturnType<typeof start>) {
   return projectGame({
@@ -188,4 +193,60 @@ await test("the new storm and crossing announce the exact exposure thresholds", 
       (c) => c.cue === "storm-rise",
     ),
   );
+});
+
+await test("weather and sound follow the same public watch, independent of private plays", () => {
+  const open = find("board", 4);
+  const storm = find("board", 5);
+  const breakers = find("board", 7);
+  const crossing = find("board", 8);
+  const shore = find("won", 8);
+  const lost = { ...crossing, mode: "lost" as const };
+  assert.deepEqual(
+    [undefined, open, storm, breakers, crossing, shore, lost].map(seaState),
+    ["harbour", "open", "storm", "breakers", "crossing", "shore", "lost"],
+  );
+  assert.equal(
+    seaState({ ...open, mode: "event", pursuit: "closing" }),
+    "open",
+  );
+  assert.equal(seaState({ ...storm, mode: "chart" }), "harbour");
+  const conditions = [open, storm, breakers, crossing].map((v) =>
+    weatherProfile({ ...v, pursuit: "" }),
+  );
+  for (let i = 1; i < conditions.length; i++) {
+    const before = conditions[i - 1],
+      after = conditions[i];
+    assert.ok(before && after);
+    assert.ok(after.rain > before.rain);
+    assert.ok(after.lantern < before.lantern);
+    assert.ok(after.shadow > before.shadow);
+    assert.ok(after.drift > before.drift);
+  }
+  assert.equal(weatherProfile(shore).rain, 0);
+  assert.ok(weatherProfile(shore).dawn > 0);
+  assert.equal(weatherProfile(lost).dawn, 0);
+  assert.equal(weatherProfile(lost).lantern, 0);
+});
+
+await test("weather transitions converge without overshoot or frame-rate dependent jumps", () => {
+  const open = weatherProfile(find("board", 4));
+  const storm = weatherProfile(find("board", 5));
+  const once = approachWeather(open, storm, 1);
+  let frames = open;
+  for (let i = 0; i < 60; i++) frames = approachWeather(frames, storm, 1 / 60);
+  for (const key of [
+    "rain",
+    "mist",
+    "surge",
+    "drift",
+    "lantern",
+    "shadow",
+    "dawn",
+  ] as const) {
+    assert.ok(Math.abs(once[key] - frames[key]) < 1e-10);
+    assert.ok(once[key] >= Math.min(open[key], storm[key]));
+    assert.ok(once[key] <= Math.max(open[key], storm[key]));
+  }
+  assert.deepEqual(approachWeather(open, storm, 0), open);
 });
