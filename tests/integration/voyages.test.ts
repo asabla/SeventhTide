@@ -2575,7 +2575,11 @@ await test("a creature's ration theft is public in every route forecast and sett
   assert.ok(isSnapshot(after));
   assert.equal(after.crew[2]?.food, (guest.crew[2]?.food ?? 0) - 1);
   assert.equal(after.tideResult?.pursuitRation, 1);
-  assert.deepEqual((await read(room.token)).tideResult, after.tideResult);
+  const sharedReceipt = await read(room.token);
+  assert.deepEqual(sharedReceipt.tideResult, after.tideResult);
+  assert.deepEqual(sharedReceipt.watchReceipt, after.watchReceipt);
+  assert.ok(after.watchReceipt);
+  assert.equal(after.watchReceipt.breakdown.supply.stolen, 1);
 });
 
 await test("the recovering swimmer alone can fit one persistent raft rig and every seat sees the result", async (t) => {

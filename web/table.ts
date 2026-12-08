@@ -1,3 +1,4 @@
+import { watchReceiptReadings, signedDelta } from "./watch-receipt.ts";
 import {
   coldLimit,
   rigs,
@@ -21,6 +22,7 @@ export type TableState = Pick<
   | "guard"
   | "plays"
   | "tideResult"
+  | "watchReceipt"
 >;
 
 export interface CardOrigin {
@@ -172,7 +174,11 @@ function tideResult(s: TableState, previous?: TableState) {
       : result.route.kind === "cut-gear"
         ? result.route.severed
         : undefined;
-  const resultKey = [result.tide, equipmentChoice].join(":");
+  const resultKey = [
+    result.tide,
+    equipmentChoice,
+    s.watchReceipt?.recoverySpent,
+  ].join(":");
   if (target.dataset.result === resultKey && target.childElementCount) return;
   target.dataset.result = resultKey;
   panel.classList.toggle(
@@ -181,41 +187,60 @@ function tideResult(s: TableState, previous?: TableState) {
   );
   const swimmer = s.crew[result.swimmer]?.name;
   const details = element("ol", "", "tide-beats");
-  details.append(...routeBeats(result, swimmer));
+  if (s.watchReceipt?.tide === result.tide) {
+    const receipt = watchReceiptReadings(s.watchReceipt, result, s.crew);
+    details.append(
+      element("li", receipt.hull),
+      element("li", receipt.hullSettlement),
+      element("li", receipt.brace),
+    );
+    for (const row of receipt.rows)
+      details.append(
+        element(
+          "li",
+          `${row.name}: cold ${row.openingCold} → ${row.afterCold} (${signedDelta(row.cold)}); ration ${row.openingRation} → ${row.afterRation} (${signedDelta(row.ration)}). Settlement: ${signedDelta(row.settlementCold)} cold, ${signedDelta(row.settlementRation)} ration.`,
+        ),
+      );
+    for (const reading of receipt.details)
+      details.append(element("li", reading.text));
+    if (result.route.kind === "haul-locker" || result.route.kind === "cut-gear")
+      details.append(...routeBeats(result, swimmer));
+  } else {
+    details.append(...routeBeats(result, swimmer));
 
-  const exposure = element("li", "", "exposure-beat");
-  exposure.append(
-    element("strong", "Exposure and recovery"),
-    element(
-      "span",
-      `${swimmer} ${signed(result.exposure[result.swimmer] ?? 0)} cold, +${result.ration} ${result.ration === 1 ? "ration" : "rations"}`,
-    ),
-  );
-  if (result.swimmerSheltered)
-    exposure.append(element("span", "Nell’s call spared 1 exposure cold."));
-  if (result.rigUsed)
+    const exposure = element("li", "", "exposure-beat");
     exposure.append(
+      element("strong", "Exposure and recovery"),
       element(
         "span",
-        rigs[result.rigUsed].name + ": " + rigs[result.rigUsed].short,
+        `${swimmer} ${signed(result.exposure[result.swimmer] ?? 0)} cold, +${result.ration} ${result.ration === 1 ? "ration" : "rations"}`,
       ),
     );
-  if (result.pursuitHull)
-    exposure.append(element("span", "Iron Maw tore away 1 hull."));
-  if (result.pursuitRation)
-    exposure.append(element("span", "Lantern Mimic stole 1 held ration."));
-  if (result.pursuitCold)
-    exposure.append(
-      element("span", "The creature forced 1 extra exposure cold."),
-    );
-  result.exposure.forEach((amount, i) => {
-    if (i !== result.swimmer && amount)
+    if (result.swimmerSheltered)
+      exposure.append(element("span", "Nell’s call spared 1 exposure cold."));
+    if (result.rigUsed)
       exposure.append(
-        element("span", `${s.crew[i]?.name} ${signed(amount)} cold`),
+        element(
+          "span",
+          rigs[result.rigUsed].name + ": " + rigs[result.rigUsed].short,
+        ),
       );
-  });
-  details.append(exposure);
-
+    if (result.pursuitHull)
+      exposure.append(element("span", "Iron Maw tore away 1 hull."));
+    if (result.pursuitRation)
+      exposure.append(element("span", "Lantern Mimic stole 1 held ration."));
+    if (result.pursuitCold)
+      exposure.append(
+        element("span", "The creature forced 1 extra exposure cold."),
+      );
+    result.exposure.forEach((amount, i) => {
+      if (i !== result.swimmer && amount)
+        exposure.append(
+          element("span", `${s.crew[i]?.name} ${signed(amount)} cold`),
+        );
+    });
+    details.append(exposure);
+  }
   if (!finished) {
     const receipt = element("details", "", "tide-receipt");
     receipt.append(

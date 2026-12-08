@@ -238,6 +238,34 @@ function isCrewPlay(value: unknown) {
   );
 }
 
+function isWatchCondition(value: unknown) {
+  return (
+    record(value) &&
+    nonnegativeCount(value.hull) &&
+    nonnegativeCount(value.brace) &&
+    Array.isArray(value.crew) &&
+    value.crew.length === defaultRoster.length &&
+    value.crew.every(
+      (member: unknown) =>
+        record(member) &&
+        nonnegativeCount(member.cold) &&
+        nonnegativeCount(member.ration),
+    )
+  );
+}
+
+function isWatchReceipt(value: unknown) {
+  return (
+    record(value) &&
+    nonnegativeCount(value.tide) &&
+    isWatchCondition(value.opening) &&
+    isWatchCondition(value.before) &&
+    isWatchCondition(value.after) &&
+    isRouteBreakdown(value.breakdown) &&
+    (value.recoverySpent === 0 || value.recoverySpent === 1)
+  );
+}
+
 function isTideResult(value: unknown) {
   return (
     record(value) &&
@@ -377,6 +405,7 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     Array.isArray(value.plays) &&
     value.plays.every(isCrewPlay) &&
     (value.tideResult === null || isTideResult(value.tideResult)) &&
+    (value.watchReceipt === null || isWatchReceipt(value.watchReceipt)) &&
     (value.forecast === null || typeof value.forecast === "string") &&
     (value.sceneForecast === undefined ||
       value.sceneForecast === null ||

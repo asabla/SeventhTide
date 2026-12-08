@@ -33,7 +33,8 @@ export function resourceImpact(change: ResourceChange) {
 /** Settlement is emitted only once when a confirmed event becomes its result. */
 export function newTideResult(prior: GameView | undefined, now: GameView) {
   const r = now.result;
-  return prior?.mode === "event" &&
+  return prior &&
+    ["board", "cards", "event"].includes(prior.mode) &&
     now.mode !== "event" &&
     r?.tide === prior.tide &&
     prior.result?.tide !== r.tide
@@ -46,20 +47,73 @@ export function settlementChanges(
   now: GameView,
 ): ResourceChange[] {
   if (!prior || !newTideResult(prior, now)) return [];
+  const receipt = now.receipt?.tide === now.result?.tide ? now.receipt : null;
+  const before = receipt?.before;
+  const after = receipt?.after;
   const changes: ResourceChange[] = [
-    { resource: "hull", sailor: null, amount: now.hull - prior.hull },
-    { resource: "brace", sailor: null, amount: now.brace - prior.brace },
+    {
+      resource: "hull",
+      sailor: null,
+      amount: (after?.hull ?? now.hull) - (before?.hull ?? prior.hull),
+    },
+    {
+      resource: "brace",
+      sailor: null,
+      amount: (after?.brace ?? now.brace) - (before?.brace ?? prior.brace),
+    },
   ];
   now.crew.forEach((s, seat) => {
-    const before = prior.crew[seat];
-    if (!before) return;
+    const old = prior.crew[seat];
+    if (!old) return;
     changes.push(
-      { resource: "cold", sailor: seat, amount: s.cold - before.cold },
-      { resource: "ration", sailor: seat, amount: s.ration - before.ration },
+      {
+        resource: "cold",
+        sailor: seat,
+        amount:
+          (after?.crew[seat]?.cold ?? s.cold) -
+          (before?.crew[seat]?.cold ?? old.cold),
+      },
+      {
+        resource: "ration",
+        sailor: seat,
+        amount:
+          (after?.crew[seat]?.ration ?? s.ration) -
+          (before?.crew[seat]?.ration ?? old.ration),
+      },
     );
   });
   return changes.filter((change) => change.amount !== 0);
 }
+
+/** Supply recovery, payment and theft are separate impacts even when they
+ * cancel one another. Cold/hull use actual clamped settlement changes. */
+export function settlementImpacts(
+  prior: GameView | undefined,
+  now: GameView,
+): ResourceChange[] {
+  const changes = settlementChanges(prior, now);
+  const result = newTideResult(prior, now);
+  const receipt = now.receipt;
+  if (!result || !receipt || receipt.tide !== result.tide) return changes;
+  const supply = receipt.breakdown.supply;
+  return [
+    ...changes.filter((change) => change.resource !== "ration"),
+    ...[
+      supply.found + supply.fitting,
+      -supply.spent,
+      -supply.stolen,
+      -receipt.recoverySpent,
+    ]
+      .filter(Boolean)
+      .map((amount) => ({
+        resource: "ration" as const,
+        sailor: result.swimmer,
+        amount,
+      })),
+  ];
+}
+
+export const SETTLEMENT_HOLD_MS = 2600;
 
 /** A practice start, retry or exit replaces the table, not its resources. */
 export function animationPrior(prior: GameView | undefined, now: GameView) {
