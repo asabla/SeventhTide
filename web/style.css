@@ -1890,6 +1890,16 @@ body.voyage {
   gap: 2px;
 }
 
+.course-breakdown {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #ac906170;
+  color: #e4d2b1;
+  font-size: 0.85em;
+}
+
 .route-warning {
   color: #ffbc9c;
   font-weight: 700;

@@ -1,3 +1,4 @@
+import { courseReadings } from "../course-reading.ts";
 import {
   commonWatchForecast,
   shelterTargetReading,
@@ -1117,7 +1118,7 @@ export class VoyageScene extends VoyageSurface {
         {
           sailor: null,
           resource: "brace",
-          amount: -(route.forecast.braceUsed ?? 0),
+          amount: -(route.breakdown.blocked + route.breakdown.braceSpent),
         },
       );
       v.crew.forEach((s, i) => {
@@ -3765,8 +3766,11 @@ export class VoyageScene extends VoyageSurface {
     );
     const places = routePlaces(v.routes.length);
     const readingGlows = new Map<string, GameObjects.Graphics>();
+    const readingPlates = new Map<string, Layer>();
     const preview = (route: GameView["routes"][number] | undefined) => {
       for (const [id, glow] of readingGlows) glow.setVisible(id === route?.id);
+      for (const [id, plate] of readingPlates)
+        plate.setVisible(id === route?.id);
       this.showRouteForecast(v, route);
     };
     v.routes.forEach((r, i) => {
@@ -4089,6 +4093,58 @@ export class VoyageScene extends VoyageSurface {
           true,
         );
       }
+      // On a preview, the upper face becomes an engraved cost reading.
+      // Keep the title, exact totals, danger seal and live rail visible.
+      const readingPlate = this.add.container(0, 0);
+      c.add(readingPlate);
+      this.rect(
+        readingPlate,
+        x + 10,
+        y + 10,
+        place.w - 20,
+        lineY - y - 17,
+        0x091a1a,
+        1,
+        0,
+        0x9d855e,
+      );
+      this.image(
+        readingPlate,
+        "abyss-verdigris.webp",
+        x + 11,
+        y + 11,
+        place.w - 22,
+        lineY - y - 19,
+        false,
+      ).setAlpha(0.18);
+      this.label(readingPlate, r.name, place.x, y + 15, place.w - 38, {
+        center: true,
+        bold: true,
+        size: compactRows ? 25 : 29,
+        maxHeight: 52,
+      });
+      this.rule(readingPlate, x + 20, y + 69, place.w - 40, 0x9b8b62, 0.65);
+      const readings = courseReadings(r.breakdown, compactRows);
+      const readingStep = (lineY - y - 84) / readings.length;
+      readings.forEach((reading, j) => {
+        const ry = y + 76 + j * readingStep;
+        this.image(
+          readingPlate,
+          `marker-${reading.marker}.webp`,
+          x + 17,
+          ry + 2,
+          17,
+          17,
+          false,
+        );
+        this.label(readingPlate, reading.text, x + 39, ry, place.w - 53, {
+          sans: true,
+          size: compactRows ? 19 : 21,
+          maxHeight: readingStep,
+          color: ivory,
+        });
+      });
+      readingPlates.set(r.id, readingPlate.setVisible(isSelected));
       const courseGlow = this.rect(
         c,
         x + 2,
@@ -4120,6 +4176,7 @@ export class VoyageScene extends VoyageSurface {
           false,
         );
       }
+      c.bringToTop(readingPlate);
       if (!v.busy && availableCourse(v, r.id))
         this.zone(
           c,
