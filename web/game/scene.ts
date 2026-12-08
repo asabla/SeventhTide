@@ -63,6 +63,11 @@ import {
   RESOURCE_IMPACT_STAGGER_MS,
 } from "./motion-plan.ts";
 import { buoyClueCue, voyageCues } from "./audio-plan.ts";
+import {
+  newSighting,
+  sightingAccent,
+  confirmedCreatureImpact,
+} from "./encounter-view.ts";
 import { playPreview } from "./play-preview.ts";
 import { VoyageSession } from "./session.ts";
 import {
@@ -403,8 +408,7 @@ export class VoyageScene extends VoyageSurface {
       this.forecastMarks = this.add.graphics();
       p.add(this.forecastMarks);
       this.encounter(p, v, prior);
-      if (prior && prior.tide !== v.tide && v.mode === "board")
-        this.tideArrival(p, v);
+
       if (v.practice?.complete) this.practiceFinish(content, v);
       else
         switch (v.mode) {
@@ -508,14 +512,25 @@ export class VoyageScene extends VoyageSurface {
                   : "open",
       );
     }
-    if (changed || prior?.pursuit !== v.pursuit) {
+    if (
+      changed ||
+      prior?.pursuit !== v.pursuit ||
+      prior?.sighting?.state !== v.sighting?.state
+    ) {
+      const pursuit = v.sighting
+        ? v.sighting.state === "diverted"
+          ? "drawn-off"
+          : v.sighting.adverse
+            ? "closing"
+            : "following"
+        : v.pursuit;
       setPursuitAmbiance(
         v.mode !== "won" &&
           v.mode !== "lost" &&
-          (v.pursuit === "closing" ||
-            v.pursuit === "following" ||
-            v.pursuit === "drawn-off")
-          ? v.pursuit
+          (pursuit === "closing" ||
+            pursuit === "following" ||
+            pursuit === "drawn-off")
+          ? pursuit
           : undefined,
         v.creature,
       );
@@ -532,6 +547,27 @@ export class VoyageScene extends VoyageSurface {
           result.raftCold === 1 ? 0x9cb8c4 : 0xd4bd83,
           "water",
         );
+        const attack = confirmedCreatureImpact(result);
+        const hit = attack && resourceImpact(attack);
+        if (hit) {
+          const accent = prior.sighting
+            ? sightingAccent(prior.sighting)
+            : { color: 0xc89579, kind: "water" as const };
+          this.effects.burst(1430, 166, accent.color, accent.kind, 80);
+          this.effects.flow(
+            { x: 1430, y: 166 },
+            hit.destination,
+            accent.color,
+            260,
+          );
+          this.effects.burst(
+            hit.destination.x,
+            hit.destination.y,
+            accent.color,
+            accent.kind,
+            940,
+          );
+        }
         settlementChanges(prior, v).forEach((change, i) => {
           const impact = resourceImpact(change);
           if (!impact) return;
@@ -579,6 +615,19 @@ export class VoyageScene extends VoyageSurface {
           ? 0
           : Math.min(v.tide, 7);
       const seals = watchSeals(v);
+      const stage = stormStage(v);
+      const sealTint =
+        stage === "open" || v.practice
+          ? 0xc8a465
+          : stage === "crossing"
+            ? 0xe2c07a
+            : 0x9fbdbb;
+      const haloTint =
+        stage === "open" || v.practice
+          ? 0xf2cc84
+          : stage === "crossing"
+            ? 0xf6d49a
+            : 0xcfdbd9;
       // Reserve a fixed span for all eight seals, even with six header tools.
       const firstSeal = 350,
         spacing = 48;
@@ -596,7 +645,7 @@ export class VoyageScene extends VoyageSurface {
         const x = firstSeal + (watch - 1) * spacing;
         g.fillStyle(0x061015, 0.9).fillCircle(x, 33, current ? 19 : 15);
         g.fillStyle(
-          current ? 0xc8a465 : done ? 0x5d6247 : 0x173337,
+          current ? sealTint : done ? 0x5d6247 : 0x173337,
           1,
         ).fillCircle(x, 31, current ? 17 : 13);
         g.lineStyle(
@@ -609,14 +658,14 @@ export class VoyageScene extends VoyageSurface {
           p.add(halo);
           halo
             .setPosition(x, 31)
-            .lineStyle(1, 0xf2cc84, 0.56)
+            .lineStyle(1, haloTint, 0.7)
             .strokeCircle(0, 0, 22);
           if (motion() && prior && prior.tide !== v.tide) {
             const pulse = this.add.graphics();
             p.add(pulse);
             pulse
               .setPosition(x, 31)
-              .lineStyle(2, 0xf5d9a1, 1)
+              .lineStyle(2, haloTint, 1)
               .strokeCircle(0, 0, 19);
             this.tweens.add({
               targets: pulse,
@@ -1274,6 +1323,9 @@ export class VoyageScene extends VoyageSurface {
       w = 1235,
       h = 194;
     const artChanged = prior && prior.art !== v.art && prior.mode !== "join";
+    const receipt = v.practice?.complete ? undefined : lastWatchReceipt(v);
+    const sighting = v.sighting;
+    const reveal = newSighting(prior, v);
     if (artChanged && motion()) {
       const previousArt = this.fadedArt(
         p,
@@ -1361,35 +1413,69 @@ export class VoyageScene extends VoyageSurface {
         ease: "Cubic.easeOut",
       });
     }
-    this.label(p, v.forecast, x + 26, y + 49 + title.height, 720, {
+    const forecastTop = y + 49 + title.height;
+    const readingBottom =
+      y + h - (receipt ? (v.clue ? 70 : 42) : v.clue || v.practice ? 38 : 10);
+    this.label(p, v.forecast, x + 26, forecastTop, sighting ? 690 : 720, {
       size: 21,
       italic: true,
       color: ivory,
-      maxHeight: 68,
+      maxHeight: Math.max(32, readingBottom - forecastTop),
     });
-    const receipt = v.practice?.complete ? undefined : lastWatchReceipt(v);
     if (receipt) {
       const stamp = this.add.container(0, 0);
       p.add(stamp);
-      this.metal(stamp, 1195, y + h - 65, 343, 56);
+      const left = x + 24,
+        top = y + h - 35;
+      this.rect(stamp, left, top, 712, 30, 0x071a1a, 0.87, 3, 0x78684a);
+      this.tag(stamp, "LAST WATCH", left + 10, top + 6, 100, bronze);
+      this.rect(stamp, left + 103, top + 5, 1, 20, 0xb59761, 0.6);
       this.image(
         stamp,
         `marker-${receipt.marker}.webp`,
-        1207,
-        y + h - 51,
-        34,
-        34,
+        left + 111,
+        top + 5,
+        20,
+        20,
         false,
       );
-      this.tag(stamp, "LAST WATCH", 1251, y + h - 61, 276, bronze);
-      this.label(
+      this.label(stamp, receipt.exposure, left + 136, top + 4, 240, {
+        sans: true,
+        size: 20,
+        bold: true,
+        maxHeight: 24,
+      });
+      this.image(
         stamp,
-        `${receipt.exposure} · ${receipt.supply}`,
-        1251,
-        y + h - 37,
-        278,
-        { size: 20, bold: true, maxHeight: 26 },
+        "marker-ration.webp",
+        left + 375,
+        top + 5,
+        20,
+        20,
+        false,
       );
+      this.label(stamp, receipt.supply, left + 400, top + 4, 135, {
+        sans: true,
+        size: 19,
+        maxHeight: 24,
+      });
+      if (receipt.pursuit) {
+        this.image(
+          stamp,
+          `marker-${receipt.pursuit.marker}.webp`,
+          left + 536,
+          top + 5,
+          19,
+          19,
+          false,
+        );
+        this.label(stamp, receipt.pursuit.detail, left + 560, top + 4, 145, {
+          sans: true,
+          size: 18,
+          color: red,
+          maxHeight: 24,
+        });
+      }
       if (motion() && newTideResult(prior, v)) {
         stamp.setAlpha(0).setY(8);
         this.tweens.add({
@@ -1402,6 +1488,7 @@ export class VoyageScene extends VoyageSurface {
         });
       }
     }
+    if (sighting) this.sightingPlate(p, sighting, Boolean(reveal));
     if (v.practice) {
       this.image(p, "mast-practice.webp", x + 20, y + h - 36, 30, 30, false);
       this.label(p, v.practice.hint, x + 57, y + h - 31, 820, {
@@ -1411,10 +1498,11 @@ export class VoyageScene extends VoyageSurface {
         maxHeight: 26,
       });
     } else if (v.clue) {
+      const clueY = y + h - (receipt ? 64 : 33);
       const icon =
-        v.pursuit === "closing"
+        !sighting && v.pursuit === "closing"
           ? "warning"
-          : v.pursuit === "following"
+          : !sighting && v.pursuit === "following"
             ? "water"
             : v.clue === "Safe channel marked"
               ? "check"
@@ -1423,7 +1511,7 @@ export class VoyageScene extends VoyageSurface {
         p,
         `marker-${icon}.webp`,
         x + 23,
-        y + h - 33,
+        clueY,
         24,
         24,
         false,
@@ -1432,9 +1520,9 @@ export class VoyageScene extends VoyageSurface {
         p,
         v.clue,
         x + 55,
-        y + h - 29,
-        870,
-        v.pursuit === "closing" ? red : teal,
+        clueY + 4,
+        sighting ? 650 : 870,
+        sighting ? teal : v.pursuit === "closing" ? red : teal,
       );
       const audible = buoyClueCue(v.clue);
       if (audible && (v.mode === "cards" || v.mode === "event")) {
@@ -1443,7 +1531,7 @@ export class VoyageScene extends VoyageSurface {
           p,
           this.audioOn ? "mast-bell.webp" : "mast-bell-muted.webp",
           left,
-          y + h - 36,
+          clueY - 3,
           31,
           31,
           false,
@@ -1452,21 +1540,21 @@ export class VoyageScene extends VoyageSurface {
           p,
           "Hear clue",
           left + 36,
-          y + h - 29,
+          clueY + 4,
           110,
           bronze,
         );
         this.zone(
           p,
           left - 4,
-          y + h - 39,
+          clueY - 6,
           137,
           37,
           "Hear bell clue",
           () => {
             if (this.audioOn) {
               playCue(audible);
-              this.effects.burst(left + 15, y + h - 21, 0xddb579);
+              this.effects.burst(left + 15, clueY + 12, 0xddb579);
             } else this.open("audio");
           },
           (on) => {
@@ -1488,80 +1576,79 @@ export class VoyageScene extends VoyageSurface {
       }
     }
   }
-  private tideArrival(p: Layer, v: GameView) {
-    const tide = v.tide;
-    const stage = stormStage(v);
-    if (!motion()) return;
-    const c = this.add.container(1430, 171).setAlpha(0).setScale(0.8);
+  private sightingPlate(
+    p: Layer,
+    sighting: NonNullable<GameView["sighting"]>,
+    entering: boolean,
+  ) {
+    const x = 1070,
+      y = 193,
+      w = 478,
+      h = 98;
+    const c = this.add.container(x, y);
     p.add(c);
-    const engraving = this.add.graphics();
-    c.add(engraving);
-    engraving.fillStyle(0x07191a, 0.91).fillCircle(0, 0, 56);
-    engraving
-      .lineStyle(2, stage === "storm" ? 0xb5c9c4 : 0xe6c282, 0.85)
-      .strokeCircle(0, 0, 55);
-    engraving.lineStyle(1, 0x917956, 0.95).strokeCircle(0, 0, 48);
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      engraving
-        .lineStyle(1.5, 0xc4a16a, 0.75)
-        .lineBetween(
-          Math.cos(a) * 50,
-          Math.sin(a) * 50,
-          Math.cos(a) * 56,
-          Math.sin(a) * 56,
-        );
-    }
-    this.tag(
-      c,
-      stage === "crossing"
-        ? "CROSSING"
-        : stage === "breakers"
-          ? "BREAKERS"
-          : stage === "storm"
-            ? "STORM"
-            : "TIDE",
-      0,
-      -35,
-      110,
-      bronze,
-      true,
-    );
-    this.label(
-      c,
-      ["I", "II", "III", "IV", "V", "VI", "VII"][Math.min(tide, 7) - 1] ?? "",
-      0,
-      -9,
-      86,
-      { center: true, size: 45, bold: true },
-    );
-    if (stage !== "open")
-      this.effects.burst(
-        1430,
-        171,
-        stage === "crossing" ? 0xd9bc78 : 0x98c4bf,
-        "water",
-        280,
-      );
-    this.tweens.add({
-      targets: c,
-      alpha: 1,
-      scale: 1,
-      duration: 340,
-      ease: "Back.easeOut",
-      onComplete: () => {
-        if (c.active)
-          this.tweens.add({
-            targets: c,
-            alpha: 0,
-            scale: 1.12,
-            delay: 840,
-            duration: 420,
-            ease: "Sine.easeIn",
-            onComplete: () => c.destroy(true),
-          });
-      },
+    this.metal(c, 0, 0, w, h);
+    const accent = sightingAccent(sighting);
+    // A narrow colored enamel groove identifies each creature without
+    // replacing the persistent engraved resource readings.
+    this.rect(c, 9, 10, 3, h - 20, accent.color, 0.85, 1);
+    this.image(c, `marker-${sighting.marker}.webp`, 20, 11, 26, 26, false);
+    this.label(c, sighting.name, 55, 7, w - 72, {
+      bold: true,
+      size: 27,
+      color: ivory,
+      maxHeight: 32,
     });
+    this.label(c, sighting.detail, 22, 39, w - 42, {
+      sans: true,
+      bold: true,
+      size: 20,
+      color: sighting.adverse ? red : teal,
+      maxHeight: 24,
+    });
+    this.rule(c, 20, 64, w - 40, 0xb09863, 0.6);
+    if (sighting.ward) {
+      const { brace, required } = sighting.ward;
+      this.image(c, "marker-brace.webp", 20, 71, 18, 18, false);
+      this.tag(
+        c,
+        `BRACE ${brace}/${required}`,
+        42,
+        70,
+        128,
+        brace >= required ? teal : bronze,
+      );
+      this.label(c, `Counter: ${sighting.counter} · raft`, 167, 69, w - 190, {
+        sans: true,
+        size: 19,
+        color: ivory,
+        maxHeight: 23,
+      });
+    } else {
+      const detail =
+        sighting.state === "gripping"
+          ? "Sounding line · Boathook"
+          : sighting.state === "diverted"
+            ? "Counter used · wake falling away"
+            : `Counter: ${sighting.counter} · raft`;
+      this.label(c, detail, 22, 69, w - 44, {
+        sans: true,
+        size: 20,
+        color: ivory,
+        maxHeight: 22,
+      });
+    }
+    if (entering && motion()) {
+      c.setX(x + 16).setAlpha(0.35);
+      this.tweens.add({
+        targets: c,
+        x,
+        alpha: 1,
+        duration: 420,
+        ease: "Cubic.easeOut",
+      });
+      this.effects.burst(1430, 166, accent.color, accent.kind, 180);
+    }
   }
   private join(p: Layer, v: GameView) {
     this.image(p, "first-water.jpg", 400, 180, 800, 340);

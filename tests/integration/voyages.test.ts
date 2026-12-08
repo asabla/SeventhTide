@@ -11,6 +11,7 @@ import {
   moves,
   rulesVersion,
   currentEvent,
+  encounterNarrative,
   previewRoutes,
   previewActions,
   isCrewRoster,
@@ -1601,6 +1602,8 @@ await test("a stored version-one room can rejoin and complete all seven tides", 
     }),
   );
   assert.ok(isSnapshot(opening) && isSnapshot(waiting));
+  assert.equal(opening.sceneForecast, null);
+  assert.equal(waiting.sceneForecast, null);
   assert.deepEqual(
     opening.actionPreviews,
     previewActions(expected, seatMoves(expected, 0, 3)),
@@ -2523,6 +2526,11 @@ await test("a creature's ration theft is public in every route forecast and sett
   const guest = await read(swimmer);
   assert.equal(host.courseSeat, 2);
   assert.deepEqual(host.event?.routes, guest.event?.routes);
+  assert.equal(host.sceneForecast, guest.sceneForecast);
+  assert.equal(
+    host.sceneForecast,
+    encounterNarrative(history.reduce(play, start(2084311110, 28)))[2],
+  );
   const route = guest.event?.routes.find((r) => r.id === "hull");
   assert.ok(route?.forecast.pursuitRation);
   const act = () =>

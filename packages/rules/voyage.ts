@@ -780,10 +780,11 @@ export function stormImpact(voyage: Voyage) {
     ? 1
     : 0;
 }
-export function currentEvent(voyage: Voyage): TideEvent {
+// The painted scene and the pursuit reading use separate public information.
+export function encounterNarrative(voyage: Voyage): TideEvent {
   const original = encounterEvent(voyage);
   const impact = stormImpact(voyage);
-  const event: TideEvent = impact
+  return impact
     ? [
         original[0],
         "Heavy swell: +1 hull pressure. " + original[1],
@@ -792,6 +793,10 @@ export function currentEvent(voyage: Voyage): TideEvent {
         original[4],
       ]
     : original;
+}
+
+export function currentEvent(voyage: Voyage): TideEvent {
+  const event = encounterNarrative(voyage);
   const pursuit = seaPursuit(voyage);
   const creature = creatureIn(voyage);
   if (!pursuit) {

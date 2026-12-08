@@ -49,7 +49,7 @@ Use short, purposeful animations. Keep sea mist and creature wakes below the pla
 
 Record browser viewport checks as such. Test results and simulation runs verify logic. The review images and exercised browser flow verify the player experience.
 
-A pursuing creature has a distinct painted cut-in, resource warning, and audio cue. The event forecast and last-watch receipt identify hull damage, held-ration theft, or cold as applicable. The counter appears on the equipment card and its confirmed public receipt.
+A pursuing creature has a distinct painted cut-in and engraved sighting plate. Keep the encounter narrative separate from its pressure, current brace against the required brace, and raft counter. Show gripping, following, closing, held, crossing, and diverted states without implying that every route takes the same damage. Preserve independent bell, grip and channel clues. The illustrated reveal and spatial audio react only to a new public sighting state; the tide seal changes in the existing header instead of covering the painted scene. The last-watch receipt separates confirmed creature damage, held-ration theft or cold from recovered supplies, including a theft that cancels a ration gain. The counter remains on the equipment card and its confirmed public receipt.
 
 Keep raft fittings separate from equipment cards. Show the original material on an engraved plate with the complete effect and the single held-ration cost. Place the installed fitting on the raft instruments and include triggered effects and the installation cost in confirmed receipts. Compact dual-position equipment faces must preserve both printed roles.
 

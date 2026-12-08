@@ -90,7 +90,14 @@ export class SeaWeather {
     });
     // A second wake approaches from the unoccupied outer chart, never over
     // cards. Its amplitude is a public creature-distance cue.
-    const pursuit = view?.pursuit;
+    const sighting = view?.sighting;
+    const pursuit = sighting
+      ? sighting.state === "diverted"
+        ? "drawn-off"
+        : sighting.adverse
+          ? "closing"
+          : "following"
+      : view?.pursuit;
     if (
       view?.mode !== "won" &&
       view?.mode !== "lost" &&

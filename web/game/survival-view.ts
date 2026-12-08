@@ -1,6 +1,6 @@
 import {
   baseExposure,
-  finaleIn,
+  creatureIn,
   coldLimit,
   lastWatch,
   survivalRules,
@@ -90,9 +90,8 @@ export function lastWatchReceipt(
         : result.raftCold > 0
           ? "exposed"
           : "brace",
-    exposure: result.finalePrepared
-      ? (finaleIn(v)?.ready ?? "Approach prepared")
-      : result.route.kind === "haul-locker" && result.route.rigFitted
+    exposure:
+      result.route.kind === "haul-locker" && result.route.rigFitted
         ? "Rig fitted"
         : result.raftCold < 0
           ? result.leeShelter
@@ -105,29 +104,22 @@ export function lastWatchReceipt(
               : result.rigUsed === "ribs"
                 ? "Copper ribs absorbed 1"
                 : "Cold held",
-    supply: result.finalePrepared
-      ? result.pursuitHull
-        ? "Maw −1 hull"
-        : result.pursuitRation
-          ? "Mimic −1 ration"
-          : result.raftCold < 0
-            ? "Raft sheltered"
-            : result.raftCold > 0
-              ? "Raft exposed"
-              : "Raft cold held"
-      : result.route.kind === "haul-locker" && result.route.rigFitted
+    supply:
+      result.route.kind === "haul-locker" && result.route.rigFitted
         ? `+${result.ration} ration · 1 spent`
-        : result.pursuitHull
-          ? result.ration
-            ? `Maw −1 hull · +${result.ration} ration`
-            : "Maw −1 hull"
-          : result.pursuitRation
-            ? result.ration
-              ? `+${result.ration} ration · 1 stolen`
-              : "Mimic −1 ration"
-            : result.ration
-              ? `+${result.ration} ration${result.ration === 1 ? "" : "s"}`
-              : "No rations",
+        : result.ration
+          ? `+${result.ration} ration${result.ration === 1 ? "" : "s"}`
+          : "No rations",
+    pursuit: result.pursuitHull
+      ? { marker: "hull", detail: "Maw −1 hull" }
+      : result.pursuitRation
+        ? { marker: "ration", detail: "Mimic −1 held ration" }
+        : result.pursuitCold
+          ? {
+              marker: "cold",
+              detail: `${creatureIn(v)?.id === "mimic" ? "Mimic" : creatureIn(v)?.id === "choir" ? "Choir" : "Creature"} +1 swimmer cold`,
+            }
+          : undefined,
   };
 }
 
