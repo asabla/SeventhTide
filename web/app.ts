@@ -58,6 +58,8 @@ import {
   play,
   previewRoutes,
   watchForecast,
+  actionAvailability,
+  type CrewActionLock,
   previewWatchActions,
   previewActions,
   currentEvent,
@@ -249,9 +251,15 @@ function playSelection() {
   const options = element("div", "", "ration-crew");
   for (const move of variants) {
     if (retaining) {
+      const seat = turn?.seat ?? 0;
+      const held = (turn ?? state).crew[seat]?.food ?? 0;
+      const delta =
+        projections[move.id]?.find(
+          ({ sailor, resource }) => sailor === seat && resource === "ration",
+        )?.amount ?? 0;
       const choice = element(
         "button",
-        move.retain ? "Refit · spend 1 extra ration" : "Use · draw replacement",
+        `${move.retain ? "Refit · keep tool" : "Use · draw replacement"} · Rations ${held} → ${held + delta}`,
       );
       choice.type = "button";
       choice.addEventListener("click", () => act(move.id, button));
@@ -600,6 +608,7 @@ function renderHand(s: TableState, actor: number, actorOptions: Move[]) {
   }
   if (usesCrewDeck()) {
     const held = turn ? turn.hands[actor] : handPreview(state.deck, actor);
+    const access = turn?.availability ?? actionAvailability(state, actor);
     const deck = element("div", "", "equipment-cards");
     deck.setAttribute("role", "group");
     deck.setAttribute("aria-label", "Your cards");
@@ -612,17 +621,37 @@ function renderHand(s: TableState, actor: number, actorOptions: Move[]) {
         variants[0]?.detail ?? (water ? card.water : card.raft),
         equipmentArt(card.id, water),
       );
+      const availability = access.equipment.find(
+        ({ card: id }) => id === card.id,
+      );
       if (variants.length) {
         connectCard(button, card.name, variants);
+        if (availability?.refit)
+          button.append(
+            element(
+              "span",
+              availability.refit.reason
+                ? `Refit: ${availability.refit.reason}`
+                : `Refit: ${availability.refit.required} held ration(s)`,
+              "cost",
+            ),
+          );
       } else {
         button.disabled = true;
-        button.append(element("span", "Requires 1 ration", "card-lock"));
+        button.append(
+          element("span", availability?.reason ?? "Unavailable", "card-lock"),
+        );
+        if (availability?.refit?.reason)
+          button.append(
+            element("span", `Refit: ${availability.refit.reason}`, "card-lock"),
+          );
       }
       deck.append(button);
     }
     const actions = crewActions(
       actorOptions.filter((move) => !move.card),
       s.crew,
+      access.locked,
     );
     if (actions) deckSide.prepend(actions);
     section.append(targets, deck);
@@ -653,8 +682,12 @@ function renderHand(s: TableState, actor: number, actorOptions: Move[]) {
   return section;
 }
 
-function crewActions(options: Move[], crew: Voyage["crew"]) {
-  if (!options.length) return undefined;
+function crewActions(
+  options: Move[],
+  crew: Voyage["crew"],
+  locked: CrewActionLock[],
+) {
+  if (!options.length && !locked.length) return undefined;
   const rail = element("section", "", "crew-actions");
   rail.setAttribute("aria-label", "Crew actions");
   const tools = element("div", "", "crew-tools");
@@ -674,6 +707,19 @@ function crewActions(options: Move[], crew: Voyage["crew"]) {
         crew,
       ),
     );
+  for (const action of locked) {
+    const tool = element("div", "", "crew-tool");
+    tool.setAttribute("aria-disabled", "true");
+    const art = deckTool(action.id === "ration" ? "feed" : action.id);
+    if (art) tool.append(art);
+    const copy = element("span", "", "crew-tool-copy");
+    copy.append(
+      element("strong", action.name),
+      element("span", action.reason, "card-lock"),
+    );
+    tool.append(copy);
+    tools.append(tool);
+  }
   rail.append(
     element("h2", "Crew actions"),
     element("p", "Use your turn. Keep your equipment."),
@@ -1485,7 +1531,13 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const players = turn?.players ?? 1;
   const options = turn?.choices ?? seatMoves(state, seat, players);
   const hand =
-    s.phase === "cards" ? JSON.stringify([s.tide, options]) : undefined;
+    s.phase === "cards"
+      ? JSON.stringify([
+          s.tide,
+          options,
+          turn?.availability ?? actionAvailability(state, seat),
+        ])
+      : undefined;
   const keepHand = hand !== undefined && hand === renderedHand;
   const keepBoard =
     previous?.phase === "board" &&

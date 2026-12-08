@@ -1,8 +1,4 @@
-import {
-  gripHookEffect,
-  gripLineEffect,
-  wreckBellWakeEffect,
-} from "@seventh-tide/rules";
+import { cardCopy } from "./equipment-copy.ts";
 import { element } from "./dom.ts";
 
 export function cardFace<K extends "button" | "div">(
@@ -24,30 +20,15 @@ export function cardImage(src: string) {
   return art;
 }
 
-function isEffect(line: string) {
-  return (
-    line === wreckBellWakeEffect ||
-    line === gripLineEffect ||
-    line === gripHookEffect ||
-    line.startsWith("Mark the safe channel")
-  );
-}
-
 export function equipmentCard(name: string, detail: string, art?: HTMLElement) {
-  const [action, effect, ...rest] = detail.split(/(?<=\.)\s+/);
-  const costs = rest.filter((line) => !isEffect(line));
+  const { flavor, effect, cost } = cardCopy(detail);
   const button = cardFace("button", name, art);
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
   button.append(
-    element("span", action, "action"),
+    element("span", flavor, "action"),
     element("span", effect, "effect"),
-    ...rest.filter(isEffect).map((line) => element("span", line, "effect")),
-    element(
-      "span",
-      costs.length ? "Cost · " + costs.join(" ") : "Cost · Card only",
-      "cost",
-    ),
+    element("span", "Cost · " + cost, "cost"),
   );
   const flecks = element("span", "", "salt");
   flecks.setAttribute("aria-hidden", "true");
