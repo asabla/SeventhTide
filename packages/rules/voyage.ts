@@ -225,6 +225,7 @@ export interface Voyage {
   acted: number[];
   plays: CrewPlay[];
   tideResult: TideResult | null;
+  watchReceipt?: WatchReceipt | null;
   guard: number;
   crew: { name: string; cold: number; food: number }[];
   salvage: Move[];
@@ -1790,6 +1791,60 @@ export interface RouteBreakdown {
   supply: { found: number; fitting: number; spent: number; stolen: number };
 }
 
+/** Public accounting for the completed watch. Keep the legacy TideResult
+ * intact so archived move histories retain their original settlement semantics. */
+export interface WatchCondition {
+  hull: number;
+  brace: number;
+  crew: { cold: number; ration: number }[];
+}
+export interface WatchReceipt {
+  tide: number;
+  opening: WatchCondition;
+  before: WatchCondition;
+  after: WatchCondition;
+  breakdown: RouteBreakdown;
+  recoverySpent: number;
+}
+
+function watchCondition(
+  state: Pick<Voyage, "hull" | "guard" | "crew">,
+): WatchCondition {
+  return {
+    hull: state.hull,
+    brace: state.guard,
+    crew: state.crew.map(({ cold, food }) => ({ cold, ration: food })),
+  };
+}
+
+function settledReceipt(
+  state: Voyage,
+  after: { hull: number; crew: Voyage["crew"]; breakdown: RouteBreakdown },
+): WatchReceipt {
+  const before = watchCondition(state);
+  const opening = structuredClone(before);
+  // Each confirmed play records its clamped, actual change. Reversing those
+  // changes gives the public opening condition without retaining any hand.
+  for (const committed of state.plays) {
+    for (const change of committed.changes) {
+      if (change.resource === "hull") opening.hull -= change.amount;
+      else if (change.resource === "brace") opening.brace -= change.amount;
+      else if (change.sailor !== null) {
+        const sailor = opening.crew[change.sailor];
+        if (sailor) sailor[change.resource] -= change.amount;
+      }
+    }
+  }
+  return {
+    tide: state.tide,
+    opening,
+    before,
+    after: watchCondition({ hull: after.hull, guard: 0, crew: after.crew }),
+    breakdown: after.breakdown,
+    recoverySpent: 0,
+  };
+}
+
 export interface RouteForecast {
   hull: number;
   cold: number[];
@@ -2290,6 +2345,7 @@ export function play(state: Voyage, moveId: string): Voyage {
     s.hull = projected.hull;
     s.crew = projected.crew;
     s.tideResult = result;
+    s.watchReceipt = settledReceipt(state, projected);
     if (result.finalePrepared) {
       s.finalePrepared = true;
       s.log.push(finaleIn(s)?.ready ?? "Final approach prepared.");
@@ -2394,6 +2450,10 @@ export function play(state: Voyage, moveId: string): Voyage {
         s.rig = who;
         route.rigFitted = who;
         crewMember(s, s.swimmer).food--;
+        if (s.watchReceipt?.tide === s.tide) {
+          s.watchReceipt.recoverySpent = 1;
+          s.watchReceipt.after = watchCondition({ ...s, guard: 0 });
+        }
         s.log.push(
           sailor +
             " fitted " +

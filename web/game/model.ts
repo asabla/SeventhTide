@@ -54,6 +54,7 @@ import {
   type CharacterId,
   type CrewRoster,
   type TideResult,
+  type WatchReceipt,
   type Phase,
 } from "@seventh-tide/rules";
 import { creatureSighting, type CreatureSighting } from "./encounter-view.ts";
@@ -156,6 +157,7 @@ export interface GameView {
   channelScouts: number[];
   log: string[];
   result: TideResult | null;
+  receipt: WatchReceipt | null;
   rematch: boolean;
   resume: boolean;
   busy: boolean;
@@ -847,6 +849,7 @@ export function projectGame(input: Projection): GameView {
       shared?.channelScouts ?? (online ? [] : channelScouts(state)),
     log: s.log,
     result: s.tideResult,
+    receipt: s.watchReceipt ?? null,
     rematch: Boolean(
       shared &&
       (shared.rematchId ||

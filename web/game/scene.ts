@@ -1,3 +1,8 @@
+import {
+  watchReceiptReadings,
+  signedDelta,
+  weatherOutlook,
+} from "../watch-receipt.ts";
 import { courseReadings } from "../course-reading.ts";
 import {
   commonWatchForecast,
@@ -32,6 +37,7 @@ import {
   survivalRules,
   stormWatch,
   swimmerRation,
+  tideName,
   type Move,
   type CrewPlay,
   type EncounterRequirement,
@@ -67,7 +73,8 @@ import {
   newPublicPlay,
   newTideResult,
   resourceImpact,
-  settlementChanges,
+  settlementImpacts,
+  SETTLEMENT_HOLD_MS,
   settlementTiming,
   publicPlayTiming,
   RESOURCE_IMPACT_STAGGER_MS,
@@ -150,7 +157,8 @@ type Panel =
   | "target"
   | "assist"
   | "audio"
-  | "fatal-course";
+  | "fatal-course"
+  | "settlement";
 const blankCard: Card = {
   key: "",
   name: "",
@@ -213,6 +221,8 @@ export class VoyageScene extends VoyageSurface {
   private routePreview = "";
   private courseDraft: CourseDraft | undefined;
   private fatalCourse = "";
+  private settlementSerial = 0;
+  private settlementAutomatic = false;
 
   constructor() {
     super("seventh-tide");
@@ -297,7 +307,10 @@ export class VoyageScene extends VoyageSurface {
   override update(t: number, dt: number) {
     if (this.dirty && !this.dragging && !this.locked) this.draw();
     this.weather.update(dt, this.view, motion());
-    this.effects.update(dt, motion() && !this.modal);
+    this.effects.update(
+      dt,
+      motion() && (!this.modal || this.modal === "settlement"),
+    );
     if (
       motion() &&
       this.selected &&
@@ -316,6 +329,8 @@ export class VoyageScene extends VoyageSurface {
     location.assign(url);
   }
   private open(panel: Panel) {
+    this.settlementSerial++;
+    this.settlementAutomatic = false;
     if (panel === "entries" || panel === "rules" || panel === "chart")
       playCue("page");
     if (!this.modal) this.returnFocus = this.focusedName;
@@ -326,6 +341,8 @@ export class VoyageScene extends VoyageSurface {
     this.dirty = true;
   }
   private close() {
+    this.settlementSerial++;
+    this.settlementAutomatic = false;
     if (this.modal === "assist") this.waitingKey = this.assistKey;
     this.modal = undefined;
     this.pending = undefined;
@@ -418,6 +435,18 @@ export class VoyageScene extends VoyageSurface {
       else if (assistKey && assistKey !== this.waitingKey && !this.modal)
         this.modal = "assist";
       else if (!assistKey && this.modal === "assist") this.modal = undefined;
+    }
+    const settled = newTideResult(prior, v);
+    if (settled && v.receipt && !this.modal && !v.practice?.complete) {
+      this.open("settlement");
+      this.settlementAutomatic = true;
+      this.dirty = false;
+      this.focusedName = "Continue";
+      const serial = this.settlementSerial;
+      this.time.delayedCall(SETTLEMENT_HOLD_MS, () => {
+        if (this.modal === "settlement" && this.settlementSerial === serial)
+          this.close();
+      });
     }
     if (this.stage) {
       this.stopTweens(this.stage);
@@ -564,7 +593,13 @@ export class VoyageScene extends VoyageSurface {
       const result = newTideResult(prior, v);
       if (result) {
         const index = prior.routes.findIndex((r) => r.name === result.choice);
-        const place = routePlaces(prior.routes.length)[index];
+        const locked = prior.requirements.filter(
+          (r) =>
+            r.route &&
+            r.state === "locked" &&
+            !prior.routes.some(({ id }) => id === r.id),
+        ).length;
+        const place = routePlaces(prior.routes.length, locked)[index];
         const source = { x: place?.x ?? BOARD_CENTER, y: place?.y ?? 500 };
         this.effects.burst(source.x, source.y, 0xd9bd7b, "stamp");
 
@@ -595,7 +630,7 @@ export class VoyageScene extends VoyageSurface {
             940,
           );
         }
-        settlementChanges(prior, v).forEach((change, i) => {
+        settlementImpacts(prior, v).forEach((change, i) => {
           const impact = resourceImpact(change);
           if (!impact) return;
           const color =
@@ -1397,6 +1432,7 @@ export class VoyageScene extends VoyageSurface {
     }
     this.rule(p, x + 4, y + h, w - 8, 0x8e8261, 0.53);
     const seaStage = stormStage(v);
+    const outlook = weatherOutlook(v);
     const phaseTitle = v.practice
       ? "SEAMANSHIP DRILL · " + v.practice.label.toUpperCase()
       : v.mode === "event"
@@ -1412,7 +1448,7 @@ export class VoyageScene extends VoyageSurface {
                 : v.mode === "chart"
                   ? "NAVIGATION"
                   : "VOYAGE REPORT";
-    this.tag(
+    this.label(
       p,
       [
         phaseTitle,
@@ -1420,7 +1456,7 @@ export class VoyageScene extends VoyageSurface {
         ...(seaStage !== "open" && ["board", "cards", "event"].includes(v.mode)
           ? [
               seaStage === "storm"
-                ? "RISING STORM"
+                ? (outlook?.short ?? "RISING STORM")
                 : seaStage === "breakers"
                   ? "FINAL TIDE · 1 OF 2"
                   : "FINAL TIDE · 2 OF 2",
@@ -1428,13 +1464,20 @@ export class VoyageScene extends VoyageSurface {
           : survivalRules(v) &&
               v.tide === stormWatch(v) - 1 &&
               ["board", "cards", "event"].includes(v.mode)
-            ? ["STORM NEXT WATCH"]
+            ? [outlook?.short ?? "STORM NEXT WATCH"]
             : []),
-      ].join("  ·  "),
+        ...(outlook &&
+        (seaStage === "breakers" || seaStage === "crossing") &&
+        ["board", "cards", "event"].includes(v.mode)
+          ? [outlook.short]
+          : []),
+      ]
+        .join("  ·  ")
+        .toUpperCase(),
       x + 24,
       y + 18,
-      730,
-      bronze,
+      1050,
+      { size: 18, sans: true, bold: true, color: bronze, maxHeight: 24 },
     );
     const title = this.label(p, v.title, x + 24, y + 43, 800, {
       size: 43,
@@ -1467,54 +1510,29 @@ export class VoyageScene extends VoyageSurface {
       const left = x + 24,
         top = y + h - 35;
       this.rect(stamp, left, top, 712, 30, 0x071a1a, 0.87, 3, 0x78684a);
-      this.tag(stamp, "LAST WATCH", left + 10, top + 6, 100, bronze);
-      this.rect(stamp, left + 103, top + 5, 1, 20, 0xb59761, 0.6);
-      this.image(
+      this.image(stamp, "mast-entries.webp", left + 7, top + 3, 24, 24, false);
+      this.label(
         stamp,
-        `marker-${receipt.marker}.webp`,
-        left + 111,
-        top + 5,
-        20,
-        20,
-        false,
+        `TIDE ${v.result?.tide ?? v.tide - 1} · ${v.result?.choice ?? "Last watch"}`,
+        left + 38,
+        top + 4,
+        352,
+        { size: 19, bold: true, color: bronze, maxHeight: 23 },
       );
-      this.label(stamp, receipt.exposure, left + 136, top + 4, 240, {
-        sans: true,
-        size: 20,
-        bold: true,
-        maxHeight: 24,
-      });
-      this.image(
+      this.rect(stamp, left + 395, top + 5, 1, 20, 0xb59761, 0.6);
+      this.label(
         stamp,
-        "marker-ration.webp",
-        left + 375,
-        top + 5,
-        20,
-        20,
-        false,
+        `${receipt.exposure} · ${receipt.supply}`,
+        left + 405,
+        top + 4,
+        270,
+        { size: 19, color: ivory, maxHeight: 23 },
       );
-      this.label(stamp, receipt.supply, left + 400, top + 4, 135, {
-        sans: true,
-        size: 19,
-        maxHeight: 24,
-      });
-      if (receipt.pursuit) {
-        this.image(
-          stamp,
-          `marker-${receipt.pursuit.marker}.webp`,
-          left + 536,
-          top + 5,
-          19,
-          19,
-          false,
+      this.tag(stamp, "›", left + 689, top + 4, 20, bronze, true);
+      if (v.receipt)
+        this.zone(stamp, left, top, 712, 30, "Review last watch", () =>
+          this.open("settlement"),
         );
-        this.label(stamp, receipt.pursuit.detail, left + 560, top + 4, 145, {
-          sans: true,
-          size: 18,
-          color: red,
-          maxHeight: 24,
-        });
-      }
       if (motion() && newTideResult(prior, v)) {
         stamp.setAlpha(0).setY(8);
         this.tweens.add({
@@ -4814,7 +4832,16 @@ export class VoyageScene extends VoyageSurface {
   private dialog(p: Layer, v: GameView) {
     this.controls = [];
     this.focus = -1;
-    this.rect(p, 0, 0, WIDTH, HEIGHT, 0x020a0c, 0.78, 0);
+    this.rect(
+      p,
+      0,
+      0,
+      WIDTH,
+      HEIGHT,
+      0x020a0c,
+      this.modal === "settlement" ? 0.42 : 0.78,
+      0,
+    );
     p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
     const modal = this.modal;
     if (modal === "contracts") {
@@ -4832,6 +4859,10 @@ export class VoyageScene extends VoyageSurface {
       this.button(p, "Close chart", 1240, 142, 185, 50, () => this.close(), {
         small: true,
       });
+      return;
+    }
+    if (modal === "settlement") {
+      this.settlementDialog(p, v);
       return;
     }
     if (modal === "fatal-course") {
@@ -5232,6 +5263,108 @@ export class VoyageScene extends VoyageSurface {
     );
     this.button(p, "Close book", 1280, 50, 165, 46, () => this.close(), {
       small: true,
+    });
+  }
+  private settlementDialog(p: Layer, v: GameView) {
+    const receipt = v.receipt,
+      result = v.result;
+    if (!receipt || !result || receipt.tide !== result.tide) {
+      this.close();
+      return;
+    }
+    const reading = watchReceiptReadings(receipt, result, v.crew);
+    this.sheet(p, 350, 130, 1120, 745, "WATCH SETTLED");
+    this.label(p, reading.title, 390, 221, 1010, {
+      size: 28,
+      bold: true,
+      color: bronze,
+      maxHeight: 37,
+    });
+    this.label(p, reading.course, 390, 265, 1010, {
+      size: 38,
+      bold: true,
+      maxHeight: 54,
+    });
+    this.rule(p, 390, 323, 1034, 0xb39460, 0.7);
+    this.tag(p, "FROM BOARDING TO SETTLEMENT", 400, 341, 450, bronze);
+    this.label(p, reading.hull, 400, 371, 430, { size: 23, bold: true });
+    this.label(p, reading.hullSettlement, 400, 410, 430, {
+      size: 20,
+      color: muted,
+    });
+    this.label(p, reading.brace, 400, 441, 430, { size: 20, color: muted });
+    reading.rows.forEach((row, index) => {
+      const y = 492 + 72 * index;
+      const sailor = v.crew[row.seat];
+      this.portrait(p, `${sailor?.id ?? "mara"}-badge.webp`, 400, y, 54);
+      this.label(p, row.name, 468, y, 155, { size: 22, bold: true });
+      this.label(
+        p,
+        `Cold ${row.openingCold} → ${row.afterCold} · ${signedDelta(row.cold)}`,
+        468,
+        y + 27,
+        200,
+        { size: 19, color: row.cold > 0 ? red : teal },
+      );
+      this.label(
+        p,
+        `Rations ${row.openingRation} → ${row.afterRation} · ${signedDelta(row.ration)}`,
+        671,
+        y + 27,
+        190,
+        { size: 19, color: row.ration < 0 ? red : ivory },
+      );
+      this.label(
+        p,
+        `Settlement: ${signedDelta(row.settlementCold)} cold · ${signedDelta(row.settlementRation)} ration`,
+        468,
+        y + 48,
+        390,
+        { size: 16, color: muted, maxHeight: 24 },
+      );
+    });
+    this.rect(p, 880, 342, 1, 360, 0xb39460, 0.55);
+    this.tag(p, "COURSE ACCOUNT", 903, 341, 505, bronze);
+    reading.details.forEach((row, i) => {
+      const y = 380 + i * 50;
+      this.image(p, `marker-${row.marker}.webp`, 905, y, 26, 26, false);
+      this.label(p, row.text, 943, y, 460, { size: 22, maxHeight: 47 });
+    });
+    const next =
+      v.mode === "board"
+        ? `${tideName(v.tide)} begins. ${weatherOutlook(v)?.detail ?? "Choose the swimmer."}`
+        : v.mode === "recover"
+          ? "The swimmer must decide what to recover."
+          : v.mode === "won"
+            ? "All three reached the rescue vessel."
+            : v.mode === "lost"
+              ? "The voyage has ended."
+              : "The confirmed watch is recorded.";
+    this.rule(p, 390, 718, 1034, 0xb39460, 0.7);
+    this.label(p, next, 400, 730, 1000, {
+      size: 23,
+      color: bronze,
+      maxHeight: 46,
+      italic: true,
+    });
+    if (this.settlementAutomatic)
+      this.button(
+        p,
+        "Keep receipt open",
+        400,
+        799,
+        278,
+        50,
+        () => {
+          this.settlementSerial++;
+          this.settlementAutomatic = false;
+          this.dirty = true;
+        },
+        { small: true, art: "mast-entries.webp" },
+      );
+    this.button(p, "Continue", 1100, 799, 318, 50, () => this.close(), {
+      primary: true,
+      art: "marker-helm.webp",
     });
   }
   private fatalCourseDialog(p: Layer, v: GameView) {
@@ -5725,6 +5858,17 @@ export class VoyageScene extends VoyageSurface {
           this.dirty = true;
         },
         { small: true },
+      );
+    if (entries && !this.journalEntry && v.receipt)
+      this.button(
+        p,
+        "Last watch receipt",
+        162,
+        50,
+        240,
+        46,
+        () => this.open("settlement"),
+        { small: true, art: "mast-entries.webp" },
       );
     this.button(p, "Close book", 1280, 50, 165, 46, () => this.close(), {
       small: true,
