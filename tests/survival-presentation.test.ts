@@ -69,10 +69,16 @@ await test("boarding shows conditional risk and weather rises through the storm 
     breakers = find("board", 7),
     crossing = find("board", 8);
   assert.deepEqual(boardingForecast(open, 2), {
+    exposure: 2,
+    warmth: 0,
+    margin: 0,
     projected: 4,
     needsWarmth: false,
   });
   assert.deepEqual(boardingForecast(storm, 2), {
+    exposure: 3,
+    warmth: 1,
+    margin: 0,
     projected: 5,
     needsWarmth: true,
   });
@@ -180,11 +186,17 @@ await test("the new storm and crossing announce the exact exposure thresholds", 
   const newStorm = { ...open, rulesVersion: 31 };
   assert.equal(stormStage(newStorm), "storm");
   assert.deepEqual(boardingForecast(newStorm, 2), {
+    exposure: 3,
+    warmth: 1,
+    margin: 0,
     projected: 5,
     needsWarmth: true,
   });
   assert.equal(stormStage({ ...newStorm, tide: 3 }), "open");
   assert.deepEqual(boardingForecast({ ...newStorm, tide: 8 }, 1), {
+    exposure: 4,
+    warmth: 1,
+    margin: 0,
     projected: 5,
     needsWarmth: true,
   });

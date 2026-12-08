@@ -40,6 +40,8 @@ import {
 import {
   assistSeats,
   botIntent,
+  botPlan,
+  botRolePlans,
   courseSeat,
   botMove,
   channelScouts,
@@ -49,6 +51,12 @@ import {
 import {
   crewSignals,
   isPlanSignal,
+  isCrewIntent,
+  readCrewIntent,
+  visibleIntent,
+  intentPositions,
+  type CrewIntent,
+  type IntentPosition,
   type CrewSignal,
 } from "../shared/crew-signals.ts";
 import { migrate } from "./storage.ts";
@@ -67,7 +75,7 @@ interface Row {
   joined_mask: number;
   crew_revision: number;
   assisted_tides: Record<number, number>;
-  crew_signals: Partial<Record<number, CrewSignal>>;
+  crew_signals: Partial<Record<number, CrewSignal | CrewIntent>>;
   route_recommendations: Partial<Record<number, string>>;
   rematch_id: string | null;
   previous_voyage: string | null;
@@ -107,6 +115,15 @@ function snapshot(row: Row, state: Voyage, token: string) {
   const narrative = encounterNarrative(state);
   const routes = previewRoutes(state);
   const choices = crewChoices(row, state);
+  const intentions = state.crew.map((_, i) =>
+    visibleIntent(
+      readCrewIntent(row.crew_signals[i]),
+      state.phase,
+      state.swimmer,
+      state.acted,
+      i,
+    ),
+  );
   return {
     id: row.id,
     revision: row.revision,
@@ -128,13 +145,17 @@ function snapshot(row: Row, state: Voyage, token: string) {
       row.helm_away &&
       state.phase !== "won" &&
       state.phase !== "lost",
+    intentions,
+    botPlans: state.crew.map((_, i) =>
+      i > row.guests ? botPlan(state, i) : null,
+    ),
+    botRoles: state.crew.map((_, i) =>
+      i > row.guests ? botRolePlans(state, i) : null,
+    ),
     signals: state.crew.map((_, i) => {
-      if (state.phase !== "cards" && state.phase !== "event") return null;
-      const manual = row.crew_signals[i] ?? null;
-      if (isPlanSignal(manual) && state.acted.includes(i)) return null;
       if (i > row.guests && row.rules_version >= responsibilityRulesVersion)
         return botIntent(state, i);
-      return manual;
+      return intentions[i]?.signal ?? null;
     }),
     routeRecommendations: state.crew.map((_, seat) =>
       row.crew_launched &&
@@ -205,7 +226,12 @@ function snapshot(row: Row, state: Voyage, token: string) {
     availability: actionAvailability(state, row.seat),
     watchActions: previewWatchActions(state, choices),
     assistSeats: assistSeats(state, row.seat, row.guests + 1, row.helm_seat),
-    channelScouts: state.phase === "board" ? channelScouts(state) : [],
+    channelScouts:
+      state.phase === "board"
+        ? channelScouts(state).filter(
+            (seat) => seat === row.seat || seat > row.guests,
+          )
+        : [],
     offerRevision: row.offer_revision,
     volunteers: state.crew.flatMap((_, i) => (volunteered(row, i) ? [i] : [])),
     offerSeats: state.phase === "board" && row.guests > 0 ? [row.seat] : [],
@@ -592,7 +618,13 @@ export async function voyageRoutes(
 
   app.put<{
     Params: { id: string };
-    Body: { tide: number; signal: CrewSignal | null };
+    Body: {
+      tide: number;
+      signal: CrewSignal | null;
+      position?: IntentPosition;
+      target?: number | null;
+      phase?: "board" | "cards";
+    };
   }>(
     "/:id/signal",
     {
@@ -608,6 +640,9 @@ export async function voyageRoutes(
               minimum: 1,
               maximum: lastWatch({ rulesVersion }),
             },
+            position: { type: "string", enum: intentPositions },
+            target: { type: ["integer", "null"], minimum: 0, maximum: 2 },
+            phase: { type: "string", enum: ["board", "cards"] },
             signal: {
               anyOf: [{ type: "string", enum: crewSignals }, { type: "null" }],
             },
@@ -619,27 +654,61 @@ export async function voyageRoutes(
       const session = await load(request, reply);
       if (!session) return reply;
       const { row, token } = session;
-      const { tide, signal } = request.body;
+      const {
+        tide,
+        signal,
+        position = "either",
+        target = null,
+        phase,
+      } = request.body;
       const state = replay(row);
       if (
         isPlanSignal(signal) &&
         (row.rules_version < responsibilityRulesVersion ||
-          state.acted.includes(row.seat))
+          (state.phase !== "board" && state.acted.includes(row.seat)))
       )
         return reply.code(422).send({
           error: "Planning flags are for sailors who have not played.",
         });
-      if (state.tide !== tide || state.phase !== "cards")
+      if (
+        state.tide !== tide ||
+        !["board", "cards"].includes(state.phase) ||
+        (phase !== undefined && phase !== state.phase)
+      )
         return reply
           .code(409)
-          .send({ error: "Signals are open during card play." });
+          .send({ error: "Signals are open during boarding and card play." });
+      const intent = signal === null ? null : { signal, position, target };
+      if (
+        intent &&
+        (!isCrewIntent(intent) ||
+          !visibleIntent(
+            intent,
+            state.phase,
+            state.swimmer,
+            state.acted,
+            row.seat,
+          ))
+      )
+        return reply
+          .code(422)
+          .send({ error: "That signal does not match the sailor's position." });
+      // Legacy string flags remain valid. Preserve simple requests as strings
+      // for backwards-compatible storage and use structured JSON for targets.
+      const stored =
+        intent && (position !== "either" || target !== null) ? intent : signal;
       const result = await pool.query<Row>(
         `UPDATE voyages SET
-          crew_signals = CASE WHEN $4::text IS NULL THEN crew_signals - $3::text
-            ELSE crew_signals || jsonb_build_object($3::text, $4::text) END,
-          crew_revision = crew_revision + CASE WHEN crew_signals ->> $3::text IS DISTINCT FROM $4::text THEN 1 ELSE 0 END
+          crew_signals = CASE WHEN $4::jsonb IS NULL THEN crew_signals - $3::text
+            ELSE crew_signals || jsonb_build_object($3::text, $4::jsonb) END,
+          crew_revision = crew_revision + CASE WHEN crew_signals -> $3::text IS DISTINCT FROM $4::jsonb THEN 1 ELSE 0 END
           WHERE id = $1 AND revision = $2 RETURNING ${roomColumns}, $3::integer AS seat`,
-        [row.id, row.revision, row.seat, signal],
+        [
+          row.id,
+          row.revision,
+          row.seat,
+          stored === null ? null : JSON.stringify(stored),
+        ],
       );
       const saved = result.rows[0];
       if (!saved) return reply.code(409).send({ error: "The tide changed." });
