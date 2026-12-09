@@ -30,3 +30,28 @@ await test("the original score has a bounded stereo waveform and a smooth phrase
   assert.notDeepEqual(left, right);
   assert.ok(Math.abs((left[0] ?? 0) - (left.at(-1) ?? 0)) < 0.04);
 });
+
+await test("confirmed impacts create a bounded foreground, not UI clicks or muted effects", async () => {
+  const { foregroundWindow } = await import("../web/audio-mix.ts");
+  assert.equal(foregroundWindow([{ cue: "lift", delay: 0 }], 1), undefined);
+  assert.equal(
+    foregroundWindow([{ cue: "hull-hit", delay: 0.3 }], 0),
+    undefined,
+  );
+  const attack = foregroundWindow(
+    [
+      { cue: "hull-hit", delay: 0.3 },
+      { cue: "maw-attack", delay: 0.6 },
+    ],
+    1,
+  );
+  assert.ok(attack);
+  assert.equal(attack.start, 0.24);
+  assert.ok(Math.abs(attack.release - 1.55) < 1e-9);
+  assert.ok(attack.sea > 0 && attack.sea < 1);
+  assert.ok(attack.score > 0 && attack.score < attack.sea);
+  const ending = foregroundWindow([{ cue: "victory", delay: 0.72 }], 0.5);
+  assert.ok(ending);
+  assert.ok(Math.abs(ending.release - 3.22) < 1e-9);
+  assert.ok(ending.sea > attack.sea);
+});

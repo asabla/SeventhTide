@@ -86,6 +86,7 @@ import {
   setAudioLevel,
   resetAudioLevels,
   playCue,
+  playVoyageCues,
   setPursuitAmbiance,
   setSeaAtmosphere,
   toggleAudio,
@@ -694,8 +695,7 @@ export class VoyageScene extends VoyageSurface {
       (this.modal !== "settlement" || creatureReceiptReading(v))
     )
       this.creatureEffects.start(reaction, this.modal === "settlement");
-    for (const { cue, delay, pan } of voyageCues(prior, v))
-      playCue(cue, delay, pan);
+    playVoyageCues(voyageCues(prior, v));
   }
   private header(p: Layer, v: GameView, prior?: GameView) {
     this.rect(p, 0, 0, WIDTH, 82, 0x061719, 0.95, 0);
