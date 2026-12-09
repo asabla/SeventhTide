@@ -879,3 +879,45 @@ law final_force_spare_brace_still_warms:
   for since: Nat
   for brace: Nat
   { Encounter.landing_weather(32n+since, 8n, 1n+brace, 0n) == Encounter.Sheltered{} : Encounter.RaftWeather }
+
+law anchor_sets_water_line:
+  for since: Nat
+  { Encounter.grip_tool(33n+since, Encounter.AnchorTool{}, True{}) == True{} : Bool }
+law block_sets_raft_tackle:
+  for since: Nat
+  { Encounter.grip_tool(33n+since, Encounter.BlockTool{}, False{}) == True{} : Bool }
+law iron_opens_raft_echo:
+  for since: Nat
+  { Encounter.wake_tool(33n+since, Encounter.IronTool{}, False{}) == True{} : Bool }
+law anchor_does_not_set_raft_tackle:
+  for since: Nat
+  { Encounter.grip_tool(33n+since, Encounter.AnchorTool{}, False{}) == False{} : Bool }
+law block_does_not_set_water_line:
+  for since: Nat
+  { Encounter.grip_tool(33n+since, Encounter.BlockTool{}, True{}) == False{} : Bool }
+law iron_cannot_call_echo_underwater:
+  for since: Nat
+  { Encounter.wake_tool(33n+since, Encounter.IronTool{}, True{}) == False{} : Bool }
+law archived_anchor_does_not_set_line:
+  { Encounter.grip_tool(32n, Encounter.AnchorTool{}, True{}) == False{} : Bool }
+law archived_block_does_not_set_tackle:
+  { Encounter.grip_tool(32n, Encounter.BlockTool{}, False{}) == False{} : Bool }
+law archived_iron_does_not_open_echo:
+  { Encounter.wake_tool(32n, Encounter.IronTool{}, False{}) == False{} : Bool }
+
+law rig_by_hand_sets_line:
+  for since: Nat
+  { Encounter.manual_counter(33n+since, Encounter.RigByHand{}, True{}) == True{} : Bool }
+law lash_and_knock_opens_echo:
+  for since: Nat
+  { Encounter.manual_counter(33n+since, Encounter.LashAndKnock{}, False{}) == True{} : Bool }
+law archived_lash_cannot_open_echo:
+  { Encounter.manual_counter(32n, Encounter.LashAndKnock{}, False{}) == False{} : Bool }
+law archived_manual_rig_cannot_set_line:
+  { Encounter.manual_counter(32n, Encounter.RigByHand{}, True{}) == False{} : Bool }
+law wrong_position_rig_cannot_set_line:
+  for since: Nat
+  { Encounter.manual_counter(33n+since, Encounter.RigByHand{}, False{}) == False{} : Bool }
+law wrong_position_lash_cannot_open_echo:
+  for since: Nat
+  { Encounter.manual_counter(33n+since, Encounter.LashAndKnock{}, True{}) == False{} : Bool }

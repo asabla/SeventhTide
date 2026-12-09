@@ -61,6 +61,7 @@ import {
   maxHull,
   coldLimit,
   survivalRules,
+  counterRulesVersion,
   stormWatch,
   tideName,
   type Move,
@@ -154,6 +155,7 @@ import {
   dragPosition,
   playSeatX,
   handPlaces,
+  crewActionRows,
   spread,
   routePlaces,
   lockedCoursePlaces,
@@ -1612,7 +1614,8 @@ export class VoyageScene extends VoyageSurface {
         });
       }
     }
-    if (sighting) this.sightingPlate(p, sighting, Boolean(reveal));
+    if (sighting)
+      this.sightingPlate(p, sighting, Boolean(reveal), v.rulesVersion);
     if (v.practice) {
       this.image(p, "mast-practice.webp", x + 20, y + h - 36, 30, 30, false);
       this.label(p, v.practice.hint, x + 57, y + h - 31, sighting ? 685 : 820, {
@@ -1802,6 +1805,7 @@ export class VoyageScene extends VoyageSurface {
     p: Layer,
     sighting: NonNullable<GameView["sighting"]>,
     entering: boolean,
+    version: number,
   ) {
     const x = 1070,
       y = 193,
@@ -1849,7 +1853,9 @@ export class VoyageScene extends VoyageSurface {
     } else {
       const detail =
         sighting.state === "gripping"
-          ? "Sounding line · Boathook"
+          ? version >= counterRulesVersion
+            ? "Rig the water line and raft tackle"
+            : "Sounding line · Boathook"
           : sighting.state === "diverted"
             ? "Counter used · wake falling away"
             : `Counter: ${sighting.counter} · raft`;
@@ -3522,10 +3528,10 @@ export class VoyageScene extends VoyageSurface {
         color: muted,
         italic: true,
       });
-      const step = v.tools.length > 3 ? 72 : 86;
-      v.tools.forEach((tool, i) =>
-        this.tool(p, tool, 1264, 685 + i * step, 291, step - 8),
-      );
+      crewActionRows(v.tools.length).forEach(({ y, h }, i) => {
+        const tool = v.tools[i];
+        if (tool) this.tool(p, tool, 1264, y, 291, h);
+      });
     }
   }
   private deckStack(p: Layer, x: number, y: number) {
@@ -3561,20 +3567,44 @@ export class VoyageScene extends VoyageSurface {
       active ? 0xe1b77a : undefined,
     ).setAlpha(active ? 1 : 0);
     const g = this.add.graphics();
+    const compact = h < 64;
+    const radius = Math.min(32, Math.floor(h / 2) - 3);
     const cx = x + 35,
       cy = y + h / 2;
-    g.fillStyle(0x041010, 0.85).fillCircle(cx + 2, cy + 4, 33);
-    g.fillStyle(active ? 0x967b4d : 0x4c5b4e, 1).fillCircle(cx, cy, 32);
-    g.lineStyle(2, active ? 0xf6cf83 : 0xb09b70, 0.96).strokeCircle(cx, cy, 32);
-    g.lineStyle(1, 0x342b1b, 1).strokeCircle(cx, cy, 29);
+    g.fillStyle(0x041010, 0.85).fillCircle(cx + 2, cy + 3, radius + 1);
+    g.fillStyle(active ? 0x967b4d : 0x4c5b4e, 1).fillCircle(cx, cy, radius);
+    g.lineStyle(2, active ? 0xf6cf83 : 0xb09b70, 0.96).strokeCircle(
+      cx,
+      cy,
+      radius,
+    );
+    g.lineStyle(1, 0x342b1b, 1).strokeCircle(cx, cy, radius - 3);
     plate.add(g);
-    this.portrait(plate, tool.art, cx - 29, cy - 29, 58);
+    this.portrait(
+      plate,
+      tool.art,
+      cx - radius + 3,
+      cy - radius + 3,
+      (radius - 3) * 2,
+    );
     if (active && motion() && this.drawnSelection !== this.selected)
       this.effects.burst(cx, cy, 0xd8b77b);
     const profession = professionCharacter(tool.moves[0]?.id ?? tool.key);
     const trade = profession ? professions[profession] : undefined;
+    const badgeOffset = compact ? 9 : 14;
+    const badgeSize = compact ? 20 : 25;
     if (active || tool.art.endsWith("-badge.webp")) {
-      this.rect(plate, cx + 14, cy + 14, 25, 25, 0x122f2c, 1, 5, 0xb69b63);
+      this.rect(
+        plate,
+        cx + badgeOffset,
+        cy + badgeOffset,
+        badgeSize,
+        badgeSize,
+        0x122f2c,
+        1,
+        5,
+        0xb69b63,
+      );
       this.image(
         plate,
         active
@@ -3588,10 +3618,10 @@ export class VoyageScene extends VoyageSurface {
                   ? "marker-ration.webp"
                   : "marker-cold.webp"
             : "marker-anchor.webp",
-        cx + 17,
-        cy + 17,
-        19,
-        19,
+        cx + badgeOffset + 3,
+        cy + badgeOffset + 3,
+        badgeSize - 6,
+        badgeSize - 6,
         false,
       );
     }
@@ -3599,26 +3629,27 @@ export class VoyageScene extends VoyageSurface {
       ? `${tool.name} · ${this.view?.crew[this.view.me]?.professionLeft ?? 0}/2`
       : tool.name;
     this.label(plate, name, x + 76, y + 3, w - 84, {
-      size: h < 70 ? 20 : 23,
+      size: compact ? 18 : h < 70 ? 20 : 23,
       bold: true,
       color: active ? "#ffdb97" : profession ? teal : bronze,
-      maxHeight: 30,
+      maxHeight: compact ? 22 : 30,
     });
     const locked = tool.restriction;
     this.label(
       plate,
-      locked || tool.effect,
+      locked ||
+        (compact && tool.cost ? `${tool.effect} ${tool.cost}` : tool.effect),
       x + 76,
-      y + (h < 70 ? 29 : 34),
+      y + (compact ? 22 : h < 70 ? 29 : 34),
       w - 85,
       {
-        size: h < 70 ? 17 : 19,
+        size: compact ? 16 : h < 70 ? 17 : 19,
         color: locked ? red : ivory,
-        maxHeight: tool.cost ? 23 : h - 32,
+        maxHeight: compact ? h - 23 : tool.cost ? 23 : h - 32,
         bold: Boolean(locked),
       },
     );
-    if (tool.cost && !locked) {
+    if (tool.cost && !locked && !compact) {
       this.image(
         plate,
         "marker-ration.webp",
@@ -3637,7 +3668,15 @@ export class VoyageScene extends VoyageSurface {
     }
     this.rule(plate, x + 74, y + h - 1, w - 84, 0x82714c, 0.45);
     if (locked || !tool.moves.length) {
-      this.image(plate, "marker-warning.webp", cx + 15, cy + 14, 21, 21, false);
+      this.image(
+        plate,
+        "marker-warning.webp",
+        cx + badgeOffset,
+        cy + badgeOffset,
+        badgeSize - 4,
+        badgeSize - 4,
+        false,
+      );
       plate.setAlpha(0.72);
       return;
     }
@@ -4745,7 +4784,7 @@ export class VoyageScene extends VoyageSurface {
       const artHeight = hasShelter ? 103 : 121;
       this.image(
         c,
-        routeArt(r.id, v.title),
+        routeArt(r.id, v.title, v.plays, v.swimmer, v.rulesVersion),
         x + 10,
         y + 10,
         place.w - 20,

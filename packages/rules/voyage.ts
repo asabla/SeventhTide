@@ -19,6 +19,12 @@ import {
 export * from "./rigs.ts";
 import {
   creatureRulesVersion,
+  counterRulesVersion,
+  gripTool,
+  gripToolNames,
+  wakeTool,
+  wakeToolNames,
+  manualCounter,
   creatureIn,
   creaturePressure,
   courseCreature,
@@ -79,7 +85,7 @@ export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
 export const stormRulesVersion = 31;
 export const scoutRulesVersion = 32;
-export const rulesVersion = scoutRulesVersion;
+export const rulesVersion = counterRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -112,7 +118,8 @@ export type RulesVersion =
   | typeof rigRulesVersion
   | typeof finaleRulesVersion
   | typeof stormRulesVersion
-  | typeof scoutRulesVersion;
+  | typeof scoutRulesVersion
+  | typeof counterRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -342,6 +349,7 @@ export const wreckBellWakeEffect = "Draw the wake away.";
 export const reefBellEffect = "Lure the creature off the crossing.";
 export const gripLineEffect = "Set the line.";
 export const gripHookEffect = "Set the hook.";
+export const gripTackleEffect = "Set the tackle.";
 
 const salvage = [
   {
@@ -593,7 +601,15 @@ export function secondWake(s: Voyage): "drawn-off" | "following" | undefined {
     (s.phase !== "board" && s.phase !== "cards" && s.phase !== "event")
   )
     return undefined;
-  return rangBellFromRaft(s) ? "drawn-off" : "following";
+  return s.swimmer !== null &&
+    s.plays.some(
+      ({ card, actor, id }) =>
+        wakeTool(s.rulesVersion ?? 1, card, actor === s.swimmer) ||
+        (actor !== s.swimmer &&
+          manualCounter(s.rulesVersion ?? 1, id.split("-")[0] ?? "", false)),
+    )
+    ? "drawn-off"
+    : "following";
 }
 
 export function bellBuoy(s: Voyage): "chain" | "echo" | undefined {
@@ -616,10 +632,14 @@ export function underRaft(s: Voyage) {
   const plays = s.phase === "board" ? [] : s.plays;
   return {
     line: plays.some(
-      ({ card, actor }) => card === "line" && actor === s.swimmer,
+      ({ card, actor, id }) =>
+        actor === s.swimmer &&
+        (gripTool(s.rulesVersion ?? 1, card, true) ||
+          manualCounter(s.rulesVersion ?? 1, id.split("-")[0] ?? "", true)),
     ),
     hook: plays.some(
-      ({ card, actor }) => card === "hook" && actor !== s.swimmer,
+      ({ card, actor }) =>
+        actor !== s.swimmer && gripTool(s.rulesVersion ?? 1, card, false),
     ),
   };
 }
@@ -655,10 +675,16 @@ function encounterEvent(voyage: Voyage): TideEvent {
     event = [
       event[0],
       wake === "drawn-off"
-        ? "The wake turns toward the bell. The swimmer can come in closer."
-        : "Another wake follows your own. Ring the Wreck bell from the raft to draw it away.",
+        ? (voyage.rulesVersion ?? 1) >= counterRulesVersion
+          ? "The wake turns toward the sound. The swimmer can come in closer."
+          : "The wake turns toward the bell. The swimmer can come in closer."
+        : (voyage.rulesVersion ?? 1) >= counterRulesVersion
+          ? "Another wake follows your own. Ring the bell, strike the iron or knock the timbers from the raft."
+          : "Another wake follows your own. Ring the Wreck bell from the raft to draw it away.",
       wake === "drawn-off"
-        ? "The wake veers toward the bell’s echo. The line goes slack."
+        ? (voyage.rulesVersion ?? 1) >= counterRulesVersion
+          ? "The wake veers toward the echo. The line goes slack."
+          : "The wake veers toward the bell’s echo. The line goes slack."
         : "The line jerks taut. A shadow passes under the swimmer.",
       event[3],
       event[4],
@@ -697,7 +723,10 @@ function encounterEvent(voyage: Voyage): TideEvent {
     if (voyage.phase === "board")
       event[1] = "The timbers creak beneath the swell.";
     if (grip.line && grip.hook)
-      event[2] = "The line is taut. The hook is under its fingers.";
+      event[2] =
+        version >= counterRulesVersion
+          ? "The rigging is taut. The raft crew can lever the grip away."
+          : "The line is taut. The hook is under its fingers.";
   }
   if (voyage.channelMarked !== undefined && channelWindow(voyage)) {
     const line = "The swimmer can mark the channel with Sounding line.";
@@ -1353,9 +1382,34 @@ export function moves(s: Voyage): Move[] {
                 detail: "The swimmer sheds 1 cold. Take 1 cold yourself.",
               },
             ];
-      const basic = s.deck
-        ? options.filter((o) => o.id === "float" || o.id === "lash")
-        : options;
+      const manual = (s.rulesVersion ?? 1) >= counterRulesVersion;
+      const rigByHand = manual && Boolean(grip) && i === s.swimmer;
+      const knockByHand =
+        manual && secondWake(s) === "following" && i !== s.swimmer;
+      const basic = (
+        s.deck
+          ? options.filter(
+              (o) =>
+                o.id === "float" ||
+                o.id === "lash" ||
+                (rigByHand && o.id === "sound"),
+            )
+          : options
+      ).map((o) =>
+        rigByHand && o.id === "sound"
+          ? {
+              ...o,
+              name: "Rig the line by hand",
+              detail: "Set the water line and gain 1 brace. Take 1 cold.",
+            }
+          : knockByHand && o.id === "lash"
+            ? {
+                ...o,
+                name: "Lash and knock",
+                detail: "Repair 1 hull and draw the wake away. Take 2 cold.",
+              }
+            : o,
+      );
       const hand: Move[] = basic.map((o) => ({
         ...o,
         id: o.id + "-" + i,
@@ -1398,13 +1452,18 @@ export function moves(s: Voyage): Move[] {
             (canMarkChannel(s, card, i)
               ? " Mark the safe channel for tide seven."
               : "") +
-            (card === "bell" && i !== s.swimmer && secondWake(s) === "following"
+            (wakeTool(s.rulesVersion ?? 1, card, i === s.swimmer) &&
+            secondWake(s) === "following"
               ? " " + wreckBellWakeEffect
               : "") +
-            (grip && card === "line" && i === s.swimmer
+            (grip &&
+            i === s.swimmer &&
+            gripTool(s.rulesVersion ?? 1, card, true)
               ? " " + gripLineEffect
-              : grip && card === "hook" && i !== s.swimmer
-                ? " " + gripHookEffect
+              : grip &&
+                  i !== s.swimmer &&
+                  gripTool(s.rulesVersion ?? 1, card, false)
+                ? " " + (card === "block" ? gripTackleEffect : gripHookEffect)
                 : ""),
           id: card + "-" + i,
         };
@@ -1999,12 +2058,13 @@ export function encounterRequirements(state: Voyage): EncounterRequirement[] {
   const grip = underRaft(s);
   if (grip) {
     const mayMeet = (grip.line || canAct(true)) && (grip.hook || canAct(false));
+    const tools = gripToolNames(s.rulesVersion ?? 1);
     add(
       "pry",
       "Pry it loose",
       grip.line && grip.hook,
       mayMeet,
-      `Water · Sounding line ${grip.line ? "set" : "needed"}. Raft · Boathook ${grip.hook ? "set" : "needed"}.`,
+      `Water · ${tools.water} ${grip.line ? "set" : "needed"}. Raft · ${tools.raft} ${grip.hook ? "set" : "needed"}.`,
       mayMeet ? "Play both this watch" : "Required plays missed",
     );
   }
@@ -2016,8 +2076,10 @@ export function encounterRequirements(state: Voyage): EncounterRequirement[] {
       wake === "drawn-off",
       canAct(false),
       wake === "drawn-off"
-        ? "Wreck bell rang from the raft"
-        : "Wreck bell from the raft",
+        ? (s.rulesVersion ?? 1) >= counterRulesVersion
+          ? "Echo drawn from the raft"
+          : "Wreck bell rang from the raft"
+        : `${wakeToolNames(s.rulesVersion ?? 1)} from the raft`,
       canAct(false) ? "Play this watch" : "Required raft play missed",
     );
   const buoy = bellBuoy(s);

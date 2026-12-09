@@ -22,7 +22,7 @@ import { VoyageSession } from "../web/game/session.ts";
 await test("each fixed contract is attainable in solo, two-friend and three-friend play", () => {
   for (const contract of challenges) {
     assert.equal(challengeInfo(contract.id), contract);
-    for (const version of [30, rulesVersion]) {
+    for (const version of new Set([30, 31, 32, rulesVersion])) {
       const seed = challengeSeed(contract.id, version);
       assert.ok(seed !== undefined);
       assert.equal(

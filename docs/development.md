@@ -101,7 +101,7 @@ Run `mise exec -- npm run audit:balance -- 64` to compare rules versions 30 and 
 
 ### Matched crossing alternatives
 
-Run `mise exec -- npm run audit:crossings -- 24` to compare the final legal courses on identical pre-crossing move histories from rules 31 and the current rules. It samples three rosters, all five seat profiles, three bearings, three policies and rotating salvage choices. For each reached crossing, it resolves **every** offered route, checks the forecast against settlement, and reports rescue, hull loss, cold loss and combined loss by route. It also records the ordinary choices' rescue overlap and resource dominance, and groups the results by brace, raft fitting, swimmer relief, preparation, roster, profile, policy and salvage.
+Run `mise exec -- npm run audit:crossings -- 24` to compare the final legal courses on identical pre-crossing move histories from rules 31 and 32. It samples three rosters, all five seat profiles, three bearings, three policies and rotating salvage choices. For each reached crossing, it resolves **every** offered route, checks the forecast against settlement, and reports rescue, hull loss, cold loss and combined loss by route. It also records the ordinary choices' rescue overlap and resource dominance, and groups the results by brace, raft fitting, swimmer relief, preparation, roster, profile, policy and salvage.
 
 The first 24-deal audit for rules 32 replayed 1,095 crossings from 3,240 attempted voyages. Scout was almost always fatal on rules 31. Giving it no extra swimmer cold and spending all brace was not sufficient alone: it then dominated Force on too many of the survivable crossings. The final adjustment lets the crew shelter low during Force even without spare brace, without preventing hull damage. The results below compare three distinct outcomes of the ordinary alternatives, not independent voyage win rates.
 
@@ -112,3 +112,16 @@ The first 24-deal audit for rules 32 replayed 1,095 crossings from 3,240 attempt
 | Open water |     325 |             35 → 15 |              2 → 47 |        1 → 36 |                  161 → 159 |
 
 Rescue with a prepared final route remained unchanged (66/76, 86/93 and 97/113). The independent marked-channel and echo routes also retained their original forecasts. These are matched conditional outcomes, not a substitute for the full voyage simulation or human playtests. The CI smoke audit uses four deals.
+
+### Creature counter opportunities
+
+Run `mise exec -- npm run audit:counters -- 12 32` and `mise exec -- npm run audit:counters -- 12 33` to compare three rosters, all five seat profiles, all bearings, three policies and rotating salvage. The audit uses legal moves to distinguish a counter possible with some swimmer assignment, possible with the selected assignment, and actually committed. It does not expose the other players' private cards to the game. It reports loss categories, pursuit pressure, conditional routes and public replay checkpoints.
+
+| Encounter                        | Reached (32 → 33) | Possible chosen role (32 → 33) | Offered counter (32 → 33) | Chosen counter (32 → 33) |
+| -------------------------------- | ----------------: | -----------------------------: | ------------------------: | -----------------------: |
+| Grip                             |     1,471 → 1,479 |                      160 → 771 |                   22 → 74 |                  22 → 49 |
+| Second wake                      |         773 → 781 |                      100 → 781 |                  34 → 401 |                 33 → 312 |
+| Pursuit outside the wake or grip |     3,520 → 3,438 |                      979 → 975 |                 176 → 161 |                176 → 161 |
+| Final crossing under pursuit     |         362 → 355 |                      104 → 112 |                     9 → 8 |                    5 → 3 |
+
+In the 1,620 matched deal/configuration trials per version, rescues were 336 and 335. The first change (alternate equipment only) raised opportunities slightly, but still left the grip at 27 offered routes and the wake at 51. The manual fallback costs a full crew turn and cold. The grip still requires tackle from a second sailor, so the chosen assignment does not guarantee the counter is committed. Do not reduce the distinct pursuit counter or brace requirements for each bearing merely to increase the number of echo crossings.

@@ -2,6 +2,48 @@ import type { CourseId } from "./navigation.ts";
 import type { CardId } from "./hands.ts";
 
 export const creatureRulesVersion = 28;
+export const counterRulesVersion = 33;
+
+/** Encounter tools, not arbitrary card families. The assigned position still
+ * matters and the card's normal resource cost must be payable. */
+export function gripTool(
+  version: number,
+  card: CardId | undefined,
+  water: boolean,
+) {
+  return water
+    ? card === "line" || (version >= counterRulesVersion && card === "anchor")
+    : card === "hook" || (version >= counterRulesVersion && card === "block");
+}
+export function wakeTool(
+  version: number,
+  card: CardId | undefined,
+  water: boolean,
+) {
+  return (
+    !water &&
+    (card === "bell" || (version >= counterRulesVersion && card === "iron"))
+  );
+}
+export function manualCounter(version: number, action: string, water: boolean) {
+  return (
+    version >= counterRulesVersion &&
+    (water ? action === "sound" : action === "lash")
+  );
+}
+export function gripToolNames(version: number) {
+  return version >= counterRulesVersion
+    ? {
+        water: "Sounding line / Sea anchor / rig by hand",
+        raft: "Boathook / Snatch block",
+      }
+    : { water: "Sounding line", raft: "Boathook" };
+}
+export function wakeToolNames(version: number) {
+  return version >= counterRulesVersion
+    ? "Wreck bell / Caulking iron / lash timbers"
+    : "Wreck bell";
+}
 export type CreatureId = "maw" | "mimic" | "choir";
 interface Creature {
   id: CreatureId;
