@@ -9,11 +9,7 @@ import {
   settlementTiming,
   RESOURCE_IMPACT_STAGGER_MS,
 } from "./motion-plan.ts";
-import {
-  newSighting,
-  sightingCue,
-  confirmedCreatureImpact,
-} from "./encounter-view.ts";
+import { creatureReaction, confirmedCreatureImpact } from "./encounter-view.ts";
 import { stormStage } from "./survival-view.ts";
 import { playSeatX, BOARD_CENTER } from "./layout.ts";
 
@@ -104,14 +100,6 @@ export function voyageCues(
   const deltas = arrivals.flatMap((play) => play.changes);
   if (arrivals.some((play) => play.retained)) cues.push("stow");
   if (arrivals.some((play) => play.pair)) cues.push("rope");
-  if (now.creature && arrivals.some((play) => play.luredCreature))
-    cues.push(
-      now.creature === "maw"
-        ? "rope"
-        : now.creature === "mimic"
-          ? "warmth"
-          : "wake-bell",
-    );
   if (
     now.hull < previous.hull ||
     deltas.some((d) => d.resource === "hull" && d.amount < 0)
@@ -189,9 +177,9 @@ export function voyageCues(
     else if (now.mode === "won") cues.push("victory");
     else if (now.mode === "lost") cues.push("defeat");
   }
-  const sighting = newSighting(previous, now);
-  const creatureCue = sighting && sightingCue(sighting);
-  if (creatureCue) cues.push(creatureCue);
+  const reaction = creatureReaction(previous, now);
+  if (reaction)
+    heard.push({ cue: reaction.cue, delay: reaction.delay / 1000, pan: 0.7 });
   if (!now.creature && previous.pursuit !== now.pursuit) {
     if (now.pursuit === "closing") cues.push("undertow");
     else if (now.pursuit === "following") cues.push("wake");
@@ -228,7 +216,7 @@ export function voyageCues(
     cues.push("channel");
   const start = heard.length ? 0.58 : 0;
   const ordinary = [...new Set(cues)]
-    .filter((cue) => !impacts.has(cue))
+    .filter((cue) => !impacts.has(cue) && cue !== reaction?.cue)
     .map((cue, i) => ({ cue, delay: start + i * 0.16 }));
   return [...heard, ...impactVoices, ...ordinary].toSorted(
     (a, b) => a.delay - b.delay,

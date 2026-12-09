@@ -20,9 +20,12 @@ import {
   creatureSighting,
   newSighting,
   confirmedCreatureImpact,
+  creatureReaction,
+  creatureReceiptReading,
 } from "../web/game/encounter-view.ts";
 import { lastWatchReceipt } from "../web/game/survival-view.ts";
 import { voyageCues } from "../web/game/audio-plan.ts";
+import { creatureReactionReplays } from "./fixtures/creature-reactions.ts";
 
 const setup = (course: CourseId, version = 28) => {
   const opening = start(11, version);
@@ -323,4 +326,69 @@ await test("the last-watch receipt and creature impact report actual separate lo
       ),
     );
   }
+});
+
+await test("real counter and attack histories emit their own confirmed reaction once", () => {
+  for (const [key, f] of Object.entries(creatureReactionReplays)) {
+    const before = f.history.reduce(play, start(f.seed, f.version));
+    const after = play(before, f.choice);
+    const current = project(after),
+      prior = project(before);
+    const reaction = creatureReaction(prior, current);
+    assert.ok(reaction, key);
+    const expected =
+      key === "grip-prepare"
+        ? "prepare"
+        : key.endsWith("-attack")
+          ? "attack"
+          : "release";
+    assert.equal(reaction.kind, expected, key);
+    const audio = voyageCues(prior, current).filter(
+      (c) => c.cue === reaction.cue,
+    );
+    assert.equal(audio.length, 1, key);
+    assert.equal(audio[0]?.delay, reaction.delay / 1000, key);
+    assert.equal(audio[0]?.pan, 0.7, key);
+    assert.equal(creatureReaction(current, current), undefined, key);
+    assert.equal(creatureReaction(undefined, current), undefined, key);
+    assert.equal(
+      creatureReaction({ ...prior, mode: "join" }, current),
+      undefined,
+      key,
+    );
+    if (expected === "attack") {
+      const reading = creatureReceiptReading(current);
+      assert.equal(reading?.kind, "attack", key);
+      assert.ok(
+        reading?.caption.includes(
+          current.creature === "maw"
+            ? "−1 hull"
+            : current.creature === "mimic"
+              ? "−1 held ration"
+              : "+1 swimmer cold",
+        ),
+        key,
+      );
+    }
+    if (key === "grip-ready")
+      assert.equal(creatureReceiptReading(current)?.caption, "Grip released");
+  }
+});
+
+await test("missed coordination warns once without predicting an attack; warding is a separate reaction", () => {
+  const f = creatureReactionReplays["maw-attack"];
+  const before = f.history.slice(0, -1).reduce(play, start(f.seed, f.version));
+  const choice = f.history.at(-1);
+  assert.ok(choice);
+  const after = play(before, choice);
+  const previous = project(before),
+    current = project(after);
+  assert.equal(creatureReaction(previous, current)?.kind, "miss");
+  assert.equal(creatureReaction(current, current), undefined);
+  assert.equal(creatureReceiptReading(current)?.kind, undefined);
+  const state = setup("course-wreck", 34);
+  const exposed = project(state);
+  state.guard = 2;
+  const warded = project(state);
+  assert.equal(creatureReaction(exposed, warded)?.kind, "ward");
 });
