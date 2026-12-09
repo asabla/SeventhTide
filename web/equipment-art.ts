@@ -38,6 +38,7 @@ import combRaft from "./assets/comb-raft.webp";
 import combWater from "./assets/comb-water.webp";
 import haul from "./assets/haul-the-line.jpg";
 import sound from "./assets/sound-the-depths.jpg";
+import signal from "./assets/abandoned-station.webp";
 import lash from "./assets/lash-the-timbers.webp";
 import ration from "./assets/share-a-ration.webp";
 import float from "./assets/float-on-the-line.webp";
@@ -131,6 +132,7 @@ const toolIllustrations: Record<string, string> = {
   float,
   haul,
   sound,
+  signal,
 };
 
 export function crewPortrait(

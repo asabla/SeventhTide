@@ -125,3 +125,31 @@ Run `mise exec -- npm run audit:counters -- 12 32` and `mise exec -- npm run aud
 | Final crossing under pursuit     |         362 → 355 |                      104 → 112 |                     9 → 8 |                    5 → 3 |
 
 In the 1,620 matched deal/configuration trials per version, rescues were 336 and 335. The first change (alternate equipment only) raised opportunities slightly, but still left the grip at 27 offered routes and the wake at 51. The manual fallback costs a full crew turn and cold. The grip still requires tackle from a second sailor, so the chosen assignment does not guarantee the counter is committed. Do not reduce the distinct pursuit counter or brace requirements for each bearing merely to increase the number of echo crossings.
+
+### Encounter families
+
+Run `mise exec -- npm run audit:encounters -- 12 33` and `mise exec -- npm run audit:encounters -- 12 34`. The same 1,620 deal, roster, seat-profile, bearing and policy configurations are run against each rules version. Each reachable event is branched to every legal settlement; the comparison checks forecast, resulting hull and cold, route survival, preparation, channel marks, gear recovery and pursuit. The two policies can reach different later positions, so these are conditional counts, not exact paired states or human win rates. Resource dominance requires the same next phase and future flags; gear recovery and different preparation are not treated as equal.
+
+| Encounter                | Reached (33 → 34) | All legal courses fatal (33 → 34) | Tactical identity                                                                  |
+| ------------------------ | ----------------: | --------------------------------: | ---------------------------------------------------------------------------------- |
+| The broken hulk          |         527 → 527 |                           21 → 21 | Two-ration salvage vs high hull pressure.                                          |
+| The wreck field          |         461 → 462 |                           35 → 34 | Catch a ration with spare brace or dive for stores; brace preparation matters.     |
+| The iron graveyard       |         296 → 296 |                           64 → 64 | High structural pressure and risky passage; fitted ribs mitigate hull contact.     |
+| The towline              |         296 → 304 |                           35 → 39 | Drag the rope or slip it for extra swimmer cold.                                   |
+| The Atlantic squall      |         302 → 301 |                           57 → 56 | Severe swell without recoverable supplies, rather than a supply opportunity.       |
+| The sheltered shoal      |         527 → 527 |                            12 → 6 | Warm the raft in the lee or spend brace on individual swimmer relief; no supplies. |
+| The abandoned station    |         313 → 315 |                           70 → 73 | Prepare and commit the pier signal to mark the channel, or search for rations.     |
+| The glass sea            |         528 → 528 |                           13 → 13 | Early open-water channel sounding or a floating ration.                            |
+| The second wake          |         781 → 787 |                           43 → 48 | Noise preparation opens a lower-exposure echo, with hull and ration alternatives.  |
+| The bell buoy            |         337 → 336 |                           49 → 48 | Brace to distinguish the chain and bell; high supply reward for the true signal.   |
+| Something under the raft |       1479 → 1480 |                         145 → 144 | Water rig and raft tackle prevent pursuit; two dangerous fallbacks.                |
+| The drifting locker      |       1220 → 1222 |                         124 → 128 | Risk exposure for the salvage/recovery decision or leave the locker.               |
+| The undertow             |         675 → 672 |                           98 → 94 | Sacrifice equipment to escape pursuit or keep the gear and take cold.              |
+| The iron breakwater      |         219 → 219 |                           32 → 32 | Brace through the iron with two brace to secure the cable.                         |
+| The false light          |         226 → 227 |                           44 → 42 | Swimmer route and one brace prepare the true signal.                               |
+| The long swell           |         218 → 219 |                           74 → 73 | Swimmer route times the current; alternative preserves condition.                  |
+| The tow cable            |         187 → 187 |                           59 → 59 | Earned cable costs one hull and relieves swimmer cold.                             |
+| The cutter's signal      |         182 → 185 |                           49 → 60 | Earned signal costs a held swimmer ration and relieves two cold.                   |
+| The final current        |         144 → 146 |                           70 → 70 | Earned current costs two brace and relieves swimmer cold.                          |
+
+The baseline found the lee strictly better in 376 of 465 jointly surviving shoal positions. After the wading change there are 487 distinct trade-offs in 508 jointly surviving positions, with both ordinary routes sometimes the only survival. The wreck field was overwhelmingly played as a dive (423 of 461); the earned catch creates 24 resource-dominant braced hull positions without guaranteeing brace. The first station design only accepted a raft lantern and recorded no new marks; adding a risky one-turn manual signal produced eight surviving pier-mark opportunities in 315 reached stations. The other families already have distinct costs, supply, recovery, pursuit, or finale prerequisites and did not warrant general difficulty inflation. Across all configurations, rescues changed from 335 to 329. All three loss categories remain.

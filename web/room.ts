@@ -203,6 +203,7 @@ function isRouteBreakdown(value: unknown) {
     ["lee", "screen", "legacy", "brace", "exposed", "none", "landing"].includes(
       raft.source,
     ) &&
+    (value.channelMarked === undefined || value.channelMarked === true) &&
     record(supply) &&
     ["found", "fitting", "spent", "stolen"].every((key) =>
       nonnegativeCount(supply[key]),
@@ -219,6 +220,7 @@ function isRouteForecast(value: unknown) {
     (value.pursuitRation === undefined || value.pursuitRation === 1) &&
     (value.rigUsed === undefined || isRig(value.rigUsed)) &&
     (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.channelMarked === undefined || value.channelMarked === true) &&
     (value.rationSpent === undefined || value.rationSpent === 1) &&
     (value.braceUsed === undefined || nonnegativeCount(value.braceUsed)) &&
     (value.leeShelter === undefined || value.leeShelter === true) &&
@@ -313,6 +315,7 @@ function isTideResult(value: unknown) {
     (value.pursuitRation === undefined || value.pursuitRation === 1) &&
     (value.rigUsed === undefined || isRig(value.rigUsed)) &&
     (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.channelMarked === undefined || value.channelMarked === true) &&
     (value.rationSpent === undefined || value.rationSpent === 1) &&
     (value.braceUsed === undefined || nonnegativeCount(value.braceUsed)) &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
@@ -407,6 +410,7 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     (value.rig === undefined || isRig(value.rig)) &&
     (value.challengeId === undefined || isChallenge(value.challengeId)) &&
     (value.finalePrepared === undefined || value.finalePrepared === true) &&
+    (value.channelMarked === undefined || value.channelMarked === true) &&
     (value.professionUsed === undefined ||
       (Array.isArray(value.professionUsed) &&
         value.professionUsed.length === 3 &&

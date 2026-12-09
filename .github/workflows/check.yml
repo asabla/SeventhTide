@@ -55,6 +55,8 @@ jobs:
         run: npm run audit:crossings -- 4
       - name: Creature counter opportunities
         run: npm run audit:counters -- 4
+      - name: Encounter identities and outcomes
+        run: npm run audit:encounters -- 4
   tide-laws:
     runs-on: ubuntu-latest
     steps:

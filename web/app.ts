@@ -1030,7 +1030,7 @@ function routeOption(
   const approach = approachCourseReading(position, route);
   if (approach) cost.append(element("strong", approach));
   const breakdown = element("span", "", "course-breakdown");
-  for (const reading of courseReadings(route.breakdown))
+  for (const reading of courseReadings(route.breakdown, false, false))
     breakdown.append(element("span", reading.text));
   cost.append(breakdown);
   const hazards = routeHazards(position, route).filter(

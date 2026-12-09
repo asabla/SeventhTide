@@ -921,3 +921,54 @@ law wrong_position_rig_cannot_set_line:
 law wrong_position_lash_cannot_open_echo:
   for since: Nat
   { Encounter.manual_counter(33n+since, Encounter.LashAndKnock{}, True{}) == False{} : Bool }
+
+law wade_spends_all_brace:
+  for since: Nat
+  for brace: Nat
+  { Encounter.local_brace_spent(34n+since, Encounter.LocalShoal{}, Encounter.Dive{}, brace) == brace : Nat }
+law wade_no_supply_and_less_water_cold:
+  for since: Nat
+  for damage: Nat
+  for extra: Nat
+  for exposure: Nat
+  for ration: Nat
+  { Encounter.local_effect(34n+since, Encounter.LocalShoal{}, Encounter.Dive{}, Encounter.Effects{damage,extra,1n+exposure,ration}) == Encounter.Effects{damage,0n,exposure,0n} : Encounter.Effects }
+law wade_archived_brace_unchanged:
+  for brace: Nat
+  { Encounter.local_brace_spent(33n, Encounter.LocalShoal{}, Encounter.Dive{}, brace) == 0n : Nat }
+law wreck_no_spare_no_ration:
+  { Encounter.local_supply(34n, Encounter.LocalWreck{}, Encounter.Hull{}, 3n, 3n, 0n) == 0n : Nat }
+law wreck_spare_catches_ration:
+  for since: Nat
+  for extra: Nat
+  { Encounter.local_supply(34n+since, Encounter.LocalWreck{}, Encounter.Hull{}, 1n+extra, 0n, 0n) == 1n : Nat }
+law wreck_archive_no_ration:
+  for brace: Nat
+  for incoming: Nat
+  { Encounter.local_supply(33n, Encounter.LocalWreck{}, Encounter.Hull{}, brace, incoming, 0n) == 0n : Nat }
+law station_surviving_signal_marks_channel:
+  for since: Nat
+  { Encounter.station_signal(34n+since,Encounter.LocalStation{},Encounter.Hull{},True{},False{},True{}) == True{} : Bool }
+law station_diving_does_not_mark:
+  for since: Nat
+  { Encounter.station_signal(34n+since,Encounter.LocalStation{},Encounter.Dive{},True{},False{},True{}) == False{} : Bool }
+law station_fatal_signal_does_not_mark:
+  for since: Nat
+  { Encounter.station_signal(34n+since,Encounter.LocalStation{},Encounter.Hull{},True{},False{},False{}) == False{} : Bool }
+law station_without_lantern_does_not_mark:
+  for since: Nat
+  { Encounter.station_signal(34n+since,Encounter.LocalStation{},Encounter.Hull{},False{},False{},True{}) == False{} : Bool }
+law station_archived_signal_does_not_mark:
+  { Encounter.station_signal(33n,Encounter.LocalStation{},Encounter.Hull{},True{},False{},True{}) == False{} : Bool }
+
+law station_manual_raft_signal_available:
+  for since: Nat
+  { Encounter.manual_station_signal(34n+since,Encounter.LocalStation{},False{},False{},False{}) == True{} : Bool }
+law station_manual_signal_wrong_role:
+  for since: Nat
+  { Encounter.manual_station_signal(34n+since,Encounter.LocalStation{},True{},False{},False{}) == False{} : Bool }
+law station_manual_signal_cannot_repeat:
+  for since: Nat
+  { Encounter.manual_station_signal(34n+since,Encounter.LocalStation{},False{},False{},True{}) == False{} : Bool }
+law station_manual_signal_archived:
+  { Encounter.manual_station_signal(33n,Encounter.LocalStation{},False{},False{},False{}) == False{} : Bool }

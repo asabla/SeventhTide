@@ -3,6 +3,7 @@ import {
   gripLineEffect,
   gripHookEffect,
   gripTackleEffect,
+  stationSignalEffect,
 } from "@seventh-tide/rules";
 
 const isEffect = (line: string) =>
@@ -10,6 +11,7 @@ const isEffect = (line: string) =>
   line === gripLineEffect ||
   line === gripHookEffect ||
   line === gripTackleEffect ||
+  line === stationSignalEffect ||
   line.startsWith("Mark the safe channel") ||
   line.startsWith("Guided line:") ||
   line.startsWith("Salvage rig:");

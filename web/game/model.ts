@@ -207,6 +207,7 @@ export function toolKey(id: string) {
   const sig = signatureCharacter(id) ?? professionCharacter(id);
   if (sig) return `${sig}-badge.webp`;
   const key = id.split("-")[0];
+  if (key === "signal") return "abandoned-station.webp";
   return key === "feed"
     ? "share-a-ration.webp"
     : key === "lash"

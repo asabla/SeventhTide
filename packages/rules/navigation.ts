@@ -110,3 +110,85 @@ export function chartEvents(events: TideEvent[], id: CourseId): TideEvent[] {
         : [...event],
   );
 }
+
+export const encounterIdentityVersion = 34;
+
+// Names and the public clue are specific to the course, not generic buttons.
+// Earlier versions keep their original names because they appear in saved logs.
+const encounterIdentities: Readonly<
+  Record<string, { hull: string; dive: string; clue: string }>
+> = {
+  "The broken hulk": {
+    hull: "Brace past the hulk",
+    dive: "Salvage its hold",
+    clue: "Risk colder water for two rations.",
+  },
+  "The wreck field": {
+    hull: "Catch the floating hatch",
+    dive: "Dive for the stores",
+    clue: "Block the swell with one brace to spare to catch a ration without diving.",
+  },
+  "The iron graveyard": {
+    hull: "Thread the iron ribs",
+    dive: "Feel a passage",
+    clue: "Copper ribs soften contact. The swimmer can find a passage and recover a ration.",
+  },
+  "The towline": {
+    hull: "Let the rope drag",
+    dive: "Slip the towline",
+    clue: "The swimmer can clear the rope for one extra cold.",
+  },
+  "The Atlantic squall": {
+    hull: "Ride out the squall",
+    dive: "Pass under the swell",
+    clue: "There are no supplies in this storm.",
+  },
+  "The sheltered shoal": {
+    hull: "Take the lee",
+    dive: "Wade through the shallows",
+    clue: "The lee warms the raft. Wade with one less swimmer cold, but use all brace on the line. No supplies.",
+  },
+  "The abandoned station": {
+    hull: "Signal from the pier",
+    dive: "Search the station",
+    clue: "Use a raft Storm lantern or raise the pier signal by hand; then signal from the pier.",
+  },
+  "The glass sea": {
+    hull: "Glide across the glass",
+    dive: "Retrieve the floating tin",
+    clue: "The swimmer can sound the channel with Sounding line.",
+  },
+} as const;
+
+export function encounterIdentity(version: number, event: string) {
+  return version >= encounterIdentityVersion &&
+    Object.hasOwn(encounterIdentities, event)
+    ? encounterIdentities[event]
+    : undefined;
+}
+
+export function encounterBenefit(
+  version: number,
+  event: string,
+  route: string,
+  guard: number,
+  incoming: number,
+  signalReady: boolean,
+  marked: boolean,
+) {
+  const enabled = version >= encounterIdentityVersion;
+  return {
+    shallows: enabled && event === "The sheltered shoal" && route === "dive",
+    caughtRation:
+      enabled &&
+      event === "The wreck field" &&
+      route === "hull" &&
+      guard > incoming,
+    signalChannel:
+      enabled &&
+      event === "The abandoned station" &&
+      route === "hull" &&
+      signalReady &&
+      !marked,
+  };
+}
