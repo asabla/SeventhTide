@@ -11,7 +11,7 @@ import {
   previewRoutes,
   type Voyage,
 } from "@seventh-tide/rules";
-import { crewActionRows } from "../web/game/layout.ts";
+import { crewActionPlaces } from "../web/game/layout.ts";
 import { projectGame, routeArt } from "../web/game/model.ts";
 
 function view(state: Voyage) {
@@ -113,15 +113,17 @@ await test("a manual raft knock uses a turn and cold, and does not claim hidden 
   assert.equal(knocked.creatureFollowing, current.creatureFollowing);
 });
 
-await test("the extra rigging order does not push the crew action rail beyond the table", () => {
+await test("the extra rigging order fits the spacious crew action tray", () => {
   for (let n = 1; n <= 5; n++) {
-    const rows = crewActionRows(n);
+    const rows = crewActionPlaces(n);
     assert.equal(rows.length, n);
     assert.ok(
       rows.every(
         (row, i) =>
-          row.y + row.h <= 985 &&
-          (!i || row.y > (rows[i - 1]?.y ?? 0) + (rows[i - 1]?.h ?? 0)),
+          row.y + row.h <= 832 &&
+          row.x >= 300 &&
+          row.x + row.w <= 1300 &&
+          (i < 2 || row.y > (rows[i - 2]?.y ?? 0) + (rows[i - 2]?.h ?? 0)),
       ),
     );
   }
