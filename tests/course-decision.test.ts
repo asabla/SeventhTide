@@ -6,6 +6,7 @@ import {
   availableCourse,
   courseAction,
   coursePrompt,
+  lockedRequirementDetail,
   confirmFatalCourse,
   noSurvivingCourse,
   draftCourse,
@@ -221,5 +222,33 @@ await test("course prompts retain authority and inevitable loss without repeatin
   assert.equal(
     coursePrompt({ ...crossing, me: 1, courseSeat: 1 }, "Ivo", "choose"),
     "You hold the line · Choose course",
+  );
+});
+
+await test("locked grip plaque shows public role status and leaves tool details to watch notes", () => {
+  const grip = view(
+    "spar course-wreck swim-0 lantern-0 line-1 line-2 dive swim-1 feed-0-0 patch-1 lull-2"
+      .split(" ")
+      .reduce(play, start(0, 34)),
+  );
+  const requirement = grip.requirements.find(({ id }) => id === "pry");
+  assert.ok(requirement);
+  assert.ok(grip.sighting?.tackle);
+  assert.equal(requirement.state, "locked");
+  assert.match(requirement.detail, /Sounding line/);
+  assert.equal(
+    lockedRequirementDetail(requirement, grip.sighting),
+    "Water rig · missed\nRaft rig · missed\nTools in Watch notes",
+  );
+  assert.equal(
+    lockedRequirementDetail(requirement, {
+      ...grip.sighting,
+      tackle: { line: true, hook: false },
+    }),
+    "Water rig · set\nRaft rig · missed\nTools in Watch notes",
+  );
+  assert.equal(
+    lockedRequirementDetail(requirement, undefined),
+    requirement.detail,
   );
 });
