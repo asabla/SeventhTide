@@ -849,3 +849,18 @@ def Laws.station_manual_signal_cannot_repeat(since):
   {==}
 def Laws.station_manual_signal_archived():
   {==}
+
+def Laws.settled_swimmer_fatal_even_with_intact_hull(timber, excess, last):
+  {==}
+
+def Laws.settled_first_raft_sailor_fatal_even_with_intact_hull(timber, excess, last):
+  {==}
+
+def Laws.settled_second_raft_sailor_fatal_even_with_intact_hull(timber, excess, last):
+  {==}
+
+def Laws.settled_safe_crew_at_cold_boundary_continues(timber):
+  {==}
+
+def Laws.settled_safe_crew_at_cold_boundary_lands(timber):
+  {==}

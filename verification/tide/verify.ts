@@ -1,3 +1,4 @@
+import { checkTerminal } from "./check-terminal.ts";
 import { checkStorm } from "./check-storm.ts";
 import { checkIdentities } from "./check-identities.ts";
 import { checkScout } from "./check-scout.ts";
@@ -32,6 +33,7 @@ try {
   checkStorm(encounters);
   checkScout(encounters);
   checkIdentities(encounters);
+  checkTerminal(encounters);
   checkProgress(progress);
   checkOpenings(openings);
 } finally {
