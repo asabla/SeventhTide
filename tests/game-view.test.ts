@@ -35,7 +35,7 @@ import {
   TABLEAU_WIDTH,
   DROP_MARGIN,
   WIDTH,
-  HEIGHT,
+  DESIGN_HEIGHT,
 } from "../web/game/layout.ts";
 
 function view(state: Voyage) {
@@ -210,7 +210,7 @@ await test("the center play slot belongs to the viewing sailor and layouts remai
     assert.ok(place.x - place.w / 2 > 310);
     assert.ok(place.x + place.w / 2 < WIDTH);
     assert.ok(place.y - place.h / 2 > 0);
-    assert.ok(place.y + place.h / 2 < HEIGHT);
+    assert.ok(place.y + place.h / 2 < DESIGN_HEIGHT);
   }
   assert.ok(insidePlayArea(940, 446));
   assert.ok(!insidePlayArea(790, 798));
@@ -227,13 +227,13 @@ await test("the fanned hand leaves space for the action rail and bottom edge", (
       const dy = (place.h * Math.cos(angle) + place.w * Math.sin(angle)) / 2;
       assert.ok(place.x - dx > 310);
       assert.ok(place.x + dx < 1264);
-      assert.ok(place.y + dy < HEIGHT);
+      assert.ok(place.y + dy < DESIGN_HEIGHT);
     }
   }
   for (const count of [2, 3]) {
     for (const place of routePlaces(count)) {
       assert.ok(place.y - place.h / 2 > 320);
-      assert.ok(place.y + place.h / 2 < 693);
+      assert.ok(place.y + place.h / 2 < 704);
     }
   }
 });
@@ -310,11 +310,11 @@ await test("motion feedback reveals only new public plays and uses confirmed res
   }
   assert.deepEqual(
     resourceImpact({ sailor: null, resource: "hull", amount: -1 }),
-    { destination: { x: 159, y: 239 }, favorable: false },
+    { destination: { x: 159, y: 185 }, favorable: false },
   );
   assert.deepEqual(
     resourceImpact({ sailor: 2, resource: "cold", amount: -2 }),
-    { destination: { x: 100, y: 833 }, favorable: true },
+    { destination: { x: 100, y: 736 }, favorable: true },
   );
   assert.equal(
     resourceImpact({ sailor: 1, resource: "ration", amount: 0 }),
@@ -504,5 +504,35 @@ await test("locked course notices reserve separate space without covering legal 
         assert.ok(p.x + p.w / 2 < left);
       }
     }
+  }
+});
+
+await test("landscape stage maps card drag, rail marks and route placements to the same visible table", async () => {
+  const {
+    HEIGHT,
+    TABLE_SHIFT,
+    tableY,
+    decisionY,
+    RAIL,
+    landscapePresentation,
+  } = await import("../web/game/layout.ts");
+  assert.equal(WIDTH / HEIGHT, 16 / 9);
+  assert.equal(landscapePresentation(null), "game");
+  assert.equal(landscapePresentation("game"), "game");
+  assert.equal(landscapePresentation("ledger"), "ledger");
+  assert.equal(decisionY(tableY(446)), 446);
+  assert.ok(insidePlayArea(940, decisionY(446 - TABLE_SHIFT)));
+  for (const place of [...handPlaces(2), ...routePlaces(3)]) {
+    assert.ok(tableY(place.y + place.h / 2) < HEIGHT);
+    assert.ok(tableY(place.y - place.h / 2) > 82);
+  }
+  for (let seat = 0; seat < 3; seat++) {
+    const impact = resourceImpact({
+      sailor: seat,
+      resource: "cold",
+      amount: 1,
+    });
+    assert.equal(impact?.destination.y, RAIL.crewY(seat) + 84);
+    assert.ok((impact?.destination.y ?? Infinity) < HEIGHT);
   }
 });

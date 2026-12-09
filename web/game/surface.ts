@@ -50,6 +50,7 @@ export class VoyageSurface extends Scene {
   }[] = [];
   protected focus = -1;
   protected locked = false;
+  protected inputEpoch = 0;
   protected loadArt() {
     for (const { name, url } of assets) this.load.image(name, url);
   }
@@ -340,16 +341,22 @@ export class VoyageSurface extends Scene {
       highlight: (on) => over?.(on),
     });
     let down = -1,
+      epoch = -1,
       moved = false;
     z.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (pointer.button === 0) {
+      if (pointer.wasTouch || pointer.button === 0) {
+        epoch = this.inputEpoch;
         down = pointer.id;
         moved = false;
         if (!this.locked) press.setVisible(true);
       }
     });
     z.on("pointerup", (pointer: Phaser.Input.Pointer) => {
-      const clicked = down === pointer.id && !moved;
+      const clicked =
+        down === pointer.id &&
+        !moved &&
+        epoch === this.inputEpoch &&
+        !["touchcancel", "pointercancel"].includes(pointer.event?.type ?? "");
       down = -1;
       press.setVisible(false);
       if (clicked) activate();
@@ -476,6 +483,7 @@ export class VoyageSurface extends Scene {
       disabled?: boolean;
       compact?: boolean;
       back?: boolean;
+      decision?: boolean;
     } = {},
   ) {
     const { x, y, w, h, angle } = place;
@@ -536,18 +544,19 @@ export class VoyageSurface extends Scene {
         at += tool.height + 1;
       }
       const width = w - 2 * inset;
-      const flavor = card.flavor
-        ? this.label(c, card.flavor, l + inset, 0, width, {
-            color: "#65503a",
-            italic: true,
-            size: opts.compact ? 16 : 20,
-          })
-        : undefined;
+      const flavor =
+        card.flavor && !opts.decision
+          ? this.label(c, card.flavor, l + inset, 0, width, {
+              color: "#65503a",
+              italic: true,
+              size: opts.compact ? 16 : 20,
+            })
+          : undefined;
       const effect = this.label(c, card.effect, l + inset, 0, width, {
         color: ink,
         bold: true,
         sans: true,
-        size: opts.compact ? 19 : 24,
+        size: opts.decision ? 28 : opts.compact ? 19 : 24,
       });
       const link =
         card.pairHint && !opts.compact
@@ -578,7 +587,7 @@ export class VoyageSurface extends Scene {
             0,
             width - costInset,
             {
-              size: opts.compact ? 15 : 18,
+              size: opts.decision ? 21 : opts.compact ? 15 : 18,
               color: "#76442e",
               bold: true,
               sans: true,
@@ -595,9 +604,9 @@ export class VoyageSurface extends Scene {
         9;
       // Keep the illustration and the printed move readable. Long acquired
       // card descriptions claim more paper instead of overlapping the cost.
-      let effectSize = opts.compact ? 19 : 24,
+      let effectSize = opts.decision ? 28 : opts.compact ? 19 : 24,
         flavorSize = opts.compact ? 16 : 20,
-        costSize = opts.compact ? 15 : 18;
+        costSize = opts.decision ? 21 : opts.compact ? 15 : 18;
       while (
         bodyHeight() > room - 44 &&
         (effectSize > 14 || flavorSize > 13 || costSize > 13)

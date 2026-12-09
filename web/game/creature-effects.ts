@@ -13,6 +13,9 @@ export class CreatureEffects {
   }
 
   start(reaction: CreatureReaction, receipt: boolean) {
+    this.layer
+      .setScale(receipt ? 0.9 : 0.5)
+      .setPosition(receipt ? 80 : 790, receipt ? 0 : 36);
     this.active = { ...reaction, age: -reaction.delay, receipt };
   }
 

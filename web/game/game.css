@@ -17,7 +17,13 @@ body {
 
 #game {
   position: fixed;
-  inset: 0;
+  inset: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+    env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+  touch-action: none;
+}
+
+#game canvas {
+  touch-action: none;
 }
 
 #game canvas:focus-visible {
@@ -29,4 +35,42 @@ body {
   inset: 45% 0 auto;
   text-align: center;
   pointer-events: none;
+}
+
+/* Rotation keeps the Phaser session alive. The ledger remains an explicit
+   alternative, not a redirect that destroys a local decision. */
+#orientation {
+  display: none;
+}
+
+@media (orientation: portrait) and (width <= 759px) {
+  #orientation {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
+    text-align: center;
+    background: #081619;
+  }
+
+  #orientation img {
+    object-fit: contain;
+  }
+
+  #orientation h1 {
+    color: #d7b782;
+  }
+
+  #orientation p {
+    max-width: 25ch;
+  }
+
+  #orientation a {
+    color: #d7b782;
+    padding: 1rem;
+  }
 }

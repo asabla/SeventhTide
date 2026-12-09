@@ -2,13 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <meta name="theme-color" content="#081619" />
     <title>Seventh Tide</title>
     <link rel="stylesheet" href="./game/game.css" />
   </head>
   <body>
     <main id="game" aria-label="Seventh Tide game table"></main>
+    <aside id="orientation" aria-label="Landscape game">
+      <img src="./assets/mast-chart.webp" alt="" width="96" height="96" />
+      <h1>Turn the chart sideways</h1>
+      <p>Hold your phone horizontally to play Seventh Tide.</p>
+      <a id="orientation-ledger" href="ledger.html"
+        >Use the accessible ledger</a
+      >
+    </aside>
     <p id="loading" role="status">Preparing the voyage…</p>
     <noscript>JavaScript is required to play Seventh Tide.</noscript>
     <script type="module" src="./game/main.ts"></script>
