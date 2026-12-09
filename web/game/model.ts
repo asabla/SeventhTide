@@ -32,6 +32,7 @@ import {
   tideName,
   currentEvent,
   encounterNarrative,
+  counterRulesVersion,
   defaultRoster,
   handPreview,
   lockerFind,
@@ -364,7 +365,33 @@ const chartArtwork: Record<string, string> = {
   "The cutter's signal": "finale-cutter-signal.webp",
   "The final current": "finale-current.webp",
 };
-export function routeArt(id: string, title: string) {
+export function routeArt(
+  id: string,
+  title: string,
+  plays: readonly CrewPlay[] = [],
+  swimmer: number | null = null,
+  version = 1,
+) {
+  if (version >= counterRulesVersion && id === "decoy") {
+    const signal = plays.find(
+      (p) =>
+        p.actor !== swimmer &&
+        (p.card === "bell" || p.card === "iron" || p.id.startsWith("lash-")),
+    );
+    if (signal?.card) return equipmentKey(signal.card);
+    if (signal) return toolKey(signal.id);
+  }
+  if (version >= counterRulesVersion && id === "pry") {
+    const tackle = plays.find(
+      (p) => p.actor !== swimmer && (p.card === "hook" || p.card === "block"),
+    );
+    if (tackle?.card === "block") return "under-raft.webp";
+    if (tackle?.card) return equipmentKey(tackle.card);
+  }
+  if (version >= counterRulesVersion && id === "echo-crossing") {
+    const counter = plays.find((p) => p.luredCreature && p.card);
+    if (counter?.card) return equipmentKey(counter.card);
+  }
   const chart = chartArtwork[title];
   if (id === "finale" && chart) return chart;
   if (id === "channel") return equipmentKey("lantern");
@@ -816,7 +843,9 @@ export function projectGame(input: Projection): GameView {
               ? " · CHANNEL MARKED"
               : "")
         : grip
-          ? `Sounding line ${grip.line ? "SET" : "unset"} · Boathook ${grip.hook ? "SET" : "unset"}`
+          ? (s.rulesVersion ?? 1) >= counterRulesVersion
+            ? `Water rig ${grip.line ? "SET" : "unset"} · Raft rig ${grip.hook ? "SET" : "unset"}`
+            : `Sounding line ${grip.line ? "SET" : "unset"} · Boathook ${grip.hook ? "SET" : "unset"}`
           : buoy
             ? buoy === "chain"
               ? "Two chain knocks → Bell rings"

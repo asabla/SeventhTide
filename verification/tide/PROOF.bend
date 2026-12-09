@@ -785,3 +785,35 @@ def Laws.final_force_holds_cold_without_brace(since, incoming):
 
 def Laws.final_force_spare_brace_still_warms(since, brace):
   {==}
+
+def Laws.anchor_sets_water_line(since):
+  {==}
+def Laws.block_sets_raft_tackle(since):
+  {==}
+def Laws.iron_opens_raft_echo(since):
+  {==}
+def Laws.anchor_does_not_set_raft_tackle(since):
+  {==}
+def Laws.block_does_not_set_water_line(since):
+  {==}
+def Laws.iron_cannot_call_echo_underwater(since):
+  {==}
+def Laws.archived_anchor_does_not_set_line():
+  {==}
+def Laws.archived_block_does_not_set_tackle():
+  {==}
+def Laws.archived_iron_does_not_open_echo():
+  {==}
+
+def Laws.rig_by_hand_sets_line(since):
+  {==}
+def Laws.lash_and_knock_opens_echo(since):
+  {==}
+def Laws.archived_lash_cannot_open_echo():
+  {==}
+def Laws.archived_manual_rig_cannot_set_line():
+  {==}
+def Laws.wrong_position_rig_cannot_set_line(since):
+  {==}
+def Laws.wrong_position_lash_cannot_open_echo(since):
+  {==}

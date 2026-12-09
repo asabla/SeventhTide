@@ -80,7 +80,7 @@ On tide six, the cutter’s lamp holds steady while a pale light moves against t
 
 ### The second wake
 
-Hold the line to let brace absorb the pull, or follow the pull and take extra cold on the swimmer. Ring the Wreck bell from the raft to open **Haul in on the echo**. It spares the hull and reduces the swimmer’s baseline exposure by one cold. The sailor who rings the bell pays the card’s cost. With version 23, only the risky swimmer route recovers a ration; in earlier versions every route recovers one.
+Hold the line to let brace absorb the pull, or follow the pull and take extra cold on the swimmer. Ring the Wreck bell from the raft to open **Haul in on the echo**. In rules 33, Caulking iron also draws the wake away when used from the raft. A raft sailor can instead choose Lash and knock (repair 1 hull, take 2 cold, use their turn). It spares the hull and reduces the swimmer’s baseline exposure by one cold. The sailor who rings the bell pays the card’s cost. With version 23, only the risky swimmer route recovers a ration; in earlier versions every route recovers one.
 
 ### The bell buoy
 
@@ -90,7 +90,7 @@ Saved voyages on versions 7 through 11 recover two rations on the true chain. Ve
 
 ### Something under the raft
 
-Use Sounding line from the water and Boathook from the raft to pry the creature loose. Cutting a timber costs two hull even with brace. Hauling the swimmer through adds one cold with brace or two cold without it. The creature follows the raft toward the reef after either fallback.
+Use Sounding line from the water and Boathook from the raft to pry the creature loose. In rules 33, the swimmer can use Sea anchor or Rig the line by hand (gain 1 brace and take 1 cold); a raft sailor can use Snatch block instead of Boathook. Both positions must still commit their turn. Cutting a timber costs two hull even with brace. Hauling the swimmer through adds one cold with brace or two cold without it. The creature follows the raft toward the reef after either fallback.
 
 In rules versions 22 through 27, the creature also follows the raft on later tides before the reef. Finish each tide with at least one brace to keep it back. If it closes in, the next swimmer takes one extra exposure cold unless the crew braces again. Ring the Wreck bell from the raft to draw the creature away for the rest of the voyage. The bell spends its usual cold but gives no brace. Cutting the gear strap during the Undertow also breaks pursuit and avoids the extra exposure. Check the forecast and Voyage entries as the creature changes distance.
 

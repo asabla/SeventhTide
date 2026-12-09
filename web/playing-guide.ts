@@ -15,6 +15,7 @@ import {
   rigRulesVersion,
   rulesVersion,
   scoutRulesVersion,
+  counterRulesVersion,
   stormWatch,
   survivalRules,
   type ChallengeId,
@@ -225,7 +226,9 @@ export function playingGuide(
         {
           title: "Read the sea",
           notes: [
-            "At the second wake, ring Wreck bell from the raft to open Haul in on the echo. It spares the hull and reduces swimmer exposure by 1. The card's cold cost still applies.",
+            version >= counterRulesVersion
+              ? "At the second wake, ring Wreck bell, strike Caulking iron, or Lash and knock from the raft to open Haul in on the echo. It spares the hull and reduces swimmer exposure by 1. The printed card cost still applies."
+              : "At the second wake, ring Wreck bell from the raft to open Haul in on the echo. It spares the hull and reduces swimmer exposure by 1. The card's cold cost still applies.",
             ...(version >= 7
               ? [
                   `At the bell buoy, two knocks before the bell mark the true chain: 1 extra cold and ${modern || version < 12 ? 2 : 3} rations. Bell first: ${falseBellExtraCold(version)} extra cold and ${modern ? "no rations" : "1 ration"}.`,
@@ -238,7 +241,9 @@ export function playingGuide(
           notes:
             version >= 8
               ? [
-                  "Set Sounding line from the water and Boathook from the raft to pry the creature loose. Cutting a timber costs " +
+                  (version >= counterRulesVersion
+                    ? "Set Sounding line or Sea anchor, or rig by hand from the water. Use Boathook or Snatch block from the raft, to pry it loose. Cutting a timber costs "
+                    : "Set Sounding line from the water and Boathook from the raft to pry the creature loose. Cutting a timber costs ") +
                     gripCutDamage(version) +
                     " hull even with brace. Hauling the swimmer adds cold; read the course forecast.",
                   version >= creatureRulesVersion
