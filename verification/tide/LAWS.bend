@@ -972,3 +972,29 @@ law station_manual_signal_cannot_repeat:
   { Encounter.manual_station_signal(34n+since,Encounter.LocalStation{},False{},False{},True{}) == False{} : Bool }
 law station_manual_signal_archived:
   { Encounter.manual_station_signal(33n,Encounter.LocalStation{},False{},False{},False{}) == False{} : Bool }
+
+law settled_swimmer_fatal_even_with_intact_hull:
+  for timber: Nat
+  for excess: Nat
+  for last: Bool
+  { Encounter.resolve_pair(Encounter.Effects{0n, 0n, 0n, 0n}, 1n+timber, 5n+excess, 4n, 4n, last) == Encounter.Resolution{1n+timber, 5n+excess, 4n, 4n, 0n, Tide.VoyageLost{}} : Encounter.Resolution }
+
+law settled_first_raft_sailor_fatal_even_with_intact_hull:
+  for timber: Nat
+  for excess: Nat
+  for last: Bool
+  { Encounter.resolve_pair(Encounter.Effects{0n, 0n, 0n, 0n}, 1n+timber, 4n, 5n+excess, 4n, last) == Encounter.Resolution{1n+timber, 4n, 5n+excess, 4n, 0n, Tide.VoyageLost{}} : Encounter.Resolution }
+
+law settled_second_raft_sailor_fatal_even_with_intact_hull:
+  for timber: Nat
+  for excess: Nat
+  for last: Bool
+  { Encounter.resolve_pair(Encounter.Effects{0n, 0n, 0n, 0n}, 1n+timber, 4n, 4n, 5n+excess, last) == Encounter.Resolution{1n+timber, 4n, 4n, 5n+excess, 0n, Tide.VoyageLost{}} : Encounter.Resolution }
+
+law settled_safe_crew_at_cold_boundary_continues:
+  for timber: Nat
+  { Encounter.resolve_pair(Encounter.Effects{0n, 0n, 0n, 0n}, 1n+timber, 4n, 4n, 4n, False{}) == Encounter.Resolution{1n+timber, 4n, 4n, 4n, 0n, Tide.VoyageAdrift{}} : Encounter.Resolution }
+
+law settled_safe_crew_at_cold_boundary_lands:
+  for timber: Nat
+  { Encounter.resolve_pair(Encounter.Effects{0n, 0n, 0n, 0n}, 1n+timber, 4n, 4n, 4n, True{}) == Encounter.Resolution{1n+timber, 4n, 4n, 4n, 0n, Tide.VoyageRescued{}} : Encounter.Resolution }
