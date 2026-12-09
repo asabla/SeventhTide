@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { play, start } from "@seventh-tide/rules";
-import { sail, profiles } from "../verification/voyage/sail.ts";
 import { projectGame } from "../web/game/model.ts";
 import {
   availableCourse,
@@ -30,12 +29,22 @@ function view(state: ReturnType<typeof start>) {
     notice: "",
   });
 }
-let s = start(0);
-const path = sail(0, profiles[0], "cautious").history;
-for (const id of path) {
-  if (s.phase === "event" && s.tide === 8) break;
-  s = play(s, id);
-}
+// A legal v32 crossing with a warm swimmer but a cold raft crew. Pin the
+// history so balance changes do not accidentally replace the fatal choice.
+const s = [
+  "spar course-refuge",
+  "swim-0 patch-0 hook-1 block-2 hull",
+  "swim-1 hatch-0 float-1 lash-2 dive",
+  "swim-0 line-0 feed-1-0 lull-2 haul-locker rig-basket",
+  "swim-2 hook-0 comb-1 belt-2 dive",
+  "swim-0 rig-0 feed-1-0 feed-2-0 dive",
+  "swim-1 glass-0 feed-1-0 feed-2-1 dive",
+  "swim-0 craftmara-0 cask-1 line-2 dive",
+  "swim-2 mitts-0 bell-1 wrap-2",
+]
+  .join(" ")
+  .split(" ")
+  .reduce(play, start(1401181143, 32));
 const crossing = view(s);
 
 await test("a course draft is local, reversible and limited to the current owner and watch", () => {

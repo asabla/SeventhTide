@@ -78,7 +78,8 @@ export const survivalRulesVersion = 23;
 export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
 export const stormRulesVersion = 31;
-export const rulesVersion = stormRulesVersion;
+export const scoutRulesVersion = 32;
+export const rulesVersion = scoutRulesVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -110,7 +111,8 @@ export type RulesVersion =
   | typeof creatureRulesVersion
   | typeof rigRulesVersion
   | typeof finaleRulesVersion
-  | typeof stormRulesVersion;
+  | typeof stormRulesVersion
+  | typeof scoutRulesVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -1053,6 +1055,19 @@ function sacrificeMoves(s: Voyage, swimmer: number): Move[] {
   }));
 }
 
+/** At the final crossing the reef can be sounded without extra swimmer
+ * exposure, but all brace steadies the line instead of sheltering the raft. */
+export function scoutCrossingCost(
+  state: Pick<Voyage, "rulesVersion" | "tide" | "guard">,
+) {
+  if (
+    (state.rulesVersion ?? 1) < scoutRulesVersion ||
+    state.tide !== lastWatch(state)
+  )
+    return undefined;
+  return { extraCold: 0, brace: state.guard };
+}
+
 function landingMoves(s: Voyage, swimmer: number): Move[] {
   const sailor = crewMember(s, swimmer);
   const [, , , incoming, extraCold] = currentEvent(s);
@@ -1063,6 +1078,7 @@ function landingMoves(s: Voyage, swimmer: number): Move[] {
     return `${sailor.name} ${sailor.cold} → ${cold}/${coldLimit} cold${warn && cold >= coldLimit ? " (fatal)" : ""}.`;
   };
   const finale = finaleIn(s);
+  const scout = scoutCrossingCost(s);
   return [
     ...(finale &&
     finaleAvailable(s.course, !!s.finalePrepared, s.guard, sailor.food)
@@ -1094,14 +1110,25 @@ function landingMoves(s: Voyage, swimmer: number): Move[] {
     {
       id: "hull",
       name: "Force a landing",
-      detail: lost
-        ? `Hull ${s.hull} → ${s.hull - lost}.\n` + exposure()
-        : hullHolds + exposure(),
+      detail:
+        (lost
+          ? `Hull ${s.hull} → ${s.hull - lost}.\n` + exposure()
+          : hullHolds + exposure()) +
+        (scout
+          ? s.guard > incoming
+            ? " Spare brace warms the raft."
+            : " Raft crew shelter low."
+          : ""),
     },
     {
       id: "dive",
       name: "Scout the reef",
-      detail: hullHolds + exposure(extraCold),
+      detail:
+        hullHolds +
+        exposure(scout?.extraCold ?? extraCold, Boolean(scout)) +
+        (scout
+          ? ` ${scout.brace ? "Spend all " + scout.brace + " brace on the line. " : ""}${raftRecovery(s, scout.brace) < 0 ? "Raft exposed." : "Lee screen holds raft cold."}`
+          : ""),
     },
   ];
 }
@@ -1598,8 +1625,10 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     hull = Math.max(0, hull - (incoming - blocked));
     route = { kind: "hull", incoming, blocked, lost: state.hull - hull };
   } else if (move.id === "dive") {
-    swimmerColdCost = extraCold;
-    route = { kind: "dive", cold: extraCold };
+    const scout = scoutCrossingCost(state);
+    swimmerColdCost = scout?.extraCold ?? extraCold;
+    braceUsed = scout?.brace ?? 0;
+    route = { kind: "dive", cold: swimmerColdCost };
   } else if (move.id === "decoy") {
     route = { kind: "decoy" };
   } else if (move.id === "pry") {
@@ -1643,6 +1672,11 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
         state,
         route.kind === "hull" ? route.blocked : braceUsed,
       );
+  // On the final force landing, raft crew can shelter low behind the timbers.
+  // The reef scout instead needs their hands on the line.
+  const landingShelter =
+    route.kind === "hull" && Boolean(scoutCrossingCost(state)) && rest < 0;
+  if (landingShelter) rest = 0;
   const rig = installedRig(state);
   const benefit = rigBenefit(
     rig,
@@ -1745,17 +1779,19 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     },
     raft: {
       cold: raftCold,
-      source: leeShelter
-        ? "lee"
-        : benefit.shelter
-          ? "screen"
-          : !survivalRules(state)
-            ? "legacy"
-            : rest > 0
-              ? "brace"
-              : rest < 0
-                ? "exposed"
-                : "none",
+      source: landingShelter
+        ? "landing"
+        : leeShelter
+          ? "lee"
+          : benefit.shelter
+            ? "screen"
+            : !survivalRules(state)
+              ? "legacy"
+              : rest > 0
+                ? "brace"
+                : rest < 0
+                  ? "exposed"
+                  : "none",
     },
     supply: {
       found: routeSupply,
@@ -1787,7 +1823,8 @@ export interface RouteBreakdown {
   };
   raft: {
     cold: -1 | 0 | 1;
-    source: "lee" | "screen" | "legacy" | "brace" | "exposed" | "none";
+    source:
+      "lee" | "screen" | "legacy" | "brace" | "exposed" | "none" | "landing";
   };
   supply: { found: number; fitting: number; spent: number; stolen: number };
 }
