@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultRoster, moves, play, rulesVersion } from "@seventh-tide/rules";
+import {
+  defaultRoster,
+  moves,
+  play,
+  rulesVersion,
+  previewRoutes,
+  encounterRequirements,
+  challengeOutcome,
+} from "@seventh-tide/rules";
 import { seatMoves, playWithBots, botMove } from "@seventh-tide/rules/crew";
 import { practiceGuide, practiceStart } from "../web/game/practice.ts";
 import { VoyageSession } from "../web/game/session.ts";
@@ -110,6 +118,26 @@ await test("practice, retry and leaving never update the saved solo voyage or ch
   assert.deepEqual(session.state, original);
   assert.equal(session.setup, true);
   assert.equal(memory.get("seventh-tide-v1"), saved);
+  session.beginPractice("crossing");
+  assert.equal(session.practiceScenario, "crossing");
+  assert.deepEqual(session.state.roster, defaultRoster);
+  const checkpoint = session.state;
+  session.act("swim-0", session.state);
+  session.act("rig-0", session.state);
+  session.act("hull", session.state);
+  assert.equal(session.state.phase, "won");
+  assert.equal(
+    practiceGuide(session.state, "crossing").verdict,
+    "Rescued · charter met",
+  );
+  session.act("swim-0", session.state);
+  assert.equal(session.state.phase, "won");
+  session.retryPractice();
+  assert.deepEqual(session.state, checkpoint);
+  session.endPractice();
+  assert.deepEqual(session.state, original);
+  assert.equal(memory.get("seventh-tide-v1"), saved);
+  assert.equal(memory.size, 1);
 });
 
 await test("every legal solo practice decision finishes the drill, including unwise choices", () => {
@@ -140,4 +168,78 @@ await test("every legal solo practice decision finishes the drill, including unw
   }
   assert.ok(completed >= 200);
   assert.ok(failures > 0);
+});
+
+await test("every legal late-watch decision settles, and the drill demonstrates three distinct results", () => {
+  const start = practiceStart(defaultRoster, "crossing");
+  assert.equal(start.phase, "board");
+  assert.equal(start.tide, 8);
+  assert.equal(start.crew[1]?.cold, 4);
+  assert.equal(start.hull, 5);
+  assert.equal(practiceGuide(start, "crossing").step, 1);
+  assert.ok(
+    encounterRequirements(start).some(
+      (r) => r.id === "channel" && r.state === "locked",
+    ),
+  );
+  assert.ok(
+    encounterRequirements(start).some(
+      (r) => r.id === "finale" && r.state === "locked",
+    ),
+  );
+  const outcomes = new Set<string>();
+  let checked = 0,
+    recovered = false;
+  for (const swimmer of seatMoves(start, 0, 1)) {
+    const cards = playWithBots(start, swimmer.id, 1).state;
+    assert.equal(practiceGuide(cards, "crossing").step, 2);
+    for (const card of seatMoves(cards, 0, 1)) {
+      const event = playWithBots(cards, card.id, 1).state;
+      assert.equal(event.phase, "event");
+      assert.equal(practiceGuide(event, "crossing").step, 3);
+      assert.ok(
+        !moves(event).some((m) => m.id === "channel" || m.id === "finale"),
+      );
+      for (const route of previewRoutes(event)) {
+        const result = play(event, route.id);
+        assert.ok(result.phase === "won" || result.phase === "lost");
+        const guide = practiceGuide(result, "crossing");
+        assert.equal(guide.complete, true);
+        assert.ok(guide.verdict);
+        outcomes.add(
+          result.phase === "won"
+            ? challengeOutcome("ironbound", result)
+            : "lost",
+        );
+        if (
+          (event.crew[1]?.cold ?? 0) >= 5 &&
+          (result.crew[1]?.cold ?? 5) < 5 &&
+          route.forecast.raftCold === -1
+        )
+          recovered = true;
+        const view = projectGame({
+          state: result,
+          practiceActive: true,
+          practiceScenario: "crossing",
+          setup: false,
+          online: false,
+          resume: false,
+          busy: false,
+          error: "",
+          notice: "",
+        });
+        assert.deepEqual(view.moves, []);
+        assert.equal(view.report, undefined);
+        assert.equal(watchSeals(view).length, 3);
+        assert.ok(watchSeals(view).every((s) => s.done));
+        checked++;
+      }
+    }
+  }
+  assert.deepEqual([...outcomes].toSorted(), ["failed", "lost", "met"]);
+  assert.ok(
+    recovered,
+    "spare brace rescues a sailor temporarily at fatal cold",
+  );
+  assert.ok(checked >= 20);
 });

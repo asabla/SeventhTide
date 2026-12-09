@@ -1,3 +1,4 @@
+import { practiceScenarios } from "./practice.ts";
 import { rescueObjective, specialties } from "./harbour.ts";
 import { crewPlayStatus, handoffKey, waitingHumans } from "./crew-handoff.ts";
 import {
@@ -160,6 +161,7 @@ type Panel =
   | "entries"
   | "invites"
   | "roster"
+  | "practice"
   | "signals"
   | "target"
   | "assist"
@@ -365,6 +367,7 @@ export class VoyageScene extends VoyageSurface {
     return projectGame({
       state: s.state,
       practiceActive: s.practiceActive,
+      practiceScenario: s.practiceScenario,
       challengeId: s.challengeId,
       shared: s.shared,
       setup: s.setup,
@@ -779,7 +782,7 @@ export class VoyageScene extends VoyageSurface {
       const phaseText = this.tag(
         p,
         v.practice
-          ? `PRACTICE · ${v.practice.step}/5 · ${v.practice.label}`
+          ? `PRACTICE · ${v.practice.step}/${v.practice.steps} · ${v.practice.label}`
           : `${tide ? (v.tide === 8 ? "VII · CROSSING" : v.tide === 7 && survivalRules(v) ? "VII · BREAKERS" : `TIDE ${tide} / VII`) : "PROLOGUE"} · ${phaseLabel}`,
         (firstSeal + end) / 2,
         54,
@@ -1398,7 +1401,7 @@ export class VoyageScene extends VoyageSurface {
       w = 1235,
       h = 194;
     const artChanged = prior && prior.art !== v.art && prior.mode !== "join";
-    const receipt = v.practice?.complete ? undefined : lastWatchReceipt(v);
+    const receipt = v.practice ? undefined : lastWatchReceipt(v);
     const sighting = v.sighting;
     const reveal = newSighting(prior, v);
     if (artChanged && motion()) {
@@ -1435,7 +1438,9 @@ export class VoyageScene extends VoyageSurface {
     const seaStage = stormStage(v);
     const outlook = weatherOutlook(v);
     const phaseTitle = v.practice
-      ? "SEAMANSHIP DRILL · " + v.practice.label.toUpperCase()
+      ? v.practice.scenario === "crossing"
+        ? "IRONBOUND DRILL · RESCUE WITH 4+ HULL"
+        : "SEAMANSHIP DRILL · " + v.practice.label.toUpperCase()
       : v.mode === "event"
         ? "THE ENCOUNTER"
         : v.mode === "board"
@@ -1549,7 +1554,7 @@ export class VoyageScene extends VoyageSurface {
     if (sighting) this.sightingPlate(p, sighting, Boolean(reveal));
     if (v.practice) {
       this.image(p, "mast-practice.webp", x + 20, y + h - 36, 30, 30, false);
-      this.label(p, v.practice.hint, x + 57, y + h - 31, 820, {
+      this.label(p, v.practice.hint, x + 57, y + h - 31, sighting ? 685 : 820, {
         bold: true,
         size: 21,
         color: teal,
@@ -1900,12 +1905,12 @@ export class VoyageScene extends VoyageSurface {
       this.tag(p, "YOU + TWO FRIENDS", 1155, 876, 330, muted, true);
       this.button(
         p,
-        "Practice a watch (optional)",
+        "Practice drills (optional)",
         v.resume ? 445 : 630,
         925,
         340,
         43,
-        () => this.session.beginPractice(),
+        () => this.open("practice"),
         { small: true, art: "mast-practice.webp" },
       );
       if (v.resume)
@@ -1959,13 +1964,61 @@ export class VoyageScene extends VoyageSurface {
       );
     }
   }
+  private practiceDialog(p: Layer) {
+    this.sheet(p, 260, 185, 1080, 630, "PRACTICE DRILLS");
+    this.label(
+      p,
+      "Learn the table without changing a saved voyage.",
+      800,
+      286,
+      950,
+      {
+        center: true,
+        size: 27,
+        color: ivory,
+      },
+    );
+    practiceScenarios.forEach((scenario, i) => {
+      const x = 306 + i * 500;
+      this.metal(p, x, 340, 488, 386);
+      this.image(p, scenario.art, x + 15, 355, 458, 143, true);
+      this.label(p, scenario.name, x + 244, 511, 446, {
+        center: true,
+        bold: true,
+        size: 34,
+        color: bronze,
+      });
+      this.label(p, scenario.description, x + 244, 560, 438, {
+        center: true,
+        size: 23,
+        maxHeight: 65,
+      });
+      this.tag(p, scenario.note.toUpperCase(), x + 244, 634, 450, muted, true);
+      this.button(
+        p,
+        `Begin ${scenario.name.toLowerCase()}`,
+        x + 31,
+        666,
+        426,
+        47,
+        () => {
+          this.close();
+          this.session.beginPractice(scenario.id);
+        },
+        { small: true, primary: true, art: "mast-practice.webp" },
+      );
+    });
+    this.button(p, "Skip practice", 650, 748, 300, 45, () => this.close(), {
+      small: true,
+    });
+  }
   private practiceFinish(p: Layer, v: GameView) {
     const safe = v.mode !== "lost";
     this.metal(p, 438, 325, 1004, 577);
     this.image(p, "mast-practice.webp", 892, 344, 96, 96, false);
     this.label(
       p,
-      safe ? "Watch complete" : "A hard lesson",
+      v.practice?.verdict ?? (safe ? "Watch complete" : "A hard lesson"),
       BOARD_CENTER,
       450,
       900,
@@ -2005,9 +2058,10 @@ export class VoyageScene extends VoyageSurface {
     this.rule(p, 478, 703, 924);
     this.label(
       p,
-      safe
-        ? "Your crew survived the watch. Keep the hull above zero and each sailor below five cold."
-        : "At zero hull or five cold after settlement, the voyage ends.",
+      v.practice?.lesson ??
+        (safe
+          ? "Your crew survived the watch. Keep the hull above zero and each sailor below five cold."
+          : "At zero hull or five cold after settlement, the voyage ends."),
       BOARD_CENTER,
       719,
       900,
@@ -4988,6 +5042,10 @@ export class VoyageScene extends VoyageSurface {
     );
     p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
     const modal = this.modal;
+    if (modal === "practice") {
+      this.practiceDialog(p);
+      return;
+    }
     if (modal === "contracts") {
       this.contractDialog(p, v);
       return;
