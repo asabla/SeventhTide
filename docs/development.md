@@ -161,3 +161,41 @@ Run `mise exec -- npm run audit:encounters -- 12 33` and `mise exec -- npm run a
 | The final current        |         144 → 146 |                           70 → 70 | Earned current costs two brace and relieves swimmer cold.                          |
 
 The baseline found the lee strictly better in 376 of 465 jointly surviving shoal positions. After the wading change there are 487 distinct trade-offs in 508 jointly surviving positions, with both ordinary routes sometimes the only survival. The wreck field was overwhelmingly played as a dive (423 of 461); the earned catch creates 24 resource-dominant braced hull positions without guaranteeing brace. The first station design only accepted a raft lantern and recorded no new marks; adding a risky one-turn manual signal produced eight surviving pier-mark opportunities in 315 reached stations. The other families already have distinct costs, supply, recovery, pursuit, or finale prerequisites and did not warrant general difficulty inflation. Across all configurations, rescues changed from 335 to 329. All three loss categories remain.
+
+### Reproduce the acceptance histories
+
+The rules-34 fixture matrix records legal move IDs and the exact terminal
+hull, three cold totals, held rations and last course. It covers all sixteen
+hull/cold masks, all twelve bearing × crossing type × rescue-margin outcomes,
+and the four verdicts for each of the three charters. The seed-zero fifth
+watch has one fatal and one surviving course while Mara is at the cold limit.
+The regression checks that branch under both the original rules 31 and the
+current rules 34.
+
+Run the fixture tests with `mise exec -- node --test tests/versioned-outcomes.test.ts`.
+The database suite runs each complete current history through the authenticated
+three-seat room API from departure, through recovery and the final settlement.
+It checks the public forecast and permissions at every course and recovery
+decision. Only the initial seed and rules version are set directly in the
+test database. All moves are submitted through the room API. No invite
+credentials are persisted in the fixtures.
+
+To inspect an actual table at a known legal checkpoint in a local build:
+
+```sh
+mise exec -- npm run build
+mise exec -- npm run acceptance -- --list
+mise exec -- npm run acceptance -- win-course-wreck-prepared-comfortable
+mise exec -- npm run acceptance -- win-course-wreck-prepared-comfortable 25
+```
+
+The first acceptance command lists keys and move counts. The second prints
+each move index and phase. The third writes the selected checkpoint to
+`web/dist/acceptance/index.html`. Run the local server as described in the
+README and open `/acceptance/` in a separate browser profile, then select
+**Load fixture and open game**. This action replaces the local solo save. Bots can finish their pending turns
+when the checkpoint is restored; select a settled event or boarding checkpoint
+when the exact recorded position is required.
+This fixture loader is generated after the build and must not be deployed.
+A fresh build removes it. It contains only deterministic sample history,
+never a live shared room or another player's private cards.
