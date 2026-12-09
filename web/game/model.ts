@@ -1,3 +1,4 @@
+import type { RetryMode } from "../../shared/voyage-retry.ts";
 import { manualRulesVersion } from "../playing-guide.ts";
 import { orderStamp, type OrderStamp } from "./crew-handoff.ts";
 import { botPlanLabel } from "./crew-planning.ts";
@@ -184,6 +185,9 @@ export interface GameView {
   receipt: WatchReceipt | null;
   watchHistory: readonly WatchRecord[];
   rematch: boolean;
+  rematchPending: boolean;
+  rematchMode: RetryMode | null;
+  departureMode: RetryMode | null;
   resume: boolean;
   busy: boolean;
   message: string;
@@ -912,6 +916,9 @@ export function projectGame(input: Projection): GameView {
         shared.seat === 0 ||
         shared.seat === shared.helmSeat),
     ),
+    rematchPending: Boolean(shared?.rematchId),
+    rematchMode: shared?.rematchMode ?? null,
+    departureMode: shared?.departureMode ?? null,
     resume: input.resume,
     busy: input.busy,
     message: input.notice,

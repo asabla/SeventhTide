@@ -310,6 +310,10 @@ export class TableEffects {
       kind: "flow",
     });
   }
+  reset() {
+    this.impulses = [];
+    this.layer.clear();
+  }
   private add(impulse: Impulse) {
     this.impulses.push(impulse);
     if (this.impulses.length > 24) this.impulses.shift();
