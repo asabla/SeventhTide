@@ -501,7 +501,8 @@ export class VoyageSurface extends Scene {
     else {
       this.image(c, "abyss-face.webp", l, t, w, h, false);
       if (card.flavor === "Salvage" || card.positions) {
-        if (card.flavor === "Salvage") this.salvageFace(c, card, w, h);
+        if (card.flavor === "Salvage")
+          this.salvageFace(c, card, w, h, opts.selected);
         else this.roleFace(c, card, w, h);
         if (opts.disabled) c.setAlpha(0.73);
         return c;
@@ -514,14 +515,18 @@ export class VoyageSurface extends Scene {
         maxHeight: opts.compact ? 40 : 53,
       });
       let at = t + inset + title.height + 7;
-      if (card.tool && !opts.compact && !card.restriction) {
+      if (
+        (card.tool || card.moves.some((move) => move.card)) &&
+        !opts.compact &&
+        !card.restriction
+      ) {
         const tool = this.tag(
           c,
           card.refit?.reason
             ? `REFIT · ${card.refit.reason.toUpperCase()}`
             : card.moves.some((move) => move.retain)
-              ? "TOOL · REFIT AVAILABLE"
-              : "TOOL",
+              ? "REFIT · SPEND 1 EXTRA RATION"
+              : "PLAY · DRAW REPLACEMENT",
           0,
           at - 2,
           w - 2 * inset,
@@ -686,7 +691,13 @@ export class VoyageSurface extends Scene {
       this.rule(c, left, y + 99 * scale, width, 0x967c55, 0.55);
     });
   }
-  private salvageFace(c: Layer, card: Card, w: number, h: number) {
+  private salvageFace(
+    c: Layer,
+    card: Card,
+    w: number,
+    h: number,
+    selected = false,
+  ) {
     const left = -w / 2 + 24,
       top = -h / 2 + 18,
       width = w - 48;
@@ -702,7 +713,7 @@ export class VoyageSurface extends Scene {
     this.rect(c, left, artTop, width, 134, 0, 0, 0, 0x625037);
     const readingTop = artTop + 142;
     if (card.salvageReadings) {
-      this.tag(c, "AFTER SALVAGE", 0, readingTop, width, "#795033", true);
+      this.tag(c, "NOW · RAFT & CREW", 0, readingTop, width, "#795033", true);
       const cell = width / 3;
       card.salvageReadings.forEach((r, i) => {
         const x = left + i * cell;
@@ -751,7 +762,7 @@ export class VoyageSurface extends Scene {
     if (grant) {
       this.tag(
         c,
-        "TWO COPIES ADDED TO THE DECK",
+        "FUTURE PLAYS · 2 COPIES IN THE SHARED DECK",
         0,
         grantTop,
         width,
@@ -800,12 +811,19 @@ export class VoyageSurface extends Scene {
     // The lower engraving is part of the card, not a separate web button.
     const footer = h / 2 - 51;
     this.rule(c, left, footer, width, 0x967c55, 0.6);
-    this.label(c, "Take this supply  ›", 0, footer + 4, width, {
-      center: true,
-      size: 23,
-      bold: true,
-      color: "#69462c",
-    });
+    this.label(
+      c,
+      selected ? "SELECTED · CONFIRM BELOW" : "Select this supply  ›",
+      0,
+      footer + 4,
+      width,
+      {
+        center: true,
+        size: 23,
+        bold: true,
+        color: "#69462c",
+      },
+    );
   }
   protected deal(c: Layer, w: number, h: number, delay = 0) {
     if (!motion()) {
