@@ -1,4 +1,5 @@
 import { checkStorm } from "./check-storm.ts";
+import { checkScout } from "./check-scout.ts";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -28,6 +29,7 @@ try {
   checkRigs(encounters);
   checkFinales(encounters);
   checkStorm(encounters);
+  checkScout(encounters);
   checkProgress(progress);
   checkOpenings(openings);
 } finally {

@@ -51,6 +51,8 @@ jobs:
         run: npm run audit:finales -- 8
       - name: Matched final balance
         run: npm run audit:balance -- 8
+      - name: Matched final crossing alternatives
+        run: npm run audit:crossings -- 4
   tide-laws:
     runs-on: ubuntu-latest
     steps:

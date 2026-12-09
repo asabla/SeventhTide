@@ -98,3 +98,17 @@ Run `mise exec -- npm run audit:finales -- 64` for matched versions 29 and 30 ac
 ### Final balance audit
 
 Run `mise exec -- npm run audit:balance -- 64` to compare rules versions 30 and 31 on matched deals. It runs the cautious, mixed and random policies at each bearing and seat profile. It reports all ending types, mean accepted moves, final watch, and the mean final hull and maximum cold for rescues. Add `--cautious` to isolate coordinated decisions. Add `--current` to skip the archived comparison. The audit verifies that all three normal seat profiles can fulfil each fixed charter with the current deal. The chart course and all-roster viability tests remain separate. The landfall audit uses a bounded cautious fallback when the mixed sample has no rescuable final-watch position for a seat profile, so a more demanding version cannot silently skip that profile.
+
+### Matched crossing alternatives
+
+Run `mise exec -- npm run audit:crossings -- 24` to compare the final legal courses on identical pre-crossing move histories from rules 31 and the current rules. It samples three rosters, all five seat profiles, three bearings, three policies and rotating salvage choices. For each reached crossing, it resolves **every** offered route, checks the forecast against settlement, and reports rescue, hull loss, cold loss and combined loss by route. It also records the ordinary choices' rescue overlap and resource dominance, and groups the results by brace, raft fitting, swimmer relief, preparation, roster, profile, policy and salvage.
+
+The first 24-deal audit for rules 32 replayed 1,095 crossings from 3,240 attempted voyages. Scout was almost always fatal on rules 31. Giving it no extra swimmer cold and spending all brace was not sufficient alone: it then dominated Force on too many of the survivable crossings. The final adjustment lets the crew shelter low during Force even without spare brace, without preventing hull damage. The results below compare three distinct outcomes of the ordinary alternatives, not independent voyage win rates.
+
+| Bearing    | Reached | Force only, 31 → 32 | Scout only, 31 → 32 | Both, 31 → 32 | All courses fatal, 31 → 32 |
+| ---------- | ------: | ------------------: | ------------------: | ------------: | -------------------------: |
+| Wreckage   |     395 |             117 → 9 |              0 → 36 |       0 → 115 |                  195 → 193 |
+| Refuge     |     375 |            146 → 22 |               0 → 8 |       0 → 135 |                  161 → 158 |
+| Open water |     325 |             35 → 15 |              2 → 47 |        1 → 36 |                  161 → 159 |
+
+Rescue with a prepared final route remained unchanged (66/76, 86/93 and 97/113). The independent marked-channel and echo routes also retained their original forecasts. These are matched conditional outcomes, not a substitute for the full voyage simulation or human playtests. The CI smoke audit uses four deals.

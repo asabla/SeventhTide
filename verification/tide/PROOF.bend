@@ -758,3 +758,30 @@ def Laws.storm_impact_excludes_shoal(tide):
 
 def Laws.storm_impact_excludes_special(tide):
   {==}
+
+def Laws.reef_scout_spends_all_brace(since, brace):
+  {==}
+
+def Laws.reef_scout_has_no_extra_cold(since, extra):
+  {==}
+
+def Laws.reef_scout_exposes_the_raft(since, brace):
+  {==}
+
+def Laws.reef_scout_screen_prevents_cold_but_cannot_warm(since, brace):
+  {==}
+
+def Laws.reef_scout_preserves_archived_extra(extra):
+  {==}
+
+def Laws.reef_scout_preserves_archived_brace(brace):
+  {==}
+
+def Laws.reef_scout_does_not_change_breaker_dive(since, extra):
+  {==}
+
+def Laws.final_force_holds_cold_without_brace(since, incoming):
+  {==}
+
+def Laws.final_force_spare_brace_still_warms(since, brace):
+  {==}
