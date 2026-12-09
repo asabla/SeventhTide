@@ -1,3 +1,4 @@
+import { CreatureEffects } from "./creature-effects.ts";
 import { retryJoinDetail, retryModeName } from "../../shared/voyage-retry.ts";
 import {
   charterObjective,
@@ -113,7 +114,8 @@ import { buoyClueCue, voyageCues } from "./audio-plan.ts";
 import {
   newSighting,
   sightingAccent,
-  confirmedCreatureImpact,
+  creatureReaction,
+  creatureReceiptReading,
 } from "./encounter-view.ts";
 import { botPlanLabel, sameIntent, shortIntent } from "./crew-planning.ts";
 import { playPreview } from "./play-preview.ts";
@@ -210,6 +212,7 @@ export class VoyageScene extends VoyageSurface {
   private dialogLayer: Layer | undefined;
   private weather!: SeaWeather;
   private effects!: TableEffects;
+  private creatureEffects!: CreatureEffects;
   private dropHovered = false;
   private drawnModal: Panel | undefined;
   private returnFocus = "";
@@ -259,6 +262,7 @@ export class VoyageScene extends VoyageSurface {
     this.image(this.world, "abyss-chart.webp", 0, 0, WIDTH, HEIGHT, false);
     this.weather = new SeaWeather(this);
     this.effects = new TableEffects(this);
+    this.creatureEffects = new CreatureEffects(this);
     this.session = new VoyageSession();
     this.session.subscribe(() => {
       this.dirty = true;
@@ -341,6 +345,11 @@ export class VoyageScene extends VoyageSurface {
       dt,
       motion() && (!this.modal || this.modal === "settlement"),
     );
+    this.creatureEffects.update(
+      dt,
+      motion() && (!this.modal || this.modal === "settlement"),
+      this.modal === "settlement",
+    );
     if (
       motion() &&
       this.selected &&
@@ -404,7 +413,10 @@ export class VoyageScene extends VoyageSurface {
     const v = this.refreshView();
     const previousOrder = this.view?.order;
     const prior = animationPrior(this.view, v);
-    if (this.view && !prior) this.effects.reset();
+    if (this.view && !prior) {
+      this.effects.reset();
+      this.creatureEffects.reset();
+    }
     this.view = v;
     const phase = `${v.mode}:${v.tide}`;
     const changed = phase !== this.lastPhase;
@@ -638,27 +650,6 @@ export class VoyageScene extends VoyageSurface {
           result.raftCold === 1 ? 0x9cb8c4 : 0xd4bd83,
           "water",
         );
-        const attack = confirmedCreatureImpact(result);
-        const hit = attack && resourceImpact(attack);
-        if (hit) {
-          const accent = prior.sighting
-            ? sightingAccent(prior.sighting)
-            : { color: 0xc89579, kind: "water" as const };
-          this.effects.burst(1430, 166, accent.color, accent.kind, 80);
-          this.effects.flow(
-            { x: 1430, y: 166 },
-            hit.destination,
-            accent.color,
-            260,
-          );
-          this.effects.burst(
-            hit.destination.x,
-            hit.destination.y,
-            accent.color,
-            accent.kind,
-            940,
-          );
-        }
         settlementImpacts(prior, v).forEach((change, i) => {
           const impact = resourceImpact(change);
           if (!impact) return;
@@ -682,6 +673,13 @@ export class VoyageScene extends VoyageSurface {
           this.effects.burst(223, 350, 0xc4d6a1, "shelter", 380);
       }
     }
+    const reaction = creatureReaction(prior, v);
+    if (
+      reaction &&
+      motion() &&
+      (this.modal !== "settlement" || creatureReceiptReading(v))
+    )
+      this.creatureEffects.start(reaction, this.modal === "settlement");
     for (const { cue, delay, pan } of voyageCues(prior, v))
       playCue(cue, delay, pan);
   }
@@ -1615,7 +1613,17 @@ export class VoyageScene extends VoyageSurface {
       }
     }
     if (sighting)
-      this.sightingPlate(p, sighting, Boolean(reveal), v.rulesVersion);
+      this.sightingPlate(
+        p,
+        sighting,
+        Boolean(reveal),
+        v.rulesVersion,
+        v.requirements.some(
+          (r) =>
+            ["counter", "pry", "echo-crossing"].includes(r.id) &&
+            r.state === "locked",
+        ),
+      );
     if (v.practice) {
       this.image(p, "mast-practice.webp", x + 20, y + h - 36, 30, 30, false);
       this.label(p, v.practice.hint, x + 57, y + h - 31, sighting ? 685 : 820, {
@@ -1806,6 +1814,7 @@ export class VoyageScene extends VoyageSurface {
     sighting: NonNullable<GameView["sighting"]>,
     entering: boolean,
     version: number,
+    counterMissed: boolean,
   ) {
     const x = 1070,
       y = 193,
@@ -1829,7 +1838,12 @@ export class VoyageScene extends VoyageSurface {
       sans: true,
       bold: true,
       size: 20,
-      color: sighting.adverse ? red : teal,
+      color:
+        sighting.tackle?.line && sighting.tackle.hook
+          ? bronze
+          : sighting.adverse
+            ? red
+            : teal,
       maxHeight: 24,
     });
     this.rule(c, 20, 64, w - 40, 0xb09863, 0.6);
@@ -1844,21 +1858,36 @@ export class VoyageScene extends VoyageSurface {
         128,
         brace >= required ? teal : bronze,
       );
-      this.label(c, `Counter: ${sighting.counter} · raft`, 167, 69, w - 190, {
-        sans: true,
-        size: 19,
-        color: ivory,
-        maxHeight: 23,
-      });
+      this.label(
+        c,
+        counterMissed
+          ? `Missed: ${sighting.counter}`
+          : `Counter: ${sighting.counter} · raft`,
+        167,
+        69,
+        w - 190,
+        {
+          sans: true,
+          size: 19,
+          color: ivory,
+          maxHeight: 23,
+        },
+      );
     } else {
       const detail =
         sighting.state === "gripping"
-          ? version >= counterRulesVersion
-            ? "Rig the water line and raft tackle"
-            : "Sounding line · Boathook"
+          ? sighting.tackle?.line && sighting.tackle.hook
+            ? "Commit Pry to release the grip"
+            : counterMissed
+              ? "Tackle not completed this watch"
+              : version >= counterRulesVersion
+                ? "Rig the water line and raft tackle"
+                : "Sounding line · Boathook"
           : sighting.state === "diverted"
             ? "Counter used · wake falling away"
-            : `Counter: ${sighting.counter} · raft`;
+            : counterMissed
+              ? `Missed: ${sighting.counter}`
+              : `Counter: ${sighting.counter} · raft`;
       this.label(c, detail, 22, 69, w - 44, {
         sans: true,
         size: 20,
@@ -1875,7 +1904,6 @@ export class VoyageScene extends VoyageSurface {
         duration: 420,
         ease: "Cubic.easeOut",
       });
-      this.effects.burst(1430, 166, accent.color, accent.kind, 180);
     }
   }
   private join(p: Layer, v: GameView) {
@@ -6326,13 +6354,34 @@ export class VoyageScene extends VoyageSurface {
     }
     const reading = watchReceiptReadings(receipt, result, v.crew);
     this.sheet(p, 350, 130, 1120, 745, "WATCH SETTLED");
-    this.label(p, reading.title, 390, 221, 1010, {
+    const creature = creatureReceiptReading(v);
+    if (creature) {
+      const art = this.fadedArt(
+        p,
+        `creature-${creature.id}.webp`,
+        1065,
+        201,
+        350,
+        114,
+        true,
+      );
+      art.setAlpha(creature.kind === "attack" ? 0.94 : 0.68);
+      this.rect(p, 1065, 286, 350, 30, 0x051416, 0.84, 3);
+      this.image(p, `marker-${creature.marker}.webp`, 1071, 290, 22, 22, false);
+      this.label(p, creature.caption, 1102, 290, 306, {
+        size: 19,
+        bold: true,
+        color: creature.kind === "attack" ? red : teal,
+        maxHeight: 24,
+      });
+    }
+    this.label(p, reading.title, 390, 221, creature ? 650 : 1010, {
       size: 28,
       bold: true,
       color: bronze,
       maxHeight: 37,
     });
-    this.label(p, reading.course, 390, 265, 1010, {
+    this.label(p, reading.course, 390, 265, creature ? 650 : 1010, {
       size: 38,
       bold: true,
       maxHeight: 54,

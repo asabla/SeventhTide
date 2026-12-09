@@ -571,7 +571,7 @@ export function projectGame(input: Projection): GameView {
         phase: mode,
         pursuit,
         reef,
-        grip: Boolean(grip),
+        ...(grip ? { grip } : {}),
         brace: s.guard,
         swimmerRations:
           s.swimmer === null ? undefined : s.crew[s.swimmer]?.food,

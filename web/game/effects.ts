@@ -197,15 +197,39 @@ export class SeaWeather {
         this.wake.fillStyle(0xd6ab55, fade * 0.13).fillEllipse(x, y, 95, 44);
         this.wake.fillStyle(0xffd68a, fade * 0.3).fillCircle(x, y, 8);
       }
-      for (let i = 0; i < 11; i++) {
-        const ripple = i / 10;
+      // A continuous submerged shape, not a column of separate circles.
+      // The taper and broken crests follow the actual wake direction.
+      const spine = Array.from({ length: 13 }, (_, i) => {
+        const f = i / 12;
+        return {
+          x: x + f * 44 + Math.sin(f * 8 + t * 0.8) * 7,
+          y: y - 145 + f * 285,
+          half: (14 + Math.sin(Math.PI * f) * 22) * (close ? 1 : 0.66),
+        };
+      });
+      const edge = spine.map((point) => ({
+        x: point.x - point.half,
+        y: point.y,
+      }));
+      const opposite = spine
+        .toReversed()
+        .map((point) => ({ x: point.x + point.half, y: point.y }));
+      this.wake.fillStyle(0x020a0b, fade * 0.2).beginPath();
+      [...edge, ...opposite].forEach((point, index) => {
+        if (index === 0) this.wake.moveTo(point.x, point.y);
+        else this.wake.lineTo(point.x, point.y);
+      });
+      this.wake.closePath().fillPath();
+      for (let i = 1; i < spine.length - 1; i++) {
+        const point = spine[i];
+        if (!point || i % 3 === 0) continue;
         this.wake
-          .fillStyle(0x020a0b, fade * (1 - ripple) * 0.32)
-          .fillEllipse(
-            x + ripple * 40,
-            y - 145 + ripple * 280,
-            86 - ripple * 30,
-            65,
+          .lineStyle(1.2, tint, fade * 0.22)
+          .lineBetween(
+            point.x - point.half,
+            point.y,
+            point.x - point.half + 13,
+            point.y + 12,
           );
       }
       for (let i = 0; i < 3; i++) {
