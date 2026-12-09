@@ -13,6 +13,7 @@ import {
   type CrewRoster,
 } from "@seventh-tide/rules";
 import { profiles, sail, voyageEnding, type Policy } from "./sail.ts";
+import { conditionDominates } from "./route-analysis.ts";
 
 const deals = Number(process.argv[2] ?? 24);
 const version = Number(process.argv[3] ?? rulesVersion);
@@ -51,29 +52,6 @@ function counts() {
       }
     >,
   };
-}
-const conditionValues = (s: Voyage) => [
-  s.hull,
-  ...s.crew.flatMap((p) => [-p.cold, p.food]),
-];
-function dominates(a: Voyage, b: Voyage) {
-  // Recovery actions and different future flags have strategic value which
-  // cannot be reduced to current condition alone.
-  if (
-    a.phase !== b.phase ||
-    a.finalePrepared !== b.finalePrepared ||
-    a.channelMarked !== b.channelMarked ||
-    a.creatureFollowing !== b.creatureFollowing ||
-    a.creatureClosing !== b.creatureClosing ||
-    a.phase === "recover"
-  )
-    return false;
-  const x = conditionValues(a),
-    y = conditionValues(b);
-  return (
-    x.every((v, i) => v >= (y[i] ?? Infinity)) &&
-    x.some((v, i) => v > (y[i] ?? Infinity))
-  );
 }
 function observe(c: Counts, state: Voyage, id: string) {
   const routes = previewRoutes(state);
@@ -124,8 +102,9 @@ function observe(c: Counts, state: Voyage, id: string) {
     ds = d.phase !== "lost";
   c[hs ? (ds ? "both" : "hullOnly") : ds ? "waterOnly" : "neither"]++;
   if (hs && ds) {
-    if (dominates(h, d)) c.hullDominates++;
-    else if (dominates(d, h)) c.waterDominates++;
+    if (h.phase !== "recover" && conditionDominates(h, d)) c.hullDominates++;
+    else if (d.phase !== "recover" && conditionDominates(d, h))
+      c.waterDominates++;
     else c.tradeoff++;
   }
 }
