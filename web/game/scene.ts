@@ -1,4 +1,9 @@
 import {
+  charterObjective,
+  charterRouteReading,
+  charterSettlement,
+} from "../charter-reading.ts";
+import {
   crossingPaymentPreview,
   crossingReadings,
   type CrossingReading,
@@ -921,15 +926,34 @@ export class VoyageScene extends VoyageSurface {
   }
   private instruments(p: Layer, v: GameView, prior?: GameView) {
     this.metal(p, 24, 103, 270, 862);
+    const charter = charterObjective(v.challengeId, v.course);
     this.tag(
       p,
-      challengeInfo(v.challengeId)?.name.toUpperCase() ?? "RAFT INSTRUMENTS",
+      charter?.name.toUpperCase() ?? "RAFT INSTRUMENTS",
       159,
-      124,
+      charter ? 111 : 124,
       236,
       bronze,
       true,
     );
+    if (charter) {
+      this.label(
+        p,
+        charter.wrongBearing
+          ? charter.short.replace("Rescue · ", "Wrong bearing · ")
+          : charter.short,
+        159,
+        133,
+        235,
+        {
+          center: true,
+          bold: true,
+          size: 18,
+          maxHeight: 22,
+          color: charter.wrongBearing ? red : ivory,
+        },
+      );
+    }
     this.rule(p, 47, 153, 224, 0xa08a60, 0.7);
     // The hull gauge is a segmented brass instrument rather than a webpage meter.
     this.dial(
@@ -4776,7 +4800,11 @@ export class VoyageScene extends VoyageSurface {
             ? (v.crew.find((s) => (r.forecast.cold[s.seat] ?? 0) >= coldLimit)
                 ?.name ?? "Sailor") + " lost"
             : lostCount + " sailors lost";
+      const charter = charterRouteReading(v.challengeId, v, r);
       const note =
+        (charter
+          ? `${danger ? (compactRows ? "Loss" : shortDanger) : "Rescue"} · ${charter.met ? "Charter met" : "Charter missed"}`
+          : "") ||
         (danger ? (compactRows ? shortDanger : danger) : "") ||
         (r.forecast.outcome === "recover"
           ? r.id === "cut-gear"
@@ -4826,7 +4854,7 @@ export class VoyageScene extends VoyageSurface {
         this.label(c, note, place.x + 10, y + place.h - 36, place.w - 66, {
           size: 18,
           bold: true,
-          color: danger ? red : bronze,
+          color: danger ? red : charter?.met ? teal : bronze,
           center: true,
           maxHeight: 26,
         });
@@ -5641,21 +5669,28 @@ export class VoyageScene extends VoyageSurface {
       }
     });
     this.lastEnding = v.mode;
-    this.tag(
-      p,
-      v.report?.challengeId
-        ? `CONTRACT ${v.report.challengeStatus === "met" ? "MET" : "NOT MET"} · ${challengeInfo(v.report.challengeId)?.name}`
-        : "FINAL ENTRY",
-      BOARD_CENTER,
-      668,
-      960,
-      v.report?.challengeStatus === "failed" ? red : bronze,
-      true,
-    );
+    const charter = v.report && charterSettlement(v.report, v.crew);
+    if (charter) {
+      this.rect(p, 400, 663, 1080, 34, 0x0a1b1b, 0.88, 4, 0x8c7753);
+      this.label(
+        p,
+        `${charter.status.toUpperCase()} · ${charter.name} · ${charter.detail}`,
+        BOARD_CENTER,
+        667,
+        1050,
+        {
+          center: true,
+          bold: true,
+          size: 24,
+          maxHeight: 27,
+          color: charter.met ? teal : bronze,
+        },
+      );
+    } else this.tag(p, "FINAL ENTRY", BOARD_CENTER, 668, 960, bronze, true);
     const finalLine = account
       ? account.title + " · " + account.course
       : recap(v.result, v.crew).slice(0, 2).join(" · ");
-    this.label(p, finalLine, BOARD_CENTER, 694, 1080, {
+    this.label(p, finalLine, BOARD_CENTER, charter ? 700 : 694, 1080, {
       center: true,
       size: 27,
       bold: true,
@@ -6031,15 +6066,25 @@ export class VoyageScene extends VoyageSurface {
         color: ink,
         maxHeight: 70,
       });
-      if (entry.challengeId)
+      const charter = charterSettlement(
+        entry,
+        entry.roster.map((id) => characters[id]),
+      );
+      if (charter) {
         this.tag(
           p,
-          `${challengeInfo(entry.challengeId)?.name} · ${entry.challengeStatus === "met" ? "MET" : "NOT MET"}`,
+          `${charter.name} · ${charter.status}`,
           x,
-          704,
+          691,
           w,
-          entry.challengeStatus === "met" ? "#34564a" : "#943e2b",
+          charter.met ? "#34564a" : "#943e2b",
         );
+        this.label(p, charter.detail, x, 715, w, {
+          size: 19,
+          color: ink,
+          maxHeight: 32,
+        });
+      }
       this.bookTab(p, "Read entries", x, 755, () => {
         this.journalEntry = entry;
         this.page = 0;
@@ -6172,6 +6217,21 @@ export class VoyageScene extends VoyageSurface {
         italic: true,
       },
     );
+    const charter = v.report && charterSettlement(v.report, v.crew);
+    if (charter)
+      this.label(
+        p,
+        `${charter.status} · ${charter.name} · ${charter.detail}`,
+        400,
+        760,
+        1000,
+        {
+          size: 20,
+          bold: true,
+          color: charter.met ? teal : bronze,
+          maxHeight: 32,
+        },
+      );
     if (this.settlementAutomatic)
       this.button(
         p,

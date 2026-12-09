@@ -1,4 +1,9 @@
 import {
+  charterObjective,
+  charterRouteReading,
+  charterSettlement,
+} from "./charter-reading.ts";
+import {
   crossingPaymentPreview,
   crossingReadings,
 } from "./crossing-reading.ts";
@@ -1011,6 +1016,19 @@ function routeOption(
   if (hazards.length)
     cost.append(
       element("strong", routeWarning(position, hazards), "route-warning"),
+    );
+  const charter = charterRouteReading(
+    turn?.challengeId ?? (!turn ? run.challengeId : undefined),
+    position,
+    route,
+  );
+  if (charter)
+    cost.append(
+      element(
+        "strong",
+        `${forecast.outcome === "won" ? "Rescue" : "Loss"} · ${charter.status}. ${charter.detail}`,
+        "route-charter",
+      ),
     );
   if (art) option.append(art);
   option.append(element("strong", name), cost);
@@ -2036,6 +2054,19 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   if (!showLobby && s.course)
     select("step").textContent += " · " + (courseInfo(s.course)?.name ?? "");
   select("heading").textContent = showLobby ? "Choose your crew" : heads[phase];
+  const charterId = turn ? turn.challengeId : run.challengeId;
+  const charter = charterObjective(charterId, s.course);
+  const charterReport = reportVoyage(s, charterId);
+  const settledCharter =
+    charterReport && charterSettlement(charterReport, s.crew);
+  const charterLine = select("charter-objective");
+  charterLine.hidden = !charter || showLobby;
+  charterLine.textContent = settledCharter
+    ? `${settledCharter.name} · ${settledCharter.status}. ${settledCharter.detail}`
+    : charter
+      ? `${charter.name} · ${charter.bearing} · ${charter.objective}${charter.wrongBearing ? " Charter cannot be met on this bearing. Rescue remains possible." : ""}`
+      : "";
+
   select("heading").classList.toggle(
     "event-arrival",
     previous?.phase === "cards" && phase === "event",
@@ -2225,7 +2256,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     log: s.log,
     watchHistory: s.watchHistory ?? [],
     crew: s.crew,
-    report: reportVoyage(s, turn ? turn.challengeId : run.challengeId),
+    report: charterReport,
   });
   const entryKey = JSON.stringify(sections);
   if (entries.dataset.entries !== entryKey) {
