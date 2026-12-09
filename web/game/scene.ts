@@ -1,3 +1,4 @@
+import { retryJoinDetail, retryModeName } from "../../shared/voyage-retry.ts";
 import {
   charterObjective,
   charterRouteReading,
@@ -188,7 +189,8 @@ type Panel =
   | "assist"
   | "audio"
   | "fatal-course"
-  | "settlement";
+  | "settlement"
+  | "retry";
 const blankCard: Card = {
   key: "",
   name: "",
@@ -400,6 +402,7 @@ export class VoyageScene extends VoyageSurface {
     const v = this.refreshView();
     const previousOrder = this.view?.order;
     const prior = animationPrior(this.view, v);
+    if (this.view && !prior) this.effects.reset();
     this.view = v;
     const phase = `${v.mode}:${v.tide}`;
     const changed = phase !== this.lastPhase;
@@ -1893,7 +1896,11 @@ export class VoyageScene extends VoyageSurface {
     const objective = rescueObjective(v.rulesVersion);
     this.label(
       p,
-      v.mode === "setup" ? "SEVENTH TIDE" : "ASSEMBLE YOUR CREW",
+      v.mode === "setup"
+        ? "SEVENTH TIDE"
+        : v.departureMode
+          ? retryModeName(v.departureMode).toUpperCase()
+          : "ASSEMBLE YOUR CREW",
       800,
       96,
       1150,
@@ -1923,6 +1930,11 @@ export class VoyageScene extends VoyageSurface {
         p,
         [
           v.mode === "lobby" ? `Helm: ${v.crew[v.helm]?.name ?? "host"}` : "",
+          v.departureMode === "retry"
+            ? `Same crew · Rules ${v.rulesVersion} · Same deal`
+            : v.departureMode === "fresh"
+              ? "New deal · No charter"
+              : "",
           contract ? `${contract.name} · ${contract.objective}` : "",
         ]
           .filter(Boolean)
@@ -1980,7 +1992,10 @@ export class VoyageScene extends VoyageSurface {
           v.joinedSeats.includes(i) ? teal : bronze,
           true,
         );
-        if (i === v.me || (v.me === 0 && i >= v.humans))
+        if (
+          v.departureMode !== "retry" &&
+          (i === v.me || (v.me === 0 && i >= v.humans))
+        )
           this.button(
             p,
             "Change sailor",
@@ -2080,18 +2095,26 @@ export class VoyageScene extends VoyageSurface {
           () => this.session.resume(),
           { small: true },
         );
-    } else if (v.me === 0 || v.me === v.helm)
+    } else if (v.me === 0 || v.me === v.helm) {
+      const waiting = v.joinedSeats.length < v.humans;
       this.button(
         p,
-        v.joinedSeats.length < v.humans ? "Begin with open seats" : "Set sail",
+        waiting
+          ? v.departureMode
+            ? "Waiting for friends"
+            : "Begin with open seats"
+          : "Set sail",
         610,
         855,
         380,
         70,
         () => void this.session.launch(),
-        { primary: true, disabled: v.busy },
+        {
+          primary: true,
+          disabled: v.busy || (Boolean(v.departureMode) && waiting),
+        },
       );
-    else
+    } else
       this.label(
         p,
         `Waiting for ${v.crew[v.helm]?.name ?? "the helm"} to set sail.`,
@@ -2101,13 +2124,22 @@ export class VoyageScene extends VoyageSurface {
         { center: true, size: 25, color: muted },
       );
     if (v.mode === "lobby") {
-      this.label(p, objective.action, 800, 815, 1370, {
-        center: true,
-        size: 21,
-        color: ivory,
-        sans: true,
-        maxHeight: 30,
-      });
+      this.label(
+        p,
+        v.departureMode && v.joinedSeats.length < v.humans
+          ? "Your friends must choose to join the next voyage."
+          : objective.action,
+        800,
+        815,
+        1370,
+        {
+          center: true,
+          size: 21,
+          color: ivory,
+          sans: true,
+          maxHeight: 30,
+        },
+      );
       this.button(
         p,
         "Return to harbour",
@@ -2119,6 +2151,106 @@ export class VoyageScene extends VoyageSurface {
         { small: true },
       );
     }
+  }
+  private retryDialog(p: Layer, v: GameView) {
+    this.sheet(p, 300, 185, 1000, 630, "SAIL AGAIN");
+    if (v.rematchPending) {
+      this.label(
+        p,
+        `The crew prepared ${v.rematchMode ? retryModeName(v.rematchMode).toLowerCase() : "another voyage"}.`,
+        800,
+        325,
+        875,
+        { center: true, bold: true, size: 28 },
+      );
+      this.button(
+        p,
+        "Join next voyage",
+        580,
+        500,
+        440,
+        65,
+        () => {
+          this.close();
+          void this.session.rematch();
+        },
+        { primary: true, art: "marker-helm.webp" },
+      );
+      return;
+    }
+    this.label(
+      p,
+      v.online
+        ? "Choose the next deal. Friends join from their own reports."
+        : "Choose another attempt or a different deal.",
+      800,
+      285,
+      880,
+      { center: true, size: 25, color: ivory, maxHeight: 34 },
+    );
+    const charter = challengeInfo(v.challengeId);
+    const options = [
+      {
+        mode: "retry" as const,
+        title: "Same deal",
+        art: "marker-helm.webp",
+        detail: "Same opening and deck · same sailors",
+        charter: `Rules ${v.rulesVersion} · ${charter ? "Keep " + charter.name : "Keep the same conditions"}`,
+        action: "Retry this deal",
+      },
+      {
+        mode: "fresh" as const,
+        title: "Fresh deal",
+        art: "marker-card.webp",
+        detail: "New shuffle · same sailors",
+        charter: `Current rules · ${charter ? "Leave " + charter.name + " behind" : "No charter"}`,
+        action: "Draw a fresh deal",
+      },
+    ];
+    options.forEach((o, i) => {
+      const x = 340 + i * 460;
+      this.metal(p, x, 340, 440, 380);
+      this.image(p, o.art, x + 182, 368, 76, 76, false);
+      this.label(p, o.title, x + 220, 457, 400, {
+        center: true,
+        bold: true,
+        size: 33,
+        color: ivory,
+      });
+      this.rule(p, x + 30, 505, 380);
+      this.label(p, o.detail, x + 220, 518, 390, {
+        center: true,
+        size: 23,
+        maxHeight: 58,
+      });
+      this.label(p, o.charter, x + 220, 581, 390, {
+        center: true,
+        size: 22,
+        bold: true,
+        color: bronze,
+        maxHeight: 50,
+      });
+      this.button(
+        p,
+        o.action,
+        x + 25,
+        643,
+        390,
+        56,
+        () => {
+          this.close();
+          if (v.online) void this.session.rematch(o.mode);
+          else this.session.retryDeal(o.mode);
+        },
+        { primary: o.mode === "retry", disabled: v.busy, art: o.art },
+      );
+    });
+    this.label(p, "The last voyage remains in the journal.", 800, 747, 900, {
+      center: true,
+      size: 21,
+      italic: true,
+      color: muted,
+    });
   }
   private practiceDialog(p: Layer) {
     this.sheet(p, 260, 185, 1080, 630, "PRACTICE DRILLS");
@@ -5738,22 +5870,19 @@ export class VoyageScene extends VoyageSurface {
         },
         primary: false,
       },
-      ...(rematch
+      ...(!v.online || rematch
         ? [
             {
-              name: "Sail again with this crew",
+              name: v.rematchPending
+                ? v.rematchMode
+                  ? `Join ${retryModeName(v.rematchMode).toLowerCase()}`
+                  : "Join next voyage"
+                : "Sail again",
               art: "marker-helm.webp",
-              run: () => void this.session.rematch(),
-              primary: true,
-            },
-          ]
-        : []),
-      ...(!v.online
-        ? [
-            {
-              name: "Retry this deal",
-              art: "marker-helm.webp",
-              run: () => this.session.retryDeal(),
+              run: () =>
+                v.rematchPending
+                  ? void this.session.rematch()
+                  : this.open("retry"),
               primary: true,
             },
           ]
@@ -5775,6 +5904,22 @@ export class VoyageScene extends VoyageSurface {
         disabled: v.busy,
       });
     });
+    if (v.online && (v.rematchMode || !rematch))
+      this.label(
+        p,
+        v.rematchMode
+          ? retryJoinDetail(v.rematchMode)
+          : "The helm can offer another voyage. You choose whether to join.",
+        BOARD_CENTER,
+        925,
+        1050,
+        {
+          center: true,
+          size: 21,
+          color: muted,
+          maxHeight: 28,
+        },
+      );
   }
   private dialog(p: Layer, v: GameView) {
     this.controls = [];
@@ -5791,6 +5936,10 @@ export class VoyageScene extends VoyageSurface {
     );
     p.add(this.add.zone(0, 0, WIDTH, HEIGHT).setOrigin(0).setInteractive());
     const modal = this.modal;
+    if (modal === "retry") {
+      this.retryDialog(p, v);
+      return;
+    }
     if (modal === "practice") {
       this.practiceDialog(p);
       return;

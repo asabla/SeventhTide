@@ -2811,3 +2811,12 @@ body.voyage {
   border-top: 1px solid #ac906170;
   padding-top: 0.35rem;
 }
+
+#retry-deal > section {
+  border-top: 1px solid #806749;
+  padding-block: 0.75rem;
+}
+
+#retry-deal > section > button {
+  margin-top: 0.5rem;
+}

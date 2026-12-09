@@ -3049,3 +3049,166 @@ await test("boarding flags are public position and target intentions, not assign
     target: null,
   });
 });
+
+await test("explicit same-deal and fresh-deal room retries require friends to join and preserve the report", async (t) => {
+  let server = await launch(t);
+  const pool = new Pool({ connectionString: databaseUrl });
+  const rooms: string[] = [];
+  t.after(async () => {
+    try {
+      for (const id of rooms)
+        await pool.query(
+          "DELETE FROM voyages WHERE id=$1 OR previous_voyage=$1",
+          [id],
+        );
+    } finally {
+      await pool.end();
+    }
+  });
+  for (const mode of ["retry", "fresh"] as const) {
+    const base = () => server.address + "/api/voyages";
+    const created = await readSnapshot(
+      await fetch(base(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ players: 2, challengeId: "ironbound" }),
+      }),
+    );
+    assert.ok(typeof created.token === "string");
+    const host = created.token;
+    assert.ok(Array.isArray(created.invites));
+    const guest: unknown = created.invites[0];
+    assert.ok(typeof guest === "string");
+    rooms.push(created.id);
+    const req = (
+      id: string,
+      token: string,
+      action = "",
+      method = "GET",
+      body?: object,
+    ) =>
+      fetch(base() + "/" + id + action, {
+        method,
+        headers: {
+          Authorization: "Bearer " + token,
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    const version = 30;
+    const seed = challengeSeed("ironbound", version);
+    assert.ok(seed !== undefined);
+    const run = sail(
+      seed,
+      profiles[1],
+      mode === "retry" ? "cautious" : "random",
+      { version, course: "course-wreck" },
+    );
+    assert.ok(run.state.phase === "won" || run.state.phase === "lost");
+    assert.equal(
+      (await req(created.id, host, "/rematch", "POST", { mode })).status,
+      422,
+    );
+    await pool.query(
+      "UPDATE voyages SET seed=$1, rules_version=$2, moves=$3, joined_mask=3 WHERE id=$4",
+      [seed, version, run.history, created.id],
+    );
+    const archived = await readSnapshot(await req(created.id, guest));
+    assert.equal(archived.phase, run.state.phase);
+    assert.equal(
+      (await req(created.id, guest, "/rematch", "POST", { mode })).status,
+      403,
+    );
+    assert.equal(
+      (await req(created.id, host, "/rematch", "POST", { mode: "invalid" }))
+        .status,
+      400,
+    );
+    const competing = await Promise.all([
+      req(created.id, host, "/rematch", "POST", { mode }),
+      req(created.id, host, "/rematch", "POST", { mode }),
+    ]);
+    assert.deepEqual(
+      competing.map((r) => r.status),
+      [200, 200],
+    );
+    const next: unknown = await competing[0].json();
+    assert.ok(isRecord(next) && typeof next.id === "string");
+    assert.deepEqual(await competing[1].json(), next);
+    assert.equal(next.mode, mode);
+    assert.equal(
+      (
+        await req(created.id, host, "/rematch", "POST", {
+          mode: mode === "retry" ? "fresh" : "retry",
+        })
+      ).status,
+      409,
+    );
+    const old = await readSnapshot(await req(created.id, guest));
+    assert.deepEqual(old, {
+      ...archived,
+      rematchId: next.id,
+      rematchMode: mode,
+    });
+    const hostLobby = await readSnapshot(await req(next.id, host));
+    assert.equal(hostLobby.departureMode, mode);
+    assert.equal(hostLobby.crewLaunched, false);
+    assert.deepEqual(hostLobby.joinedSeats, [0]);
+    assert.equal(
+      hostLobby.rulesVersion,
+      mode === "retry" ? version : rulesVersion,
+    );
+    assert.equal(
+      hostLobby.challengeId,
+      mode === "retry" ? "ironbound" : undefined,
+    );
+    assert.deepEqual(hostLobby.roster, archived.roster);
+    assert.equal(hostLobby.revision, 0);
+    assert.equal(hostLobby.tideResult, null);
+    assert.deepEqual(hostLobby.acted, []);
+    assert.deepEqual(hostLobby.plays, []);
+    assert.deepEqual(hostLobby.volunteers, []);
+    assert.deepEqual(hostLobby.signals, [null, null, null]);
+    assert.equal((await req(next.id, host, "/launch", "PUT")).status, 409);
+    if (mode === "retry")
+      assert.equal(
+        (
+          await req(next.id, host, "/character", "PUT", {
+            seat: 0,
+            character: "ivo",
+            expectedCrewRevision: hostLobby.crewRevision,
+          })
+        ).status,
+        409,
+      );
+    const actual = await pool.query<{ seed: string; rules_version: number }>(
+      "SELECT seed,rules_version FROM voyages WHERE id=$1",
+      [next.id],
+    );
+    const nextSeed = Number(actual.rows[0]?.seed);
+    assert.equal(nextSeed === seed, mode === "retry");
+    assert.ok(isSnapshot(hostLobby));
+    const expected = start(nextSeed, hostLobby.rulesVersion, hostLobby.roster);
+    assert.deepEqual(hostLobby.crew, expected.crew);
+    assert.equal(hostLobby.hull, expected.hull);
+    const joined = await readSnapshot(
+      await req(next.id, guest, "/seat", "PUT"),
+    );
+    assert.deepEqual(joined.joinedSeats, [0, 1]);
+    await server.stop();
+    server = await launch(t);
+    const rejoined = await readSnapshot(
+      await req(next.id, guest, "/seat", "PUT"),
+    );
+    assert.deepEqual(rejoined, joined);
+    const launched = await readSnapshot(
+      await req(next.id, host, "/launch", "PUT"),
+    );
+    assert.equal(launched.crewLaunched, true);
+    assert.deepEqual(launched.choices, seatMoves(expected, 0, 2));
+    assert.equal(
+      (await readSnapshot(await req(created.id, host))).phase,
+      archived.phase,
+    );
+  }
+});

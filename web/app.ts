@@ -1,4 +1,9 @@
 import {
+  retryJoinDetail,
+  retryModeName,
+  type RetryMode,
+} from "../shared/voyage-retry.ts";
+import {
   charterObjective,
   charterRouteReading,
   charterSettlement,
@@ -13,7 +18,14 @@ import {
   manualVersion,
   playingGuide,
 } from "./playing-guide.ts";
-import { journalSections, reportVoyage } from "./game/journal.ts";
+import {
+  journalSections,
+  reportVoyage,
+  soloJournalId,
+  readJournal,
+  mergeJournal,
+  saveJournal,
+} from "./game/journal.ts";
 import { weatherOutlook } from "./watch-receipt.ts";
 import {
   draftCourse,
@@ -52,7 +64,7 @@ import {
 import type { RoomSnapshot } from "../server/voyages.ts";
 import type { CrewSignal } from "../shared/crew-signals.ts";
 import { crewSignalStation } from "./crew-signals.ts";
-import { parseSavedRun, type SavedRun } from "./saved-run.ts";
+import { parseSavedRun, repeatSavedRun, type SavedRun } from "./saved-run.ts";
 import {
   crewPortrait,
   deckTool,
@@ -72,6 +84,7 @@ import { cardDrag, cardFace, equipmentCard } from "./cards.ts";
 import strapArt from "./assets/undertow-strap.webp";
 import {
   start,
+  challengeInfo,
   courses,
   courseInfo,
   rulesVersion,
@@ -198,7 +211,7 @@ let signaling = false;
 let recommending = false;
 let refreshing = false;
 let connectionFailed = false;
-let showLobby = !room && run.history.length === 0;
+let showLobby = !room && !run.begun && run.history.length === 0;
 let renderedHand: string | undefined;
 const tray = select("personal-tray");
 const trayButton = select("place-card");
@@ -396,8 +409,10 @@ function setTurn(next: RoomSnapshot, origin?: CardOrigin) {
   rematch.hidden =
     !finished || next.players < 2 || (!canPrepare && !next.rematchId);
   rematch.textContent = next.rematchId
-    ? "Join the next voyage"
-    : "Sail again with this crew";
+    ? next.rematchMode
+      ? `Join ${retryModeName(next.rematchMode).toLowerCase()}`
+      : "Join the next voyage"
+    : "Sail again";
   if (room && next.seat === 0 && (joined || finished))
     storeHostRoom(room, finished);
   if (
@@ -405,6 +420,7 @@ function setTurn(next: RoomSnapshot, origin?: CardOrigin) {
     next.crewLaunched &&
     !helmChanged &&
     !helmOfferChanged &&
+    !rematchAdded &&
     next.revision === previous.revision &&
     next.offerRevision === previous.offerRevision
   ) {
@@ -457,11 +473,18 @@ async function refreshRoom() {
   }
 }
 
-async function sailAgain() {
+async function sailAgain(mode?: RetryMode) {
   if (!room) return;
+  if (!turn?.rematchId && !mode) return;
+  if (mode && turn?.rematchId && turn.rematchMode !== mode) {
+    showRoomError(
+      new Error("The crew prepared a different deal. Join it from the report."),
+    );
+    return;
+  }
   rematch.setAttribute("disabled", "");
   try {
-    const id = turn?.rematchId ?? (await prepareRematch(room));
+    const id = turn?.rematchId ?? (await prepareRematch(room, mode));
     location.assign(roomUrl({ id, token: room.token }));
   } catch (error) {
     showRoomError(error);
@@ -1856,6 +1879,10 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     else knot.removeAttribute("aria-current");
   }
   select("voyage-closeout").hidden = phase !== "won" && phase !== "lost";
+  if (!room) {
+    rematch.hidden = phase !== "won" && phase !== "lost";
+    rematch.textContent = "Sail again";
+  }
   const seat = turn?.seat ?? 0;
   const helm = turn?.helmSeat ?? 0;
   const helmName = s.crew[helm]?.name ?? "the host";
@@ -2057,6 +2084,20 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   const charterId = turn ? turn.challengeId : run.challengeId;
   const charter = charterObjective(charterId, s.course);
   const charterReport = reportVoyage(s, charterId);
+  if (charterReport) {
+    const id = turn ? "room:" + turn.id : soloJournalId(run);
+    const journal = readJournal();
+    if (!journal.some((entry) => entry.id === id))
+      saveJournal(
+        mergeJournal(journal, {
+          ...charterReport,
+          id,
+          time: Date.now(),
+          mode: turn ? "crew" : "solo",
+        }),
+      );
+  }
+
   const settledCharter =
     charterReport && charterSettlement(charterReport, s.crew);
   const charterLine = select("charter-objective");
@@ -2074,6 +2115,24 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   let instruction = showLobby
     ? "Guide three sailors through seven tides."
     : instructions[phase];
+  if (turn?.rematchMode && (phase === "won" || phase === "lost"))
+    instruction = [instruction, retryJoinDetail(turn.rematchMode)]
+      .filter(Boolean)
+      .join(" ");
+  if (
+    turn &&
+    (phase === "won" || phase === "lost") &&
+    turn.seat !== 0 &&
+    turn.seat !== turn.helmSeat &&
+    !turn.rematchId
+  )
+    instruction = [
+      instruction,
+      "The helm can offer another voyage. You choose whether to join.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
   if (turn && !options.length && (phase === "salvage" || phase === "event")) {
     instruction =
       phase === "salvage"
@@ -2383,7 +2442,8 @@ function renderSetupCrew() {
 }
 
 function openRoomRoster(seat: number) {
-  if (!room || !turn || turn.crewLaunched) return;
+  if (!room || !turn || turn.crewLaunched || turn.departureMode === "retry")
+    return;
   const activeRoom = room;
   openRoster(
     turn.roster ?? defaultRoster,
@@ -2414,7 +2474,9 @@ function openRoomRoster(seat: number) {
 
 function renderCrewLobby(snapshot: RoomSnapshot) {
   const heading = select("heading");
-  heading.textContent = "Assemble your crew";
+  heading.textContent = snapshot.departureMode
+    ? retryModeName(snapshot.departureMode)
+    : "Assemble your crew";
   const list = select("lobby-seats");
   const copyStatus = select("lobby-copy-status");
   const host = snapshot.seat === 0;
@@ -2436,7 +2498,11 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
       const controls = element("div", "", "crew-seat-controls");
       const canChange =
         seat === snapshot.seat || (host && seat >= snapshot.players);
-      if (canChange && snapshot.rulesVersion >= rosterRulesVersion)
+      if (
+        canChange &&
+        snapshot.departureMode !== "retry" &&
+        snapshot.rulesVersion >= rosterRulesVersion
+      )
         controls.append(changeSailor(sailor.name, () => openRoomRoster(seat)));
       const field = inviteFields[seat - 1];
       if (host && field) {
@@ -2487,7 +2553,14 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
       : `You’ll play ${snapshot.crew[snapshot.seat]?.name}. ${helm} is at the helm and chooses salvage.`;
   if (prompt.textContent !== text) prompt.textContent = text;
   launchButton.hidden = !host && !atHelm;
-  launchButton.textContent = waiting ? "Begin with open seats" : "Begin voyage";
+  launchButton.textContent = waiting
+    ? snapshot.departureMode
+      ? "Waiting for friends"
+      : "Begin with open seats"
+    : "Begin voyage";
+  if (snapshot.departureMode && waiting)
+    launchButton.setAttribute("disabled", "");
+  else if (!sending) launchButton.removeAttribute("disabled");
 }
 
 launchButton.addEventListener("click", () => void launchVoyage());
@@ -2503,8 +2576,9 @@ async function launchVoyage() {
   } catch (error) {
     showRoomError(error);
   } finally {
-    launchButton.removeAttribute("disabled");
     sending = false;
+    if (!turn?.departureMode || turn.joinedSeats.length >= turn.players)
+      launchButton.removeAttribute("disabled");
   }
 }
 
@@ -2602,11 +2676,47 @@ soundToggle(select("sound-toggle"), select("sound-state"), () => {
   return wake === "drawn-off" ? "wake-bell" : wake ? "wake" : "brace";
 });
 
+const retryDialog = select("retry-deal");
+if (!(retryDialog instanceof HTMLDialogElement))
+  throw new Error("Missing retry dialog");
+rematch.addEventListener("click", () => {
+  if (room && turn?.rematchId) {
+    void sailAgain();
+    return;
+  }
+  const charter = challengeInfo(turn ? turn.challengeId : run.challengeId);
+  select("retry-deal-detail").textContent =
+    `Same opening and deck, rules ${(turn ?? state).rulesVersion ?? 1}, same sailors.${charter ? " Keep " + charter.name + "." : ""}`;
+  select("fresh-deal-detail").textContent =
+    `New shuffle, current rules, same sailors.${charter ? " Leave " + charter.name + " behind." : ""}`;
+  select("retry-consent").textContent = room
+    ? "Friends join from their own reports before the crew sets sail."
+    : "The last voyage remains in the journal.";
+  retryDialog.showModal();
+});
+const repeat = (mode: RetryMode) => {
+  retryDialog.close();
+  if (room) {
+    void sailAgain(mode);
+    return;
+  }
+  if (state.phase !== "won" && state.phase !== "lost") return;
+  run = repeatSavedRun(run, mode);
+  state = start(run.seed, run.rulesVersion ?? 1, run.roster);
+  showLobby = false;
+  saveRun();
+  render();
+  paintSea?.();
+  select("heading").focus();
+};
+select("retry-same").addEventListener("click", () => repeat("retry"));
+select("retry-fresh").addEventListener("click", () => repeat("fresh"));
+
 if (room) {
   const leave = select("leave-voyage");
   leave.setAttribute("href", location.pathname);
   leave.hidden = false;
-  rematch.addEventListener("click", () => void sailAgain());
+
   window.addEventListener("hashchange", () => {
     if (/^#[\w-]{43}$/.test(location.hash)) location.reload();
   });
@@ -2636,6 +2746,7 @@ if (room) {
   startSolo.addEventListener("click", () => {
     select("room-status").textContent = "";
     showLobby = false;
+    run.begun = true;
     saveRun();
     render();
     select("heading").focus();

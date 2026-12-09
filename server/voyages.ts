@@ -1,3 +1,8 @@
+import {
+  isRetryMode,
+  retryModeName,
+  type RetryMode,
+} from "../shared/voyage-retry.ts";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Pool } from "pg";
@@ -78,6 +83,8 @@ interface Row {
   crew_signals: Partial<Record<number, CrewSignal | CrewIntent>>;
   route_recommendations: Partial<Record<number, string>>;
   rematch_id: string | null;
+  rematch_mode: RetryMode | null;
+  departure_mode: RetryMode | null;
   previous_voyage: string | null;
   helm_seat: number;
   helm_away: boolean;
@@ -136,6 +143,8 @@ function snapshot(row: Row, state: Voyage, token: string) {
     ),
     crewRevision: row.crew_revision,
     rematchId: row.rematch_id,
+    rematchMode: row.rematch_mode,
+    departureMode: row.departure_mode,
     sameCrew: row.previous_voyage !== null,
     helmSeat: row.helm_seat,
     courseSeat: courseSeat(state, row.guests + 1, row.helm_seat),
@@ -257,7 +266,9 @@ const crewColumns = `crew_launched, joined_mask, crew_revision, assisted_tides, 
   helm_seat, (${helmExpired}) AS helm_away`;
 const roomColumns = `id, rules_version, roster, challenge_id, seed, moves, revision, volunteer_mask, offer_revision,
   ${crewColumns}, previous_voyage, cardinality(guest_digests) AS guests,
-  (SELECT next.id FROM voyages AS next WHERE next.previous_voyage = voyages.id) AS rematch_id`;
+  departure_mode,
+  (SELECT next.id FROM voyages AS next WHERE next.previous_voyage = voyages.id) AS rematch_id,
+  (SELECT next.departure_mode FROM voyages AS next WHERE next.previous_voyage = voyages.id) AS rematch_mode`;
 type CrewState = Pick<
   Row,
   | "crew_launched"
@@ -409,7 +420,7 @@ export async function voyageRoutes(
     },
   );
 
-  app.post<{ Params: { id: string } }>(
+  app.post<{ Params: { id: string }; Body: { mode?: unknown } | undefined }>(
     "/:id/rematch",
     { schema: { params } },
     async (request, reply) => {
@@ -425,32 +436,59 @@ export async function voyageRoutes(
         return reply
           .code(422)
           .send({ error: "The crew must finish this voyage first." });
-      if (row.rematch_id) return { id: row.rematch_id };
+      const requested = request.body?.mode;
+      if (
+        request.body !== undefined &&
+        (!request.body ||
+          typeof request.body !== "object" ||
+          Object.keys(request.body).length !== 1 ||
+          !isRetryMode(requested))
+      )
+        return reply.code(400).send({ error: "Choose a same or fresh deal." });
+      const mode = isRetryMode(requested) ? requested : null;
+      const nextRoom = (id: string, chosen: RetryMode | null) => {
+        if (mode !== null && chosen !== mode)
+          return reply.code(409).send({
+            error: `The crew already prepared ${chosen ? retryModeName(chosen).toLowerCase() : "another voyage"}. Rejoin that voyage from its report.`,
+          });
+        return { id, ...(chosen ? { mode: chosen } : {}) };
+      };
+      if (row.rematch_id) return nextRoom(row.rematch_id, row.rematch_mode);
 
-      // The first authorized sailor to prepare the next voyage takes its helm.
-      const created = await pool.query<{ id: string }>(
+      // Same-deal retries preserve the original deal and rules. Fresh deals
+      // use current rules and remove a fixed charter, which has its own seed.
+      // Body-less legacy clients retain their original rematch behaviour.
+      const version = mode === "retry" ? row.rules_version : rulesVersion;
+      const charter = mode === "fresh" ? null : row.challenge_id;
+      const randomSeed = randomBytes(4).readUInt32BE();
+      const freshSeed =
+        randomSeed === Number(row.seed) ? (randomSeed + 1) >>> 0 : randomSeed;
+      const seed =
+        mode === "retry"
+          ? Number(row.seed)
+          : (challengeSeed(charter, version) ?? freshSeed);
+      const created = await pool.query<{
+        id: string;
+        departure_mode: RetryMode | null;
+      }>(
         `INSERT INTO voyages (id, owner_digest, rules_version, seed, guest_digests, crew_launched,
-          previous_voyage, helm_seat, joined_mask, roster, challenge_id)
-          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint, roster, challenge_id
+          previous_voyage, helm_seat, joined_mask, roster, challenge_id, departure_mode)
+          SELECT $2, owner_digest, $3, $4, guest_digests, false, id, $5::smallint, 1 << $5::smallint, roster, $6, $7
           FROM voyages WHERE id = $1
-          ON CONFLICT (previous_voyage) DO NOTHING RETURNING id`,
-        [
-          row.id,
-          randomUUID(),
-          rulesVersion,
-          challengeSeed(row.challenge_id, rulesVersion) ??
-            randomBytes(4).readUInt32BE(),
-          row.seat,
-        ],
+          ON CONFLICT (previous_voyage) DO NOTHING RETURNING id, departure_mode`,
+        [row.id, randomUUID(), version, seed, row.seat, charter, mode],
       );
-      if (created.rows[0]) return created.rows[0];
-      const existing = await pool.query<{ id: string }>(
-        "SELECT id FROM voyages WHERE previous_voyage = $1",
-        [row.id],
-      );
+      if (created.rows[0])
+        return nextRoom(created.rows[0].id, created.rows[0].departure_mode);
+      const existing = await pool.query<{
+        id: string;
+        departure_mode: RetryMode | null;
+      }>("SELECT id, departure_mode FROM voyages WHERE previous_voyage = $1", [
+        row.id,
+      ]);
       if (!existing.rows[0])
         return reply.code(404).send({ error: "Voyage unavailable." });
-      return existing.rows[0];
+      return nextRoom(existing.rows[0].id, existing.rows[0].departure_mode);
     },
   );
 
@@ -513,6 +551,7 @@ export async function voyageRoutes(
         return reply.code(403).send({ error: "You cannot change that seat." });
       if (
         row.crew_launched ||
+        row.departure_mode === "retry" ||
         row.rules_version < rosterRulesVersion ||
         !canChooseCharacter(character, row.rules_version) ||
         expectedCrewRevision !== row.crew_revision ||
@@ -550,6 +589,10 @@ export async function voyageRoutes(
           error: "The host or sailor at the helm can begin the voyage.",
         });
       if (row.crew_launched) return snapshot(row, replay(row), token);
+      if (row.departure_mode && row.joined_mask !== (1 << (row.guests + 1)) - 1)
+        return reply.code(409).send({
+          error: "All friends must join the next voyage before setting sail.",
+        });
       const launched = await pool.query<Row>(
         `UPDATE voyages SET crew_launched = true,
           helm_seen_at = now(),

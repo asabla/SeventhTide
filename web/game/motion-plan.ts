@@ -115,10 +115,13 @@ export function settlementImpacts(
 
 export const SETTLEMENT_HOLD_MS = 2600;
 
-/** A practice start, retry or exit replaces the table, not its resources. */
+/** A new voyage or practice table is not a resource change. */
 export function animationPrior(prior: GameView | undefined, now: GameView) {
   if (
     prior?.mode === "join" ||
+    ((prior?.mode === "won" || prior?.mode === "lost") &&
+      now.mode !== "won" &&
+      now.mode !== "lost") ||
     Boolean(prior?.practice) !== Boolean(now.practice) ||
     (now.practice?.step === 1 && prior?.practice?.step !== 1)
   )
