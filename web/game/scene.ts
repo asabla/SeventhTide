@@ -1,3 +1,10 @@
+import {
+  draftDecision,
+  retainDecision,
+  confirmDecision,
+  refitOptions,
+  type DecisionDraft,
+} from "./decision-order.ts";
 import { practiceScenarios } from "./practice.ts";
 import { rescueObjective, specialties } from "./harbour.ts";
 import { crewPlayStatus, handoffKey, waitingHumans } from "./crew-handoff.ts";
@@ -228,6 +235,7 @@ export class VoyageScene extends VoyageSurface {
   private forecastMarks: GameObjects.Graphics | undefined;
   private renderPlaySlot: ((card: Card | undefined) => void) | undefined;
   private routePreview = "";
+  private decisionDraft: DecisionDraft | undefined;
   private courseDraft: CourseDraft | undefined;
   private fatalCourse = "";
   private settlementSerial = 0;
@@ -300,6 +308,7 @@ export class VoyageScene extends VoyageSurface {
         this.focusedName = course ? `Select ${course.name}` : "";
       }
       this.courseDraft = undefined;
+      this.decisionDraft = undefined;
       this.dirty = true;
     });
     this.input.keyboard?.on("keydown-F2", () => this.ledger());
@@ -418,6 +427,7 @@ export class VoyageScene extends VoyageSurface {
       this.selectedTool = false;
     }
     this.courseDraft = retainCourse(v, this.courseDraft);
+    this.decisionDraft = retainDecision(v, this.decisionDraft);
     if (this.modal === "fatal-course" && !this.courseDraft) {
       this.modal = undefined;
       this.fatalCourse = "";
@@ -2208,31 +2218,130 @@ export class VoyageScene extends VoyageSurface {
     return c;
   }
   private salvage(p: Layer, v: GameView, animate: boolean) {
+    const order = confirmDecision(v, this.decisionDraft);
+    const sharesDeck = v.decisions.some((card) => Boolean(card.positions));
     this.tag(
       p,
-      v.moves.length ? "CHOOSE ONE SALVAGE CARD" : "WAITING FOR THE HELM",
+      v.moves.length
+        ? sharesDeck
+          ? "CHOOSE A SUPPLY · ITS EQUIPMENT CAN GO TO ANY SAILOR"
+          : "CHOOSE ONE SUPPLY"
+        : "WAITING FOR THE HELM",
       BOARD_CENTER,
-      327,
-      900,
+      309,
+      940,
       bronze,
       true,
     );
     const places = spread(v.decisions.length, BOARD_CENTER, 625, 455, 540, 46);
-    this.deckStack(p, 387, 861);
+    if (sharesDeck) {
+      this.deckStack(p, 387, 861);
+      this.tag(p, "SHARED DECK", 387, 925, 110, muted, true);
+    }
+    let selected: Layer | undefined;
     v.decisions.forEach((c, i) => {
       const place = places[i];
       if (!place) return;
-      this.choiceCard(p, c, place, () => this.commit(c), animate, i);
+      const active = order?.id === c.key;
+      const layer = this.card(
+        p,
+        c,
+        { ...place, y: place.y - (active ? 8 : 0) },
+        { selected: active, disabled: v.busy },
+      );
+      if (active) selected = layer;
+      if (c.moves.length && !v.busy) {
+        const zone = this.zone(
+          layer,
+          -place.w / 2,
+          -place.h / 2,
+          place.w,
+          place.h,
+          `Select ${c.name}`,
+          () => {
+            if (this.locked || !this.session.acceptsOrder(v.order)) return;
+            this.decisionDraft = active ? undefined : draftDecision(v, c.key);
+            this.dirty = true;
+            playCue("lift");
+          },
+          (on) => {
+            if (!motion() || this.locked) return;
+            this.tweens.killTweensOf(layer);
+            this.tweens.add({
+              targets: layer,
+              y: place.y - (active || on ? 8 : 0),
+              duration: 130,
+              ease: "Sine.easeOut",
+            });
+          },
+        );
+        if (animate && motion()) {
+          zone.disableInteractive();
+          this.time.delayedCall(690 + i * 110, () => {
+            if (zone.active) zone.setInteractive();
+          });
+        }
+      }
+      if (animate) this.deal(layer, place.w, place.h, i * 110);
     });
-    if (!v.decisions.length)
+    if (!v.decisions.length) {
       this.label(
         p,
         `${v.crew[v.helm]?.name ?? "The helm"} is choosing salvage.`,
         BOARD_CENTER,
         520,
         1000,
-        { center: true, size: 32, color: muted },
+        {
+          center: true,
+          size: 32,
+          color: muted,
+        },
       );
+      return;
+    }
+    this.button(
+      p,
+      order ? `Take ${order.name}` : "Select a supply first",
+      BOARD_CENTER - 235,
+      922,
+      470,
+      57,
+      () => {
+        const move = confirmDecision(v, this.decisionDraft);
+        if (!move || this.locked || !this.session.acceptsOrder(v.order)) return;
+        const finish = () => {
+          this.locked = false;
+          this.decisionDraft = undefined;
+          this.session.act(move.id, v.order);
+          this.dirty = true;
+        };
+        playCue("stow");
+        if (!motion() || !selected) {
+          finish();
+          return;
+        }
+        this.locked = true;
+        const commit = this.onceAfter(380, finish);
+        this.tweens.killTweensOf(selected);
+        p.bringToTop(selected);
+        this.tweens.add({
+          targets: selected,
+          x: sharesDeck ? 387 : BOARD_CENTER,
+          y: sharesDeck ? 861 : 890,
+          angle: -9,
+          scale: 0.32,
+          alpha: 0,
+          duration: 285,
+          ease: "Cubic.easeIn",
+          onComplete: commit,
+        });
+      },
+      {
+        primary: true,
+        disabled: !order || v.busy,
+        art: sharesDeck ? "marker-card.webp" : "marker-anchor.webp",
+      },
+    );
   }
   private navigation(p: Layer, v: GameView, animate: boolean) {
     const helm = v.me === v.helm;
@@ -3008,7 +3117,7 @@ export class VoyageScene extends VoyageSurface {
       this.handCard(p, c, place, animate, i);
     });
     this.deckStack(p, 387, 861);
-    this.tag(p, "DECK", 387, 925, 110, muted, true);
+    this.tag(p, "SHARED DECK", 387, 925, 110, muted, true);
     if (v.tools.length) {
       this.tag(p, "CREW ACTIONS", 1282, 634, 270, bronze);
       this.label(p, "Keep your equipment", 1282, 657, 270, {
@@ -3432,7 +3541,7 @@ export class VoyageScene extends VoyageSurface {
   }
   private commit(card: Card, origin?: { x: number; y: number }) {
     if (!card.moves.length || this.session.busy || this.locked) return;
-    if (card.moves.length > 1) {
+    if (card.moves.length > 1 || card.refit) {
       this.pending = card;
       this.open("target");
       return;
@@ -3805,7 +3914,7 @@ export class VoyageScene extends VoyageSurface {
       preview?.kind === "choice"
         ? "CHOOSE  ›"
         : card.refit
-          ? "USE · DRAW  ›"
+          ? "CHOOSE USE  ›"
           : "COMMIT PLAY  ›",
       x,
       y + h / 2 - 32,
@@ -6296,7 +6405,7 @@ export class VoyageScene extends VoyageSurface {
       this.close();
       return;
     }
-    if (card.moves.some((move) => move.retain)) {
+    if (card.refit) {
       this.refitDialog(p, v, card);
       return;
     }
@@ -6407,71 +6516,109 @@ export class VoyageScene extends VoyageSurface {
     });
   }
   private refitDialog(p: Layer, v: GameView, card: Card) {
-    this.sheet(p, 330, 215, 940, 560, "KEEP THE TOOL?");
-    this.card(p, card, { x: 537, y: 526, w: 268, h: 346, angle: -3 });
-    const variants = card.moves;
+    this.sheet(p, 260, 163, 1080, 674, "USE OR RETAIN THE TOOL");
     const food = v.crew[v.me]?.ration ?? 0;
-    const required = card.refit?.required ?? 1;
-    const normalCost = required - 1;
-    variants.forEach((move, i) => {
-      const x = 750,
-        y = 360 + i * 166;
-      const layer = this.add.container(0, 0);
-      p.add(layer);
-      this.metal(layer, x, y, 470, 145);
+    this.card(p, card, { x: 485, y: 508, w: 280, h: 364, angle: -3 });
+    this.label(p, "Both choices use your play for this watch.", 485, 710, 370, {
+      center: true,
+      size: 22,
+      color: muted,
+      maxHeight: 58,
+    });
+    this.image(p, "marker-ration.webp", 710, 266, 31, 31, false);
+    this.label(p, `Held rations: ${food}`, 752, 266, 500, {
+      size: 27,
+      bold: true,
+      color: bronze,
+    });
+    refitOptions(card).forEach((option, i) => {
+      const x = 693,
+        y = 318 + i * 228;
+      this.metal(p, x, y, 600, 210);
       this.image(
-        layer,
-        move.retain ? "marker-ration.webp" : "marker-card.webp",
-        x + 18,
+        p,
+        option.retain ? "marker-ration.webp" : "marker-card.webp",
+        x + 20,
         y + 18,
-        46,
-        46,
+        44,
+        44,
         false,
       );
       this.label(
-        layer,
-        move.retain ? "Refit and retain" : "Use and replace",
-        x + 82,
-        y + 16,
-        370,
-        { bold: true, size: 30, color: ivory },
+        p,
+        option.retain ? "Refit and retain" : "Use and replace",
+        x + 80,
+        y + 13,
+        502,
+        { size: 30, bold: true, color: option.move ? ivory : muted },
       );
       this.label(
-        layer,
-        move.retain
-          ? `Spend ${required} held ration${required === 1 ? "" : "s"}. Keep this tool. No replacement drawn.`
-          : `${normalCost ? `Spend ${normalCost} held ration${normalCost === 1 ? "" : "s"}.` : "No ration cost."} Discard this tool and draw an unknown replacement.`,
-        x + 81,
-        y + 57,
-        360,
-        { size: 22, maxHeight: 65 },
+        p,
+        option.retain
+          ? "Keep this tool. No replacement draw."
+          : "Discard this tool. Draw one from the shared deck.",
+        x + 80,
+        y + 51,
+        502,
+        { size: 22, maxHeight: 54 },
       );
-      const after = move.retain ? card.refit?.rationAfter : card.rationAfter;
-      const delta =
-        v.actionPreviews[move.id]?.find(
-          (change) => change.sailor === v.me && change.resource === "ration",
-        )?.amount ?? 0;
-      const danger = v.watchActions[move.id];
+      this.rule(p, x + 22, y + 107, 556);
+      const spend = option.cost
+        ? `Spend ${option.cost} held ration${option.cost === 1 ? "" : "s"}`
+        : "No held ration cost";
+      this.label(p, spend, x + 25, y + 117, 270, {
+        size: 22,
+        bold: true,
+        color: bronze,
+        maxHeight: 30,
+      });
+      this.label(
+        p,
+        option.after === undefined
+          ? (option.reason ?? "Unavailable")
+          : `After play: ${food} → ${option.after}`,
+        x + 307,
+        y + 117,
+        270,
+        {
+          size: 22,
+          bold: true,
+          color: option.move ? teal : red,
+          maxHeight: 30,
+        },
+      );
+      const move = option.move;
+      const danger = move && v.watchActions[move.id];
       const caution = danger && watchDangerReading(danger, true);
-      this.tag(
-        layer,
-        `RATION ${food} → ${after ?? food + delta} · ${caution ? (danger.pending.length ? "NO SAFE COURSE YET" : "ALL COURSES FATAL") : move.retain ? "KEEP TOOL" : "DRAW EQUIPMENT"}  ›`,
-        x + 230,
-        y + 116,
-        420,
-        caution ? red : bronze,
-        true,
+      this.button(
+        p,
+        !move
+          ? "Retention unavailable"
+          : caution
+            ? danger.pending.length
+              ? "Play · no safe course yet"
+              : "Play · all courses fatal"
+            : option.retain
+              ? "Play and retain"
+              : "Play and draw",
+        x + 25,
+        y + 157,
+        550,
+        41,
+        () => {
+          if (move) this.playMove(move, card);
+        },
+        {
+          small: true,
+          primary: Boolean(move),
+          disabled: !move || v.busy,
+          art: caution
+            ? "marker-warning.webp"
+            : option.retain
+              ? "marker-ration.webp"
+              : "marker-card.webp",
+        },
       );
-      if (!v.busy)
-        this.zone(
-          layer,
-          x,
-          y,
-          470,
-          145,
-          move.retain ? "Refit and retain" : "Use and replace",
-          () => this.playMove(move, card),
-        );
     });
   }
   private signalDialog(p: Layer, v: GameView) {
