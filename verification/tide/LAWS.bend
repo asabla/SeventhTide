@@ -836,3 +836,46 @@ law storm_impact_excludes_shoal:
 law storm_impact_excludes_special:
   for tide: Nat
   { Encounter.storm_impact(31n, tide, False{}, True{}) == 0n : Nat }
+
+law reef_scout_spends_all_brace:
+  for since: Nat
+  for brace: Nat
+  { Encounter.scout_spent(32n+since, 8n, brace) == brace : Nat }
+
+law reef_scout_has_no_extra_cold:
+  for since: Nat
+  for extra: Nat
+  { Encounter.scout_extra(32n+since, 8n, extra) == 0n : Nat }
+
+law reef_scout_exposes_the_raft:
+  for since: Nat
+  for brace: Nat
+  { Encounter.scout_weather(32n+since, 8n, brace) == Encounter.Exposed{} : Encounter.RaftWeather }
+
+law reef_scout_screen_prevents_cold_but_cannot_warm:
+  for since: Nat
+  for brace: Nat
+  { Encounter.scout_screen(Encounter.scout_weather(32n+since, 8n, brace), True{}) == Encounter.Holding{} : Encounter.RaftWeather }
+
+law reef_scout_preserves_archived_extra:
+  for extra: Nat
+  { Encounter.scout_extra(31n, 8n, extra) == extra : Nat }
+
+law reef_scout_preserves_archived_brace:
+  for brace: Nat
+  { Encounter.scout_spare(31n, 8n, brace) == brace : Nat }
+
+law reef_scout_does_not_change_breaker_dive:
+  for since: Nat
+  for extra: Nat
+  { Encounter.scout_extra(32n+since, 7n, extra) == extra : Nat }
+
+law final_force_holds_cold_without_brace:
+  for since: Nat
+  for incoming: Nat
+  { Encounter.landing_weather(32n+since, 8n, 0n, incoming) == Encounter.Holding{} : Encounter.RaftWeather }
+
+law final_force_spare_brace_still_warms:
+  for since: Nat
+  for brace: Nat
+  { Encounter.landing_weather(32n+since, 8n, 1n+brace, 0n) == Encounter.Sheltered{} : Encounter.RaftWeather }

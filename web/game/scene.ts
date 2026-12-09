@@ -4947,8 +4947,8 @@ export class VoyageScene extends VoyageSurface {
             : r.forecast.outcome === "won"
               ? r.forecast.braceUsed
                 ? compactRows
-                  ? "2 brace · Rescue"
-                  : "Spend 2 brace · Rescue"
+                  ? `${r.forecast.braceUsed} brace · Rescue`
+                  : `Spend ${r.forecast.braceUsed} brace · Rescue`
                 : compactRows
                   ? "Reach cutter"
                   : "Reach the rescue vessel"

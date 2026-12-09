@@ -6,6 +6,7 @@ export function courseReadings(b: RouteBreakdown, compact = false) {
   const { water, raft, supply } = b;
   const shelter = {
     lee: "shoal lee",
+    landing: "crew shelter",
     screen: "lee screen",
     legacy: "rest",
     brace: "spare brace",

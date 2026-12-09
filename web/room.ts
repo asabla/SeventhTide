@@ -200,7 +200,7 @@ function isRouteBreakdown(value: unknown) {
     record(raft) &&
     (raft.cold === -1 || raft.cold === 0 || raft.cold === 1) &&
     typeof raft.source === "string" &&
-    ["lee", "screen", "legacy", "brace", "exposed", "none"].includes(
+    ["lee", "screen", "legacy", "brace", "exposed", "none", "landing"].includes(
       raft.source,
     ) &&
     record(supply) &&
@@ -220,7 +220,7 @@ function isRouteForecast(value: unknown) {
     (value.rigUsed === undefined || isRig(value.rigUsed)) &&
     (value.finalePrepared === undefined || value.finalePrepared === true) &&
     (value.rationSpent === undefined || value.rationSpent === 1) &&
-    (value.braceUsed === undefined || value.braceUsed === 2) &&
+    (value.braceUsed === undefined || nonnegativeCount(value.braceUsed)) &&
     (value.leeShelter === undefined || value.leeShelter === true) &&
     (value.raftCold === undefined ||
       value.raftCold === -1 ||
@@ -314,7 +314,7 @@ function isTideResult(value: unknown) {
     (value.rigUsed === undefined || isRig(value.rigUsed)) &&
     (value.finalePrepared === undefined || value.finalePrepared === true) &&
     (value.rationSpent === undefined || value.rationSpent === 1) &&
-    (value.braceUsed === undefined || value.braceUsed === 2) &&
+    (value.braceUsed === undefined || nonnegativeCount(value.braceUsed)) &&
     value.exposure.every((cold: unknown) => typeof cold === "number") &&
     record(value.route) &&
     (value.route.kind === "channel" ||

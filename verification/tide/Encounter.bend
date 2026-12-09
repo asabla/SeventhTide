@@ -834,3 +834,55 @@ def storm_pressure_when(sheltered: Bool, special: Bool, version: Nat, tide: Nat)
 
 def storm_impact(version: Nat, tide: Nat, sheltered: Bool, special: Bool) -> Nat:
   storm_pressure_when(sheltered, special, version, tide)
+
+# The final reef scout trades the raft's spare brace for a safe sounding line.
+# Earlier versions and ordinary dives retain their original cold and shelter.
+def scout_extra(version: Nat, tide: Nat, ordinary: Nat) -> Nat:
+  match version tide:
+    case 32n+_ 8n:
+      0n
+    case _ _:
+      ordinary
+
+def scout_spent(version: Nat, tide: Nat, brace: Nat) -> Nat:
+  match version tide:
+    case 32n+_ 8n:
+      brace
+    case _ _:
+      0n
+
+def scout_spare(version: Nat, tide: Nat, brace: Nat) -> Nat:
+  match version tide:
+    case 32n+_ 8n:
+      0n
+    case _ _:
+      brace
+
+def scout_weather(version: Nat, tide: Nat, brace: Nat) -> RaftWeather:
+  match version tide:
+    case 32n+_ 8n:
+      Exposed{}
+    case v t:
+      raft_weather(v, t, Dive{}, brace, 0n)
+
+def scout_screen(weather: RaftWeather, screen: Bool) -> RaftWeather:
+  match weather screen:
+    case Exposed{} True{}:
+      Holding{}
+    case _ _:
+      weather
+
+# The raft crew may shelter low on the last force landing; spare brace still warms.
+def landing_spare_weather(spare: Nat) -> RaftWeather:
+  match spare:
+    case 0n:
+      Holding{}
+    case 1n+_:
+      Sheltered{}
+
+def landing_weather(version: Nat, tide: Nat, brace: Nat, incoming: Nat) -> RaftWeather:
+  match version tide:
+    case 32n+_ 8n:
+      landing_spare_weather(spare_brace(Hull{}, brace, incoming))
+    case v t:
+      raft_weather(v, t, Hull{}, brace, incoming)

@@ -14,6 +14,7 @@ import {
   responsibilityRulesVersion,
   rigRulesVersion,
   rulesVersion,
+  scoutRulesVersion,
   stormWatch,
   survivalRules,
   type ChallengeId,
@@ -282,9 +283,11 @@ export function playingGuide(
       {
         title: "Reach the cutter",
         notes: [
-          version >= 3
-            ? "On tide VI, play Sounding line as swimmer to mark the channel. Following the marked channel spares the hull. Forcing a landing risks hull; scouting the reef adds cold. Compare the settled readings."
-            : "Brace before the last tide or choose the swimmer route at its extra cold cost. Compare the settled readings.",
+          version >= scoutRulesVersion
+            ? "On tide VI, play Sounding line as swimmer to mark the channel. Forcing a landing risks hull, but the raft crew shelter low; spare brace warms them. Scouting the reef avoids extra swimmer cold and swell damage but spends all brace on the line; the raft is exposed unless fitted with a lee screen."
+            : version >= 3
+              ? "On tide VI, play Sounding line as swimmer to mark the channel. Following the marked channel spares the hull. Forcing a landing risks hull; scouting the reef adds cold. Compare the settled readings."
+              : "Brace before the last tide or choose the swimmer route at its extra cold cost. Compare the settled readings.",
           version >= finaleRulesVersion
             ? "At the iron breakwater, choose the hull route with 2 brace to secure the tow cable. At the false light, choose the swimmer route with 1 brace to find the true signal. In the long swell choose the swimmer route to time the current."
             : modern
