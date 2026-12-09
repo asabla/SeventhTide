@@ -2781,3 +2781,19 @@ body.voyage {
 #rules-topics p + p {
   margin-top: 0.75em;
 }
+
+#finale-milestones:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+#finale-milestones > div {
+  display: grid;
+  flex: 1 1 16rem;
+  padding: 0.65rem;
+  border: 1px solid #a59067;
+  background: #0b211fe8;
+  color: #e5d8bb;
+}

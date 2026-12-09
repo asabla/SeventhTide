@@ -1,3 +1,4 @@
+import { approachCourseReading, finaleReading } from "../finale-reading.ts";
 import { manualPage, manualVersion, playingGuide } from "../playing-guide.ts";
 import {
   recoveryReading,
@@ -40,7 +41,6 @@ import {
   rigs,
   rigRulesVersion,
   finaleRulesVersion,
-  finaleIn,
   rigIds,
   courseInfo,
   professions,
@@ -1445,6 +1445,10 @@ export class VoyageScene extends VoyageSurface {
     this.rule(p, x + 4, y + h, w - 8, 0x8e8261, 0.53);
     const seaStage = stormStage(v);
     const outlook = weatherOutlook(v);
+    const finale = ["board", "cards", "event"].includes(v.mode)
+      ? finaleReading(v, v.requirements)
+      : undefined;
+
     const phaseTitle = v.practice
       ? v.practice.scenario === "crossing"
         ? "IRONBOUND DRILL · RESCUE WITH 4+ HULL"
@@ -1467,7 +1471,9 @@ export class VoyageScene extends VoyageSurface {
       [
         phaseTitle,
         ...(v.course ? [courseInfo(v.course)?.name ?? ""] : []),
-        ...(seaStage !== "open" && ["board", "cards", "event"].includes(v.mode)
+        ...(!finale &&
+        seaStage !== "open" &&
+        ["board", "cards", "event"].includes(v.mode)
           ? [
               seaStage === "storm"
                 ? (outlook?.short ?? "RISING STORM")
@@ -1480,11 +1486,19 @@ export class VoyageScene extends VoyageSurface {
               ["board", "cards", "event"].includes(v.mode)
             ? [outlook?.short ?? "STORM NEXT WATCH"]
             : []),
-        ...(outlook &&
-        (seaStage === "breakers" || seaStage === "crossing") &&
-        ["board", "cards", "event"].includes(v.mode)
-          ? [outlook.short]
-          : []),
+        ...(finale
+          ? [
+              ...(finale.approach ? [finale.transition] : ["Final watch"]),
+              ...(finale.approach && outlook && outlook.raftCold > 0
+                ? ["Next raft +1 exposed"]
+                : []),
+              ...(v.channelMarked ? ["Channel marked"] : []),
+            ]
+          : outlook &&
+              (seaStage === "breakers" || seaStage === "crossing") &&
+              ["board", "cards", "event"].includes(v.mode)
+            ? [outlook.short]
+            : []),
       ]
         .join("  ·  ")
         .toUpperCase(),
@@ -1493,8 +1507,8 @@ export class VoyageScene extends VoyageSurface {
       1050,
       { size: 18, sans: true, bold: true, color: bronze, maxHeight: 24 },
     );
-    const title = this.label(p, v.title, x + 24, y + 43, 800, {
-      size: 43,
+    const title = this.label(p, v.title, x + 24, y + (finale ? 39 : 43), 800, {
+      size: finale ? 38 : 43,
       bold: true,
       maxHeight: 58,
     });
@@ -1512,12 +1526,14 @@ export class VoyageScene extends VoyageSurface {
     const forecastTop = y + 49 + title.height;
     const readingBottom =
       y + h - (receipt ? (v.clue ? 70 : 42) : v.clue || v.practice ? 38 : 10);
-    this.label(p, v.forecast, x + 26, forecastTop, sighting ? 690 : 720, {
-      size: 21,
-      italic: true,
-      color: ivory,
-      maxHeight: Math.max(32, readingBottom - forecastTop),
-    });
+    if (finale) this.finaleMilestones(p, finale);
+    else
+      this.label(p, v.forecast, x + 26, forecastTop, sighting ? 690 : 720, {
+        size: 21,
+        italic: true,
+        color: ivory,
+        maxHeight: Math.max(32, readingBottom - forecastTop),
+      });
     if (receipt) {
       const stamp = this.add.container(0, 0);
       p.add(stamp);
@@ -1568,7 +1584,7 @@ export class VoyageScene extends VoyageSurface {
         color: teal,
         maxHeight: 26,
       });
-    } else if (v.clue) {
+    } else if (v.clue && !finale) {
       const clueY = y + h - (receipt ? 64 : 33);
       const icon =
         !sighting && v.pursuit === "closing"
@@ -1646,6 +1662,85 @@ export class VoyageScene extends VoyageSurface {
         });
       }
     }
+  }
+  private finaleMilestones(
+    p: Layer,
+    f: NonNullable<ReturnType<typeof finaleReading>>,
+  ) {
+    const x = 344,
+      y = 190,
+      width = 712,
+      half = 356;
+    this.rect(p, x, y, width, 71, 0x071a1a, 0.94, 4, 0x9d8559);
+    this.rect(p, x + half, y + 8, 1, 59, 0xb59761, 0.65);
+    const tone =
+      f.missed || f.status === "REQUIREMENT MISSED"
+        ? red
+        : f.ready
+          ? teal
+          : bronze;
+    this.image(
+      p,
+      f.approach
+        ? "marker-anchor.webp"
+        : f.ready
+          ? "marker-check.webp"
+          : "marker-warning.webp",
+      x + 9,
+      y + 8,
+      18,
+      18,
+      false,
+    );
+    this.label(p, "1 · BREAKERS · " + f.status, x + 32, y + 7, half - 42, {
+      size: 18,
+      bold: true,
+      sans: true,
+      color: tone,
+      maxHeight: 22,
+    });
+    this.label(p, f.preparation, x + 12, y + 26, half - 24, {
+      size: 22,
+      bold: true,
+      color: ivory,
+      maxHeight: 25,
+    });
+    this.label(p, f.condition, x + 12, y + 48, half - 24, {
+      size: 18,
+      color: tone,
+      maxHeight: 22,
+    });
+    this.image(p, "marker-water.webp", x + half + 9, y + 8, 18, 18, false);
+    this.label(
+      p,
+      "2 · CROSSING · +" + f.crossingExposure + " BASE COLD",
+      x + half + 32,
+      y + 7,
+      half - 42,
+      {
+        size: 18,
+        sans: true,
+        bold: true,
+        color: f.approach ? bronze : teal,
+        maxHeight: 22,
+      },
+    );
+    this.label(
+      p,
+      f.missed ? "Locked · " + f.crossing : f.crossing + " · optional",
+      x + half + 12,
+      y + 26,
+      half - 24,
+      { size: 22, bold: true, color: f.missed ? muted : ivory, maxHeight: 25 },
+    );
+    this.label(
+      p,
+      f.compactPayment + " · " + f.compactRelief,
+      x + half + 12,
+      y + 48,
+      half - 24,
+      { size: 18, color: f.missed ? muted : bronze, maxHeight: 22 },
+    );
   }
   private sightingPlate(
     p: Layer,
@@ -2856,8 +2951,9 @@ export class VoyageScene extends VoyageSurface {
         this.tag(tile, title, x, 765, 276, muted, true);
       }
     });
-    if (v.requirements.length) {
-      const hint = v.requirements
+    const requirements = v.requirements.filter(({ id }) => id !== "prepare");
+    if (requirements.length) {
+      const hint = requirements
         .map((requirement) => `${requirement.name}: ${requirement.detail}`)
         .join("  ·  ");
       this.label(p, hint, BOARD_CENTER, 803, 1190, {
@@ -2871,7 +2967,7 @@ export class VoyageScene extends VoyageSurface {
       p,
       "YOUR EQUIPMENT · RAFT / WATER",
       BOARD_CENTER,
-      v.requirements.length ? 826 : 816,
+      requirements.length ? 826 : 816,
       1000,
       muted,
       true,
@@ -3030,12 +3126,13 @@ export class VoyageScene extends VoyageSurface {
     }
   }
   private requirementsNote(p: Layer, v: GameView) {
-    if (!v.requirements.length) return;
+    const requirements = v.requirements.filter(({ id }) => id !== "prepare");
+    if (!requirements.length) return;
     const x = 1371,
       width = 181;
     this.tag(p, "COURSE OPTIONS", x, 335, width, bronze);
-    const step = Math.min(126, 263 / v.requirements.length);
-    v.requirements.forEach((requirement, i) => {
+    const step = Math.min(126, 263 / requirements.length);
+    requirements.forEach((requirement, i) => {
       const y = 354 + i * step;
       this.image(
         p,
@@ -3085,7 +3182,7 @@ export class VoyageScene extends VoyageSurface {
             ? bronze
             : red,
       );
-      if (i < v.requirements.length - 1)
+      if (i < requirements.length - 1)
         this.rule(p, x, y + step - 2, width, 0x9b8b62, 0.52);
     });
   }
@@ -4538,9 +4635,7 @@ export class VoyageScene extends VoyageSurface {
               : v.tide === 7 &&
                   survivalRules(v) &&
                   r.forecast.outcome === "board"
-                ? r.forecast.finalePrepared
-                  ? (finaleIn(v)?.ready ?? "Crossing prepared")
-                  : "Final crossing follows"
+                ? (approachCourseReading(v, r) ?? "Final crossing follows")
                 : "");
       if (note) {
         this.rect(
@@ -5904,12 +5999,19 @@ export class VoyageScene extends VoyageSurface {
               ? "The voyage has ended."
               : "The confirmed watch is recorded.";
     this.rule(p, 390, 718, 1034, 0xb39460, 0.7);
-    this.label(p, next, 400, 730, 1000, {
-      size: 23,
-      color: bronze,
-      maxHeight: 46,
-      italic: true,
-    });
+    this.label(
+      p,
+      [reading.preparation, next].filter(Boolean).join(". "),
+      400,
+      730,
+      1000,
+      {
+        size: 23,
+        color: bronze,
+        maxHeight: 46,
+        italic: true,
+      },
+    );
     if (this.settlementAutomatic)
       this.button(
         p,

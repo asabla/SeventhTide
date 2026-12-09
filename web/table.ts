@@ -205,6 +205,7 @@ function tideResult(s: TableState, previous?: TableState) {
       );
     for (const reading of receipt.details)
       details.append(element("li", reading.text));
+    if (receipt.preparation) details.append(element("li", receipt.preparation));
     if (result.route.kind === "haul-locker" || result.route.kind === "cut-gear")
       details.append(...routeBeats(result, swimmer));
   } else {

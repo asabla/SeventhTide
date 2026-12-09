@@ -8,9 +8,13 @@ import {
   previewRoutes,
   finales,
   finaleIn,
+  encounterRequirements,
+  baseExposure,
   type CourseId,
   type Voyage,
 } from "@seventh-tide/rules";
+import { approachCourseReading, finaleReading } from "../web/finale-reading.ts";
+import { watchReceiptReadings } from "../web/watch-receipt.ts";
 import { projectGame } from "../web/game/model.ts";
 import { voyageCues } from "../web/game/audio-plan.ts";
 
@@ -131,5 +135,85 @@ await test("prepared crossings charge separate resources and project the exact s
     s.crew[0].food = 0;
     assert.ok(!moves(s).some((m) => m.id === "finale"));
     assert.ok(moves(s).some((m) => m.id === "hull"));
+  }
+});
+
+await test("the two milestones distinguish a legal preparation from a surviving approach", () => {
+  for (const course of [
+    "course-wreck",
+    "course-refuge",
+    "course-open",
+  ] as const) {
+    const s = event(course, 7, 3);
+    const f = finaleReading(s, encounterRequirements(s));
+    assert.ok(f);
+    assert.equal(f.status, "CAN PREPARE");
+    assert.equal(f.preparation, finales[course].method);
+    assert.equal(f.condition, finales[course].condition);
+    assert.equal(f.crossing, finales[course].route);
+    assert.equal(f.crossingExposure, 3);
+    assert.match(f.transition, /Brace resets/);
+    for (const route of previewRoutes(s)) {
+      const next = play(s, route.id);
+      assert.equal(next.phase, "board");
+      assert.equal(next.tide, 8);
+      const prepared = Boolean(next.finalePrepared);
+      assert.equal(
+        approachCourseReading(s, route),
+        prepared ? "Prepares crossing" : "Survives · no preparation",
+      );
+      const reading = finaleReading(next, encounterRequirements(next));
+      assert.ok(reading);
+      assert.equal(reading.status, prepared ? "PREPARED" : "NOT PREPARED");
+      assert.equal(reading.missed, !prepared);
+      assert.equal(reading.crossingExposure, baseExposure(next));
+      assert.ok(next.watchReceipt && next.tideResult);
+      assert.equal(
+        watchReceiptReadings(next.watchReceipt, next.tideResult, next.crew)
+          .preparation,
+        prepared ? finales[course].ready : "No preparation secured",
+      );
+      assert.equal(reading.payment, f.payment);
+      assert.equal(reading.relief, f.relief);
+      assert.equal(
+        reading.condition,
+        prepared ? "Carried to this watch" : "Ordinary courses remain",
+      );
+    }
+    const current = { ...s, rulesVersion: 31 };
+    assert.equal(
+      finaleReading(current, encounterRequirements(current))?.crossingExposure,
+      4,
+    );
+    assert.equal(finaleReading({ ...s, rulesVersion: 29 }, []), undefined);
+    assert.equal(finaleReading({ ...s, tide: 6 }, []), undefined);
+  }
+});
+
+await test("a prepared route is not promised before the threshold or settlement", () => {
+  for (const course of ["course-wreck", "course-refuge"] as const) {
+    const s = event(course, 7, 0);
+    assert.equal(
+      finaleReading(s, encounterRequirements(s))?.status,
+      "REQUIREMENT MISSED",
+    );
+    const playing = { ...s, phase: "cards" as const, acted: [] };
+    assert.equal(
+      finaleReading(playing, encounterRequirements(playing))?.status,
+      "PREPARE",
+    );
+    const boarding = { ...s, phase: "board" as const, swimmer: null };
+    assert.equal(
+      finaleReading(boarding, encounterRequirements(boarding))?.status,
+      "PREPARE",
+    );
+    const doomed = event(course, 7, 4);
+    for (const sailor of doomed.crew) sailor.cold = 7;
+    for (const route of previewRoutes(doomed)) {
+      assert.equal(
+        approachCourseReading(doomed, route),
+        "Voyage lost · no preparation",
+      );
+    }
   }
 });
