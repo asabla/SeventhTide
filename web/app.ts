@@ -1,3 +1,7 @@
+import {
+  crossingPaymentPreview,
+  crossingReadings,
+} from "./crossing-reading.ts";
 import { approachCourseReading, finaleReading } from "./finale-reading.ts";
 import {
   manualRulesVersion,
@@ -1253,6 +1257,10 @@ function encounterDecision(
       choice.setAttribute("data-marked", "");
     scene.append(choice);
   }
+  const crossing = crossingReadings(
+    view.position,
+    turn?.requirements ?? encounterRequirements(state),
+  );
   const locked = element("section", "", "locked-courses");
   locked.setAttribute("aria-label", "Unavailable courses");
   for (const requirement of turn?.requirements ??
@@ -1263,12 +1271,13 @@ function encounterDecision(
       routes.some(({ id }) => id === requirement.id)
     )
       continue;
+    const reading = crossing.find(({ id }) => id === requirement.id);
     const plate = element("div", "", "locked-course");
     plate.setAttribute("aria-disabled", "true");
     plate.append(
       element("strong", requirement.name),
-      element("span", requirement.detail),
-      element("span", requirement.timing),
+      element("span", reading?.detail ?? requirement.detail),
+      element("span", reading?.status ?? requirement.timing),
       element("strong", "Unavailable", "route-warning"),
     );
     locked.append(plate);
@@ -1689,12 +1698,17 @@ function renderWatchReadings() {
   const watch = projection ?? (turn ? turn.watch : watchForecast(state));
   const requirements = select("encounter-requirements");
   const beforeEvent = s.phase === "board" || s.phase === "cards";
+  const publicRequirements = turn?.requirements ?? encounterRequirements(state);
+  const crossing = crossingReadings(s, publicRequirements);
   const conditions = beforeEvent
-    ? (turn?.requirements ?? encounterRequirements(state)).filter(
-        ({ id }) => id !== "prepare",
+    ? publicRequirements.filter(
+        ({ id }) => id !== "prepare" && !crossing.some((r) => r.id === id),
       )
     : [];
-  requirements.hidden = !conditions.length;
+  const otherCrossings = beforeEvent
+    ? crossing.filter((r) => r.id !== "finale")
+    : [];
+  requirements.hidden = !conditions.length && !otherCrossings.length;
   requirements.replaceChildren(
     ...conditions.map((requirement) =>
       element(
@@ -1702,15 +1716,19 @@ function renderWatchReadings() {
         `${requirement.name}: ${requirement.detail} · ${requirement.state === "ready" ? "met" : requirement.timing}`,
       ),
     ),
+    ...otherCrossings.map((reading) =>
+      element("li", `${reading.name}: ${reading.detail} · ${reading.status}`),
+    ),
   );
   const finale =
     beforeEvent || s.phase === "event"
-      ? finaleReading(s, turn?.requirements ?? encounterRequirements(state))
+      ? finaleReading(s, publicRequirements)
       : undefined;
   const milestones = select("finale-milestones");
   milestones.hidden = !finale;
   milestones.replaceChildren();
   if (finale) {
+    const payment = crossing.find(({ id }) => id === "finale");
     for (const [title, detail] of [
       [
         "1 · Breakers · " + finale.status,
@@ -1718,16 +1736,23 @@ function renderWatchReadings() {
       ],
       [
         "2 · Crossing · +" + finale.crossingExposure + " base cold",
-        (finale.missed ? "Locked · " : "") +
+        (payment?.state === "locked" ? "Locked · " : "") +
           finale.crossing +
-          (finale.missed ? "" : " · optional") +
+          (payment?.state === "locked"
+            ? ""
+            : payment?.state === "ready"
+              ? " · available"
+              : " · optional") +
           " · " +
           finale.payment +
           " · " +
           finale.relief +
           (finale.approach
             ? " · " + finale.transition
-            : " · " + finale.crossingStatus),
+            : " · " +
+              (payment
+                ? payment.detail + " · " + payment.status
+                : finale.crossingStatus)),
       ],
     ]) {
       const item = element("div");
@@ -1735,6 +1760,15 @@ function renderWatchReadings() {
       milestones.append(item);
     }
   }
+  const paymentPreview =
+    legal.length === 1 && variants.length === 1
+      ? crossingPaymentPreview(
+          s,
+          (turn?.actionPreviews ?? previewActions(state, legal))[
+            legal[0]?.id ?? ""
+          ] ?? [],
+        )
+      : undefined;
   const outlook = weatherOutlook(s);
   const danger =
     watch && watchDangerReading(watch, !!projection, Object.values(forecasts));
@@ -1743,6 +1777,9 @@ function renderWatchReadings() {
   watchText.textContent = watch
     ? [
         ...(projection ? ["If played"] : []),
+        ...(paymentPreview
+          ? ["Crossing if played: " + paymentPreview.text]
+          : []),
         watchStatus(watch),
         ...(outlook ? [outlook.detail] : []),
         ...(danger

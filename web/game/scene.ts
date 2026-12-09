@@ -1,3 +1,8 @@
+import {
+  crossingPaymentPreview,
+  crossingReadings,
+  type CrossingReading,
+} from "../crossing-reading.ts";
 import { approachCourseReading, finaleReading } from "../finale-reading.ts";
 import { manualPage, manualVersion, playingGuide } from "../playing-guide.ts";
 import {
@@ -1526,7 +1531,12 @@ export class VoyageScene extends VoyageSurface {
     const forecastTop = y + 49 + title.height;
     const readingBottom =
       y + h - (receipt ? (v.clue ? 70 : 42) : v.clue || v.practice ? 38 : 10);
-    if (finale) this.finaleMilestones(p, finale);
+    if (finale)
+      this.finaleMilestones(
+        p,
+        finale,
+        crossingReadings(v, v.requirements).find(({ id }) => id === "finale"),
+      );
     else
       this.label(p, v.forecast, x + 26, forecastTop, sighting ? 690 : 720, {
         size: 21,
@@ -1666,6 +1676,7 @@ export class VoyageScene extends VoyageSurface {
   private finaleMilestones(
     p: Layer,
     f: NonNullable<ReturnType<typeof finaleReading>>,
+    crossing?: CrossingReading,
   ) {
     const x = 344,
       y = 190,
@@ -1710,38 +1721,56 @@ export class VoyageScene extends VoyageSurface {
       color: tone,
       maxHeight: 22,
     });
-    this.image(p, "marker-water.webp", x + half + 9, y + 8, 18, 18, false);
+    const crossingTone =
+      crossing?.state === "locked"
+        ? red
+        : crossing?.state === "ready"
+          ? teal
+          : bronze;
+    this.image(
+      p,
+      `marker-${crossing?.marker ?? "water"}.webp`,
+      x + half + 9,
+      y + 8,
+      18,
+      18,
+      false,
+    );
     this.label(
       p,
       "2 · CROSSING · +" + f.crossingExposure + " BASE COLD",
       x + half + 32,
       y + 7,
       half - 42,
+      { size: 18, sans: true, bold: true, color: crossingTone, maxHeight: 22 },
+    );
+    this.label(
+      p,
+      crossing?.state === "locked"
+        ? "Locked · " + f.crossing
+        : crossing?.state === "ready"
+          ? f.crossing + " · available"
+          : f.crossing + " · optional",
+      x + half + 12,
+      y + 26,
+      half - 24,
       {
-        size: 18,
-        sans: true,
+        size: 22,
         bold: true,
-        color: f.approach ? bronze : teal,
-        maxHeight: 22,
+        color: crossing?.state === "locked" ? muted : ivory,
+        maxHeight: 25,
       },
     );
     this.label(
       p,
-      f.missed ? "Locked · " + f.crossing : f.crossing + " · optional",
-      x + half + 12,
-      y + 26,
-      half - 24,
-      { size: 22, bold: true, color: f.missed ? muted : ivory, maxHeight: 25 },
-    );
-    this.label(
-      p,
-      f.compactPayment + " · " + f.compactRelief,
+      crossing?.compact ?? f.compactPayment + " · " + f.compactRelief,
       x + half + 12,
       y + 48,
       half - 24,
-      { size: 18, color: f.missed ? muted : bronze, maxHeight: 22 },
+      { size: 18, color: crossingTone, maxHeight: 22 },
     );
   }
+
   private sightingPlate(
     p: Layer,
     sighting: NonNullable<GameView["sighting"]>,
@@ -2951,23 +2980,28 @@ export class VoyageScene extends VoyageSurface {
         this.tag(tile, title, x, 765, 276, muted, true);
       }
     });
-    const requirements = v.requirements.filter(({ id }) => id !== "prepare");
-    if (requirements.length) {
-      const hint = requirements
-        .map((requirement) => `${requirement.name}: ${requirement.detail}`)
-        .join("  ·  ");
-      this.label(p, hint, BOARD_CENTER, 803, 1190, {
+    const crossing = crossingReadings(v, v.requirements);
+    const requirements = v.requirements.filter(
+      ({ id }) => id !== "prepare" && !crossing.some((r) => r.id === id),
+    );
+    const hints = [
+      ...requirements.map((r) => `${r.name}: ${r.detail}`),
+      ...crossing
+        .filter((r) => r.id !== "finale")
+        .map((r) => `${r.shortName}: ${r.compact}`),
+    ];
+    if (hints.length)
+      this.label(p, hints.join("  ·  "), BOARD_CENTER, 803, 1190, {
         center: true,
         size: 18,
         color: bronze,
         maxHeight: 23,
       });
-    }
     this.tag(
       p,
       "YOUR EQUIPMENT · RAFT / WATER",
       BOARD_CENTER,
-      requirements.length ? 826 : 816,
+      hints.length ? 826 : 816,
       1000,
       muted,
       true,
@@ -3014,6 +3048,23 @@ export class VoyageScene extends VoyageSurface {
     const layer = this.watchStrip;
     if (!layer) return;
     layer.removeAll(true);
+    const play = playPreview(v, candidate);
+    const payment =
+      play?.kind === "readings"
+        ? crossingPaymentPreview(
+            v,
+            play.readings.map((r) => r.change),
+          )
+        : undefined;
+    if (payment) {
+      this.image(layer, "marker-anchor.webp", 346, 271, 20, 20, false);
+      this.label(layer, "CROSSING IF PLAYED · " + payment.text, 371, 271, 680, {
+        size: 19,
+        bold: true,
+        color: payment.met ? teal : bronze,
+        maxHeight: 24,
+      });
+    }
     const projection = commonWatchForecast(
       candidate?.moves.map(({ id }) => id) ?? [],
       v.watchActions,
@@ -3126,6 +3177,57 @@ export class VoyageScene extends VoyageSurface {
     }
   }
   private requirementsNote(p: Layer, v: GameView) {
+    const crossing = crossingReadings(v, v.requirements);
+    if (crossing.length) {
+      const readings = crossing.filter((r) => r.id !== "finale");
+      if (!readings.length) return;
+      const x = 1371,
+        y = 335,
+        width = 181;
+      this.rect(
+        p,
+        x - 7,
+        y - 6,
+        width + 14,
+        28 + 99 * readings.length,
+        0x071a1a,
+        0.84,
+        4,
+        0x78684a,
+      );
+      this.tag(p, "OTHER CROSSINGS", x, y, width, bronze);
+      readings.forEach((reading, index) => {
+        const top = 358 + 99 * index;
+        const tone =
+          reading.state === "ready"
+            ? teal
+            : reading.state === "locked"
+              ? red
+              : bronze;
+        this.image(p, `marker-${reading.marker}.webp`, x, top, 18, 18, false);
+        this.label(p, reading.shortName, x + 23, top, width - 23, {
+          size: 20,
+          bold: true,
+          color: ivory,
+          maxHeight: 35,
+        });
+        this.label(p, reading.detail, x, top + 35, width, {
+          size: 18,
+          color: ivory,
+          maxHeight: 37,
+        });
+        this.label(p, reading.status, x, top + 75, width, {
+          size: 16,
+          bold: true,
+          sans: true,
+          color: tone,
+          maxHeight: 23,
+        });
+        if (index < readings.length - 1)
+          this.rule(p, x, top + 95, width, 0x9b8b62, 0.52);
+      });
+      return;
+    }
     const requirements = v.requirements.filter(({ id }) => id !== "prepare");
     if (!requirements.length) return;
     const x = 1371,
@@ -4299,6 +4401,64 @@ export class VoyageScene extends VoyageSurface {
     const plate = this.add.container(0, 0);
     p.add(plate);
     this.metal(plate, x, y, place.w, place.h);
+    const reading = crossingReadings(v, v.requirements).find(
+      ({ id }) => id === requirement.id,
+    );
+    if (reading) {
+      this.rect(
+        plate,
+        x + 4,
+        y + 4,
+        place.w - 8,
+        place.h - 8,
+        0x101d1c,
+        0.91,
+        4,
+        0x7b6d54,
+      );
+      const compact = place.h < 130;
+      const titleTop = y + 8;
+      this.image(
+        plate,
+        `marker-${reading.marker}.webp`,
+        x + 10,
+        titleTop + 1,
+        20,
+        20,
+        false,
+      );
+      this.label(plate, reading.name, x + 35, titleTop, place.w - 46, {
+        size: 20,
+        bold: true,
+        color: muted,
+        maxHeight: compact ? 36 : 49,
+      });
+      this.label(
+        plate,
+        reading.detail,
+        x + 12,
+        y + (compact ? 43 : 64),
+        place.w - 24,
+        { size: 19, bold: true, color: bronze, maxHeight: compact ? 35 : 48 },
+      );
+      this.rule(plate, x + 11, y + place.h - 29, place.w - 22, 0xb59761, 0.38);
+      this.label(
+        plate,
+        reading.status,
+        place.x,
+        y + place.h - 24,
+        place.w - 16,
+        {
+          size: 16,
+          bold: true,
+          sans: true,
+          color: red,
+          center: true,
+          maxHeight: 21,
+        },
+      );
+      return;
+    }
     const compact = place.h < 130;
     if (!compact) {
       this.image(
