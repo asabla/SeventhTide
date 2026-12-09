@@ -2,18 +2,18 @@
 
 The desktop game is a Phaser table. Use Tab and Shift+Tab to focus controls, Enter or Space to activate, Escape to cancel a prompt or selection, and F2 to open the semantic ledger.
 
-Keep the raft afloat and all three sailors warm through the outer breakers and final crossing of tide seven. At tide resolution, the voyage ends if the raft has zero hull or any sailor has at least five cold.
+Keep the raft afloat and all three sailors warm through the outer breakers and final crossing of tide seven. The voyage ends when a watch settles with zero hull or any sailor at five or more cold. Critical cold during the plays is not yet fatal: the crew can still warm the sailor before the course settles. Older saved voyages use the rules of their original deal.
 
 ## Start a voyage
 
-- **Play solo** gives you your selected sailor’s seat and two bot crewmates. The browser saves your voyage on the device.
+- **Solo voyage** gives you your selected sailor’s seat and two bot crewmates. The browser saves your voyage on the device.
 - **Invite one friend** gives your friend the second seat, with the third sailor as a bot. **Invite two friends** gives each friend a seat. Share the private links in the crew lobby. A seat shows **Joined** when its player opens the link. You can start with open seats and friends can still join later.
 
 Use the [local quick start](../README.md#run-locally) for solo play or [start the multiplayer server](hosting.md) to play with friends.
 
 ## Chart the voyage (version 24)
 
-After salvage, choose a bearing on the physical chart. The choice changes two encounters before the final two watches and remains with the crew. The three bearings use the same starting resources and equipment draw.
+After salvage, select a bearing on the physical chart to review it, then confirm with **Set bearing**. The choice changes two encounters before the final two watches and remains with the crew. The three bearings use the same starting resources and equipment draw.
 
 - **The wreckage field:** salvage the broken hulk to recover two rations at the cost of extra swimmer cold. Its ribs threaten the hull.
 - **The lantern shoal:** take the lee of the shoal to warm both raft sailors without spare brace. There are no rations at the shoal.
@@ -25,13 +25,13 @@ The helm commits the bearing. Friends see the same map and the selected course. 
 
 1. **Choose a swimmer.** Each player can volunteer their sailor. The helm can choose a volunteer or a bot. With no volunteers, the helm can assign any sailor. The boarding preview shows normal exposure before equipment and the encounter change the outcome.
 2. **Make your play.** Each sailor can use a card or take a crew action. Humans can play in any order. Bots act after the human turns.
-3. **Resolve the tide.** Each route forecasts the resulting hull and swimmer cold. A warning names any sailor who will reach fatal cold after recovery. Sailors who do not own the decision can recommend a route by selecting it. Select it again to withdraw the recommendation. The helm normally commits the route. From version 26, a human swimmer commits the grip, drifting locker and undertow encounters. If the swimmer is a bot, the helm chooses.
+3. **Resolve the tide.** Each route forecasts the resulting hull and swimmer cold. A warning names any sailor who will reach fatal cold after recovery. Select a course to read its settled resource changes, then use **Set course** to commit. Sailors who do not own the decision select a course and use **Raise flag** to recommend it or **Lower flag** to withdraw. A flag never commits the course. A fatal course requires a separate review and confirmation. The helm normally commits the route. From version 26, a human swimmer commits the grip, drifting locker and undertow encounters. If the swimmer is a bot, the helm chooses.
 
-At the start of the voyage, the helm chooses one salvage option. The ration locker adds Pass the Tin, spare timber adds Emergency Patch, and dry canvas adds Canvas Sling. Two copies of that card join the shared deck of 23 cards.
+At the start of the voyage, the helm selects a supply to review the immediate resources and future equipment, then confirms with **Take** and the supply name. The ration locker adds Pass the Tin, spare timber adds Emergency Patch, and dry canvas adds Canvas Sling. Two copies of that card join the shared deck of 23 cards; any sailor may draw them. They do not go directly into the helm’s hand.
 
 Each sailor starts with two equipment cards. A card can have different effects on the raft and in the water. During boarding, compare both effects in the equipment preview. Drag a card into the central play area or select it and activate the illuminated central play slot. The local sailor always occupies the center of the public tableau. A sailor must have a ration to play a face that spends one. Playing equipment discards it and draws a replacement. Crew actions such as **Lash the timbers** and **Share a ration** use your turn and keep your equipment. The crew reshuffles the discard pile when the draw pile runs out.
 
-Each player sees their own hand and the crew’s public plays. During card play, open **Signals** to ask for warmth or brace, or offer a ration. Select an active flag again to lower it. The Ship’s log shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves. From version 26, announce a tentative plan to repair, brace or warm before playing. The crew sees the plan on your face-down card. A plan does not reveal your cards, reserve resources or use a turn. It clears once you play. Bots show their current tentative plans and can change them as other crew members play.
+Each player sees their own hand and the crew’s public plays. Before assignment or during card play, open **Signals** to ask for warmth or brace, or offer a ration. Select a signal, set its position or warmth target if needed, then use **Raise flag**. Use **Lower my flag** to withdraw. The raft instruments (Ship’s log in the ledger) shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves. From version 26, announce a tentative plan to repair, brace or warm before playing. The crew sees the plan on your face-down card. A plan does not reveal your cards, reserve resources or use a turn. It clears once you play. Bots show their current tentative plans and can change them as other crew members play.
 
 From rules version 19, each sailor has a signature action. It uses their turn, keeps their cards, and can be used once per voyage. The boarding portraits show where each action can be used and which actions have already been spent.
 
@@ -39,11 +39,11 @@ From rules version 19, each sailor has a signature action. It uses their turn, k
 - **Ivo** can **Caulk the seam** from the raft when the hull is damaged. Restore 1 hull without taking cold.
 - **Nell** can **Call the lull** from the raft. The swimmer takes 1 less cold from exposure this tide. Cold charged by the chosen route still applies.
 
-Open **Rules** to look up the encounter rules for your voyage. Open **Entries** to read the crew’s previous plays and tide results.
+Open **Rules** to look up the encounter rules for your voyage. The manual opens to the current phase and its chapter tabs let you jump to a topic. The version on each spread identifies current or archived rules. Open **Entries** to read the crew’s previous plays and tide results.
 
 ## Retain and combine equipment (version 25)
 
-Sounding line, Boathook, Caulking iron, Snatch block and Storm lantern are tools. Play a tool normally to replace it, or spend one additional ration from your current stock to retain it. The refit prompt shows both choices. The turn and printed costs still apply.
+Sounding line, Boathook, Caulking iron, Snatch block and Storm lantern are tools. Play a tool normally to replace it, or spend one additional ration from your current stock to retain it. The refit prompt shows both choices, the extra held ration and the resulting ration stock. Select the order and confirm it. The turn and printed costs still apply.
 
 The swimmer's Sounding line and a raft sailor's Storm lantern form a guided line for one additional brace. The swimmer's Boathook and a raft sailor's Snatch block form a salvage rig for one additional hull, up to the hull limit. The second matching play completes the pair, in either order. The public card records the actual bonus.
 
@@ -58,8 +58,8 @@ For example, Ivo can exchange one brace for one hull when the raft is damaged. M
 New voyages use eight watches across the seven tides. Tide VII has two full watches: the outer breakers and the final crossing. The first watch does not rescue the crew. All equipment, supplies, cold, hull, and creature pursuit carry into the crossing. Each sailor gets another turn, and the helm chooses a new swimmer.
 
 - The swimmer takes 2 baseline cold on tides I–III, 3 from tide IV, and 4 on the final crossing (version 31; earlier voyages rise from tide V and retain 3 on the crossing). Card effects and route costs still apply.
-- Rations are no longer guaranteed. Risky swimmer routes before the final crossing recover 1 ration; hauling the locker recovers 1, and finding the true buoy chain recovers 2. Other courses recover none. Equipment can also supply rations.
-- One brace left after hull damage shelters the two raft sailors. Each sheds 1 cold, to a minimum of zero. Without spare brace, cold holds on early tides; from the storm onward each exposed raft sailor takes 1 cold. The route forecast shows this explicitly.
+- Rations are no longer guaranteed. Ordinary risky swimmer routes before the final crossing recover 1 ration; hauling the locker recovers 1, and finding the true buoy chain or diving at the broken hulk recovers 2. The sheltered shoal and Atlantic squall offer none. From version 30 the approach gives none. Other courses recover none. Equipment can also supply rations.
+- One brace left after ordinary hull damage and any course brace payment shelters the two raft sailors. Brace does not stop a cut timber or the creature attack by the ordinary hull protection rule; pursuit has its own brace threshold. Each sheds 1 cold, to a minimum of zero. Without spare brace, cold holds on early tides; from the storm onward each exposed raft sailor takes 1 cold. The route forecast shows this explicitly.
 
 Voyages saved under versions 1–22 retain their original seven watches, normal exposure, and ration and recovery rules.
 
@@ -104,9 +104,13 @@ Let the rope drag and let brace absorb up to two hull damage, or slip the line t
 
 ### The undertow
 
-Hold on to the gear to keep the swimmer’s cards and take one extra cold. Cut the strap to take normal exposure. If the crew survives, the swimmer privately chooses which card to cut loose and carries one card for the rest of the voyage. A bot can make this choice for an absent swimmer. The encounter can appear in tides one through six from rules version 18.
+Hold on to the gear to keep the swimmer’s cards and take one extra cold. Cut the strap to take normal exposure. If the crew survives, the swimmer privately selects a card, reviews the two-to-one hand reduction, and confirms the permanent sacrifice. No replacement is drawn. The swimmer carries one card for the rest of the voyage. A bot can make this choice for an absent swimmer. The encounter can appear in tides one through six from rules version 18.
 
 </details>
+
+### Alternate ledger controls
+
+F2 opens the ledger. The ledger uses direct activation for salvage, bearing and recovery choices. Equipment play and course orders still use separate selection and activation. Its Rules dialog contains the same version-specific guidance with instructions for its own controls.
 
 ### Sound
 
@@ -114,7 +118,7 @@ Select **Sound off** or **Sound on** in the desktop header to open the sound con
 
 ### Permanent raft fittings
 
-From rules version 29, a swimmer who hauls and survives the drifting locker can spend one held ration to use the recovered material for one permanent raft fitting instead of swapping equipment. Copper ribs absorb one ordinary hull damage each watch, not a cut or creature attack. A lee screen prevents late storm exposure on the raft but does not give warmth without spare brace. A salvage cradle adds one ration to a route that already recovers supplies. The fitting persists for the rest of the voyage, and only its actual benefit appears in the settlement forecast.
+From rules version 29, a swimmer who hauls and survives the drifting locker can spend one held ration to use the recovered material for one permanent raft fitting instead of swapping equipment. Copper ribs absorb one ordinary hull damage each watch, not a cut or creature attack. A lee screen prevents late storm exposure on the raft but does not give warmth without spare brace. A salvage cradle adds one ration to a route that already recovers supplies. The fitting persists for the rest of the voyage, and only its actual benefit appears in the settlement forecast. The recovery table separates the public find from the swimmer’s private hand. Select a replacement, fitting or leave order and review the before-and-after hand and ration cost. Confirm the named order. Leaving the find preserves the hand.
 
 ### Prepared final crossings
 
@@ -122,7 +126,7 @@ From version 30, your bearing determines both watches of Tide VII. At the iron b
 
 ### Practice a watch
 
-Choose Practice a watch in the desktop harbour before starting a solo voyage or joining friends. Follow five short lessons on the real table: salvage, chart, swimmer assignment, card play and course settlement. You can select any legal choice, including a losing one. After the first watch, the receipt explains the result. Retry or exit at any point. Practice is local and temporary; it does not change the saved voyage, create a room or change the chosen crew.
+Choose Practice a watch in the desktop harbour before starting a solo voyage or joining friends. Follow five short lessons on the real table: salvage, chart, swimmer assignment, card play and course settlement. You can select any legal choice, including a losing one. After the first watch, the receipt explains the result. The separate final-crossing drill uses a fixed training crew and Ironbound deal to practise critical cold, locked courses, spare brace and the charter result. Retry or exit either drill at any point. Practice is local and temporary; it does not change the saved voyage, create a room or change the chosen crew.
 
 ### Sealed contracts and voyage journal
 

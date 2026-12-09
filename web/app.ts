@@ -1,3 +1,8 @@
+import {
+  manualRulesVersion,
+  manualVersion,
+  playingGuide,
+} from "./playing-guide.ts";
 import { journalSections, reportVoyage } from "./game/journal.ts";
 import { weatherOutlook } from "./watch-receipt.ts";
 import {
@@ -61,15 +66,12 @@ import {
   courseInfo,
   rulesVersion,
   bellBuoy,
-  falseBellExtraCold,
   secondWake,
   reefPursuit,
   seaPursuit,
   creatureIn,
-  pursuitRulesVersion,
   underRaft,
   undertowTitle,
-  gripCutDamage,
   lockerFind,
   handPreview,
   salvagePreview,
@@ -1013,7 +1015,7 @@ function routeOption(
       ...(commonHazards.length ? ["route-omen"] : []),
     ];
     option.setAttribute("aria-describedby", describedBy.join(" "));
-    option.setAttribute("aria-label", guest ? "Recommend " + name : name);
+    option.setAttribute("aria-label", "Select " + name);
     option.dataset.course = id;
     option.setAttribute("aria-pressed", "false");
     option.addEventListener("click", () => {
@@ -1898,27 +1900,6 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   select("undertow-art").hidden = !seaUndertow;
   renderGrip(grip, phase === "cards");
   table.toggleAttribute("data-routes", phase === "event");
-  select("legacy-weather-rules").hidden = survivalRules(s);
-  select("survival-rules").hidden = !survivalRules(s);
-  select("legacy-landing-exposure").hidden = survivalRules(s);
-  select("legacy-wake-exposure").hidden = survivalRules(s);
-  select("false-bell-rations").textContent = survivalRules(s)
-    ? "no rations"
-    : "1 ration";
-  select("landing-rules").hidden = s.channelMarked === undefined;
-  select("wake-rules").hidden = (s.rulesVersion ?? 1) < 6;
-  select("buoy-rules").hidden = (s.rulesVersion ?? 1) < 7;
-  select("false-bell-cold").textContent = String(
-    falseBellExtraCold(s.rulesVersion),
-  );
-  select("grip-rules").hidden = (s.rulesVersion ?? 1) < 8;
-  select("grip-cut-damage").textContent = String(gripCutDamage(s.rulesVersion));
-  select("pursuit-rules").hidden = (s.rulesVersion ?? 1) < 10;
-  select("sea-pursuit-rules").hidden =
-    (s.rulesVersion ?? 1) < pursuitRulesVersion;
-  select("locker-rules").hidden = (s.rulesVersion ?? 1) < 9;
-  select("undertow-rules").hidden = (s.rulesVersion ?? 1) < 18;
-  select("signature-rules").hidden = !s.signaturesUsed;
   const eventDescription = turn?.event?.description ?? localEvent?.[2] ?? "";
   const choosingRoute = phase === "event";
   const forecast = choosingRoute
@@ -1933,7 +1914,6 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     !forecast || (!choosingRoute && phase !== "cards" && phase !== "board");
   if (clue.textContent !== forecast) clue.textContent = forecast;
   renderWatchReadings();
-  select("deck-rules").hidden = !usesCrewDeck();
   const heads = {
     salvage: "What can you save?",
     chart: "Chart the voyage",
@@ -1952,16 +1932,14 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
       : `Waiting for ${helmName} to chart the voyage.`,
     board: "",
     cards: "",
-    event: "",
+    event: "Select a course to review it, then Set course to commit.",
     recover: cutting
       ? options.length
-        ? "Choose one card to lose for the rest of the voyage."
+        ? "Choose one card to lose permanently. Your hand shrinks to one slot."
         : `${s.crew[s.swimmer ?? -1]?.name} is cutting one card loose.`
-      : options.some(({ card }) => card)
-        ? "Choose a card to swap."
-        : options.length
-          ? "You already carry this equipment."
-          : `${s.crew[s.swimmer ?? -1]?.name} is choosing what to stow.`,
+      : options.length
+        ? "Choose an available replacement or fitting, or leave the find."
+        : `${s.crew[s.swimmer ?? -1]?.name} is choosing what to stow.`,
     won:
       landing === "reef" ? "" : "All three sailors survived the seventh tide.",
     lost:
@@ -1995,7 +1973,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     instruction =
       phase === "salvage"
         ? `You’re ${s.crew[seat]?.name}. Waiting for ${helmName} to choose salvage.`
-        : `Recommend a route to ${s.crew[turn.courseSeat]?.name ?? helmName}. Select it again to withdraw.`;
+        : `Select a course to review it, then Raise flag to recommend it to ${s.crew[turn.courseSeat]?.name ?? helmName}. Use Lower flag to withdraw.`;
   }
   let turnText = "";
   if (phase === "cards") {
@@ -2475,7 +2453,32 @@ for (const [button, id] of [
   const dialog = select(id);
   if (!(dialog instanceof HTMLDialogElement))
     throw new Error("Missing voyage dialog: " + id);
-  button.addEventListener("click", () => dialog.showModal());
+  button.addEventListener("click", () => {
+    if (id === "voyage-rules") {
+      const version = manualRulesVersion(turn ?? state);
+      const topics = playingGuide(
+        {
+          rulesVersion: version,
+          challengeId: turn ? turn.challengeId : run.challengeId,
+        },
+        "ledger",
+      );
+      select("rules-version").textContent = manualVersion(version);
+      const content = select("rules-topics");
+      content.replaceChildren();
+      for (const { left, right } of topics) {
+        for (const leaf of [left, right]) {
+          const section = element("section");
+          section.append(
+            element("h3", leaf.title),
+            ...leaf.notes.map((note) => element("p", note)),
+          );
+          content.append(section);
+        }
+      }
+    }
+    dialog.showModal();
+  });
 }
 
 soundToggle(select("sound-toggle"), select("sound-state"), () => {

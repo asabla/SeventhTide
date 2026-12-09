@@ -2767,3 +2767,17 @@ body.voyage {
     animation: none;
   }
 }
+
+#rules-topics section {
+  border-top: 1px solid #806749;
+  padding: 0.75em 0;
+}
+
+#rules-topics h3 {
+  margin: 0 0 0.3em;
+  font-family: Georgia, serif;
+}
+
+#rules-topics p + p {
+  margin-top: 0.75em;
+}

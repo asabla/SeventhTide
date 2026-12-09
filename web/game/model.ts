@@ -1,3 +1,4 @@
+import { manualRulesVersion } from "../playing-guide.ts";
 import { orderStamp, type OrderStamp } from "./crew-handoff.ts";
 import { botPlanLabel } from "./crew-planning.ts";
 import { cardCopy } from "../equipment-copy.ts";
@@ -840,7 +841,7 @@ export function projectGame(input: Projection): GameView {
     ...(s.course ? { course: s.course } : {}),
     ...(s.rig ? { rig: s.rig } : {}),
     ...(s.finalePrepared ? { finalePrepared: true } : {}),
-    rulesVersion: s.rulesVersion ?? 1,
+    rulesVersion: manualRulesVersion(s),
     title,
     forecast: practice?.complete
       ? "The drill is over. Review the settled watch before sailing in earnest."
