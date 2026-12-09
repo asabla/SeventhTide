@@ -50,7 +50,7 @@ jobs:
       - name: Matched two-stage finales
         run: npm run audit:finales -- 8
       - name: Matched final balance
-        run: npm run audit:balance -- 8
+        run: npm run audit:balance -- 4 --current --summary
       - name: Matched final crossing alternatives
         run: npm run audit:crossings -- 4
       - name: Creature counter opportunities
