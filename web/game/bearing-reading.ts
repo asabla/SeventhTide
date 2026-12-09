@@ -1,3 +1,4 @@
+import { crossingPayment } from "../finale-reading.ts";
 import {
   challengeInfo,
   courseCreature,
@@ -32,13 +33,7 @@ export function bearingReadings(version: number) {
     const finale =
       version >= finaleRulesVersion ? finales[course.id] : undefined;
     const cost = finale?.cost;
-    const payment = cost
-      ? cost.hull
-        ? `Lose ${cost.hull} hull`
-        : cost.ration
-          ? `Spend ${cost.ration} held swimmer ration`
-          : `Spend ${cost.brace} brace`
-      : undefined;
+    const payment = cost ? crossingPayment(cost) : undefined;
     return {
       id: course.id,
       name: course.name,
