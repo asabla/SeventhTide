@@ -1,12 +1,26 @@
 export const WIDTH = 1600;
-export const HEIGHT = 1000;
+/** Authored landscape stage; decision objects retain their original proportions. */
+export const HEIGHT = 900;
+export const DESIGN_HEIGHT = 1000;
+export const TABLE_SHIFT = DESIGN_HEIGHT - HEIGHT;
+export const tableY = (y: number) => y - TABLE_SHIFT;
+export const decisionY = (y: number) => y + TABLE_SHIFT;
+export const RAIL = {
+  hull: { x: 159, y: 185, bounds: [47, 124, 224, 121] as const },
+  brace: { x: 223, y: 283, bounds: [47, 255, 222, 61] as const },
+  crewY: (seat: number) => 372 + seat * 140,
+};
+export function landscapePresentation(requested: string | null) {
+  return requested === "ledger" ? "ledger" : "game";
+}
+
 export const BOARD_LEFT = 310;
 export const BOARD_RIGHT = 1570;
 export const BOARD_CENTER = 940;
 export const TIDE_ROW = 446;
 export const HAND_ROW = 805;
-export const HAND_WIDTH = 270;
-export const HAND_HEIGHT = 330;
+export const HAND_WIDTH = 280;
+export const HAND_HEIGHT = 340;
 export const TABLEAU_HEIGHT = 229;
 export const TABLEAU_WIDTH = 191;
 export const DROP_MARGIN = 18;
@@ -56,17 +70,17 @@ export function routePlaces(count: number, locked = 0): Place[] {
     return spread(
       count,
       817,
-      506,
-      Math.min(363, 960 / Math.max(1, count) - 22),
-      358,
+      512,
+      Math.min(450, 960 / Math.max(1, count) - 22),
+      372,
       22,
     );
   return spread(
     count,
     BOARD_CENTER,
-    506,
-    Math.min(363, 1150 / Math.max(1, count) - 28),
-    358,
+    512,
+    Math.min(480, 1150 / Math.max(1, count) - 28),
+    372,
     30,
   );
 }
