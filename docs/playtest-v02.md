@@ -102,6 +102,8 @@ and outcome seals use larger type. The revision was exercised on the
 monitor and the emulated phone, including a legal three-choice crossing with
 Signe, Tomas and Farah, two locked courses and one safe prepared signal.
 
+The accessible ledger was also exercised from Tide III using F2. Chose Nell, selected Share a ration, chose Ivo, reviewed Haul it aboard and confirmed with Enter. The Game view link returned to the same Tide IV state (hull 5, cold 0/1/3) with the fitted Salvage cradle.
+
 The human sessions still need to use physical phones in landscape, especially
 the smallest intended screens, and independent players on separate devices.
 Verify finger targets, safe-area insets, browser controls, reduced motion,

@@ -7,7 +7,7 @@ Use direct, formal language. Use ASD-STE100 Simplified Technical English for tec
 Follow the [local quick start](README.md#run-locally) in a fresh checkout. Use `mise exec --` for npm commands in shells without mise activation.
 
 - Implement voyage rules in `packages/rules/`. Solo play and the voyage API use the same rules. The API filters legal moves by crew seat and boarding volunteers. The client displays the available choices and their costs. Follow the [voyage rules skill](.agents/skills/seventh-tide-voyage-rules/SKILL.md) when a change affects game rules or replay.
-- Build the desktop game in `web/game/` with Phaser. The session uses the shared rules and authenticated room API directly. Do not read the ledger DOM to render or operate the game. Keep `web/ledger.html` as the separate narrow and accessible alternative. Follow the [game art skill](.agents/skills/seventh-tide-game-art/SKILL.md) when adding or replacing illustrations.
+- Build one landscape game for monitors and phones in `web/game/` with Phaser. The session uses the shared rules and authenticated room API directly. Do not read the ledger DOM to render or operate the game. Keep `web/ledger.html` as the separate narrow and accessible alternative. Follow the [game art skill](.agents/skills/seventh-tide-game-art/SKILL.md) when adding or replacing illustrations.
 - Follow the [UX skill](.agents/skills/seventh-tide-ux/SKILL.md) and [UX guide](docs/ux.md) for changes to player-facing design, assets, or behavior. Visually inspect and exercise each changed interaction in the running game before calling it complete.
 - For browser interaction and verification, use the built-in Browser. Use Playwright only when the user explicitly requests it.
 
@@ -21,7 +21,7 @@ Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 
 Write the PR body in short, direct paragraphs. Open with why the change is needed and what it lets the player, developer, or operator do. Include a design decision or limitation when it affects review. For a configuration change, give a minimal usage example. Leave file inventories to the diff and routine test results to CI.
 
-Review every PR in three passes. First check the desktop game design, including the layout, assets, and interaction. Then check correctness and whether the change serves the voyage. Finally check structure, reuse, and the cost of maintaining the change.
+Review every PR in three passes. First check the game design on a monitor and a landscape phone viewport, including the layout, assets, and interaction. Then check correctness and whether the change serves the voyage. Finally check structure, reuse, and the cost of maintaining the change.
 
 For UX changes, add one or more comments on the PR. Show the affected interaction with a screenshot, a before-and-after pair, or a short recording as appropriate. Add a brief caption that tells the reviewer what to look for. Keep other comments focused on actionable feedback or essential reviewer context.
 

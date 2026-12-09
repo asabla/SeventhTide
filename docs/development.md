@@ -17,11 +17,11 @@ Run `mise exec -- npm run dev` for Vite’s development server with live updates
 
 Follow [the repository conventions](../AGENTS.md) and review player-facing changes in the running game with the [UX guide](ux.md). For a rule change, follow the [replay compatibility steps](../.agents/skills/seventh-tide-voyage-rules/SKILL.md).
 
-### Desktop game engine
+### Landscape game engine
 
-The desktop game uses a 1600 × 1000 world. Phaser scales the world to the viewport and selects WebGL or Canvas. The [session](../web/game/session.ts) owns saved runs, room synchronization, and legal move submission. The [view model](../web/game/model.ts) projects the private hand and the public crew from the shared rules or authenticated snapshot. It does not read HTML. The [scene](../web/game/scene.ts) controls input and transitions. [Surface primitives](../web/game/surface.ts) draw physical cards, materials, controls and their animations. [Layout functions](../web/game/layout.ts) determine the fan and seat-relative play area.
+The shared Phaser game uses a 1600 × 900 landscape stage on monitors and phones. Phaser fits the stage to the safe viewport without stretching assets and selects WebGL or Canvas. The [session](../web/game/session.ts) owns saved runs, room synchronization, and legal move submission. The [view model](../web/game/model.ts) projects the private hand and the public crew from the shared rules or authenticated snapshot. It does not read HTML. The [scene](../web/game/scene.ts) controls input and transitions. [Surface primitives](../web/game/surface.ts) draw physical cards, materials, controls and their animations. [Layout functions](../web/game/layout.ts) determine the fan and seat-relative play area.
 
-F2 opens the separate ledger presentation and preserves the room and saved voyage. A narrow browser starts in the ledger automatically unless `?presentation=game` is selected. The game build has relative asset URLs so a native webview can serve it from a local origin. Multiplayer still requires the same-origin service and PostgreSQL.
+F2 or the Logbook opens the separate accessible ledger and preserves the room and saved voyage. A narrow portrait viewport prompts the player to rotate, or explicitly open the ledger. The query `?presentation=ledger` opens the ledger directly. Its Game view link returns to the same voyage. The game build has relative asset URLs so a native webview can serve it from a local origin. Multiplayer still requires the same-origin service and PostgreSQL.
 
 ### Preview the illustrated hand
 
