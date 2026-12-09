@@ -1,3 +1,4 @@
+import { manualPage, manualVersion, playingGuide } from "../playing-guide.ts";
 import {
   recoveryReading,
   recoveryOrder,
@@ -42,8 +43,6 @@ import {
   finaleIn,
   rigIds,
   courseInfo,
-  navigationRulesVersion,
-  equipmentRulesVersion,
   professions,
   professionRulesVersion,
   professionCharacter,
@@ -189,18 +188,6 @@ const blankCard: Card = {
   cost: "",
   moves: [],
 };
-const help = [
-  "Survive seven tides with all three sailors. Losing every hull point or reaching five cold on any sailor ends the voyage.",
-  "Salvage one supply as a crew. The helm chooses a swimmer each tide. The swimmer recovers a ration and normally takes two cold; the others recover one cold.",
-  "Play one equipment card or one crew action per sailor each tide. Select a card and commit it, or drag it to the crew's play area. Equipment effects depend on your position.",
-  "Crew actions keep your equipment. A signature can be used once per voyage in its stated position. A ration can warm any sailor.",
-  "Brace protects the raft. Route cards show the resulting hull, swimmer cold, rations and dangerous outcomes. The helm decides; friends can recommend a route.",
-  "The bell buoy's sequence matters. In a grip, the swimmer sets the Sounding line and a sailor on the raft sets the Boathook to pry free.",
-  "The creature may follow the raft between tides. Brace holds it back; the Wreck bell from the raft or sacrificed equipment can draw it away.",
-  "During the sixth tide, a swimmer with the Sounding line can mark the landing channel. Use the route forecasts to choose a safe landing.",
-  "An open seat has not joined. Friends can return with their private link. The helm can let a bot cover one decision; the sailor keeps their seat. A joined friend can take an unattended helm. At the end, the helm or host can prepare a rematch and the others can follow.",
-  "Tab or Shift+Tab moves between controls. Enter or Space activates a control. Escape cancels a prompt or selected card. F2 opens the alternate ledger presentation.",
-];
 
 export class VoyageScene extends VoyageSurface {
   private session!: VoyageSession;
@@ -367,7 +354,7 @@ export class VoyageScene extends VoyageSurface {
     if (panel === "signals")
       this.signalDraft = this.view?.crew[this.view.me]?.intention ?? undefined;
     this.journalEntry = undefined;
-    this.page = 0;
+    this.page = panel === "rules" && this.view ? manualPage(this.view) : 0;
     this.focusedName = "";
     this.dirty = true;
   }
@@ -6276,78 +6263,33 @@ export class VoyageScene extends VoyageSurface {
         notes: notes.slice(index * 6, index * 6 + 6),
       }));
     });
-    const notes = this.journalEntry
-      ? this.journalEntry.log
-      : entries
-        ? [...v.log, ...recap(v.result, v.crew)]
-        : survivalRules(v)
-          ? help.map((note, i) =>
-              i === 0
-                ? "Survive seven tides with all three sailors. Tide VII has two stages: break through the outer reef, then cross to the cutter. Zero hull or five cold on any sailor ends the voyage."
-                : i === 1
-                  ? `The swimmer takes 2 exposure cold, rising to 3 from tide ${stormWatch(v) === 4 ? "IV" : "V"}. Only risky routes recover rations. One brace left after hull damage shelters the raft crew: they shed 1 cold. Without it, no recovery; in the storm they take 1 cold.`
-                  : note,
-            )
-          : help;
-    if (!entries && v.rulesVersion >= navigationRulesVersion)
-      notes.push(
-        "After salvage, mark a bearing on the chart. The hulk offers extra rations at a structural risk, the shoal offers shelter, and the open Atlantic offers an early chance to sound the channel. A committed bearing stays with the crew for the voyage.",
-      );
-    if (!entries && v.rulesVersion >= equipmentRulesVersion)
-      notes.push(
-        "A tool can be refitted for one extra ration instead of drawing a replacement. The guided line links a swimmer's Sounding line with a raft Storm lantern for one additional brace. A swimmer's Boathook and a raft Snatch block form the salvage rig for one additional hull. The order of the two plays does not matter.",
-      );
-    if (!entries && v.rulesVersion >= rigRulesVersion)
-      notes.push(
-        "After hauling the drifting locker, the swimmer can use the find and spend one held ration to fit one permanent raft modification instead of swapping a card. Copper ribs reduce ordinary hull damage by one, the lee screen prevents late raft exposure, and the cradle adds a ration to routes which recover supplies.",
-      );
-    if (!entries && v.rulesVersion >= finaleRulesVersion)
-      notes.push(
-        "The bearing changes both final watches. Read the approach to secure a tow cable, find the true signal, or time the swell. A prepared crossing has its own cost and exposure effect. The ordinary landing routes remain available.",
-      );
-    if (!entries && v.rulesVersion >= 31)
-      notes.push(
-        "Heavy swell adds one incoming hull damage on ordinary storm encounters IV–VI. The sheltered shoal and special grip, locker and gear encounters retain their own rules. The final crossing starts at four swimmer exposure cold; prepare and warm the swimmer before committing.",
-      );
-    const charter = challengeInfo(v.challengeId);
-    if (!entries && charter)
-      notes.unshift(
-        `Current charter: ${charter.name}. Sail ${courseInfo(charter.course)?.name}. ${charter.objective} A rescue still counts if the charter is not met.`,
-      );
-    const perLeaf = entries ? 6 : 2;
-    const limit = perLeaf * 2;
-    const pages = entries
-      ? pageCount(entryLeaves.length, 2)
-      : pageCount(notes.length, limit);
+    const rulePages = entries ? [] : playingGuide(v);
+    const pages = entries ? pageCount(entryLeaves.length, 2) : rulePages.length;
     this.page = Math.min(this.page, pages - 1);
-    const items = notes.slice(this.page * limit, (this.page + 1) * limit);
+    const ruleSpread = rulePages[this.page];
     this.image(p, "voyage-book.webp", 162, 83, 1276, 850, false);
     const leaves = this.add.container(0, 0);
     p.add(leaves);
     const left = [268, 843];
     const width = 484;
-    const heading = this.journalEntry
-      ? reportTitle(this.journalEntry)
-      : entries
-        ? "Voyage entries"
-        : "The voyage rules";
     for (let leaf = 0; leaf < 2; leaf++) {
       const x = left[leaf] ?? 268;
+      const chapter = leaf === 0 ? ruleSpread?.left : ruleSpread?.right;
       this.tag(
         leaves,
-        entries ? "NORTH ATLANTIC · 1898" : "SEVENTH TIDE · FIELD MANUAL",
+        entries
+          ? "NORTH ATLANTIC · 1898"
+          : "FIELD MANUAL · " + manualVersion(v.rulesVersion).toUpperCase(),
         x,
         139,
         width,
-        "#795137",
+        entries ? "#795137" : "#493421",
       );
       this.label(
         leaves,
         entries
           ? (entryLeaves[this.page * 2 + leaf]?.title ?? "End of entries")
-          : leaf === 0
-            ? heading
-            : "Seamanship",
+          : (chapter?.title ?? "Field manual"),
         x,
         166,
         width,
@@ -6356,7 +6298,7 @@ export class VoyageScene extends VoyageSurface {
       this.rule(leaves, x, 227, width, 0x785b38, 0.7);
       const lines = entries
         ? (entryLeaves[this.page * 2 + leaf]?.notes ?? [])
-        : items.slice(leaf * perLeaf, (leaf + 1) * perLeaf);
+        : (chapter?.notes ?? []);
       if (!lines.length)
         this.label(
           leaves,
@@ -6369,7 +6311,7 @@ export class VoyageScene extends VoyageSurface {
       lines.forEach((note, i) => {
         const line = entries
           ? i + 1 + (entryLeaves[this.page * 2 + leaf]?.numberOffset ?? 0)
-          : i + leaf * perLeaf + this.page * limit + 1;
+          : i + leaf * 2 + this.page * 4 + 1;
         const y = 251 + i * (entries ? 89 : 242);
         this.tag(
           leaves,
@@ -6473,13 +6415,31 @@ export class VoyageScene extends VoyageSurface {
           },
         );
       });
-    } else
-      this.label(p, `Spread ${this.page + 1} of ${pages}`, 800, 943, 300, {
-        center: true,
-        size: 18,
-        italic: true,
-        color: bronze,
+    } else {
+      const step = Math.min(150, 1200 / rulePages.length);
+      rulePages.forEach(({ tab }, page) => {
+        this.button(
+          p,
+          tab,
+          800 - (rulePages.length * step) / 2 + page * step,
+          938,
+          step - 5,
+          44,
+          () => {
+            if (page === this.page) return;
+            this.bookTurn = page < this.page ? -1 : 1;
+            this.page = page;
+            playCue("page");
+            this.dirty = true;
+          },
+          {
+            small: true,
+            primary: this.page === page,
+            controlName: "Rules " + tab,
+          },
+        );
       });
+    }
     if (this.journalEntry)
       this.button(
         p,

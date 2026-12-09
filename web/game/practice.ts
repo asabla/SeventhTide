@@ -17,7 +17,7 @@ export const practiceScenarios = [
     name: "Opening watch",
     art: "first-water.jpg",
     description:
-      "Salvage, choose a swimmer, play a card and settle the first watch.",
+      "Salvage, chart a bearing, choose a swimmer, play a card and settle the first watch.",
     note: "Your chosen crew · 5 steps",
   },
   {
@@ -119,13 +119,13 @@ const guides: Readonly<Record<Phase, Step>> = {
   salvage: {
     step: 1,
     label: "Salvage",
-    hint: "Choose one supply. Read what it gives and what it costs.",
+    hint: "Select a supply to review it, then Take the named supply.",
     complete: false,
   },
   chart: {
     step: 2,
     label: "Bearing",
-    hint: "Choose a bearing. The chart describes the hazards ahead.",
+    hint: "Select a bearing to review the hazards, then Set bearing.",
     complete: false,
   },
   board: {
@@ -143,13 +143,13 @@ const guides: Readonly<Record<Phase, Step>> = {
   event: {
     step: 5,
     label: "Resolve the watch",
-    hint: "Select a course to preview the instruments; confirm the choice.",
+    hint: "Select a course to preview the instruments, then Set course.",
     complete: false,
   },
   recover: {
     step: 5,
     label: "Recover equipment",
-    hint: "Choose what to do with the find, or leave it.",
+    hint: "Select a recovery order, review the result, then confirm.",
     complete: false,
   },
   won: complete,
@@ -187,7 +187,7 @@ export function practiceGuide(
         ...base,
         step: 3,
         label: "Read the crossing",
-        hint: "Missed requirements lock routes. Compare settled hull and cold.",
+        hint: "Missed requirements lock routes. Select a course, compare the readings, then Set course.",
       };
     case "won":
     case "lost": {
