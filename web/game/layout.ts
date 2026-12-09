@@ -129,15 +129,14 @@ export function playSeatX(local: number, seat: number) {
   return seat === others[0] ? 625 : 1255;
 }
 
-// Keep every crew action above the bottom edge, including the extra manual
-// rigging order. Bounds are in the same table coordinates as the hand.
-export function crewActionRows(count: number) {
-  const step = Math.min(
-    count > 3 ? 72 : 86,
-    Math.floor(300 / Math.max(1, count)),
-  );
+// Crew actions use a separate, spacious medallion tray. Keep the extra
+// rigging order and profession choices inside the same physical surface.
+export function crewActionPlaces(count: number) {
+  const step = Math.min(204, 482 / Math.max(1, Math.ceil(count / 2)));
   return Array.from({ length: count }, (_, i) => ({
-    y: 685 + i * step,
-    h: step - 5,
+    x: 302 + (i % 2) * 505,
+    y: 330 + Math.floor(i / 2) * step,
+    w: 486,
+    h: step - 16,
   }));
 }

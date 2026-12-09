@@ -112,3 +112,30 @@ Rules 34 gives each ordinary encounter a named course and a short tactical clue.
 Creature reactions use the painted encounter crop and the confirmed watch receipt. The Iron Maw sheds broken foam, the Lantern Mimic has a receding or failing amber reflection, and the Drowned Choir has three cold pressure waves. A committed tackle or brace can hold the threat but does not imply that a course has settled. A missed counter warns without charging hypothetical damage. A confirmed attack identifies its actual resource in the receipt. The artwork, cards, and numerical readings stay fixed; reaction effects and foley share a bounded transition clock and never repeat on reload or poll. Muted and reduced-motion play retain the same written readings.
 
 The end of a voyage is a separate painted scene. The terminal condition selects comfortable rescue, narrow rescue, raft failure, fatal cold with the raft intact, or a combined loss. The ending appears immediately after the final confirmed course; a deliberate **Review final watch** control opens the exact receipt. Portraits state both final cold and rescue status; sailors below the cold limit are still not rescued if the voyage fails. The journal retains the event, course, charter verdict, full resource before-and-after details and surviving alternatives. The final controls remain usable during every fade, and restoring a saved result does not replay its reveal or coda.
+
+### Decision density
+
+Use one shared hierarchy on the desktop and on a landscape phone. A phase is
+not a page of data: the table shows the current decision and its immediate
+costs. Keep the physical materials, portraits and equipment cards. Move
+secondary information into a deliberate game surface, not a hover tooltip.
+Nothing that changes legality, ownership, or irreversible consequences may
+be hidden behind audio, motion, or a different input method.
+
+| Phase    | Primary interaction                   | Always visible                                                                        | Deliberate inspection                                                           |
+| -------- | ------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Salvage  | Select and take one supply            | Supply outcomes, hull, crew                                                           | Logbook                                                                         |
+| Chart    | Select and set bearing                | Course trade-offs and charter                                                         | Chart and rules                                                                 |
+| Boarding | Choose swimmer or volunteer           | Baseline cold, warmth required, public water plan                                     | Own equipment cards, conditional route requirements, crew skills and raft plans |
+| Cards    | Select or drag, then commit           | Hand, local slot, other plays, current pressure, danger and conditional course status | Watch notes and crew action medallions                                          |
+| Course   | Select, review, confirm               | Forecasts, danger, locked courses and authority                                       | Selected course breakdown and last watch                                        |
+| Recovery | Choose equipment or fitting, or leave | Current hand, find, permanent costs                                                   | Detailed target or fitting reading                                              |
+| Ending   | Review or sail again                  | Actual ending, crew outcome and final cause                                           | Exact receipt and journal                                                       |
+
+The logbook keeps the chart, entries, reference rules, invitations, mixer and
+accessible ledger together. Live crew signals remain direct. The watch notes
+do not commit any move, and a conditional reading remains conditional while
+notes are closed. The crew action tray selects an order only; the same
+play slot and target confirmation commit it. A closed tray must not hide a
+fatal or recoverable danger. Use large, named tap targets and preserve a
+selection when opening or closing reference material.
