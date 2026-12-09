@@ -1,3 +1,4 @@
+import type { EncounterRequirement } from "@seventh-tide/rules";
 import type { GameView } from "./model.ts";
 import { routeDanger } from "./model.ts";
 
@@ -127,4 +128,19 @@ export function confirmFatalCourse(
     action.inevitable === inevitable
     ? action.route
     : undefined;
+}
+
+/** At settlement only the missing rig matters. Keep the full tool list in
+ * Watch notes and derive the short plaque from the public tackle, not hands. */
+export function lockedRequirementDetail(
+  requirement: EncounterRequirement,
+  sighting: GameView["sighting"],
+) {
+  const tackle = sighting?.tackle;
+  if (requirement.id !== "pry" || !tackle) return requirement.detail;
+  return [
+    "Water rig · " + (tackle.line ? "set" : "missed"),
+    "Raft rig · " + (tackle.hook ? "set" : "missed"),
+    "Tools in Watch notes",
+  ].join("\n");
 }

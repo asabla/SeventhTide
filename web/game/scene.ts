@@ -124,6 +124,7 @@ import {
   availableCourse,
   courseAction,
   coursePrompt,
+  lockedRequirementDetail,
   confirmFatalCourse,
   noSurvivingCourse,
   draftCourse,
@@ -4539,62 +4540,64 @@ export class VoyageScene extends VoyageSurface {
       );
       return;
     }
+    // A closed course is a requirement plaque, not another illustrated
+    // choice. Reserve a separate footer for its unavailable status.
     const compact = place.h < 130;
-    if (!compact) {
-      this.image(
-        plate,
-        routeArt(requirement.id, v.title),
-        x + 7,
-        y + 7,
-        53,
-        53,
-        true,
-      ).setAlpha(0.46);
-      this.rect(plate, x + 7, y + 7, 53, 53, 0x0a1918, 0.35, 4, 0x7c6a50);
-    }
-    this.image(
+    this.rect(
       plate,
-      "marker-warning.webp",
-      compact ? x + 8 : x + 24,
-      compact ? y + 8 : y + 24,
-      20,
-      20,
-      false,
+      x + 4,
+      y + 4,
+      place.w - 8,
+      place.h - 8,
+      0x101d1c,
+      0.91,
+      4,
+      0x7b6d54,
     );
-    this.label(
+    this.image(plate, "marker-warning.webp", x + 10, y + 9, 20, 20, false);
+    const title = this.label(
       plate,
       requirement.name,
-      x + (compact ? 32 : 68),
-      y + 7,
-      place.w - (compact ? 42 : 78),
+      x + 35,
+      y + 8,
+      place.w - 46,
       {
-        size: compact ? 19 : 21,
+        size: 22,
         bold: true,
-        maxHeight: compact ? 34 : 46,
+        maxHeight: compact ? 32 : 44,
         color: muted,
       },
     );
+    const detailTop = y + Math.max(34, title.height + 13);
+    const footerTop = y + place.h - 29;
     this.label(
       plate,
-      requirement.detail,
+      lockedRequirementDetail(requirement, v.sighting),
       x + 11,
-      y + (compact ? 40 : 60),
+      detailTop,
       place.w - 22,
       {
-        size: compact ? 17 : 19,
+        size: 22,
         bold: true,
-        maxHeight: compact ? 33 : place.h - 88,
+        maxHeight: footerTop - detailTop - 5,
         color: bronze,
       },
     );
-    this.tag(
+    this.rule(plate, x + 11, footerTop, place.w - 22, 0xb59761, 0.38);
+    this.label(
       plate,
       requirement.timing.toUpperCase(),
       place.x,
-      y + place.h - 26,
-      place.w - 18,
-      red,
-      true,
+      footerTop + 5,
+      place.w - 16,
+      {
+        size: 19,
+        bold: true,
+        sans: true,
+        color: red,
+        center: true,
+        maxHeight: 21,
+      },
     );
   }
   private resolution(p: Layer, v: GameView, prior?: GameView) {
