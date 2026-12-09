@@ -382,6 +382,25 @@
         <div id="deck-side" hidden></div>
       </section>
     </main>
+    <dialog id="retry-deal" class="voyage-dialog" aria-labelledby="retry-title">
+      <form method="dialog" class="dialog-heading">
+        <h2 id="retry-title">Sail again</h2>
+        <button type="submit">Close</button>
+      </form>
+      <p id="retry-consent"></p>
+      <section aria-label="Same deal">
+        <p id="retry-deal-detail"></p>
+        <button type="button" id="retry-same" class="clasp-control">
+          Retry this deal
+        </button>
+      </section>
+      <section aria-label="Fresh deal">
+        <p id="fresh-deal-detail"></p>
+        <button type="button" id="retry-fresh" class="clasp-control">
+          Draw a fresh deal
+        </button>
+      </section>
+    </dialog>
     <dialog
       class="voyage-dialog"
       id="fatal-course"

@@ -1,3 +1,4 @@
+import type { SavedRun } from "../saved-run.ts";
 import { charterSettlement } from "../charter-reading.ts";
 import {
   characters,
@@ -321,4 +322,17 @@ export function journalSections(
     }),
     ...underway,
   ];
+}
+
+export function soloJournalId(run: SavedRun) {
+  return (
+    "solo:" +
+    (run.runId ??
+      [
+        run.seed,
+        run.rulesVersion,
+        run.roster?.join("-"),
+        run.history.join(","),
+      ].join(":"))
+  );
 }

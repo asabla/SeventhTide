@@ -1,3 +1,4 @@
+import { isRetryMode, type RetryMode } from "../shared/voyage-retry.ts";
 import {
   defaultRoster,
   courses,
@@ -355,6 +356,8 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     typeof value.crewLaunched === "boolean" &&
     typeof value.crewRevision === "number" &&
     (value.rematchId === null || typeof value.rematchId === "string") &&
+    (value.rematchMode === null || isRetryMode(value.rematchMode)) &&
+    (value.departureMode === null || isRetryMode(value.departureMode)) &&
     typeof value.sameCrew === "boolean" &&
     sailor(value.helmSeat) &&
     sailor(value.courseSeat) &&
@@ -608,16 +611,26 @@ export async function hostRoom(
   location.assign(roomUrl(room));
 }
 
-export async function prepareRematch(room: Room) {
+export async function prepareRematch(room: Room, mode?: RetryMode) {
   const response = await fetch(
     `/api/voyages/${encodeURIComponent(room.id)}/rematch`,
     {
       method: "POST",
-      headers: { Authorization: "Bearer " + room.token },
+      headers: {
+        Authorization: "Bearer " + room.token,
+        ...(mode ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(mode ? { body: JSON.stringify({ mode }) } : {}),
     },
   );
-  if (!response.ok)
-    throw new Error("Could not prepare the next voyage. Try again.");
+  if (!response.ok) {
+    const error: unknown = await response.json().catch(() => null);
+    throw new Error(
+      record(error) && typeof error.error === "string"
+        ? error.error
+        : "Could not prepare the next voyage. Try again.",
+    );
+  }
   const value: unknown = await response.json();
   if (!record(value) || typeof value.id !== "string")
     throw new Error("The next voyage is unavailable.");

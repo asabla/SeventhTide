@@ -1,6 +1,8 @@
+import type { RetryMode } from "../../shared/voyage-retry.ts";
 import { orderStamp, type OrderStamp } from "./crew-handoff.ts";
 import {
   reportVoyage,
+  soloJournalId,
   readJournal,
   mergeJournal,
   saveJournal,
@@ -30,7 +32,7 @@ import {
 } from "@seventh-tide/rules/crew";
 import type { RoomSnapshot } from "../../server/voyages.ts";
 import type { CrewIntent } from "../../shared/crew-signals.ts";
-import { parseSavedRun, type SavedRun } from "../saved-run.ts";
+import { parseSavedRun, repeatSavedRun, type SavedRun } from "../saved-run.ts";
 import {
   hostRoom,
   readRoom,
@@ -99,7 +101,7 @@ export class VoyageSession {
     this.state = state;
     const roomId = new URLSearchParams(location.search).get("room");
     this.room = roomId ? readRoom(roomId) : null;
-    this.setup = !this.room && !run.history.length;
+    this.setup = !this.room && !run.begun && !run.history.length;
     if (!this.room) {
       const restored = finishBotTurns(state, 1);
       if (restored.history.length) this.record(restored);
@@ -126,16 +128,7 @@ export class VoyageSession {
     const source = this.shared ?? this.state;
     const report = reportVoyage(source, this.challengeId);
     if (!report) return;
-    const id = this.shared
-      ? "room:" + this.shared.id
-      : "solo:" +
-        (this.run.runId ??
-          [
-            this.run.seed,
-            this.run.rulesVersion,
-            this.run.roster?.join("-"),
-            this.run.history.join(","),
-          ].join(":"));
+    const id = this.shared ? "room:" + this.shared.id : soloJournalId(this.run);
     const disk = this.journal;
     if (
       disk.some((e) => e.id === id) ||
@@ -304,12 +297,13 @@ export class VoyageSession {
   }
   solo() {
     if (this.room || !this.setup) return;
+    this.run.begun = true;
     this.setup = false;
     this.error = "";
     this.save();
     this.changed();
   }
-  retryDeal() {
+  retryDeal(mode: RetryMode = "retry") {
     if (
       this.room ||
       this.practiceActive ||
@@ -317,7 +311,7 @@ export class VoyageSession {
       (this.state.phase !== "won" && this.state.phase !== "lost")
     )
       return;
-    this.run = { ...this.run, runId: crypto.randomUUID(), history: [] };
+    this.run = repeatSavedRun(this.run, mode);
     this.state = start(
       this.run.seed,
       this.run.rulesVersion ?? 1,
@@ -325,6 +319,7 @@ export class VoyageSession {
     );
     this.setup = false;
     this.error = "";
+    this.notice = "";
     this.save();
     this.changed();
   }
@@ -499,12 +494,22 @@ export class VoyageSession {
     }
     this.changed();
   }
-  async rematch() {
+  async rematch(mode?: RetryMode) {
     if (!this.room || !this.shared || this.busy) return;
+    if (!this.shared.rematchId && !mode) return;
+    if (mode && this.shared.rematchId && this.shared.rematchMode !== mode) {
+      this.fail(
+        new Error(
+          "The crew has prepared a different deal. Join it from the report.",
+        ),
+      );
+      return;
+    }
     this.busy = true;
     this.changed();
     try {
-      const id = this.shared.rematchId ?? (await prepareRematch(this.room));
+      const id =
+        this.shared.rematchId ?? (await prepareRematch(this.room, mode));
       location.assign(roomUrl({ id, token: this.room.token }));
     } catch (error) {
       this.busy = false;

@@ -1,3 +1,4 @@
+import type { RetryMode } from "../shared/voyage-retry.ts";
 import {
   isCrewRoster,
   isChallenge,
@@ -5,12 +6,15 @@ import {
   type ChallengeId,
   isRulesVersion,
   rosterRulesVersion,
+  rulesVersion,
+  defaultRoster,
   type CrewRoster,
   type RulesVersion,
 } from "@seventh-tide/rules";
 export interface SavedRun {
   rulesVersion?: RulesVersion;
   runId?: string;
+  begun?: true;
   challengeId?: ChallengeId;
   roster?: CrewRoster;
   seed: number;
@@ -45,6 +49,10 @@ export function parseSavedRun(saved: string): SavedRun {
       throw new Error("Invalid run identity.");
     run.runId = value.runId;
   }
+  if ("begun" in value) {
+    if (value.begun !== true) throw new Error("Invalid voyage departure.");
+    run.begun = true;
+  }
   if ("challengeId" in value) {
     if (
       !isChallenge(value.challengeId) ||
@@ -63,4 +71,20 @@ export function parseSavedRun(saved: string): SavedRun {
     run.roster = value.roster;
   }
   return run;
+}
+
+/** Create a new run identity without modifying the completed run. A fixed
+ * charter owns its seed, so a fresh deal starts without that charter. */
+export function repeatSavedRun(run: SavedRun, mode: RetryMode): SavedRun {
+  const runId = crypto.randomUUID();
+  if (mode === "retry") return { ...run, begun: true, runId, history: [] };
+  const random = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+  return {
+    rulesVersion,
+    roster: run.roster ?? defaultRoster,
+    begun: true,
+    runId,
+    seed: random === run.seed ? (random + 1) >>> 0 : random,
+    history: [],
+  };
 }
