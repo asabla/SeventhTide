@@ -139,6 +139,7 @@ export interface GameView {
   course?: CourseId;
   rig?: RigId;
   finalePrepared?: true;
+  channelMarked?: true;
   rulesVersion: number;
   title: string;
   forecast: string;
@@ -841,6 +842,7 @@ export function projectGame(input: Projection): GameView {
     ...(s.course ? { course: s.course } : {}),
     ...(s.rig ? { rig: s.rig } : {}),
     ...(s.finalePrepared ? { finalePrepared: true } : {}),
+    ...(s.channelMarked ? { channelMarked: true } : {}),
     rulesVersion: manualRulesVersion(s),
     title,
     forecast: practice?.complete

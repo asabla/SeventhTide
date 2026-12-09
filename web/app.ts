@@ -1,3 +1,4 @@
+import { approachCourseReading, finaleReading } from "./finale-reading.ts";
 import {
   manualRulesVersion,
   manualVersion,
@@ -994,6 +995,8 @@ function routeOption(
     cost.append(element("span", "The creature takes the lost gear."));
   if (id === "haul-locker" && forecast.outcome === "recover")
     cost.append(element("span", `${sailor?.name} may swap one card.`));
+  const approach = approachCourseReading(position, route);
+  if (approach) cost.append(element("strong", approach));
   const breakdown = element("span", "", "course-breakdown");
   for (const reading of courseReadings(route.breakdown))
     breakdown.append(element("span", reading.text));
@@ -1687,7 +1690,9 @@ function renderWatchReadings() {
   const requirements = select("encounter-requirements");
   const beforeEvent = s.phase === "board" || s.phase === "cards";
   const conditions = beforeEvent
-    ? (turn?.requirements ?? encounterRequirements(state))
+    ? (turn?.requirements ?? encounterRequirements(state)).filter(
+        ({ id }) => id !== "prepare",
+      )
     : [];
   requirements.hidden = !conditions.length;
   requirements.replaceChildren(
@@ -1698,6 +1703,38 @@ function renderWatchReadings() {
       ),
     ),
   );
+  const finale =
+    beforeEvent || s.phase === "event"
+      ? finaleReading(s, turn?.requirements ?? encounterRequirements(state))
+      : undefined;
+  const milestones = select("finale-milestones");
+  milestones.hidden = !finale;
+  milestones.replaceChildren();
+  if (finale) {
+    for (const [title, detail] of [
+      [
+        "1 · Breakers · " + finale.status,
+        finale.preparation + " · " + finale.condition,
+      ],
+      [
+        "2 · Crossing · +" + finale.crossingExposure + " base cold",
+        (finale.missed ? "Locked · " : "") +
+          finale.crossing +
+          (finale.missed ? "" : " · optional") +
+          " · " +
+          finale.payment +
+          " · " +
+          finale.relief +
+          (finale.approach
+            ? " · " + finale.transition
+            : " · " + finale.crossingStatus),
+      ],
+    ]) {
+      const item = element("div");
+      item.append(element("strong", title), element("span", detail));
+      milestones.append(item);
+    }
+  }
   const outlook = weatherOutlook(s);
   const danger =
     watch && watchDangerReading(watch, !!projection, Object.values(forecasts));

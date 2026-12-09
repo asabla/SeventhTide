@@ -1,5 +1,6 @@
 import {
   baseExposure,
+  finales,
   lastWatch,
   raftRecovery,
   rigs,
@@ -41,7 +42,18 @@ export function watchReceiptReadings(
       settlementRation: (end?.ration ?? 0) - (onDeck?.ration ?? 0),
     };
   });
+  const approach =
+    result.tide === 7
+      ? Object.values(finales).find(
+          (finale) => finale.approach[0] === result.event,
+        )
+      : undefined;
   return {
+    preparation: approach
+      ? result.finalePrepared
+        ? approach.ready
+        : "No preparation secured"
+      : undefined,
     title: `${tideName(result.tide)} · ${result.event}`,
     course: result.choice,
     hull: `Hull ${opening.hull} → ${after.hull} · ${signedDelta(after.hull - opening.hull)} net`,
@@ -79,6 +91,7 @@ export function weatherOutlook(position: WeatherPosition) {
   const raftCold = -raftRecovery({ ...target, guard: 0 });
   const crossing = target.tide === final;
   return {
+    raftCold,
     short: `${crossing ? "CROSSING" : "STORM"} ${beforeChange ? "NEXT" : "HERE"} · WATER +${exposure}${raftCold > 0 ? " · RAFT +1 EXPOSED" : ""}`,
     detail: `${beforeChange ? "Next watch" : "This watch"}: swimmer +${exposure} base cold · ${raftCold > 0 ? "raft +1 cold without shelter" : "raft cold holds without spare brace"}${crossing || (position.rulesVersion ?? 1) < stormRulesVersion ? "" : " · ordinary swells may add 1 hull pressure"}.`,
   };
