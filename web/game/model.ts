@@ -3,7 +3,11 @@ import { botPlanLabel } from "./crew-planning.ts";
 import { cardCopy } from "../equipment-copy.ts";
 import { reportVoyage, type VoyageReport } from "./journal.ts";
 import { challengeInfo, type ChallengeId } from "@seventh-tide/rules";
-import { practiceGuide, type PracticeGuide } from "./practice.ts";
+import {
+  practiceGuide,
+  type PracticeGuide,
+  type PracticeScenario,
+} from "./practice.ts";
 import {
   baseExposure,
   rigs,
@@ -439,6 +443,7 @@ export function recap(
 export interface Projection {
   state: Voyage;
   practiceActive?: boolean;
+  practiceScenario?: PracticeScenario;
   challengeId?: ChallengeId | undefined;
   shared?: RoomSnapshot | undefined;
   setup: boolean;
@@ -495,7 +500,9 @@ export function projectGame(input: Projection): GameView {
   const { state, shared, online, setup } = input;
   const s = shared ?? state;
   const practice =
-    input.practiceActive && !online ? practiceGuide(state) : undefined;
+    input.practiceActive && !online
+      ? practiceGuide(state, input.practiceScenario)
+      : undefined;
   const me = shared?.seat ?? 0,
     helm = shared?.helmSeat ?? 0,
     humans = shared?.players ?? 1;
@@ -554,7 +561,9 @@ export function projectGame(input: Projection): GameView {
     s.tideResult?.event ??
     "The open sea";
   const title = practice?.complete
-    ? "First watch settled"
+    ? practice.scenario === "crossing"
+      ? "The crossing settled"
+      : "First watch settled"
     : mode === "setup"
       ? "Seventh Tide"
       : mode === "lobby"
