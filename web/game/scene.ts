@@ -1,3 +1,4 @@
+import { bearingReadings, bearingCharterWarning } from "./bearing-reading.ts";
 import {
   draftDecision,
   retainDecision,
@@ -31,17 +32,13 @@ import {
   rigRulesVersion,
   finaleRulesVersion,
   finaleIn,
-  finales,
   isRig,
-  courses,
   courseInfo,
   navigationRulesVersion,
   equipmentRulesVersion,
   professions,
   professionRulesVersion,
   professionCharacter,
-  creatureRulesVersion,
-  courseCreature,
   characters,
   maxHull,
   coldLimit,
@@ -308,6 +305,12 @@ export class VoyageScene extends VoyageSurface {
         this.focusedName = course ? `Select ${course.name}` : "";
       }
       this.courseDraft = undefined;
+      if (this.decisionDraft) {
+        const move = this.view?.moves.find(
+          ({ id }) => id === this.decisionDraft?.id,
+        );
+        this.focusedName = move ? `Select ${move.name}` : "";
+      }
       this.decisionDraft = undefined;
       this.dirty = true;
     });
@@ -2344,17 +2347,18 @@ export class VoyageScene extends VoyageSurface {
     );
   }
   private navigation(p: Layer, v: GameView, animate: boolean) {
-    const helm = v.me === v.helm;
+    const choosing = v.mode === "chart" && !v.course;
+    const draft = choosing ? confirmDecision(v, this.decisionDraft) : undefined;
     const title = v.course
       ? `${courseInfo(v.course)?.name ?? "Voyage"} · Watch ${v.tide} of 8`
-      : helm
-        ? "Mark a bearing · the current will carry you onward"
+      : v.moves.length
+        ? "Compare bearings · select one to review"
         : `${v.crew[v.helm]?.name ?? "The helm"} is plotting a bearing`;
-    const contract = challengeInfo(v.challengeId);
+    const charter = challengeInfo(v.challengeId);
     this.tag(
       p,
-      contract
-        ? `${contract.name.toUpperCase()} · ${courseInfo(contract.course)?.name} · ${contract.objective}`
+      charter
+        ? `${charter.name.toUpperCase()} · ${courseInfo(charter.course)?.name} · ${charter.objective}`
         : title,
       BOARD_CENTER,
       308,
@@ -2364,33 +2368,36 @@ export class VoyageScene extends VoyageSurface {
     );
     const chart = this.add.container(0, 0);
     p.add(chart);
-    this.rect(chart, 332, 342, 1216, 631, 0x071114, 0.7, 5);
-    this.image(chart, "voyage-chart.webp", 337, 336, 1206, 636);
-    const origin = { x: BOARD_CENTER, y: 883 };
+    this.rect(chart, 332, 342, 1216, 572, 0x071114, 0.7, 5);
+    this.image(chart, "voyage-chart.webp", 337, 336, 1206, 573, false);
+    const traces = this.add.container(0, 0);
+    chart.add(traces);
+    const origin = { x: BOARD_CENTER, y: 900 };
     const destination = { x: BOARD_CENTER, y: 479 };
     const points = [
-      { x: 560, y: 709 },
-      { x: 940, y: 709 },
-      { x: 1320, y: 709 },
+      { x: 560, y: 568 },
+      { x: 940, y: 568 },
+      { x: 1320, y: 568 },
     ];
-    courses.forEach((course, i) => {
+    bearingReadings(v.rulesVersion).forEach((course, i) => {
       const point = points[i];
       if (!point) return;
-      const x = point.x - 168,
-        y = 736;
-      const layer = this.add.container(0, 0);
+      const w = 352;
+      const x = point.x - w / 2;
+      const y = 588;
+      const committed = v.course === course.id;
+      const selected = draft?.id === course.id;
+      const active = committed || selected;
       const line = this.add.graphics();
-      chart.add([line, layer]);
-      const trace = (active: boolean) => {
+      traces.add(line);
+      const trace = (highlight: boolean) => {
         line
           .clear()
           .lineStyle(
-            active ? 3 : 2,
-            active ? 0x8d442c : 0x695b39,
-            active ? 1 : 0.77,
+            highlight ? 3 : 2,
+            highlight ? 0x8d442c : 0x695b39,
+            highlight ? 1 : 0.77,
           );
-        // Plot dashed bearings in ink on the physical chart, with an empty
-        // margin around each engraved landmark instead of hiding the art.
         for (const [from, to] of [
           [origin, point],
           [point, destination],
@@ -2406,31 +2413,29 @@ export class VoyageScene extends VoyageSurface {
             );
           }
         }
-        line.fillStyle(0xdbc198, 1).fillCircle(point.x, point.y, 11);
         line
-          .lineStyle(3, active ? 0x8d442c : 0x695b39)
-          .strokeCircle(point.x, point.y, 11);
+          .fillStyle(highlight ? 0x984f31 : 0xdbc198, 1)
+          .fillCircle(point.x, point.y, 12);
+        line
+          .lineStyle(3, highlight ? 0xf0d5a0 : 0x695b39)
+          .strokeCircle(point.x, point.y, 12);
       };
-      const selected = v.course === course.id;
-      trace(selected);
-      if (v.course && !selected) line.setAlpha(0.4);
-      if (selected) {
-        // The vessel token shows progress along the committed bearing. It
-        // conveys watch progress, not a promise about hidden encounter order.
+      trace(active);
+      if (v.course && !committed) line.setAlpha(0.4);
+      if (committed) {
+        // The pin marks public watch progress, not the hidden encounter order.
         const progress = Math.min(
           1,
           (v.tide - 1 + Number(v.mode === "won")) / 8,
         );
-        // The bearing is chosen in the prologue, so move the pin between
-        // the selected landmark and the cutter, clear of the chart labels.
         const tokenX = point.x + (destination.x - point.x) * progress;
         const tokenY = point.y + (destination.y - point.y) * progress;
         const pin = this.add.graphics();
-        chart.add(pin);
+        traces.add(pin);
         pin.fillStyle(0x76402d, 1).fillCircle(tokenX, tokenY, 15);
         pin.lineStyle(2, 0xf3d8a1, 1).strokeCircle(tokenX, tokenY, 15);
         this.image(
-          chart,
+          traces,
           "marker-anchor.webp",
           tokenX - 9,
           tokenY - 9,
@@ -2439,84 +2444,200 @@ export class VoyageScene extends VoyageSurface {
           false,
         );
       }
-      this.rect(layer, x, y, 336, 145, 0xe7d0a9, 0.88, 3);
-      this.tag(layer, course.bearing, point.x, y + 4, 316, "#684a32", true);
-      this.label(layer, course.name, point.x, y + 26, 324, {
+      const layer = this.add.container(0, 0);
+      chart.add(layer);
+      this.rect(layer, x + 3, y + 5, w, 318, 0x302415, 0.47, 3);
+      this.rect(
+        layer,
+        x,
+        y,
+        w,
+        318,
+        0xe7d0a9,
+        1,
+        3,
+        active ? 0x91442b : 0x92734f,
+      );
+      this.image(layer, "abyss-face.webp", x + 5, y + 5, w - 10, 308, false);
+      this.rect(layer, x + 9, y + 9, w - 18, 288, 0xe7d0a9, 0.4, 2);
+      this.rect(
+        layer,
+        x + 5,
+        y + 5,
+        w - 10,
+        308,
+        0,
+        0,
+        1,
+        active ? 0x91442b : 0xaa8c62,
+      );
+      this.tag(layer, course.bearing, point.x, y + 8, w - 16, "#684a32", true);
+      this.label(layer, course.name, point.x, y + 29, w - 22, {
         center: true,
         bold: true,
-        size: 29,
+        size: 27,
         color: ink,
-        maxHeight: 40,
+        maxHeight: 32,
       });
-      const threat =
-        v.rulesVersion >= creatureRulesVersion
-          ? courseCreature(course.id)
-          : undefined;
-      const summary =
-        threat?.id === "maw"
-          ? "Hulk supplies · Iron Maw needs 2 brace"
-          : threat?.id === "mimic"
-            ? "Shoal shelter · Mimic needs 2 brace"
-            : threat?.id === "choir"
-              ? "Early channel · Choir threatens the swimmer"
-              : course.description;
+      const left = x + 15;
+      const width = w - 30;
+      const read = (
+        tag: string,
+        reading: string,
+        top: number,
+        color = ink,
+        height = 30,
+      ) => {
+        this.label(layer, tag, left, y + top, 76, {
+          size: 16,
+          bold: true,
+          sans: true,
+          color: "#6b4931",
+        });
+        this.label(layer, reading, left + 80, y + top - 1, width - 80, {
+          size: 20,
+          color,
+          maxHeight: height,
+        });
+      };
+      this.rule(layer, left, y + 64, width, 0x94764f);
+      read("BENEFIT", course.benefit, 70, "#28564b", 38);
+      read("RISK", course.risk, 110, "#75402c", 28);
+      this.rule(layer, left, y + 136, width, 0x94764f);
+      const threat = course.creature;
+      read(
+        "PURSUIT",
+        threat ? threat.name.replace(/^The /, "") : "The creature",
+        141,
+        "#75402c",
+        26,
+      );
       this.label(
         layer,
-        summary +
-          (v.rulesVersion >= finaleRulesVersion
-            ? "\nFinale: " + finales[course.id].condition
-            : ""),
-        point.x,
-        y + 64,
-        308,
+        threat ? threat.threat : "Extra swimmer cold when closing.",
+        left,
+        y + 166,
+        width,
         {
-          center: true,
-          size: v.rulesVersion >= finaleRulesVersion ? 17 : threat ? 18 : 20,
-          color: ink,
-          maxHeight: 51,
+          size: 18,
+          color: "#75402c",
+          maxHeight: 37,
         },
       );
-      if (v.course) {
-        this.tag(
-          layer,
-          selected ? "BEARING SET" : "NOT TAKEN",
-          point.x,
-          y + 120,
-          300,
-          selected ? "#743c28" : "#685944",
-          true,
-        );
+      read("COUNTER", course.counter, 203, ink, 26);
+      if (course.preparation && course.payment) {
+        this.rule(layer, left, y + 230, width, 0x94764f);
+        read("VII PREP", course.preparation, 234, ink, 26);
+        read("VIII COST", course.payment, 260, "#28564b", 28);
+        if (course.relief)
+          this.label(layer, course.relief, left + 80, y + 282, width - 80, {
+            size: 18,
+            color: "#28564b",
+            maxHeight: 22,
+          });
+      } else {
+        this.label(layer, "Brace to hold it back.", point.x, y + 240, w - 20, {
+          center: true,
+          size: 20,
+          color: ink,
+          italic: true,
+        });
       }
-      const move =
-        v.mode === "chart"
-          ? v.moves.find(({ id }) => id === course.id)
-          : undefined;
-      if (move && !v.busy) {
-        this.tag(
-          layer,
-          "SET COURSE  ›",
-          point.x,
-          y + 120,
-          300,
-          "#743c28",
-          true,
-        );
+      const permitted =
+        choosing && v.moves.some((move) => move.id === course.id) && !v.busy;
+      if (permitted) {
         this.zone(
           layer,
           x,
           530,
-          336,
-          351,
-          course.name,
+          w,
+          y + 318 - 530,
+          `Select ${course.name}`,
           () => {
-            this.session.act(move.id, v.order);
+            if (this.locked || !this.session.acceptsOrder(v.order)) return;
+            this.decisionDraft = selected
+              ? undefined
+              : draftDecision(v, course.id);
+            playCue("lift");
+            this.dirty = true;
           },
-          trace,
+          (on) => trace(active || on),
+        );
+      }
+      if (active) {
+        this.rect(
+          chart,
+          point.x - 93,
+          y - 52,
+          186,
+          27,
+          0x64371f,
+          0.95,
+          3,
+          0xc49b61,
+        );
+        this.tag(
+          chart,
+          committed ? "BEARING SET" : "SELECTED",
+          point.x,
+          y - 49,
+          180,
+          "#f4d8a0",
+          true,
         );
       }
     });
     this.tag(chart, "RESCUE CUTTER", destination.x, 387, 250, ink, true);
-    this.tag(chart, "THE WRECK", origin.x, 931, 250, ink, true);
+    if (v.rulesVersion >= finaleRulesVersion)
+      this.label(
+        chart,
+        "Prepare in VII to unlock an optional crossing in VIII",
+        destination.x,
+        358,
+        620,
+        { center: true, bold: true, size: 21, color: ink },
+      );
+    if (choosing) {
+      const warning = bearingCharterWarning(v, draft?.id);
+      const instruction =
+        warning ??
+        (draft
+          ? "This bearing cannot be changed after setting it."
+          : v.moves.length
+            ? "Select a bearing. Then set the course."
+            : title);
+      this.label(p, instruction, BOARD_CENTER, 909, 1170, {
+        center: true,
+        size: 20,
+        bold: true,
+        color: warning ? red : ivory,
+        maxHeight: 28,
+      });
+      if (v.moves.length)
+        this.button(
+          p,
+          draft ? `Set bearing · ${draft.name}` : "Select a bearing first",
+          BOARD_CENTER - 235,
+          939,
+          470,
+          53,
+          () => {
+            const move = confirmDecision(v, this.decisionDraft);
+            if (!move || this.locked || !this.session.acceptsOrder(v.order))
+              return;
+            this.decisionDraft = undefined;
+            this.session.act(move.id, v.order);
+            this.dirty = true;
+          },
+          {
+            primary: true,
+            disabled: !draft || v.busy,
+            art: "marker-anchor.webp",
+          },
+        );
+    } else {
+      this.tag(chart, "BEARING FIXED", origin.x, 931, 400, bronze, true);
+    }
     if (animate && motion()) {
       chart.setAlpha(0).setY(18);
       this.tweens.add({
