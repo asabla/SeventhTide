@@ -34,6 +34,10 @@ export const cueNames = [
   "ration",
   "victory",
   "defeat",
+  "narrow-rescue",
+  "hull-ending",
+  "cold-ending",
+  "combined-ending",
   "turn",
   "signal",
   "flip",
@@ -372,6 +376,64 @@ export function synthesizeCue(
       });
       tone(now + 0.08, 316, 0.24, 0.027);
     }
+    return;
+  }
+  // Outcome-specific coda: a narrow rescue is relief, not a fanfare;
+  // hull failure and exposure have different material voices.
+  if (cue === "narrow-rescue") {
+    noise(now, {
+      duration: 0.6,
+      attack: 0.18,
+      volume: 0.12,
+      pitch: [820, 210],
+      resonance: 0.8,
+      rope: true,
+    });
+    for (const [i, hz] of [130.81, 196, 261.63].entries()) {
+      tone(now + 0.28 + i * 0.34, hz, 1.12, 0.046);
+      tone(now + 0.28 + i * 0.34, hz * 2.01, 0.48, 0.016);
+    }
+    return;
+  }
+  if (cue === "hull-ending" || cue === "combined-ending") {
+    creak(now);
+    noise(now + 0.06, {
+      duration: 0.68,
+      attack: 0.015,
+      volume: 0.23,
+      pitch: [420, 75],
+      resonance: 1.6,
+    });
+    noise(now + 0.38, {
+      duration: 0.84,
+      attack: 0.1,
+      volume: 0.12,
+      pitch: [950, 190],
+      resonance: 0.95,
+    });
+    tone(now + 0.54, 73.42, 1.05, 0.052);
+    if (cue === "combined-ending") {
+      tone(now + 0.82, 109, 1.12, 0.034);
+      noise(now + 0.6, {
+        duration: 0.92,
+        attack: 0.28,
+        volume: 0.1,
+        pitch: [2100, 360],
+        resonance: 0.6,
+      });
+    }
+    return;
+  }
+  if (cue === "cold-ending") {
+    noise(now, {
+      duration: 1.38,
+      attack: 0.32,
+      volume: 0.105,
+      pitch: [1650, 270],
+      resonance: 1.1,
+    });
+    for (const [i, hz] of [146.83, 110, 82.4].entries())
+      tone(now + 0.22 + i * 0.36, hz, 1.12, 0.037);
     return;
   }
   if (

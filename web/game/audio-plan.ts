@@ -1,3 +1,4 @@
+import { endingPlan, newEnding } from "./ending-plan.ts";
 import { finaleIn, type ResourceChange } from "@seventh-tide/rules";
 import type { Cue } from "../sound.ts";
 import type { GameView } from "./model.ts";
@@ -174,8 +175,17 @@ export function voyageCues(
       now.mode === "recover"
     )
       cues.push("turn");
-    else if (now.mode === "won") cues.push("victory");
-    else if (now.mode === "lost") cues.push("defeat");
+    else if (now.mode === "won" || now.mode === "lost") {
+      if (!now.report) cues.push(now.mode === "won" ? "victory" : "defeat");
+      else if (newEnding(previous, now)) {
+        const plan = endingPlan(
+          now.mode === "won",
+          now.hull,
+          now.crew.map((p) => p.cold),
+        );
+        heard.push({ cue: plan.cue, delay: 0.72, pan: 0.05 });
+      }
+    }
   }
   const reaction = creatureReaction(previous, now);
   if (reaction)
