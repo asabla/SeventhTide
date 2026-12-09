@@ -5,6 +5,7 @@ import { projectGame } from "../web/game/model.ts";
 import {
   availableCourse,
   courseAction,
+  coursePrompt,
   confirmFatalCourse,
   noSurvivingCourse,
   draftCourse,
@@ -199,4 +200,26 @@ await test("the final crossing allows choosing either inevitable consequence, wi
   const dive = final.routes.find(({ id }) => id === "dive");
   assert.equal(hull?.forecast.hull, 0);
   assert.ok((dive?.forecast.hull ?? 0) > 0);
+});
+
+await test("course prompts retain authority and inevitable loss without repeating the selected route name", () => {
+  const fatal = {
+    ...crossing,
+    routes: crossing.routes.filter((r) => r.forecast.outcome === "lost"),
+  };
+  assert.ok(fatal.routes.length);
+  assert.equal(coursePrompt(crossing, "Mara", "choose"), "Choose course");
+  assert.equal(coursePrompt(crossing, "Mara", "selected"), "Course selected");
+  assert.equal(
+    coursePrompt(fatal, "Mara", "preview"),
+    "No course saves all three · Preview course",
+  );
+  assert.equal(
+    coursePrompt({ ...fatal, me: 1 }, "Mara", "selected"),
+    "No course saves all three · Flag for Mara",
+  );
+  assert.equal(
+    coursePrompt({ ...crossing, me: 1, courseSeat: 1 }, "Ivo", "choose"),
+    "You hold the line · Choose course",
+  );
 });

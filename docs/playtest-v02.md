@@ -75,3 +75,36 @@ Ask each player separately, without leading them, to answer these questions on a
 ## After the session
 
 Attach anonymized completed records to the v0.2 balance issue (#105). Group repeated findings, identify the affected interaction or rule, create a follow-up issue only where a concrete change is warranted, and rerun the relevant audits for any rule change. Re-test the revised interaction with new participants where possible. Keep the human gate open until actual records exist.
+
+## Candidate verification before the human sessions
+
+The following is agent-operated verification, not participant feedback. The
+candidate uses rules 34 and the shared 1600 × 900 Phaser table. The two-seat
+room test used a real local server and PostgreSQL database, with independent
+authenticated browser tabs. The host used a 1180 × 757 monitor viewport and
+the guest used Chrome iPhone 16 landscape touch emulation (852 × 393).
+
+| Run                                       | Result                                                           | Verified                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Solo, seed 0, emulated landscape touch    | Lost at Tide VI; hull 0, cold 5/7/4                              | Started at salvage; played every local decision, including refit, target, creature counter, storm courses and explicit fatal confirmation.                                                                                                                                                                                       |
+| Solo, legal final checkpoints             | Narrow and comfortable rescues                                   | Actual final commitment, receipt and archive; compared monitor and landscape, with reduced motion and the longest available sailor names.                                                                                                                                                                                        |
+| Two seats, seed 2654435761, wreck bearing | Narrow rescue at crossing; hull 5, cold 1/2/4, 43 accepted moves | Joined separate tabs, launched from host, played both seats in first watch, raised route flag from guest, committed as host, played recovery and final course. Intervening moves were submitted through the real API. Guest reloaded at final crossing; both saw the same outcome. Same-deal rematch required the guest to join. |
+| Two seats, seed 0, wreck bearing          | Fatal cold at Tide VI; hull 1, cold 4/5/5, 34 accepted moves     | Recorded legal moves submitted through the real API, including locker fitting and permanent sacrifice; inspected both final forecast views and explicitly accepted the loss from the host.                                                                                                                                       |
+| Three seats, 41 recorded histories        | Every recorded terminal result                                   | All moves submitted through the authenticated API; ownership, private hands, public forecasts, recovery, final settlements and journal verified. Not a human session.                                                                                                                                                            |
+
+The actual separate-seat final crossing exposed low-contrast, very small
+locked-course labels and abbreviated names in the compact plates. The revised
+plates use the full swimmer name and full raft names where space permits.
+The top instruction no longer repeats the route name, and fatal danger
+remains visible when a route is previewed or selected. Locked requirements
+and outcome seals use larger type. The revision was exercised on the
+monitor and the emulated phone, including a legal three-choice crossing with
+Signe, Tomas and Farah, two locked courses and one safe prepared signal.
+
+The human sessions still need to use physical phones in landscape, especially
+the smallest intended screens, and independent players on separate devices.
+Verify finger targets, safe-area insets, browser controls, reduced motion,
+rotation while a valid card is selected, guest volunteering, flags, rejoin
+and same-deal retry. The agent's keyboard and emulated touch checks do not
+establish subjective ease of reading or enjoyment. If any of the listed
+controls is unusable on a real phone, treat it as a release blocker.
