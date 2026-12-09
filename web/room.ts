@@ -410,7 +410,6 @@ export function isSnapshot(value: unknown): value is RoomSnapshot {
     (value.rig === undefined || isRig(value.rig)) &&
     (value.challengeId === undefined || isChallenge(value.challengeId)) &&
     (value.finalePrepared === undefined || value.finalePrepared === true) &&
-    (value.channelMarked === undefined || value.channelMarked === true) &&
     (value.professionUsed === undefined ||
       (Array.isArray(value.professionUsed) &&
         value.professionUsed.length === 3 &&
