@@ -59,6 +59,31 @@ export function noSurvivingCourse(routes: GameView["routes"]) {
   );
 }
 
+/** Use a short instruction rather than repeat a long route name. The plate
+ * and explicit order already identify the route. Keep fatality visible while
+ * a guest previews or flags a course. */
+export function coursePrompt(
+  v: Pick<CourseView, "routes" | "me" | "courseSeat" | "helm">,
+  owner: string,
+  state: "choose" | "preview" | "selected",
+) {
+  const prefix = noSurvivingCourse(v.routes)
+    ? "No course saves all three · "
+    : "";
+  if (v.me !== v.courseSeat)
+    return (
+      prefix + (state === "selected" ? "Flag for " : "Recommend to ") + owner
+    );
+  if (state === "preview") return prefix + "Preview course";
+  if (state === "selected") return prefix + "Course selected";
+  return (
+    prefix +
+    (v.courseSeat === v.helm
+      ? "Choose course"
+      : "You hold the line · Choose course")
+  );
+}
+
 export function courseAction(
   v: CourseView & { crew: readonly { seat: number; name: string }[] },
   draft: CourseDraft | undefined,

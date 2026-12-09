@@ -123,6 +123,7 @@ import { playPreview } from "./play-preview.ts";
 import {
   availableCourse,
   courseAction,
+  coursePrompt,
   confirmFatalCourse,
   noSurvivingCourse,
   draftCourse,
@@ -4507,7 +4508,7 @@ export class VoyageScene extends VoyageSurface {
         false,
       );
       this.label(plate, reading.name, x + 35, titleTop, place.w - 46, {
-        size: 20,
+        size: 23,
         bold: true,
         color: muted,
         maxHeight: compact ? 36 : 49,
@@ -4518,7 +4519,7 @@ export class VoyageScene extends VoyageSurface {
         x + 12,
         y + (compact ? 43 : 64),
         place.w - 24,
-        { size: 19, bold: true, color: bronze, maxHeight: compact ? 35 : 48 },
+        { size: 22, bold: true, color: bronze, maxHeight: compact ? 35 : 48 },
       );
       this.rule(plate, x + 11, y + place.h - 29, place.w - 22, 0xb59761, 0.38);
       this.label(
@@ -4528,7 +4529,7 @@ export class VoyageScene extends VoyageSurface {
         y + place.h - 24,
         place.w - 16,
         {
-          size: 16,
+          size: 19,
           bold: true,
           sans: true,
           color: red,
@@ -4601,24 +4602,22 @@ export class VoyageScene extends VoyageSurface {
     const action = courseAction(v, this.courseDraft);
     const selected = action?.route;
     const allFatal = noSurvivingCourse(v.routes);
-    const prefix = allFatal ? "NO COURSE SAVES ALL THREE · " : "";
-    const selectionHeading = selected
-      ? `${v.me === v.courseSeat ? "SELECTED" : "FLAG FOR " + owner.toUpperCase()} · ${selected.name.toUpperCase()}`
-      : "";
-    const courseHeading =
-      v.me === v.courseSeat
-        ? v.courseSeat === v.helm
-          ? "CHOOSE THE CREW'S COURSE"
-          : "YOU HOLD THE LINE · CHOOSE THE COURSE"
-        : `RECOMMEND A COURSE TO ${owner.toUpperCase()}`;
-    const heading = this.tag(
+    const prompt = (state: "choose" | "preview" | "selected") =>
+      coursePrompt(v, owner, state).toUpperCase();
+    const heading = this.label(
       p,
-      prefix + (selectionHeading || courseHeading),
+      prompt(selected ? "selected" : "choose"),
       BOARD_CENTER,
       299,
       1100,
-      allFatal ? red : bronze,
-      true,
+      {
+        center: true,
+        bold: true,
+        sans: true,
+        size: 22,
+        maxHeight: 29,
+        color: allFatal ? red : bronze,
+      },
     );
     const locked = v.requirements.filter(
       (requirement) =>
@@ -4717,7 +4716,7 @@ export class VoyageScene extends VoyageSurface {
           ? [
               {
                 label: compactRows
-                  ? "COLD"
+                  ? swimmer.name.toUpperCase()
                   : `${swimmer.name.toUpperCase()} · COLD`,
                 marker: "cold",
                 value: `${swimmer.cold} → ${r.forecast.cold[swimmer.seat]}/${coldLimit}`,
@@ -4741,7 +4740,7 @@ export class VoyageScene extends VoyageSurface {
                       marker: raft.marker,
                       value: raft.sailors
                         .map((s) =>
-                          compactRows
+                          place.w < 260
                             ? `${s.name.slice(0, 2)} ${s.after}`
                             : `${s.name} ${s.after}`,
                         )
@@ -4887,7 +4886,7 @@ export class VoyageScene extends VoyageSurface {
           false,
         );
         this.label(c, note, place.x + 10, y + place.h - 36, place.w - 66, {
-          size: 18,
+          size: 21,
           bold: true,
           color: danger ? red : charter?.met ? teal : bronze,
           center: true,
@@ -5048,16 +5047,11 @@ export class VoyageScene extends VoyageSurface {
             if (on) {
               this.routePreview = r.id;
               preview(r);
-              heading.setText(
-                prefix +
-                  (isSelected
-                    ? selectionHeading
-                    : `PREVIEW · ${r.name.toUpperCase()}`),
-              );
+              heading.setText(prompt(isSelected ? "selected" : "preview"));
             } else if (this.routePreview === r.id) {
               this.routePreview = "";
               preview(selected);
-              heading.setText(prefix + (selectionHeading || courseHeading));
+              heading.setText(prompt(selected ? "selected" : "choose"));
             }
             this.tweens.killTweensOf(c);
             if (motion())
