@@ -1,3 +1,4 @@
+import { reportEnding } from "./ending-plan.ts";
 import type { SavedRun } from "../saved-run.ts";
 import { charterSettlement } from "../charter-reading.ts";
 import {
@@ -120,16 +121,9 @@ export function reportVoyage(
   };
 }
 export function reportTitle(report: VoyageReport) {
-  if (report.outcome === "rescued")
-    return report.hull === 1 || report.cold.some((c) => c === 4)
-      ? "A narrow rescue"
-      : "All hands ashore";
-  return report.outcome === "cold"
-    ? "Lost to cold"
-    : report.outcome === "hull"
-      ? "The raft broke"
-      : "Raft lost · fatal cold";
+  return reportEnding(report).title;
 }
+
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null;
 const integer = (v: unknown, min: number, max: number): v is number =>

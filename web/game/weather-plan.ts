@@ -1,3 +1,4 @@
+import { endingKind } from "./ending-plan.ts";
 import type { SeaState } from "../soundscape.ts";
 import type { GameView } from "./model.ts";
 import { stormStage, weatherIntensity } from "./survival-view.ts";
@@ -93,6 +94,22 @@ const profiles = {
 export function weatherProfile(view: GameView | undefined): WeatherProfile {
   const state = seaState(view);
   const profile = profiles[state];
+  if (view && (state === "shore" || state === "lost")) {
+    const kind = endingKind(
+      state === "shore",
+      view.hull,
+      view.crew.map((p) => p.cold),
+    );
+    return kind === "narrow"
+      ? { ...profile, dawn: 0.36, mist: 0.3 }
+      : kind === "hull"
+        ? { ...profile, mist: 0.28, shadow: 0.8 }
+        : kind === "combined"
+          ? { ...profile, mist: 0.38, shadow: 0.92 }
+          : kind === "cold"
+            ? { ...profile, mist: 0.56, shadow: 0.72 }
+            : { ...profile };
+  }
   if (state === "harbour" || state === "shore" || state === "lost")
     return { ...profile };
   // Gusts during a confrontation do not turn an early watch into the storm.

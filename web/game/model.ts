@@ -1,3 +1,4 @@
+import { endingPlan } from "./ending-plan.ts";
 import type { RetryMode } from "../../shared/voyage-retry.ts";
 import { manualRulesVersion } from "../playing-guide.ts";
 import { orderStamp, type OrderStamp } from "./crew-handoff.ts";
@@ -619,18 +620,12 @@ export function projectGame(input: Projection): GameView {
     chartArtwork[
       practice?.complete ? (s.tideResult?.event ?? eventTitle) : eventTitle
     ];
-  const encounterArt: Record<string, string> = {
-    "The second wake": "second-wake.webp",
-    "The bell buoy": "bell-buoy.webp",
-    "Something under the raft": "under-raft.webp",
-    "The drifting locker": "drifting-locker.webp",
-    "The undertow": "undertow.webp",
-    "The wreck field": "first-water.jpg",
-    "The outer breakers": "answering-light-reef.webp",
-    "The answering light": "answering-light.jpg",
-  };
   const art = ended
-    ? (chartArt ?? encounterArt[eventTitle] ?? "first-water.jpg")
+    ? endingPlan(
+        mode === "won",
+        s.hull,
+        s.crew.map((p) => p.cold),
+      ).art
     : practice?.complete && chartArt
       ? chartArt
       : finale && s.tide >= 7 && chartArt

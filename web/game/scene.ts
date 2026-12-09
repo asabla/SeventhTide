@@ -1,3 +1,4 @@
+import { endingPlan, newEnding } from "./ending-plan.ts";
 import { CreatureEffects } from "./creature-effects.ts";
 import { retryJoinDetail, retryModeName } from "../../shared/voyage-retry.ts";
 import {
@@ -136,7 +137,6 @@ import {
   changeText,
   equipmentKey,
   toolKey,
-  recap,
   signalLabels,
   type GameView,
   type Card,
@@ -232,7 +232,6 @@ export class VoyageScene extends VoyageSurface {
   private assistKey = "";
   private lastPhase = "";
   private signalDraft: CrewIntent | undefined;
-  private lastEnding = "";
   private playOrigin: { x: number; y: number; key: string } | undefined;
   private focusedName = "";
   private drawnSelection = "";
@@ -424,7 +423,6 @@ export class VoyageScene extends VoyageSurface {
     if (v.error || (changed && v.mode !== "event" && v.mode !== "cards"))
       this.playOrigin = undefined;
     if (changed) {
-      if (v.mode !== "won" && v.mode !== "lost") this.lastEnding = "";
       this.selected = "";
       this.selectedTool = false;
       this.pending = undefined;
@@ -478,7 +476,16 @@ export class VoyageScene extends VoyageSurface {
       if (this.modal === "assist") this.close();
     }
     const settled = newTideResult(prior, v);
-    if (settled && v.receipt && !this.modal && !v.practice?.complete) {
+    // A terminal result is its own event. Present the ending immediately;
+    // the same exact receipt remains a deliberate control on that scene.
+    if (
+      settled &&
+      v.receipt &&
+      !this.modal &&
+      !v.practice?.complete &&
+      v.mode !== "won" &&
+      v.mode !== "lost"
+    ) {
       this.open("settlement");
       this.settlementAutomatic = true;
       this.dirty = false;
@@ -515,7 +522,8 @@ export class VoyageScene extends VoyageSurface {
       this.instruments(p, v, prior);
       this.forecastMarks = this.add.graphics();
       p.add(this.forecastMarks);
-      this.encounter(p, v, prior);
+      if ((v.mode !== "won" && v.mode !== "lost") || v.practice?.complete)
+        this.encounter(p, v, prior);
 
       if (v.practice?.complete) this.practiceFinish(content, v);
       else
@@ -540,7 +548,7 @@ export class VoyageScene extends VoyageSurface {
             break;
           case "won":
           case "lost":
-            this.ending(content, v);
+            this.ending(content, v, prior);
             break;
         }
     }
@@ -594,7 +602,13 @@ export class VoyageScene extends VoyageSurface {
     if (this.focus >= 0) this.controls[this.focus]?.highlight(true);
     this.drawFocus();
     this.drawnSelection = this.selected;
-    if (changed && motion() && v.mode !== "cards") {
+    if (
+      changed &&
+      motion() &&
+      v.mode !== "cards" &&
+      v.mode !== "won" &&
+      v.mode !== "lost"
+    ) {
       content.setAlpha(0.55).setY(9);
       this.tweens.add({
         targets: content,
@@ -632,7 +646,7 @@ export class VoyageScene extends VoyageSurface {
     }
     if (motion() && prior) {
       const result = newTideResult(prior, v);
-      if (result) {
+      if (result && !newEnding(prior, v)) {
         const index = prior.routes.findIndex((r) => r.name === result.choice);
         const locked = prior.requirements.filter(
           (r) =>
@@ -5695,87 +5709,94 @@ export class VoyageScene extends VoyageSurface {
       { size: 22, bold: true, color: order?.cost ? red : teal, maxHeight: 30 },
     );
   }
-  private ending(p: Layer, v: GameView) {
+  private ending(p: Layer, v: GameView, prior?: GameView) {
     const won = v.mode === "won";
-    const accent = won ? teal : red;
     const account = debrief(v.watchHistory, v.crew, v.hull, won);
-    const outcomeArt = won
-      ? "ending-rescue.webp"
-      : v.hull === 0
-        ? "ending-raft-lost.webp"
-        : "ending-fatal-cold.webp";
-    const scene = this.fadedArt(
-      p,
-      outcomeArt,
-      320,
-      285,
-      1235,
-      620,
-      true,
-    ).setAlpha(won ? 0.66 : 0.55);
-    if (motion() && this.lastEnding !== v.mode) {
-      scene.setAlpha(0);
+    const plan = endingPlan(
+      won,
+      v.hull,
+      v.crew.map((s) => s.cold),
+    );
+    const reveal = motion() && newEnding(prior, v);
+    // The outcome owns the entire sea stage. The last encounter is retained
+    // as a journal entry, not reused as a misleading backdrop.
+    const scene = this.fadedArt(p, plan.art, 315, 78, 1245, 700, true).setAlpha(
+      0.96,
+    );
+    if (reveal) {
+      scene.setAlpha(0.22);
       this.tweens.add({
         targets: scene,
-        alpha: won ? 0.66 : 0.55,
-        duration: 1100,
+        alpha: 0.96,
+        duration: plan.duration,
         ease: "Sine.easeOut",
       });
     }
-    const wash = this.add.graphics();
-    p.add(wash);
-    for (let i = 0; i < 8; i++)
-      wash
-        .fillStyle(won ? 0xc7a56b : 0x6b8b9c, 0.018)
-        .fillEllipse(BOARD_CENTER, 535, 1120 - i * 100, 470 - i * 38);
-    if (motion() && this.lastEnding !== v.mode) {
-      wash.setAlpha(0);
-      this.tweens.add({
-        targets: wash,
-        alpha: 1,
-        duration: 1000,
-        ease: "Sine.easeOut",
-      });
-    }
-    const endingHeading = this.label(
-      p,
-      v.report
-        ? reportTitle(v.report)
-        : won
-          ? "All three survived"
-          : "The voyage is lost",
-      BOARD_CENTER,
-      316,
-      1100,
-      { center: true, size: 56, bold: true, color: accent },
-    );
-    this.rule(p, 530, 384, 820, won ? 0x98ae84 : 0x9d5e46, 0.65);
-    const sealX = BOARD_CENTER - endingHeading.width / 2 - 43;
-    const seal = this.add.graphics();
-    p.add(seal);
-    if (motion() && this.lastEnding !== v.mode)
-      this.effects.burst(
-        sealX,
-        346,
-        won ? 0xd9c78a : 0x9daeb0,
-        won ? "stamp" : "water",
-      );
-    seal.fillStyle(won ? 0x315046 : 0x4f251c, 0.92).fillCircle(sealX, 346, 29);
-    seal
-      .lineStyle(2, won ? 0xa9b78b : 0xbb7255, 0.95)
-      .strokeCircle(sealX, 346, 29);
+    const header = this.add.container(0, 0);
+    p.add(header);
+    const top = 108;
     this.image(
-      p,
+      header,
       won ? "marker-check.webp" : "marker-warning.webp",
-      sealX - 20,
-      326,
-      40,
-      40,
+      344,
+      top + 1,
+      37,
+      37,
       false,
     );
+    this.tag(
+      header,
+      won ? "All three rescued" : "Voyage ended",
+      394,
+      top + 7,
+      590,
+      plan.color,
+    );
+    const title = this.label(header, plan.title, 344, top + 42, 770, {
+      size: 62,
+      bold: true,
+      color: plan.color,
+      maxHeight: 80,
+    });
+    title.setShadow(2, 3, "#051317", 4, true, true);
+    const story = this.label(header, plan.subtitle, 348, top + 113, 650, {
+      size: 27,
+      italic: true,
+      maxHeight: 74,
+    });
+    story.setShadow(1, 2, "#061317", 3, true, true);
+    this.rule(header, 348, top + 185, 665, 0xb19a70, 0.6);
+    this.tag(header, "Final entry", 348, top + 197, 580, bronze);
+    const lastEvent =
+      account?.title ??
+      (v.result
+        ? `${tideName(v.result.tide)} · ${v.result.event}`
+        : "Last watch");
+    const lastCourse = account?.course ?? v.result?.choice ?? "Voyage settled";
+    this.label(header, lastEvent, 348, top + 222, 630, {
+      size: 21,
+      color: ivory,
+      maxHeight: 25,
+    }).setShadow(1, 2, "#061317", 3, true, true);
+    this.label(header, lastCourse, 348, top + 246, 630, {
+      size: 26,
+      bold: true,
+      maxHeight: 29,
+    }).setShadow(1, 2, "#061317", 3, true, true);
+    if (v.receipt && v.result)
+      this.button(
+        header,
+        "Review final watch",
+        348,
+        top + 277,
+        324,
+        46,
+        () => this.open("settlement"),
+        { small: true, art: "mast-entries.webp" },
+      );
     v.crew.forEach((s, i) => {
       const x = PLAY_CENTERS[i] ?? 940;
-      const c = this.add.container(x, 518);
+      const c = this.add.container(x, 574);
       p.add(c);
       const lost = s.cold >= coldLimit;
       this.rect(c, -144, -120, 288, 267, 0x041010, 0.7, 8);
@@ -5789,7 +5810,7 @@ export class VoyageScene extends VoyageSurface {
         144,
         true,
       );
-      if (!won && lost) portrait.setTint(0x969b91);
+      if (!won) portrait.setTint(lost ? 0x919c9d : 0xb6b7b0);
       const emblem = this.add.graphics();
       c.add(emblem);
       emblem
@@ -5825,25 +5846,19 @@ export class VoyageScene extends VoyageSurface {
         true,
       );
       this.rule(c, -116, 99, 232, 0x81643d, 0.55);
-      if (!won && lost) {
-        this.rect(c, -122, 4, 244, 30, 0x3b211b, 0.94, 2);
-        this.label(c, "FATAL COLD", 0, 8, 230, {
+      if (!won) {
+        this.rect(c, -122, 4, 244, 30, lost ? 0x3b211b : 0x304144, 0.94, 2);
+        this.label(c, lost ? "FATAL COLD" : "BELOW COLD LIMIT", 0, 8, 230, {
           center: true,
           size: 20,
           bold: true,
-          color: "#f2c6a9",
+          color: lost ? "#f2c6a9" : "#d6dcd5",
           maxHeight: 22,
         });
       }
 
       this.image(c, "marker-ink-cold.webp", -110, 106, 20, 20, false);
-      const opening = v.receipt?.opening.crew[i];
-      const final = v.receipt?.after.crew[i];
-      const before = v.receipt?.before.crew[i];
-      const coldReading =
-        opening && before && final
-          ? `${opening.cold}→${before.cold}→${final.cold}`
-          : `${s.cold}/${coldLimit}`;
+      const coldReading = `${s.cold}/${coldLimit}`;
       this.label(c, coldReading, -85, 105, 110, {
         size: 18,
         color: lost ? "#8d382c" : ink,
@@ -5855,30 +5870,29 @@ export class VoyageScene extends VoyageSurface {
         color: ink,
         bold: true,
       });
-      if (motion() && this.lastEnding !== v.mode) {
-        c.setAlpha(0)
-          .setY(won ? 542 : 504)
-          .setScale(won ? 0.94 : 1.02);
+      if (reveal) {
+        c.setAlpha(0.38)
+          .setY(574 + plan.lift)
+          .setScale(won ? 0.98 : 1);
         this.tweens.add({
           targets: c,
-          y: 518,
+          y: 574,
           alpha: 1,
           scale: 1,
-          delay: i * 120,
-          duration: 330,
-          ease: "Cubic.easeOut",
+          delay: i * plan.stagger,
+          duration: 360,
+          ease: "Sine.easeOut",
         });
       }
     });
-    this.lastEnding = v.mode;
     const charter = v.report && charterSettlement(v.report, v.crew);
     if (charter) {
-      this.rect(p, 400, 663, 1080, 34, 0x0a1b1b, 0.88, 4, 0x8c7753);
+      this.rect(p, 400, 725, 1080, 34, 0x0a1b1b, 0.9, 4, 0x8c7753);
       this.label(
         p,
         `${charter.status.toUpperCase()} · ${charter.name} · ${charter.detail}`,
         BOARD_CENTER,
-        667,
+        729,
         1050,
         {
           center: true,
@@ -5888,45 +5902,31 @@ export class VoyageScene extends VoyageSurface {
           color: charter.met ? teal : bronze,
         },
       );
-    } else this.tag(p, "FINAL ENTRY", BOARD_CENTER, 668, 960, bronze, true);
-    const finalLine = account
-      ? account.title + " · " + account.course
-      : recap(v.result, v.crew).slice(0, 2).join(" · ");
-    this.label(p, finalLine, BOARD_CENTER, charter ? 700 : 694, 1080, {
-      center: true,
-      size: 27,
-      bold: true,
-      maxHeight: 38,
-    });
+    }
+    const detailY = charter ? 765 : 730;
     if (account) {
-      this.rule(p, 434, 733, 1012, 0x9b875c, 0.48);
-      this.label(
-        p,
-        won
-          ? account.margin + " · Opening → plays → settled"
-          : v.receipt
-            ? `Hull ${v.receipt.opening.hull} → ${v.receipt.before.hull} → ${v.receipt.after.hull}  ·  Cold limit ${coldLimit}  ·  Opening → plays → settled`
-            : account.thresholds.join("  ·  "),
-        BOARD_CENTER,
-        741,
-        1090,
-        {
-          center: true,
-          size: 24,
-          bold: true,
-          color: won ? teal : red,
-          maxHeight: 38,
-        },
-      );
+      this.rule(p, 434, detailY - 3, 1012, 0x9b875c, 0.48);
+      const reading = won
+        ? account.margin
+        : v.receipt
+          ? `Hull ${v.receipt.opening.hull} → ${v.receipt.before.hull} → ${v.receipt.after.hull} · Cold limit ${coldLimit}`
+          : account.thresholds.join(" · ");
+      this.label(p, reading, BOARD_CENTER, detailY + 6, 1090, {
+        center: true,
+        size: 24,
+        bold: true,
+        color: won ? teal : red,
+        maxHeight: 34,
+      });
       const detail = won
         ? (account.related.at(-1) ??
           "The crew kept hull and cold within the survival limits.")
         : account.alternative;
-      this.label(p, detail, BOARD_CENTER, 782, 1060, {
+      this.label(p, detail, BOARD_CENTER, detailY + 42, 1060, {
         center: true,
         size: 22,
         color: ivory,
-        maxHeight: 46,
+        maxHeight: 42,
       });
     }
     const rematch = v.online && v.rematch;
@@ -5968,7 +5968,7 @@ export class VoyageScene extends VoyageSurface {
       const w = actions.length === 3 ? 330 : 355;
       const x =
         BOARD_CENTER + (i - (actions.length - 1) / 2) * (w + 25) - w / 2;
-      this.button(p, action.name, x, 844, w, 66, action.run, {
+      this.button(p, action.name, x, 858, w, 62, action.run, {
         art: action.art,
         primary: action.primary,
         disabled: v.busy,

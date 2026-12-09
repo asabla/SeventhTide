@@ -14,6 +14,7 @@ import {
 } from "../web/game/survival-view.ts";
 import { newTideResult, settlementChanges } from "../web/game/motion-plan.ts";
 import { voyageCues } from "../web/game/audio-plan.ts";
+import { endingPlan } from "../web/game/ending-plan.ts";
 import {
   approachWeather,
   seaState,
@@ -162,6 +163,7 @@ await test("settlement plays once per confirmed result and reports actual change
     if (now.mode === "board") assert.ok(lastWatchReceipt(now));
   }
   assert.equal(resolutions, 8);
+  const victory = find("won", 8);
   for (const cue of [
     "storm-rise",
     "breaker-swell",
@@ -169,11 +171,14 @@ await test("settlement plays once per confirmed result and reports actual change
     "blocked",
     "ration-gain",
     "ration-spent",
-    "victory",
+    endingPlan(
+      true,
+      victory.hull,
+      victory.crew.map((p) => p.cold),
+    ).cue,
   ])
     assert.ok(cues.has(cue), cue);
   assert.equal(lastWatchReceipt(find("event", 8)), undefined);
-  const victory = find("won", 8);
   assert.deepEqual(
     endingReadings(victory).map((r) => r.title),
     ["HULL DAMAGE", "SWIMMER EXPOSURE", "RAFT EXPOSURE", "SUPPLIES"],
