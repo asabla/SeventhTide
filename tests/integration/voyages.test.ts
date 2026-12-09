@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import test, { type TestContext } from "node:test";
 import { Pool } from "pg";
 import { isSnapshot } from "../../web/room.ts";
+import { projectGame } from "../../web/game/model.ts";
 import {
   start,
   play,
@@ -21,8 +22,10 @@ import {
   isCrewRoster,
   crewMember,
   challengeSeed,
+  handPreview,
+  type Voyage,
 } from "@seventh-tide/rules";
-import { playWithBots, seatMoves } from "@seventh-tide/rules/crew";
+import { courseSeat, playWithBots, seatMoves } from "@seventh-tide/rules/crew";
 import { profiles, sail } from "../../verification/voyage/sail.ts";
 import {
   currentTerminalReplays,
@@ -3217,24 +3220,16 @@ await test("explicit same-deal and fresh-deal room retries require friends to jo
   }
 });
 
-await test("persisted rules-34 terminal histories retain the exact outcomes and public records for every seat", async (t) => {
+await test("complete rules-34 acceptance histories settle through the authenticated room API without exposing other hands", async (t) => {
   const server = await launch(t);
   const base = server.address + "/api/voyages";
-  const room = await readSnapshot(
-    await fetch(base, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ players: 3 }),
-    }),
-  );
-  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
-  const invites: unknown[] = room.invites;
-  const tokens = [room.token, ...invites];
-  assert.equal(tokens.length, 3);
   const pool = new Pool({ connectionString: databaseUrl });
+  const created: string[] = [];
   t.after(async () => {
     try {
-      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+      await pool.query("DELETE FROM voyages WHERE id = ANY($1::uuid[])", [
+        created,
+      ]);
     } finally {
       await pool.end();
     }
@@ -3243,34 +3238,148 @@ await test("persisted rules-34 terminal histories retain the exact outcomes and 
     ...currentTerminalReplays,
     ...currentCharterReplays,
   });
+  const phases = new Set<Voyage["phase"]>();
   for (const [key, f] of cases) {
-    const challenge = "challengeId" in f ? f.challengeId : null;
-    const expected = f.history.reduce(play, start(f.seed, f.rulesVersion));
-    await pool.query(
-      "UPDATE voyages SET seed=$1, rules_version=$2, moves=$3, joined_mask=7, challenge_id=$4 WHERE id=$5",
-      [f.seed, f.rulesVersion, f.history, challenge, room.id],
+    const challengeId = "challengeId" in f ? f.challengeId : undefined;
+    const room = await readSnapshot(
+      await fetch(base, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ players: 3, prepareCrew: true, challengeId }),
+      }),
     );
-    for (const token of tokens) {
+    created.push(room.id);
+    assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+    const invites: unknown[] = room.invites;
+    const tokens = [room.token, ...invites];
+    assert.equal(tokens.length, 3);
+    assert.ok(tokens.every((token) => typeof token === "string"));
+    const url = base + "/" + room.id;
+    const auth = (seat: number) => {
+      const token = tokens[seat];
       assert.equal(typeof token, "string");
-      const res = await fetch(base + "/" + room.id, {
-        headers: { Authorization: "Bearer " + token },
-      });
-      assert.equal(res.status, 200, key);
-      const view = await readSnapshot(res);
-      assert.ok(isSnapshot(view), key);
-      assert.equal(view.rulesVersion, f.rulesVersion, key);
-      assert.equal(view.phase, f.expected.phase, key);
-      assert.equal(view.hull, f.expected.hull, key);
-      assert.deepEqual(view.crew, expected.crew, key);
-      assert.equal(view.channelMarked, expected.channelMarked, key);
-      assert.deepEqual(view.tideResult, expected.tideResult, key);
-      assert.deepEqual(view.watchHistory, expected.watchHistory, key);
-      assert.deepEqual(view.choices, [], key);
+      return { Authorization: "Bearer " + token };
+    };
+    // Seed and version only. Every subsequent move goes through real room
+    // authority, revision checking, persistence and the public projection.
+    await pool.query(
+      "UPDATE voyages SET seed=$1, rules_version=$2 WHERE id=$3",
+      [f.seed, f.rulesVersion, room.id],
+    );
+    let expected = start(f.seed, f.rulesVersion);
+    const verify = (value: Snapshot, seat: number, revision: number) => {
+      assert.ok(isSnapshot(value), key);
+      assert.equal(value.revision, revision, key);
+      assert.equal(value.seat, seat, key);
+      assert.equal(value.rulesVersion, f.rulesVersion, key);
+      assert.equal(value.phase, expected.phase, key);
+      assert.equal(value.hull, expected.hull, key);
+      assert.deepEqual(value.crew, expected.crew, key);
+      assert.equal(value.channelMarked, expected.channelMarked, key);
+      assert.deepEqual(value.tideResult, expected.tideResult, key);
+      assert.deepEqual(value.watchHistory, expected.watchHistory ?? [], key);
+      assert.deepEqual(value.choices, seatMoves(expected, seat, 3), key);
       assert.deepEqual(
-        view.hands.flatMap((hand, index) => (index === view.seat ? [] : hand)),
-        [],
+        value.hands,
+        expected.crew.map((_, i) =>
+          i === seat ? handPreview(expected.deck, i) : [],
+        ),
         key,
       );
+      const view = projectGame({
+        state: start(f.seed, f.rulesVersion),
+        shared: value,
+        online: true,
+        setup: false,
+        resume: false,
+        busy: false,
+        error: "",
+        notice: "",
+      });
+      assert.equal(view.mode, expected.phase, key);
+      assert.deepEqual(view.moves, value.choices, key);
+      assert.deepEqual(view.routes, previewRoutes(expected), key);
+      assert.deepEqual(view.watchHistory, value.watchHistory, key);
+      return view;
+    };
+    const read = async (seat: number) => {
+      const response = await fetch(url, { headers: auth(seat) });
+      assert.equal(response.status, 200, key);
+      return readSnapshot(response);
+    };
+    for (const seat of [1, 2]) {
+      const joined = await fetch(url + "/seat", {
+        method: "PUT",
+        headers: auth(seat),
+      });
+      assert.equal(joined.status, 200, key);
+    }
+    const launched = await fetch(url + "/launch", {
+      method: "PUT",
+      headers: auth(0),
+    });
+    assert.equal(launched.status, 200, key);
+    assert.deepEqual(
+      (await readSnapshot(launched)).joinedSeats,
+      [0, 1, 2],
+      key,
+    );
+
+    for (const [revision, moveId] of f.history.entries()) {
+      phases.add(expected.phase);
+      const move = moves(expected).find((m) => m.id === moveId);
+      assert.ok(move, key + " · " + moveId);
+      const owner = move.actor ?? courseSeat(expected, 3);
+      const before = await read(owner);
+      verify(before, owner, revision);
+      assert.ok(
+        before.choices.some((m) => m.id === moveId),
+        key,
+      );
+      // A guest sees the same consequences but not another seat's authority.
+      if (expected.phase === "event" || expected.phase === "recover") {
+        for (const seat of [0, 1, 2].filter((i) => i !== owner)) {
+          const other = await read(seat);
+          verify(other, seat, revision);
+          assert.ok(!other.choices.some((m) => m.id === moveId), key);
+        }
+      }
+      const response = await fetch(url + "/moves", {
+        method: "POST",
+        headers: { ...auth(owner), "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedRevision: revision, moveId }),
+      });
+      assert.equal(response.status, 200, key + " · " + moveId);
+      expected = play(expected, moveId);
+      verify(await readSnapshot(response), owner, revision + 1);
+    }
+    for (const seat of [0, 1, 2]) {
+      const view = verify(await read(seat), seat, f.history.length);
+      assert.equal(view.mode, f.expected.phase, key);
+      assert.equal(view.hull, f.expected.hull, key);
+      assert.deepEqual(
+        view.crew.map((p) => p.cold),
+        f.expected.cold,
+        key,
+      );
+      assert.deepEqual(
+        view.crew.map((p) => p.ration),
+        f.expected.food,
+        key,
+      );
+      assert.equal(view.result?.route.kind, f.expected.route, key);
+      assert.deepEqual(view.moves, [], key);
+      assert.ok(view.report, key);
+      assert.equal(view.report.challengeId, challengeId, key);
+      assert.equal(view.report.choice, expected.tideResult?.choice, key);
     }
   }
+  assert.deepEqual([...phases].toSorted(), [
+    "board",
+    "cards",
+    "chart",
+    "event",
+    "recover",
+    "salvage",
+  ]);
 });

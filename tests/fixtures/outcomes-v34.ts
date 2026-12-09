@@ -45,7 +45,7 @@ export const currentTerminalReplays = {
       route: "finale",
     },
   },
-  "win-course-wreck-prepared": {
+  "win-course-wreck-prepared-comfortable": {
     seed: 0,
     rulesVersion: 34,
     history:
@@ -60,7 +60,22 @@ export const currentTerminalReplays = {
       route: "finale",
     },
   },
-  "win-course-wreck-ordinary": {
+  "win-course-wreck-prepared-narrow": {
+    seed: 4055616904,
+    rulesVersion: 34,
+    history:
+      "locker course-wreck swim-0 feed-0-0 anchor-1 patch-2 dive swim-1 lantern-0 feed-1-0 hook-2 dive swim-0 feed-0-1 tin-1-1 iron-2 dive swim-1 hatch-0 feed-1-1 lull-2 haul-locker rig-basket swim-2 bell-0 feed-1-0 mitts-2 dive swim-1 feed-0-2 line-1 block-2 dive swim-0 cask-0 kettle-1 hook-2 hull swim-2 net-0 tin-1-2 line-2 finale".split(
+        " ",
+      ),
+    expected: {
+      phase: "won",
+      hull: 3,
+      cold: [2, 2, 4],
+      food: [1, 1, 2],
+      route: "finale",
+    },
+  },
+  "win-course-wreck-ordinary-narrow": {
     seed: 0,
     rulesVersion: 34,
     history:
@@ -73,6 +88,21 @@ export const currentTerminalReplays = {
       cold: [2, 4, 3],
       food: [0, 1, 1],
       route: "hull",
+    },
+  },
+  "win-course-wreck-ordinary-comfortable": {
+    seed: 4055616904,
+    rulesVersion: 34,
+    history:
+      "locker course-wreck swim-0 feed-0-0 anchor-1 patch-2 dive swim-1 feed-0-2 feed-1-0 hook-2 dive swim-0 lantern-0 feed-1-0 hatch-2 dive swim-2 net-0 tin-1-1 mitts-2 haul-locker rig-screen swim-1 iron-0-keep feed-1-1 cask-2 dive swim-1 feed-0-0 feed-1-1 feed-2-1 dive swim-0 float-0 feed-1-1 feed-2-2 dive swim-1 block-0 feed-1-0 lull-2 dive".split(
+        " ",
+      ),
+    expected: {
+      phase: "won",
+      hull: 4,
+      cold: [3, 3, 2],
+      food: [0, 0, 0],
+      route: "dive",
     },
   },
   "mask-hull-positive-111": {
@@ -270,7 +300,7 @@ export const currentTerminalReplays = {
       route: "hull",
     },
   },
-  "win-course-refuge-prepared": {
+  "win-course-refuge-prepared-comfortable": {
     seed: 4055616904,
     rulesVersion: 34,
     history:
@@ -285,7 +315,22 @@ export const currentTerminalReplays = {
       route: "finale",
     },
   },
-  "win-course-open-prepared": {
+  "win-course-refuge-prepared-narrow": {
+    seed: 387276917,
+    rulesVersion: 34,
+    history:
+      "locker course-refuge swim-0 craftmara-0 lash-1 lash-2 hull swim-0 mitts-0 feed-1-0 lantern-2 chain swim-1 feed-0-0 sound-1 feed-2-1 dive swim-0 rig-0 feed-1-0 lull-2 dive swim-2 hook-0 wrap-1-0 belt-2 haul-locker rig-screen swim-0 craftmara-0 seam-1 net-2 dive swim-1 feed-0-0 float-1 hook-2 dive swim-0 feed-0-0 hook-1 cask-2 finale".split(
+        " ",
+      ),
+    expected: {
+      phase: "won",
+      hull: 3,
+      cold: [2, 4, 2],
+      food: [0, 0, 2],
+      route: "finale",
+    },
+  },
+  "win-course-open-prepared-comfortable": {
     seed: 3041712678,
     rulesVersion: 34,
     history:
@@ -300,7 +345,22 @@ export const currentTerminalReplays = {
       route: "finale",
     },
   },
-  "win-course-open-ordinary": {
+  "win-course-open-prepared-narrow": {
+    seed: 3041712678,
+    rulesVersion: 34,
+    history:
+      "locker course-open swim-1 line-0-keep block-1 bell-2 hull swim-0 float-0 mitts-1 lash-2 decoy swim-1 line-0 wrap-1 glass-2 haul-locker rig-basket swim-0 hook-1 float-0 cask-2 keep-gear swim-2 lash-1 lantern-0 feed-2-1 dive swim-1 anchor-1 kettle-0 lull-2 dive swim-0 rig-0 craftivo-1 feed-2-0 dive swim-2 tin-1-0 hook-0 feed-2-1 finale".split(
+        " ",
+      ),
+    expected: {
+      phase: "won",
+      hull: 5,
+      cold: [4, 3, 4],
+      food: [0, 0, 0],
+      route: "finale",
+    },
+  },
+  "win-course-open-ordinary-narrow": {
     seed: 3041712678,
     rulesVersion: 34,
     history:
@@ -315,7 +375,22 @@ export const currentTerminalReplays = {
       route: "channel",
     },
   },
-  "win-course-refuge-ordinary": {
+  "win-course-open-ordinary-comfortable": {
+    seed: 591706100,
+    rulesVersion: 34,
+    history:
+      "locker course-open swim-0 belt-0 iron-1 lantern-2 keep-gear swim-1 feed-0-0 glass-1 hook-2 hull swim-0 line-0 block-1 comb-2 dive swim-2 feed-0-0 tin-1-1 kettle-2 dive swim-0 cask-0 wrap-1-0 hatch-2 haul-locker rig-screen swim-1 net-0 line-1 feed-2-1 dive swim-2 feed-0-2 seam-1 feed-2-1 dive swim-1 mitts-0 feed-1-1 lull-2 channel".split(
+        " ",
+      ),
+    expected: {
+      phase: "won",
+      hull: 5,
+      cold: [1, 3, 3],
+      food: [0, 0, 0],
+      route: "channel",
+    },
+  },
+  "win-course-refuge-ordinary-narrow": {
     seed: 2654435761,
     rulesVersion: 34,
     history:
@@ -328,6 +403,21 @@ export const currentTerminalReplays = {
       cold: [3, 3, 4],
       food: [0, 0, 0],
       route: "hull",
+    },
+  },
+  "win-course-refuge-ordinary-comfortable": {
+    seed: 4203543429,
+    rulesVersion: 34,
+    history:
+      "locker course-refuge swim-0 cask-0 craftivo-1 comb-2 dive swim-1 lantern-0 anchor-1 tin-2-2 dive swim-2 tin-0-1 lash-1 mitts-2 haul-locker rig-screen swim-0 craftmara-0 feed-1-2 hook-2 dive swim-1 feed-0-0 belt-1 hook-2 dive swim-0 float-0 seam-1 feed-2-1 keep-gear swim-2 wrap-0-0 feed-1-2 iron-2 dive swim-0 glass-0 feed-1-2 lull-2 dive".split(
+        " ",
+      ),
+    expected: {
+      phase: "won",
+      hull: 5,
+      cold: [3, 3, 3],
+      food: [0, 0, 1],
+      route: "dive",
     },
   },
   "mask-hull-zero-101": {
