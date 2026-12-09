@@ -24,6 +24,10 @@ import {
 } from "@seventh-tide/rules";
 import { playWithBots, seatMoves } from "@seventh-tide/rules/crew";
 import { profiles, sail } from "../../verification/voyage/sail.ts";
+import {
+  currentTerminalReplays,
+  currentCharterReplays,
+} from "../fixtures/outcomes-v34.ts";
 import { unmarked } from "../fixtures/landfall-pursuit.ts";
 import { undertowHistory, undertowSeed } from "../fixtures/undertow.ts";
 
@@ -3210,5 +3214,63 @@ await test("explicit same-deal and fresh-deal room retries require friends to jo
       (await readSnapshot(await req(created.id, host))).phase,
       archived.phase,
     );
+  }
+});
+
+await test("persisted rules-34 terminal histories retain the exact outcomes and public records for every seat", async (t) => {
+  const server = await launch(t);
+  const base = server.address + "/api/voyages";
+  const room = await readSnapshot(
+    await fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ players: 3 }),
+    }),
+  );
+  assert.ok(typeof room.token === "string" && Array.isArray(room.invites));
+  const invites: unknown[] = room.invites;
+  const tokens = [room.token, ...invites];
+  assert.equal(tokens.length, 3);
+  const pool = new Pool({ connectionString: databaseUrl });
+  t.after(async () => {
+    try {
+      await pool.query("DELETE FROM voyages WHERE id=$1", [room.id]);
+    } finally {
+      await pool.end();
+    }
+  });
+  const cases = Object.entries({
+    ...currentTerminalReplays,
+    ...currentCharterReplays,
+  });
+  for (const [key, f] of cases) {
+    const challenge = "challengeId" in f ? f.challengeId : null;
+    const expected = f.history.reduce(play, start(f.seed, f.rulesVersion));
+    await pool.query(
+      "UPDATE voyages SET seed=$1, rules_version=$2, moves=$3, joined_mask=7, challenge_id=$4 WHERE id=$5",
+      [f.seed, f.rulesVersion, f.history, challenge, room.id],
+    );
+    for (const token of tokens) {
+      assert.equal(typeof token, "string");
+      const res = await fetch(base + "/" + room.id, {
+        headers: { Authorization: "Bearer " + token },
+      });
+      assert.equal(res.status, 200, key);
+      const view = await readSnapshot(res);
+      assert.ok(isSnapshot(view), key);
+      assert.equal(view.rulesVersion, f.rulesVersion, key);
+      assert.equal(view.phase, f.expected.phase, key);
+      assert.equal(view.hull, f.expected.hull, key);
+      assert.deepEqual(view.crew, expected.crew, key);
+      assert.equal(view.channelMarked, expected.channelMarked, key);
+      assert.deepEqual(view.tideResult, expected.tideResult, key);
+      assert.deepEqual(view.watchHistory, expected.watchHistory, key);
+      assert.deepEqual(view.choices, [], key);
+      assert.deepEqual(
+        view.hands.flatMap((hand, index) => (index === view.seat ? [] : hand)),
+        [],
+        key,
+      );
+    }
   }
 });
