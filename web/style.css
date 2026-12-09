@@ -2797,3 +2797,17 @@ body.voyage {
   background: #0b211fe8;
   color: #e5d8bb;
 }
+
+#charter-objective:not([hidden]) {
+  color: #e7d8b6;
+  border-left: 2px solid #b99d65;
+  padding-left: 0.6rem;
+  margin-block: 0.5rem;
+  font-style: normal;
+}
+
+.route-charter {
+  color: #e7d8b6;
+  border-top: 1px solid #ac906170;
+  padding-top: 0.35rem;
+}

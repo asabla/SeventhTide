@@ -1,5 +1,6 @@
+import { charterSettlement } from "../charter-reading.ts";
 import {
-  challengeInfo,
+  characters,
   challengeOutcome,
   isChallenge,
   isCrewRoster,
@@ -269,6 +270,12 @@ export function journalSections(
   const watches = archived
     ? source.watches
     : watchSections(source.watchHistory, source.crew);
+  const charter =
+    report &&
+    charterSettlement(
+      report,
+      report.roster.map((id) => characters[id]),
+    );
   const summary = report
     ? [
         {
@@ -276,9 +283,9 @@ export function journalSections(
           notes: [
             `${report.event} · ${report.choice}`,
             `Hull ${report.hull}/5 · ${report.outcome === "rescued" ? "All three rescued" : "No sailor rescued"}.`,
-            ...(report.challengeId
+            ...(charter
               ? [
-                  `Charter ${challengeInfo(report.challengeId)?.name ?? report.challengeId}: ${report.challengeStatus === "met" ? "met" : "not met"}.`,
+                  `${charter.name}: ${charter.status.toLowerCase()}. ${charter.detail}`,
                 ]
               : []),
             ...(report.rig
