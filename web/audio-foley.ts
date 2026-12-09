@@ -11,6 +11,14 @@ export const cueNames = [
   "iron-maw",
   "lantern-mimic",
   "drowned-choir",
+  "maw-release",
+  "mimic-release",
+  "choir-release",
+  "maw-attack",
+  "mimic-attack",
+  "choir-attack",
+  "counter-tackle",
+  "counter-missed",
   "buoy-chain",
   "buoy-echo",
   "click",
@@ -425,6 +433,94 @@ export function synthesizeCue(
   if (cue === "channel") {
     tone(now, 392, 0.34);
     tone(now + 0.14, 587, 0.48);
+    return;
+  }
+  // These short responses are separate from the resource impacts and score.
+  if (cue === "counter-tackle") {
+    noise(now, {
+      duration: 0.28,
+      attack: 0.018,
+      volume: 0.2,
+      pitch: [1250, 510],
+      resonance: 1.8,
+      rope: true,
+    });
+    tone(now + 0.13, 271, 0.22, 0.04);
+    return;
+  }
+  if (cue === "counter-missed") {
+    noise(now, {
+      duration: 0.33,
+      attack: 0.045,
+      volume: 0.12,
+      pitch: [650, 140],
+      resonance: 1.9,
+    });
+    tone(now + 0.08, 98, 0.35, 0.032);
+    return;
+  }
+  if (cue === "maw-attack" || cue === "maw-release") {
+    const strike = cue === "maw-attack";
+    if (strike) creak(now);
+    noise(now + (strike ? 0.02 : 0.12), {
+      duration: strike ? 0.54 : 0.72,
+      attack: strike ? 0.012 : 0.14,
+      volume: strike ? 0.29 : 0.22,
+      pitch: strike ? [420, 78] : [980, 210],
+      resonance: 2.4,
+    });
+    tone(now + 0.11, strike ? 52 : 123, strike ? 0.45 : 0.32, 0.055);
+    if (!strike)
+      noise(now + 0.34, {
+        duration: 0.44,
+        attack: 0.065,
+        volume: 0.11,
+        pitch: [1650, 400],
+        resonance: 0.7,
+        rope: true,
+      });
+    return;
+  }
+  if (cue === "mimic-attack" || cue === "mimic-release") {
+    const strike = cue === "mimic-attack";
+    noise(now, {
+      duration: strike ? 0.42 : 0.79,
+      attack: strike ? 0.075 : 0.16,
+      volume: strike ? 0.22 : 0.12,
+      pitch: strike ? [1700, 240] : [1140, 390],
+      resonance: 1.6,
+    });
+    for (const [i, frequency] of (strike
+      ? [376, 188, 89]
+      : [376, 454, 577]
+    ).entries())
+      tone(
+        now + i * 0.15,
+        frequency,
+        0.42,
+        (strike ? 0.055 : 0.045) / (1 + i * 0.3),
+      );
+    return;
+  }
+  if (cue === "choir-attack" || cue === "choir-release") {
+    const strike = cue === "choir-attack";
+    noise(now, {
+      duration: strike ? 0.75 : 0.9,
+      attack: strike ? 0.06 : 0.18,
+      volume: 0.19,
+      pitch: strike ? [1350, 255] : [850, 120],
+      resonance: 0.85,
+    });
+    for (const [i, frequency] of (strike
+      ? [87, 131, 137]
+      : [131, 196, 262]
+    ).entries())
+      tone(
+        now + i * 0.09,
+        frequency,
+        strike ? 0.67 : 0.78,
+        0.046 / (1 + i * 0.3),
+      );
     return;
   }
   if (cue === "iron-maw") {
