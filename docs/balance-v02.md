@@ -6,18 +6,21 @@ This is a finite, reproducible rules audit, not a measurement of human ability o
 
 Rules 33 and 34 were run on 12 deal indices, three rosters, five seat profiles (including absences), all three bearings, three policies and both offered salvage choices. Each version completed 3,240 voyages. Every sampled event forecast was compared with the actual legal settlement.
 
-| Measure                        | Rules 33 | Rules 34 |
-| ------------------------------ | -------- | -------- |
-| Rescues                        | 668      | 648      |
-| Hull-only losses               | 184      | 182      |
-| Cold-only losses               | 2,005    | 2,029    |
-| Combined hull and cold losses  | 383      | 381      |
-| Event positions visited        | 17,355   | 17,393   |
-| No surviving course            | 2,189    | 2,216    |
-| One surviving course           | 3,724    | 3,675    |
-| Multiple surviving courses     | 11,442   | 11,502   |
-| Mean accepted moves            | 29.40    | 29.46    |
-| Longest accepted move sequence | 44       | 44       |
+| Measure                          | Rules 33 | Rules 34 |
+| -------------------------------- | -------- | -------- |
+| Rescues                          | 668      | 648      |
+| Hull-only losses                 | 184      | 182      |
+| Cold-only losses                 | 2,005    | 2,029    |
+| Combined hull and cold losses    | 383      | 381      |
+| Event positions visited          | 17,355   | 17,393   |
+| No surviving course              | 2,189    | 2,216    |
+| One surviving course             | 3,724    | 3,675    |
+| Multiple surviving courses       | 11,442   | 11,502   |
+| Meaningful surviving route pairs | 11,157   | 11,947   |
+| Dominated surviving route pairs  | 1,588    | 902      |
+| Equivalent surviving route pairs | 47       | 43       |
+| Mean accepted moves              | 29.40    | 29.46    |
+| Longest accepted move sequence   | 44       | 44       |
 
 ### Rescue by configuration
 
