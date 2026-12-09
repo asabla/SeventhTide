@@ -1,5 +1,11 @@
 import type { CreatureId } from "@seventh-tide/rules";
 import { synthesizeCue, type Cue } from "./audio-foley.ts";
+import {
+  createVoyageMixer,
+  foregroundWindow,
+  setForeground,
+  type TimedCue,
+} from "./audio-mix.ts";
 import { Soundscape, type SeaState } from "./soundscape.ts";
 export type { Cue } from "./audio-foley.ts";
 
@@ -49,6 +55,8 @@ let settings = loadSettings();
 let effects: GainNode | undefined;
 let atmosphere: GainNode | undefined;
 let music: GainNode | undefined;
+let mixer: ReturnType<typeof createVoyageMixer> | undefined;
+let foregroundRelease = 0;
 const pending = new Set<StereoPannerNode>();
 const lastCue = new Map<Cue, number>();
 export function audioSettings() {
@@ -76,13 +84,24 @@ export function setAudioLevel(
   settings = { ...settings, [bus]: level(value, settings[bus]) };
   persist();
   mix();
+  if (bus === "effects" && settings.effects === 0) releaseForeground();
 }
 export function resetAudioLevels() {
   settings = { ...defaults, enabled: settings.enabled };
   persist();
   mix();
 }
+function releaseForeground() {
+  if (!audio || !mixer) return;
+  const now = audio.currentTime;
+  foregroundRelease = now;
+  for (const { gain } of [mixer.seaFocus, mixer.scoreFocus]) {
+    gain.cancelAndHoldAtTime(now);
+    gain.setTargetAtTime(1, now, 0.08);
+  }
+}
 function discardCues() {
+  releaseForeground();
   for (const voice of pending) voice.disconnect();
   pending.clear();
   lastCue.clear();
@@ -91,18 +110,8 @@ function activateAudio() {
   if (!settings.enabled || !window.AudioContext || document.hidden) return;
   if (!audio) {
     audio = new AudioContext();
-    output = audio.createGain();
-    effects = audio.createGain();
-    atmosphere = audio.createGain();
-    music = audio.createGain();
-    const limiter = audio.createDynamicsCompressor();
-    limiter.threshold.value = -12;
-    limiter.ratio.value = 5;
-    output.gain.value = 0;
-    effects.connect(output);
-    atmosphere.connect(output);
-    music.connect(output);
-    output.connect(limiter).connect(audio.destination);
+    mixer = createVoyageMixer(audio);
+    ({ master: output, effects, atmosphere, music } = mixer);
     mix();
   }
   void audio.resume().then(
@@ -262,8 +271,9 @@ export function playCue(cue: Cue, delay = 0, pan = 0) {
     return;
   const startsAt = audio.currentTime + Math.max(0, delay);
   const debounce = cue === "buoy-chain" || cue === "buoy-echo" ? 1.5 : 0.045;
-  if (startsAt - (lastCue.get(cue) ?? -Infinity) < debounce) return;
-  lastCue.set(cue, startsAt);
+  const previous = lastCue.get(cue) ?? -Infinity;
+  if (Math.abs(startsAt - previous) < debounce) return;
+  lastCue.set(cue, Math.max(startsAt, previous));
   // Fast repeated gestures must not create an unbounded number of live voices.
   if (pending.size >= 32) {
     const oldest = pending.values().next().value;
@@ -281,4 +291,25 @@ export function playCue(cue: Cue, delay = 0, pan = 0) {
     },
     (delay + 4) * 1000,
   );
+}
+
+/** Confirmed voyage cues share the resource-animation clock. UI clicks never duck the bed. */
+export function playVoyageCues(cues: readonly TimedCue[]) {
+  if (
+    !settings.enabled ||
+    !audio ||
+    !mixer ||
+    audio.state !== "running" ||
+    document.hidden
+  )
+    return;
+  const focus = foregroundWindow(cues, settings.effects);
+  if (focus)
+    foregroundRelease = setForeground(
+      mixer,
+      audio.currentTime,
+      focus,
+      foregroundRelease,
+    );
+  for (const { cue, delay, pan } of cues) playCue(cue, delay, pan);
 }

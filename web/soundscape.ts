@@ -108,8 +108,8 @@ export class Soundscape {
   private readonly score: AudioBufferSourceNode;
   private readonly scoreGain: GainNode;
   private readonly scoreFilter: BiquadFilterNode;
-  private readonly ctx: AudioContext;
-  constructor(ctx: AudioContext, sea: AudioNode, music: AudioNode) {
+  private readonly ctx: BaseAudioContext;
+  constructor(ctx: BaseAudioContext, sea: AudioNode, music: AudioNode) {
     this.ctx = ctx;
     const voices = [
       { memory: 0.965, seed: 31, type: "lowpass", q: 0.45 },
