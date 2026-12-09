@@ -1,3 +1,11 @@
+import {
+  recoveryReading,
+  recoveryOrder,
+  recoveryCardMove,
+  cutSlotReading,
+  type RecoveryReading,
+  type RecoveryOrder,
+} from "./recovery-reading.ts";
 import { bearingReadings, bearingCharterWarning } from "./bearing-reading.ts";
 import {
   draftDecision,
@@ -32,7 +40,7 @@ import {
   rigRulesVersion,
   finaleRulesVersion,
   finaleIn,
-  isRig,
+  rigIds,
   courseInfo,
   navigationRulesVersion,
   equipmentRulesVersion,
@@ -2919,80 +2927,6 @@ export class VoyageScene extends VoyageSurface {
       }
     });
   }
-  private choiceCard(
-    p: Layer,
-    c: Card,
-    place: Place,
-    fn: () => void,
-    animate = false,
-    i = 0,
-  ) {
-    const layer = this.card(p, c, place);
-    if (c.moves.length && !this.view?.busy) {
-      const zone = this.zone(
-        layer,
-        -place.w / 2,
-        -place.h / 2,
-        place.w,
-        place.h,
-        c.name,
-        () => {
-          const cut =
-            this.view?.mode === "recover" &&
-            this.view.title !== "Stow the find";
-          playCue(cut ? "cut" : "stow");
-          if (!motion()) {
-            fn();
-            return;
-          }
-          this.locked = true;
-          this.tweens.killTweensOf(layer);
-          p.bringToTop(layer);
-          const finish = this.onceAfter(380, () => {
-            this.locked = false;
-            fn();
-            this.dirty = true;
-            this.effects.burst(
-              place.x,
-              place.y + place.h / 2 - 12,
-              cut ? 0xa5c5b5 : 0xc4a16a,
-              cut ? "water" : "dust",
-            );
-          });
-          this.tweens.add({
-            targets: layer,
-            x: cut ? place.x + 65 : 387,
-            y: cut ? place.y + 175 : 861,
-            angle: cut ? 16 : -9,
-            scale: cut ? 0.84 : 0.32,
-            alpha: 0,
-            duration: 285,
-            ease: "Cubic.easeIn",
-            onComplete: finish,
-          });
-        },
-        (on) => {
-          if (this.locked || !motion()) return;
-          this.tweens.killTweensOf(layer);
-          this.tweens.add({
-            targets: layer,
-            y: place.y - (on ? 12 : 0),
-            scale: on ? 1.03 : 1,
-            duration: 150,
-            ease: "Cubic.easeOut",
-          });
-        },
-      );
-      if (animate && motion()) {
-        zone.disableInteractive();
-        this.time.delayedCall(690 + i * 110, () => {
-          if (zone.active) zone.setInteractive();
-        });
-      }
-    }
-    if (animate) this.deal(layer, place.w, place.h, i * 110);
-    return layer;
-  }
   private renderWatchStrip(v: GameView, candidate?: Card) {
     const layer = this.watchStrip;
     if (!layer) return;
@@ -4602,21 +4536,25 @@ export class VoyageScene extends VoyageSurface {
         (danger ? (compactRows ? shortDanger : danger) : "") ||
         (r.forecast.outcome === "recover"
           ? r.id === "cut-gear"
-            ? "Lose one card for the voyage"
-            : "Equipment swap follows"
-          : r.forecast.outcome === "won"
-            ? r.forecast.braceUsed
-              ? compactRows
-                ? "2 brace · Rescue"
-                : "Spend 2 brace · Rescue"
-              : compactRows
-                ? "Reach cutter"
-                : "Reach the rescue vessel"
-            : v.tide === 7 && survivalRules(v) && r.forecast.outcome === "board"
-              ? r.forecast.finalePrepared
-                ? (finaleIn(v)?.ready ?? "Crossing prepared")
-                : "Final crossing follows"
-              : "");
+            ? cutSlotReading(v.pursuit)
+            : "Equipment decision follows"
+          : r.id === "keep-gear"
+            ? "Keep your equipment slots"
+            : r.forecast.outcome === "won"
+              ? r.forecast.braceUsed
+                ? compactRows
+                  ? "2 brace · Rescue"
+                  : "Spend 2 brace · Rescue"
+                : compactRows
+                  ? "Reach cutter"
+                  : "Reach the rescue vessel"
+              : v.tide === 7 &&
+                  survivalRules(v) &&
+                  r.forecast.outcome === "board"
+                ? r.forecast.finalePrepared
+                  ? (finaleIn(v)?.ready ?? "Crossing prepared")
+                  : "Final crossing follows"
+                : "");
       if (note) {
         this.rect(
           c,
@@ -4892,94 +4830,398 @@ export class VoyageScene extends VoyageSurface {
     this.tableau(p, v, 837, prior, true);
   }
   private recovery(p: Layer, v: GameView, animate: boolean) {
-    const keep = v.moves.find((m) => m.id === "keep-hand");
-    const build = v.rigMoves;
-    this.label(
+    const r = recoveryReading(v);
+    if (!r) return;
+    const draft = confirmDecision(v, this.decisionDraft);
+    const order = recoveryOrder(v, draft);
+    if (!r.active) {
+      this.recoveryWaiting(p, r);
+      return;
+    }
+
+    this.tag(
       p,
-      v.moves.length
-        ? v.title === "Stow the find"
-          ? build.length
-            ? "Swap a tool, fit the find to the raft, or leave it."
-            : "Choose which equipment to replace, or keep your hand."
-          : "Choose one card to sacrifice for the voyage."
-        : `${v.crew[v.swimmer ?? -1]?.name ?? "The swimmer"} is making the equipment decision.`,
+      r.cut
+        ? "PERMANENT SACRIFICE · TWO SLOTS BECOME ONE · NO REPLACEMENT"
+        : (order?.consequence ??
+            "RECOVERED EQUIPMENT · SWAP, FIT TO THE RAFT, OR LEAVE"),
       BOARD_CENTER,
-      326,
-      1100,
-      { center: true, size: 24 },
+      309,
+      1190,
+      r.cut ? red : bronze,
+      true,
+    );
+    const choose = (id: string) => {
+      if (this.locked || !this.session.acceptsOrder(v.order)) return;
+      this.decisionDraft = draft?.id === id ? undefined : draftDecision(v, id);
+      this.dirty = true;
+      playCue("lift");
+    };
+    const reveal = (layer: Layer, delay = 0) => {
+      if (!animate || !motion()) return;
+      const y = layer.y;
+      layer.setAlpha(0).setY(y + 18);
+      this.tweens.add({
+        targets: layer,
+        alpha: 1,
+        y,
+        delay,
+        duration: 270,
+        ease: "Cubic.easeOut",
+      });
+    };
+    let selectedLayer: Layer | undefined;
+    let foundLayer: Layer | undefined;
+    if (r.found) {
+      this.tag(p, "THE FIND · NOT IN YOUR HAND YET", 534, 330, 390, teal, true);
+      foundLayer = this.card(p, r.found, {
+        x: 534,
+        y: 532,
+        w: 250,
+        h: 340,
+        angle: -2,
+      });
+      reveal(foundLayer);
+      this.rect(p, 735, 352, 1, 365, 0xa58e63, 0.55);
+    }
+    const handCenter = r.cut ? BOARD_CENTER : 1120;
+    this.tag(
+      p,
+      `YOUR CURRENT HAND · ${r.hand.length} SLOT${r.hand.length === 1 ? "" : "S"}`,
+      handCenter,
+      330,
+      r.cut ? 860 : 700,
+      bronze,
+      true,
     );
     const places = spread(
-      v.decisions.length,
-      BOARD_CENTER,
-      build.length ? 540 : 615,
-      build.length ? 235 : 310,
-      build.length ? 330 : 435,
-      32,
+      r.hand.length,
+      handCenter,
+      r.cut ? 568 : 532,
+      r.cut ? 310 : 250,
+      r.cut ? 403 : 340,
+      r.cut ? 44 : 34,
     );
-    if (!build.length) this.deckStack(p, 387, 861);
-    v.decisions.forEach((c, i) => {
+    r.hand.forEach((card, i) => {
       const place = places[i];
       if (!place) return;
-      this.choiceCard(p, c, place, () => this.commit(c), animate, i);
+      const move = recoveryCardMove(r.hand, i);
+      const active = Boolean(move && draft?.id === move.id);
+      const layer = this.card(
+        p,
+        card,
+        { ...place, y: place.y - (active ? 7 : 0) },
+        { selected: active },
+      );
+      if (active) selectedLayer = layer;
       this.tag(
         p,
-        c.moves.length
-          ? v.title === "Stow the find"
-            ? "SWAP"
-            : "CUT LOOSE"
-          : "RECOVERED",
+        active
+          ? r.cut
+            ? "SELECTED TO CUT"
+            : "SELECTED TO REPLACE"
+          : move
+            ? r.cut
+              ? "SELECT TO CUT"
+              : "SELECT TO REPLACE"
+            : card.moves.length
+              ? "IDENTICAL COPY"
+              : "ALREADY IN HAND",
         place.x,
-        place.y - place.h / 2 - 30,
-        place.w,
-        c.moves.length ? bronze : teal,
+        place.y + place.h / 2 + 9,
+        place.w + 30,
+        active ? (r.cut ? red : teal) : move ? bronze : muted,
         true,
       );
+      if (move && !v.busy) {
+        const zone = this.zone(
+          layer,
+          -place.w / 2,
+          -place.h / 2,
+          place.w,
+          place.h,
+          `Select ${move.name}`,
+          () => choose(move.id),
+          (on) => {
+            if (!motion() || this.locked) return;
+            this.tweens.killTweensOf(layer);
+            this.tweens.add({
+              targets: layer,
+              y: place.y - (active || on ? 7 : 0),
+              duration: 130,
+              ease: "Sine.easeOut",
+            });
+          },
+        );
+        if (animate && motion()) {
+          zone.disableInteractive();
+          this.time.delayedCall(300 + i * 70, () => {
+            if (zone.active) zone.setInteractive();
+          });
+        }
+      }
+      reveal(layer, i * 70);
     });
-    if (build.length) {
-      this.rule(p, 365, 725, 1140);
-      this.tag(
-        p,
-        "FIT TO THE RAFT · 1 HELD RATION",
-        BOARD_CENTER,
-        734,
-        1000,
-        bronze,
-        true,
-      );
-      build.forEach((move, i) => {
-        const id = move.id.slice(4);
-        if (!isRig(id)) return;
-        const x = 372 + i * 382;
-        this.metal(p, x, 760, 365, 125);
-        this.image(p, "rig-" + id + ".webp", x + 8, 768, 108, 108, true);
-        this.label(p, rigs[id].name, x + 128, 773, 228, {
-          bold: true,
-          size: 24,
-          maxHeight: 28,
+    this.recoveryFittings(p, v, r, draft?.id, choose);
+    this.recoveryPreview(p, r, order);
+    const commit = (move: Move, layer?: Layer) => {
+      if (this.locked || !this.session.acceptsOrder(v.order)) return;
+      const finish = () => {
+        this.locked = false;
+        this.decisionDraft = undefined;
+        this.session.act(move.id, v.order);
+        this.dirty = true;
+      };
+      playCue(r.cut ? "cut" : "stow");
+      if (!layer || !motion()) {
+        finish();
+        return;
+      }
+      this.locked = true;
+      const done = this.onceAfter(380, finish);
+      this.tweens.killTweensOf(layer);
+      p.bringToTop(layer);
+      const fitting = rigIds.findIndex((id) => move.id === `rig-${id}`);
+      const swap = !r.cut && Boolean(move.card) && foundLayer && selectedLayer;
+      const destination = swap ? { x: layer.x, y: layer.y + 7 } : undefined;
+      if (swap && foundLayer && destination) {
+        this.tweens.killTweensOf(foundLayer);
+        p.bringToTop(foundLayer);
+        this.tweens.add({
+          targets: foundLayer,
+          ...destination,
+          angle: 0,
+          duration: 285,
+          ease: "Cubic.easeInOut",
         });
-        this.label(p, rigs[id].detail, x + 128, 804, 228, {
-          size: 17,
-          color: teal,
-          maxHeight: 45,
-        });
-        this.tag(p, "FIT FOR THE VOYAGE ›", x + 128, 849, 228, bronze);
-        if (!v.busy)
-          this.zone(p, x, 760, 365, 125, move.name + ". " + move.detail, () =>
-            this.session.act(move.id, v.order),
-          );
+      }
+      this.tweens.add({
+        targets: layer,
+        x:
+          fitting >= 0
+            ? 418 + fitting * 382
+            : r.cut
+              ? layer.x + 95
+              : swap
+                ? layer.x - 70
+                : layer.x - 85,
+        y: fitting >= 0 ? 813 : layer.y + (r.cut ? 175 : 95),
+        angle: r.cut ? 16 : -9,
+        scale: fitting >= 0 ? 0.2 : r.cut ? 0.84 : 0.62,
+        alpha: 0,
+        duration: 285,
+        ease: "Cubic.easeIn",
+        onComplete: done,
       });
+    };
+    if (r.cut) {
+      this.label(
+        p,
+        order?.consequence ??
+          "The cut cannot be undone. Select the item to lose.",
+        BOARD_CENTER,
+        889,
+        1135,
+        { center: true, size: 24, color: red, bold: true },
+      );
     }
+    const keep = v.moves.find((m) => m.id === "keep-hand");
     if (keep)
       this.button(
         p,
-        build.length ? "Leave the find" : "Keep your equipment",
-        760,
-        build.length ? 900 : 864,
-        360,
-        63,
-        () => this.session.act(keep.id, v.order),
-        { primary: true, disabled: v.busy },
+        "Leave the find · Keep hand",
+        447,
+        940,
+        400,
+        50,
+        () => commit(keep, foundLayer),
+        { disabled: v.busy, art: "marker-anchor.webp" },
       );
+    this.button(
+      p,
+      order?.name ??
+        (r.cut ? "Select an item to cut" : "Select a change first"),
+      r.cut ? 705 : 870,
+      940,
+      r.cut ? 470 : 560,
+      50,
+      () => {
+        const move = confirmDecision(v, this.decisionDraft);
+        if (!move || !order) return;
+        commit(
+          move,
+          selectedLayer ??
+            (move.id.startsWith("rig-") ? foundLayer : undefined),
+        );
+      },
+      {
+        primary: true,
+        disabled: !draft || !order || v.busy,
+        art: r.cut ? "marker-warning.webp" : "marker-card.webp",
+      },
+    );
+  }
+  private recoveryWaiting(p: Layer, r: RecoveryReading) {
+    this.tag(
+      p,
+      `${r.owner.name.toUpperCase()} · EQUIPMENT DECISION`,
+      BOARD_CENTER,
+      330,
+      1000,
+      bronze,
+      true,
+    );
+    this.metal(p, 618, 405, 644, 126);
+    this.portrait(p, `${r.owner.id}-badge.webp`, 640, 423, 85);
+    this.label(
+      p,
+      r.cut
+        ? `${r.owner.name} chooses what to cut loose.`
+        : `${r.owner.name} decides what to do with the find.`,
+      748,
+      426,
+      482,
+      { size: 27, bold: true, maxHeight: 62 },
+    );
+    this.label(p, "Their equipment remains private.", 748, 492, 480, {
+      size: 22,
+      color: muted,
+    });
+    if (r.found) {
+      this.tag(
+        p,
+        "RECOVERED FROM THE LOCKER",
+        BOARD_CENTER,
+        564,
+        500,
+        teal,
+        true,
+      );
+      this.card(p, r.found, {
+        x: BOARD_CENTER,
+        y: 774,
+        w: 255,
+        h: 356,
+        angle: 0,
+      });
+    } else if (r.cut) {
+      this.fadedArt(p, "undertow.webp", 580, 540, 720, 360, true).setAlpha(
+        0.92,
+      );
+      this.tag(
+        p,
+        "ONE SLOT LOST FOR THE VOYAGE",
+        BOARD_CENTER,
+        867,
+        620,
+        red,
+        true,
+      );
+    }
+  }
+  private recoveryFittings(
+    p: Layer,
+    v: GameView,
+    r: RecoveryReading,
+    draftId: string | undefined,
+    choose: (id: string) => void,
+  ) {
+    if (!r.cut && v.rulesVersion >= rigRulesVersion) {
+      this.rule(p, 365, 738, 1140);
+      this.tag(
+        p,
+        r.fittingReason ??
+          `FIT TO THE RAFT · SPEND 1 HELD RATION · ${r.owner.ration} → ${r.owner.ration - 1}`,
+        BOARD_CENTER,
+        744,
+        1120,
+        r.fittingReason ? muted : bronze,
+        true,
+      );
+      if (v.rig) {
+        this.metal(p, 646, 774, 588, 74);
+        this.image(p, `rig-${v.rig}.webp`, 657, 782, 58, 58, true);
+        this.label(p, rigs[v.rig].name, 730, 783, 485, {
+          bold: true,
+          size: 24,
+        });
+        this.label(p, "The raft can carry only one fitting.", 730, 812, 485, {
+          size: 20,
+          color: muted,
+        });
+      } else {
+        rigIds.forEach((id, i) => {
+          const move = v.rigMoves.find((m) => m.id === `rig-${id}`);
+          const active = Boolean(move && draftId === move.id);
+          const x = 372 + i * 382;
+          const tile = this.add.container(0, 0);
+          p.add(tile);
+          this.metal(tile, x, 767, 365, 91);
+          if (active)
+            this.rect(tile, x + 3, 770, 359, 85, 0x705432, 0.22, 5, 0xe5bb73);
+          this.image(tile, `rig-${id}.webp`, x + 9, 775, 74, 74, true).setAlpha(
+            move ? 1 : 0.6,
+          );
+          this.label(tile, rigs[id].name, x + 93, 774, 263, {
+            size: 23,
+            bold: true,
+            color: move ? ivory : muted,
+            maxHeight: 28,
+          });
+          this.label(tile, rigs[id].detail, x + 93, 803, 263, {
+            size: 17,
+            color: move ? teal : muted,
+            maxHeight: 47,
+          });
+          if (move && !v.busy)
+            this.zone(tile, x, 767, 365, 91, `Select ${rigs[id].name}`, () =>
+              choose(move.id),
+            );
+        });
+      }
+    }
+  }
+  private recoveryPreview(
+    p: Layer,
+    r: RecoveryReading,
+    order: RecoveryOrder | undefined,
+  ) {
+    const readingY = r.cut ? 812 : 865;
+    this.metal(p, 365, readingY, 1140, 64);
+    const before = r.hand.map((c) => c.name).join(" · ");
+    this.tag(p, "HAND NOW", 386, readingY + 5, 350, bronze);
+    this.label(p, before, 386, readingY + 29, 410, {
+      size: 22,
+      bold: true,
+      maxHeight: 30,
+    });
+    this.image(p, "marker-card.webp", 797, readingY + 18, 31, 31, false);
+    this.tag(p, "HAND AFTER", 843, readingY + 5, 427, bronze);
+    this.label(
+      p,
+      order?.after.join(" · ") ?? "Select a choice",
+      843,
+      readingY + 29,
+      421,
+      {
+        size: 22,
+        bold: true,
+        color: order ? (r.cut ? red : teal) : muted,
+        maxHeight: 30,
+      },
+    );
+    this.rect(p, 1272, readingY + 8, 1, 46, 0xa58e63, 0.55);
+    this.tag(p, "HELD RATIONS", 1300, readingY + 5, 192, bronze);
+    this.label(
+      p,
+      order
+        ? `${order.rationBefore} → ${order.rationAfter}${order.cost ? " · spend 1" : " · no cost"}`
+        : String(r.owner.ration),
+      1300,
+      readingY + 29,
+      193,
+      { size: 22, bold: true, color: order?.cost ? red : teal, maxHeight: 30 },
+    );
   }
   private ending(p: Layer, v: GameView) {
     const won = v.mode === "won";
@@ -5666,7 +5908,9 @@ export class VoyageScene extends VoyageSurface {
       v.mode === "board"
         ? `${tideName(v.tide)} begins. ${weatherOutlook(v)?.detail ?? "Choose the swimmer."}`
         : v.mode === "recover"
-          ? "The swimmer must decide what to recover."
+          ? result.route.kind === "cut-gear"
+            ? "One equipment slot must now be sacrificed for the voyage. No replacement draw."
+            : "The swimmer must choose whether to swap, fit, or leave the find."
           : v.mode === "won"
             ? "All three reached the rescue vessel."
             : v.mode === "lost"

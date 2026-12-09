@@ -324,8 +324,8 @@ export function routeLines(
     ...(route.forecast.outcome === "recover"
       ? [
           route.id === "cut-gear"
-            ? "Lose one card for the voyage"
-            : "Equipment swap follows",
+            ? "Permanently reduce hand from 2 to 1 slot"
+            : "Equipment decision follows",
         ]
       : []),
   ];
@@ -767,16 +767,14 @@ export function projectGame(input: Projection): GameView {
       : mode === "recover"
         ? [
             ...(find ? [equipmentCard(find, false, [], true)] : []),
-            ...held
-              .filter((card) => moves.some((move) => move.card === card.id))
-              .map((card) =>
-                equipmentCard(
-                  card,
-                  false,
-                  moves.filter((move) => move.card === card.id),
-                  true,
-                ),
+            ...(s.swimmer === me && moves.length ? held : []).map((card) =>
+              equipmentCard(
+                card,
+                false,
+                moves.filter((move) => move.card === card.id),
+                true,
               ),
+            ),
           ]
         : [];
   const threat = creature
