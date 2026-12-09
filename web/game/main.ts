@@ -1,17 +1,24 @@
 import { AUTO, Game, Scale } from "phaser";
-import { WIDTH, HEIGHT } from "./layout.ts";
+import { WIDTH, HEIGHT, landscapePresentation } from "./layout.ts";
 import { VoyageScene } from "./scene.ts";
 
 const url = new URL(location.href);
-if (
-  url.searchParams.get("presentation") === "ledger" ||
-  (innerWidth < 760 && url.searchParams.get("presentation") !== "game")
-) {
+if (landscapePresentation(url.searchParams.get("presentation")) === "ledger") {
   const ledger = new URL("ledger.html", location.href);
   ledger.search = location.search;
   ledger.hash = location.hash;
   location.replace(ledger);
 } else {
+  const ledgerLink = document.querySelector<HTMLAnchorElement>(
+    "#orientation-ledger",
+  );
+  if (ledgerLink) {
+    const ledger = new URL("ledger.html", location.href);
+    ledger.search = location.search;
+    ledger.searchParams.set("presentation", "ledger");
+    ledger.hash = location.hash;
+    ledgerLink.href = ledger.href;
+  }
   // Canvas text must measure the actual typeface before creating card layouts.
   await Promise.allSettled([
     document.fonts.load("400 24px Alegreya"),
@@ -32,5 +39,10 @@ if (
     audio: { noAudio: true },
     input: { mouse: true, touch: true, keyboard: true, gamepad: false },
   });
+  const resize = () => game.scale.refresh();
+  window.visualViewport?.addEventListener("resize", resize);
+  game.events.once("destroy", () =>
+    window.visualViewport?.removeEventListener("resize", resize),
+  );
   if (import.meta.hot) import.meta.hot.dispose(() => game.destroy(true));
 }

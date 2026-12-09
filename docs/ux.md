@@ -139,3 +139,19 @@ notes are closed. The crew action tray selects an order only; the same
 play slot and target confirmation commit it. A closed tray must not hide a
 fatal or recoverable danger. Use large, named tap targets and preserve a
 selection when opening or closing reference material.
+
+The shared Phaser stage is authored at 1600 × 900. Its instruments, hand,
+played cards and course plates have independent placement rules; a landscape
+phone uses the same objects and commitments as a monitor. Scale uniformly
+inside the browser's safe area. Extra width remains sea-colored negative
+space. Avoid cropping the hand or stretching painted assets to fill a screen.
+On a narrow portrait viewport show the rotation prompt without ending the
+voyage. The ledger stays a deliberate alternative.
+
+A tap selects or confirms the same choices as a mouse click or keyboard
+activation. Cancel a contact on rotation, resize, browser blur or touch
+cancellation without committing it. Preserve an existing valid selection.
+Forecast details and narrative clues remain in the watch book; do not overlap
+the current encounter clue with the narrative. Device emulation is useful
+for checking touch, draft preservation and the shared visual structure, but
+does not replace a physical phone and separate-screen crew playtest.

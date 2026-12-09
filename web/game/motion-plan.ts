@@ -1,4 +1,5 @@
 import type { CrewPlay, ResourceChange } from "@seventh-tide/rules";
+import { RAIL } from "./layout.ts";
 import type { GameView } from "./model.ts";
 
 /** Only new, public plays from the same tide receive an arrival animation. */
@@ -18,12 +19,12 @@ export function newPublicPlay(
 /** Resource feedback lands on the public instrument affected by the play. */
 export function resourceImpact(change: ResourceChange) {
   if (!change.amount) return undefined;
-  const y = 451 + (change.sailor ?? 0) * 149 + 84;
+  const y = RAIL.crewY(change.sailor ?? 0) + 84;
   const destination =
     change.resource === "hull"
-      ? { x: 159, y: 239 }
+      ? { x: RAIL.hull.x, y: RAIL.hull.y }
       : change.resource === "brace"
-        ? { x: 223, y: 351 }
+        ? { x: RAIL.brace.x, y: RAIL.brace.y }
         : { x: change.resource === "cold" ? 100 : 195, y };
   const favorable =
     change.resource === "cold" ? change.amount < 0 : change.amount > 0;
