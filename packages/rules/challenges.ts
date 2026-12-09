@@ -63,7 +63,7 @@ export function challengeOutcome(
     hull: number;
     crew: readonly { cold: number }[];
     finalePrepared?: true | undefined;
-    tideResult: TideResult | null;
+    tideResult: { route: Pick<TideResult["route"], "kind"> } | null;
   },
 ): ChallengeOutcome {
   const challenge = challengeInfo(id);
