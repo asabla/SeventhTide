@@ -2,7 +2,11 @@ import type { RouteBreakdown } from "@seventh-tide/rules";
 
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
-export function courseReadings(b: RouteBreakdown, compact = false) {
+export function courseReadings(
+  b: RouteBreakdown,
+  compact = false,
+  settled = true,
+) {
   const { water, raft, supply } = b;
   const shelter = {
     lee: "shoal lee",
@@ -45,6 +49,14 @@ export function courseReadings(b: RouteBreakdown, compact = false) {
       marker: raft.cold > 0 ? "exposed" : "shelter",
       text: `Raft ${raft.cold === 0 ? "holds" : signed(raft.cold) + " cold"} · ${shelter}`,
     },
+    ...(b.channelMarked
+      ? [
+          {
+            marker: "anchor",
+            text: settled ? "Safe channel marked" : "Mark safe channel",
+          },
+        ]
+      : []),
     {
       marker: "ration",
       text: [

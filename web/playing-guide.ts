@@ -16,6 +16,7 @@ import {
   rulesVersion,
   scoutRulesVersion,
   counterRulesVersion,
+  encounterIdentityVersion,
   stormWatch,
   survivalRules,
   type ChallengeId,
@@ -229,6 +230,11 @@ export function playingGuide(
             version >= counterRulesVersion
               ? "At the second wake, ring Wreck bell, strike Caulking iron, or Lash and knock from the raft to open Haul in on the echo. It spares the hull and reduces swimmer exposure by 1. The printed card cost still applies."
               : "At the second wake, ring Wreck bell from the raft to open Haul in on the echo. It spares the hull and reduces swimmer exposure by 1. The card's cold cost still applies.",
+            ...(version >= encounterIdentityVersion
+              ? [
+                  "At the wreck field, leave one spare brace after blocking the swell to catch a ration. At the shoal, take the lee to warm the raft or Wade through the shallows: spend all brace and reduce the swimmer’s base cold by one.",
+                ]
+              : []),
             ...(version >= 7
               ? [
                   `At the bell buoy, two knocks before the bell mark the true chain: 1 extra cold and ${modern || version < 12 ? 2 : 3} rations. Bell first: ${falseBellExtraCold(version)} extra cold and ${modern ? "no rations" : "1 ration"}.`,
@@ -246,6 +252,11 @@ export function playingGuide(
                     : "Set Sounding line from the water and Boathook from the raft to pry the creature loose. Cutting a timber costs ") +
                     gripCutDamage(version) +
                     " hull even with brace. Hauling the swimmer adds cold; read the course forecast.",
+                  ...(version >= encounterIdentityVersion
+                    ? [
+                        "At the abandoned station, a raft Storm lantern or Raise the pier signal (take 1 cold) prepares a mark. Commit Signal from the pier and survive to mark the channel. A diverted creature lantern cannot also signal.",
+                      ]
+                    : []),
                   version >= creatureRulesVersion
                     ? "The bearing sets the pursuing creature. Use its named raft counter or meet its brace threshold. The Pursuit chapter lists all three."
                     : version >= pursuitRulesVersion

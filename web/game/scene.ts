@@ -3429,7 +3429,9 @@ export class VoyageScene extends VoyageSurface {
         requirement.state === "ready"
           ? requirement.id === "prepare"
             ? "CAN PREPARE"
-            : "MET NOW"
+            : requirement.id === "station-signal"
+              ? "SIGNAL READY"
+              : "MET NOW"
           : requirement.state === "pending"
             ? "THIS WATCH"
             : requirement.id === "channel"
@@ -4977,6 +4979,7 @@ export class VoyageScene extends VoyageSurface {
           ? `${danger ? (compactRows ? "Loss" : shortDanger) : "Rescue"} · ${charter.met ? "Charter met" : "Charter missed"}`
           : "") ||
         (danger ? (compactRows ? shortDanger : danger) : "") ||
+        (r.forecast.channelMarked ? "Mark safe channel" : "") ||
         (r.forecast.outcome === "recover"
           ? r.id === "cut-gear"
             ? cutSlotReading(v.pursuit)
@@ -5111,7 +5114,7 @@ export class VoyageScene extends VoyageSurface {
         maxHeight: 52,
       });
       this.rule(readingPlate, x + 20, y + 69, place.w - 40, 0x9b8b62, 0.65);
-      const readings = courseReadings(r.breakdown, compactRows);
+      const readings = courseReadings(r.breakdown, compactRows, false);
       const readingStep = (lineY - y - 84) / readings.length;
       readings.forEach((reading, j) => {
         const ry = y + 76 + j * readingStep;
