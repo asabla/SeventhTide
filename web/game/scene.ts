@@ -1,3 +1,4 @@
+import { rescueObjective, specialties } from "./harbour.ts";
 import { crewPlayStatus, handoffKey, waitingHumans } from "./crew-handoff.ts";
 import {
   watchReceiptReadings,
@@ -1726,44 +1727,64 @@ export class VoyageScene extends VoyageSurface {
   }
   private muster(p: Layer, v: GameView) {
     this.fadedArt(p, "first-water.jpg", 290, 87, 1020, 205, true).setAlpha(
-      0.67,
+      0.38,
     );
+    const objective = rescueObjective(v.rulesVersion);
     this.label(
       p,
       v.mode === "setup" ? "SEVENTH TIDE" : "ASSEMBLE YOUR CREW",
       800,
-      108,
+      96,
       1150,
       {
         center: true,
         bold: true,
-        size: v.mode === "setup" ? 80 : 61,
+        size: v.mode === "setup" ? 67 : 56,
         color: ivory,
       },
     );
-    this.label(
-      p,
-      v.mode === "setup"
-        ? "Three souls. Seven tides. One raft."
-        : `The helm belongs to ${v.crew[v.helm]?.name ?? "the host"}.`,
-      800,
-      208,
-      1000,
-      { center: true, italic: true, size: 28, color: bronze },
-    );
+    this.label(p, objective.destination, 800, 178, 1420, {
+      center: true,
+      size: 27,
+      bold: true,
+      color: ivory,
+      maxHeight: 33,
+    });
+    this.label(p, objective.failure, 800, 213, 1260, {
+      center: true,
+      size: 24,
+      color: ivory,
+      maxHeight: 31,
+    });
     const contract = challengeInfo(v.challengeId);
-    if (contract)
+    if (contract || v.mode === "lobby")
       this.label(
         p,
-        `${contract.name} · ${contract.objective}`,
+        [
+          v.mode === "lobby" ? `Helm: ${v.crew[v.helm]?.name ?? "host"}` : "",
+          contract ? `${contract.name} · ${contract.objective}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
         800,
-        254,
-        1100,
-        { center: true, size: 23, bold: true, color: ivory },
+        245,
+        1450,
+        { center: true, size: 20, color: muted, maxHeight: 24 },
       );
     const centers = [410, 800, 1190];
     v.crew.forEach((s, i) => {
       const x = centers[i] ?? 800;
+      this.tag(
+        p,
+        [s.signaturePosition, specialties(s.id, v.rulesVersion).join(" + ")]
+          .join(" · ")
+          .toUpperCase(),
+        x,
+        273,
+        310,
+        bronze,
+        true,
+      );
       this.crewCard(
         p,
         s,
@@ -1783,9 +1804,15 @@ export class VoyageScene extends VoyageSurface {
           p,
           i >= v.humans
             ? "BOT"
-            : v.joinedSeats.includes(i)
-              ? "JOINED"
-              : "INVITE PENDING",
+            : i === v.me
+              ? i === v.helm
+                ? "YOU · HELM"
+                : "YOU · JOINED"
+              : i === v.helm
+                ? "HELM · JOINED"
+                : v.joinedSeats.includes(i)
+                  ? "JOINED"
+                  : "OPEN SEAT",
           x,
           673,
           310,
@@ -1831,9 +1858,16 @@ export class VoyageScene extends VoyageSurface {
         );
     });
     if (v.mode === "setup") {
+      this.label(p, objective.action, 800, 720, 1280, {
+        center: true,
+        size: 23,
+        color: ivory,
+        sans: true,
+        maxHeight: 32,
+      });
       this.button(
         p,
-        "Play solo",
+        "Solo voyage",
         280,
         790,
         330,
@@ -1861,12 +1895,12 @@ export class VoyageScene extends VoyageSurface {
         () => void this.session.host(3),
         { disabled: v.busy },
       );
-      this.tag(p, "TWO BOTS", 445, 876, 330, muted, true);
-      this.tag(p, "ONE BOT", 800, 876, 330, muted, true);
-      this.tag(p, "THREE HUMAN SAILORS", 1155, 876, 330, muted, true);
+      this.tag(p, "YOU + TWO BOTS", 445, 876, 330, muted, true);
+      this.tag(p, "YOU + FRIEND + BOT", 800, 876, 330, muted, true);
+      this.tag(p, "YOU + TWO FRIENDS", 1155, 876, 330, muted, true);
       this.button(
         p,
-        "Practice a watch",
+        "Practice a watch (optional)",
         v.resume ? 445 : 630,
         925,
         340,
@@ -1899,13 +1933,20 @@ export class VoyageScene extends VoyageSurface {
     else
       this.label(
         p,
-        "Waiting for the helm to launch the voyage.",
+        `Waiting for ${v.crew[v.helm]?.name ?? "the helm"} to set sail.`,
         800,
         864,
         1050,
         { center: true, size: 25, color: muted },
       );
-    if (v.mode === "lobby")
+    if (v.mode === "lobby") {
+      this.label(p, objective.action, 800, 815, 1370, {
+        center: true,
+        size: 21,
+        color: ivory,
+        sans: true,
+        maxHeight: 30,
+      });
       this.button(
         p,
         "Return to harbour",
@@ -1916,6 +1957,7 @@ export class VoyageScene extends VoyageSurface {
         () => this.session.restart(),
         { small: true },
       );
+    }
   }
   private practiceFinish(p: Layer, v: GameView) {
     const safe = v.mode !== "lost";
