@@ -43,7 +43,8 @@
     "audit:balance": "node verification/voyage/audit-balance.ts",
     "audit:crossings": "node verification/voyage/audit-crossings.ts",
     "audit:counters": "node verification/voyage/audit-counters.ts",
-    "audit:encounters": "node verification/voyage/audit-encounters.ts"
+    "audit:encounters": "node verification/voyage/audit-encounters.ts",
+    "acceptance": "node verification/voyage/acceptance.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
