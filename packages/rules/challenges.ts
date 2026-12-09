@@ -6,6 +6,7 @@ export const challenges = [
     name: "Ironbound",
     seed: 1013904226,
     stormSeed: 591706100,
+    counterSeed: 591706100,
     course: "course-wreck",
     objective: "Reach the cutter with at least 4 hull.",
     description: "The wreckage field tests every seam and timber.",
@@ -15,6 +16,7 @@ export const challenges = [
     name: "All hands warm",
     seed: 1401181143,
     stormSeed: 3816266512,
+    counterSeed: 2697598659,
     course: "course-refuge",
     objective: "Rescue all three with at most 3 cold each.",
     description:
@@ -25,6 +27,7 @@ export const challenges = [
     name: "The last current",
     seed: 922480359,
     stormSeed: 2584593343,
+    counterSeed: 2584593343,
     course: "course-open",
     objective: "Time the swell and rescue the crew using Ride the current.",
     description:
@@ -35,6 +38,7 @@ export const challenges = [
   name: string;
   seed: number;
   stormSeed: number;
+  counterSeed: number;
   course: CourseId;
   objective: string;
   description: string;
@@ -52,7 +56,11 @@ export function challengeSeed(
   version: number,
 ) {
   const c = challengeInfo(id);
-  return version >= 31 ? c?.stormSeed : c?.seed;
+  return version >= 33
+    ? c?.counterSeed
+    : version >= 31
+      ? c?.stormSeed
+      : c?.seed;
 }
 export type ChallengeOutcome = "pending" | "met" | "failed";
 export function challengeOutcome(

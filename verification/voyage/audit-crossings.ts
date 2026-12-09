@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   courses,
   defaultRoster,
-  rulesVersion,
+  scoutRulesVersion,
   stormRulesVersion,
   moves,
   play,
@@ -24,7 +24,7 @@ const rosters: CrewRoster[] = [
 ];
 const policies: Policy[] = ["cautious", "mixed", "random"];
 const baseline = stormRulesVersion;
-const versions = [...new Set([baseline, rulesVersion])];
+const versions = [...new Set([baseline, scoutRulesVersion])];
 
 function counts() {
   return {

@@ -886,3 +886,48 @@ def landing_weather(version: Nat, tide: Nat, brace: Nat, incoming: Nat) -> RaftW
       landing_spare_weather(spare_brace(Hull{}, brace, incoming))
     case v t:
       raft_weather(v, t, Hull{}, brace, incoming)
+
+type CounterTool is Data:
+  LineTool{}
+  AnchorTool{}
+  HookTool{}
+  BlockTool{}
+  BellTool{}
+  IronTool{}
+  OtherTool{}
+
+def grip_tool(version: Nat, tool: CounterTool, water: Bool) -> Bool:
+  match version tool water:
+    case _ LineTool{} True{}:
+      True{}
+    case _ HookTool{} False{}:
+      True{}
+    case 33n+_ AnchorTool{} True{}:
+      True{}
+    case 33n+_ BlockTool{} False{}:
+      True{}
+    case _ _ _:
+      False{}
+
+def wake_tool(version: Nat, tool: CounterTool, water: Bool) -> Bool:
+  match version tool water:
+    case _ BellTool{} False{}:
+      True{}
+    case 33n+_ IronTool{} False{}:
+      True{}
+    case _ _ _:
+      False{}
+
+type ManualCounter is Data:
+  RigByHand{}
+  LashAndKnock{}
+  OtherManual{}
+
+def manual_counter(version: Nat, action: ManualCounter, water: Bool) -> Bool:
+  match version action water:
+    case 33n+_ RigByHand{} True{}:
+      True{}
+    case 33n+_ LashAndKnock{} False{}:
+      True{}
+    case _ _ _:
+      False{}

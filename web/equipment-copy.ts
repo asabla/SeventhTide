@@ -2,12 +2,14 @@ import {
   wreckBellWakeEffect,
   gripLineEffect,
   gripHookEffect,
+  gripTackleEffect,
 } from "@seventh-tide/rules";
 
 const isEffect = (line: string) =>
   line === wreckBellWakeEffect ||
   line === gripLineEffect ||
   line === gripHookEffect ||
+  line === gripTackleEffect ||
   line.startsWith("Mark the safe channel") ||
   line.startsWith("Guided line:") ||
   line.startsWith("Salvage rig:");
