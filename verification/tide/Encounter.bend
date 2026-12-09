@@ -931,3 +931,58 @@ def manual_counter(version: Nat, action: ManualCounter, water: Bool) -> Bool:
       True{}
     case _ _ _:
       False{}
+
+type LocalHazard is Data:
+  LocalShoal{}
+  LocalWreck{}
+  LocalStation{}
+  LocalOther{}
+
+def spare_supply(spare: Nat, original: Nat) -> Nat:
+  match spare:
+    case 1n+_:
+      1n
+    case 0n:
+      original
+
+def local_supply(version: Nat, hazard: LocalHazard, route: Route, brace: Nat, incoming: Nat, original: Nat) -> Nat:
+  match version hazard route:
+    case 34n+_ LocalWreck{} Hull{}:
+      spare_supply(Nat.sub(brace, incoming), original)
+    case _ _ _:
+      original
+
+def wade_exposure(exposure: Nat) -> Nat:
+  match exposure:
+    case 0n:
+      0n
+    case 1n+rest:
+      rest
+
+def local_effect(version: Nat, hazard: LocalHazard, route: Route, effect: Effects) -> Effects:
+  match version hazard route effect:
+    case 34n+_ LocalShoal{} Dive{} Effects{damage, _, exposure, _}:
+      Effects{damage, 0n, wade_exposure(exposure), 0n}
+    case _ _ _ _:
+      effect
+
+def local_brace_spent(version: Nat, hazard: LocalHazard, route: Route, brace: Nat) -> Nat:
+  match version hazard route:
+    case 34n+_ LocalShoal{} Dive{}:
+      brace
+    case _ _ _:
+      0n
+
+def station_signal(version: Nat, hazard: LocalHazard, route: Route, lantern: Bool, marked: Bool, survives: Bool) -> Bool:
+  match version hazard route lantern marked survives:
+    case 34n+_ LocalStation{} Hull{} True{} False{} True{}:
+      True{}
+    case _ _ _ _ _ _:
+      False{}
+
+def manual_station_signal(version: Nat, hazard: LocalHazard, water: Bool, marked: Bool, ready: Bool) -> Bool:
+  match version hazard water marked ready:
+    case 34n+_ LocalStation{} False{} False{} False{}:
+      True{}
+    case _ _ _ _ _:
+      False{}

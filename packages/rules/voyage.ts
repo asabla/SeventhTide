@@ -46,12 +46,22 @@ import {
 export { equipmentRulesVersion, isTool, pairing } from "./equipment.ts";
 import {
   chartEvents,
+  encounterIdentityVersion,
+  encounterIdentity,
+  encounterBenefit,
   courses,
   courseInfo,
   type CourseId,
   type TideEvent,
 } from "./navigation.ts";
-export { courses, courseInfo, type CourseId } from "./navigation.ts";
+export {
+  courses,
+  courseInfo,
+  encounterIdentityVersion,
+  encounterIdentity,
+  encounterBenefit,
+  type CourseId,
+} from "./navigation.ts";
 import {
   characterIdAt,
   characters,
@@ -85,7 +95,7 @@ export const navigationRulesVersion = 24;
 export const responsibilityRulesVersion = 26;
 export const stormRulesVersion = 31;
 export const scoutRulesVersion = 32;
-export const rulesVersion = counterRulesVersion;
+export const rulesVersion = encounterIdentityVersion;
 export type RulesVersion =
   | 1
   | 2
@@ -119,7 +129,8 @@ export type RulesVersion =
   | typeof finaleRulesVersion
   | typeof stormRulesVersion
   | typeof scoutRulesVersion
-  | typeof counterRulesVersion;
+  | typeof counterRulesVersion
+  | typeof encounterIdentityVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
@@ -206,6 +217,7 @@ export interface TideResult {
   pursuitRation?: 1;
   rigUsed?: RigId;
   finalePrepared?: true;
+  channelMarked?: true;
   rationSpent?: number;
   braceUsed?: number;
   ration: number;
@@ -350,6 +362,7 @@ export const reefBellEffect = "Lure the creature off the crossing.";
 export const gripLineEffect = "Set the line.";
 export const gripHookEffect = "Set the hook.";
 export const gripTackleEffect = "Set the tackle.";
+export const stationSignalEffect = "Prepare the pier signal.";
 
 const salvage = [
   {
@@ -670,6 +683,19 @@ function encounterEvent(voyage: Voyage): TideEvent {
       event[3],
       1,
     ];
+  const identity = encounterIdentity(voyage.rulesVersion ?? 1, event[0]);
+  if (identity)
+    event = [
+      event[0],
+      identity.clue,
+      (event[0] === "The sheltered shoal"
+        ? "The reef offers a moment of shelter."
+        : event[2]) +
+        " " +
+        identity.clue,
+      event[3],
+      event[4],
+    ];
   const wake = secondWake(voyage);
   if (wake)
     event = [
@@ -740,7 +766,9 @@ function encounterEvent(voyage: Voyage): TideEvent {
       grip ||
       event[0] === undertowTitle
         ? event[1] + " " + combined
-        : event[0] === "The glass sea"
+        : event[0] === "The glass sea" ||
+            (event[0] === "The abandoned station" &&
+              (voyage.rulesVersion ?? 1) >= encounterIdentityVersion)
           ? event[1] + " " + combined
           : sighting,
       event[2],
@@ -1415,6 +1443,13 @@ export function moves(s: Voyage): Move[] {
         id: o.id + "-" + i,
         actor: i,
       }));
+      if (isStationSignalWindow(s) && i !== s.swimmer && !stationSignalReady(s))
+        hand.push({
+          id: "signal-" + i,
+          name: "Raise the pier signal",
+          detail: "Prepare the pier signal. Take 1 cold.",
+          actor: i,
+        });
       const identity = characterIdAt(s.roster, i);
       const signature = characters[identity].signature;
       if (
@@ -1451,6 +1486,13 @@ export function moves(s: Voyage): Move[] {
             effect.text +
             (canMarkChannel(s, card, i)
               ? " Mark the safe channel for tide seven."
+              : "") +
+            (isStationSignalWindow(s) &&
+            card === "lantern" &&
+            i !== s.swimmer &&
+            !canLureCreature(s, card, i) &&
+            !stationSignalReady(s)
+              ? " " + stationSignalEffect
               : "") +
             (wakeTool(s.rulesVersion ?? 1, card, i === s.swimmer) &&
             secondWake(s) === "following"
@@ -1569,6 +1611,9 @@ export function moves(s: Voyage): Move[] {
     const wake = secondWake(s);
     const [event, , , incoming, diveCold] = currentEvent(s);
     const towline = event === towlineTitle && (s.rulesVersion ?? 1) >= 14;
+    const identity = encounterIdentity(s.rulesVersion ?? 1, event);
+    const hullBenefit = localEncounterBenefit(s, "hull", event, incoming);
+    const diveBenefit = localEncounterBenefit(s, "dive", event, incoming);
     return [
       ...(wake === "drawn-off"
         ? [
@@ -1581,41 +1626,59 @@ export function moves(s: Voyage): Move[] {
         : []),
       {
         id: "hull",
-        name: towline
-          ? "Let the rope drag"
-          : wake
-            ? "Hold the line"
-            : s.tide === lastWatch(s)
-              ? "Force a landing"
-              : event === outerBreakers[0]
-                ? "Brace through the breakers"
-                : "Let the raft take it",
+        name:
+          (identity &&
+          event === "The abandoned station" &&
+          !hullBenefit.signalChannel
+            ? "Pass the pier"
+            : identity &&
+                event === "The wreck field" &&
+                !hullBenefit.caughtRation
+              ? "Brace past the hatch"
+              : identity?.hull) ??
+          (towline
+            ? "Let the rope drag"
+            : wake
+              ? "Hold the line"
+              : s.tide === lastWatch(s)
+                ? "Force a landing"
+                : event === outerBreakers[0]
+                  ? "Brace through the breakers"
+                  : "Let the raft take it"),
         detail:
           "Lose " +
           Math.max(0, incoming - s.guard) +
           " hull after bracing." +
           (event === "The sheltered shoal"
             ? " The lee shelters both raft sailors."
+            : "") +
+          (hullBenefit.caughtRation ? " Catch 1 ration for the swimmer." : "") +
+          (hullBenefit.signalChannel
+            ? " Signal the safe channel if the crew survives."
             : ""),
       },
       {
         id: "dive",
-        name: towline
-          ? "Slip the towline"
-          : wake
-            ? "Follow the pull"
-            : s.tide === lastWatch(s)
-              ? "Follow the swimmer"
-              : event === outerBreakers[0]
-                ? "Search the reef edge"
-                : event === "The broken hulk"
-                  ? "Salvage its hold"
-                  : "Send the swimmer",
+        name:
+          identity?.dive ??
+          (towline
+            ? "Slip the towline"
+            : wake
+              ? "Follow the pull"
+              : s.tide === lastWatch(s)
+                ? "Follow the swimmer"
+                : event === outerBreakers[0]
+                  ? "Search the reef edge"
+                  : event === "The broken hulk"
+                    ? "Salvage its hold"
+                    : "Send the swimmer"),
         detail:
-          crewMember(s, s.swimmer).name +
-          " takes " +
-          diveCold +
-          " extra cold." +
+          (diveBenefit.shallows
+            ? "The swimmer takes 1 less base exposure cold. Spend all brace holding the line instead of sheltering the raft."
+            : crewMember(s, s.swimmer).name +
+              " takes " +
+              diveCold +
+              " extra cold.") +
           (courseInfo(s.course)
             ? " Recover " + routeRations(s, "dive") + " ration(s)."
             : ""),
@@ -1652,8 +1715,42 @@ export function previewActions(state: Voyage, choices: readonly Move[]) {
   );
 }
 
+function stationSignalReady(state: Voyage) {
+  return state.plays.some(
+    (p) =>
+      p.actor !== state.swimmer &&
+      ((p.card === "lantern" && !p.luredCreature) ||
+        p.id.startsWith("signal-")),
+  );
+}
+function isStationSignalWindow(s: Voyage) {
+  return (
+    (s.rulesVersion ?? 1) >= encounterIdentityVersion &&
+    s.events[s.tide - 1]?.[0] === "The abandoned station" &&
+    s.channelMarked === false
+  );
+}
+
+function localEncounterBenefit(
+  state: Voyage,
+  route: string,
+  title: string,
+  incoming: number,
+) {
+  return encounterBenefit(
+    state.rulesVersion ?? 1,
+    title,
+    route,
+    state.guard,
+    incoming,
+    stationSignalReady(state),
+    Boolean(state.channelMarked),
+  );
+}
+
 function projectTide(state: Voyage, swimmer: number, move: Move) {
   const [event, , , incoming, extraCold] = currentEvent(state);
+  const localBenefit = localEncounterBenefit(state, move.id, event, incoming);
   let route: TideResult["route"];
   let ration = swimmerRation;
   let hull = state.hull;
@@ -1685,8 +1782,11 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     route = { kind: "hull", incoming, blocked, lost: state.hull - hull };
   } else if (move.id === "dive") {
     const scout = scoutCrossingCost(state);
-    swimmerColdCost = scout?.extraCold ?? extraCold;
-    braceUsed = scout?.brace ?? 0;
+    swimmerColdCost = localBenefit.shallows
+      ? 0
+      : (scout?.extraCold ?? extraCold);
+    if (localBenefit.shallows) relief = 1;
+    braceUsed = localBenefit.shallows ? state.guard : (scout?.brace ?? 0);
     route = { kind: "dive", cold: swimmerColdCost };
   } else if (move.id === "decoy") {
     route = { kind: "decoy" };
@@ -1722,7 +1822,9 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
   } else {
     throw new Error("Unknown tide route: " + move.id);
   }
-  ration = routeRations(state, route.kind, ration);
+  ration = localBenefit.caughtRation
+    ? 1
+    : routeRations(state, route.kind, ration);
   const routeSupply = ration;
   const leeShelter = event === "The sheltered shoal" && route.kind === "hull";
   let rest = leeShelter
@@ -1794,6 +1896,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     outcome === "board" &&
     preparesFinale(state.course, move.id, state.guard),
   );
+  const markedChannel = localBenefit.signalChannel && outcome !== "lost";
   const result: TideResult = {
     tide: state.tide,
     event,
@@ -1809,6 +1912,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
     ...(leeShelter ? { leeShelter: true } : {}),
     ...(rigUsed ? { rigUsed } : {}),
     ...(prepared ? { finalePrepared: true as const } : {}),
+    ...(markedChannel ? { channelMarked: true as const } : {}),
     ...(rationSpent ? { rationSpent } : {}),
     ...(braceUsed ? { braceUsed } : {}),
     ration,
@@ -1852,6 +1956,7 @@ function projectTide(state: Voyage, swimmer: number, move: Move) {
                   ? "exposed"
                   : "none",
     },
+    ...(markedChannel ? { channelMarked: true as const } : {}),
     supply: {
       found: routeSupply,
       fitting: benefit.ration,
@@ -1885,6 +1990,7 @@ export interface RouteBreakdown {
     source:
       "lee" | "screen" | "legacy" | "brace" | "exposed" | "none" | "landing";
   };
+  channelMarked?: true;
   supply: { found: number; fitting: number; spent: number; stolen: number };
 }
 
@@ -1958,6 +2064,7 @@ export interface RouteForecast {
   pursuitRation?: 1;
   rigUsed?: RigId;
   finalePrepared?: true;
+  channelMarked?: true;
   rationSpent?: number;
   braceUsed?: number;
   raftCold?: -1 | 0 | 1;
@@ -1996,6 +2103,7 @@ export function previewRoutes(state: Voyage): TideRoute[] {
         ...(result.leeShelter ? { leeShelter: true } : {}),
         ...(result.rigUsed ? { rigUsed: result.rigUsed } : {}),
         ...(result.finalePrepared ? { finalePrepared: true } : {}),
+        ...(result.channelMarked ? { channelMarked: true } : {}),
         ...(result.rationSpent ? { rationSpent: result.rationSpent } : {}),
         ...(result.braceUsed ? { braceUsed: result.braceUsed } : {}),
         outcome,
@@ -2051,7 +2159,10 @@ export function encounterRequirements(state: Voyage): EncounterRequirement[] {
       name,
       state: ready ? "ready" : possible ? "pending" : "locked",
       detail,
-      timing: ready && id !== "prepare" ? "Requirement met" : timing,
+      timing:
+        ready && id !== "prepare" && id !== "station-signal"
+          ? "Requirement met"
+          : timing,
       route,
     });
   };
@@ -2123,6 +2234,22 @@ export function encounterRequirements(state: Voyage): EncounterRequirement[] {
       canAct(true) ? "Mark this watch" : "Marking opportunity missed",
       false,
     );
+  if (isStationSignalWindow(s)) {
+    const lantern = stationSignalReady(s);
+    add(
+      "station-signal",
+      "Mark from the pier",
+      lantern,
+      canAct(false),
+      "Raft lantern or manual signal · commit pier route",
+      lantern
+        ? "Commit hull course"
+        : canAct(false)
+          ? "Play this watch"
+          : "Lantern missed",
+      false,
+    );
+  }
   const finale = finaleIn(s);
   if (finale && s.tide === 7) {
     const course = s.course === "course-wreck" ? "hull" : "dive";
@@ -2408,6 +2535,9 @@ export function play(state: Voyage, moveId: string): Voyage {
           crewMember(s, i).food--;
           cold(Number(target), -2);
           break;
+        case "signal":
+          cold(i, 1);
+          break;
         case "sound":
           s.guard++;
           cold(i, 1);
@@ -2469,6 +2599,12 @@ export function play(state: Voyage, moveId: string): Voyage {
           .map(({ name }) => name),
       },
     ];
+    if (result.channelMarked) {
+      s.channelMarked = true;
+      s.log.push(
+        "The station’s lantern marked the safe channel to the cutter.",
+      );
+    }
     if (result.finalePrepared) {
       s.finalePrepared = true;
       s.log.push(finaleIn(s)?.ready ?? "Final approach prepared.");

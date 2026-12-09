@@ -817,3 +817,35 @@ def Laws.wrong_position_rig_cannot_set_line(since):
   {==}
 def Laws.wrong_position_lash_cannot_open_echo(since):
   {==}
+
+def Laws.wade_spends_all_brace(since,brace):
+  {==}
+def Laws.wade_no_supply_and_less_water_cold(since,damage,extra,exposure,ration):
+  {==}
+def Laws.wade_archived_brace_unchanged(brace):
+  {==}
+def Laws.wreck_no_spare_no_ration():
+  {==}
+def Laws.wreck_spare_catches_ration(since,extra):
+  {==}
+def Laws.wreck_archive_no_ration(brace,incoming):
+  {==}
+def Laws.station_surviving_signal_marks_channel(since):
+  {==}
+def Laws.station_diving_does_not_mark(since):
+  {==}
+def Laws.station_fatal_signal_does_not_mark(since):
+  {==}
+def Laws.station_without_lantern_does_not_mark(since):
+  {==}
+def Laws.station_archived_signal_does_not_mark():
+  {==}
+
+def Laws.station_manual_raft_signal_available(since):
+  {==}
+def Laws.station_manual_signal_wrong_role(since):
+  {==}
+def Laws.station_manual_signal_cannot_repeat(since):
+  {==}
+def Laws.station_manual_signal_archived():
+  {==}
