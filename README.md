@@ -1,10 +1,10 @@
 # Seventh Tide
 
-Seventh Tide is a cooperative maritime horror card game for desktop browsers, built in Phaser. Salvage what you can from a sinking ship, then keep three sailors alive for seven tides. Each watch, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose. The final tide has two watches, and spare brace and risky supply routes are essential to survival.
+Seventh Tide is a cooperative maritime horror card game for computer monitors and landscape phones, built in Phaser. Salvage what you can from a sinking ship, then keep three sailors alive for seven tides. Each watch, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose. The final tide has two watches, and spare brace and risky supply routes are essential to survival.
 
 Play solo with two bots or invite one or two friends to join from their own devices.
 
-![The game table, with private equipment, the shared play tableau, and the raft instruments](docs/images/abyss-game.webp)
+![The game table, with private equipment, the shared play tableau, and the raft instruments](docs/images/room-monitor-hand.webp)
 
 ## Run locally
 
@@ -18,7 +18,7 @@ mise exec -- npm run build
 mise exec -- env DATABASE_URL= npm start
 ```
 
-Open [127.0.0.1:4173](http://127.0.0.1:4173) and choose **Play solo**. Solo voyages save in the browser. The empty database variable ensures solo play works even if your shell has a previous multiplayer configuration. To invite friends, start the server with PostgreSQL. [Host a crew voyage](docs/hosting.md)
+Open [127.0.0.1:4173](http://127.0.0.1:4173) and choose **Play solo**. Solo voyages save in the browser. Use landscape orientation on a phone. For the accessible ledger, press F2 or open it from the Logbook. The empty database variable ensures solo play works even if your shell has a previous multiplayer configuration. To invite friends, start the server with PostgreSQL. [Host a crew voyage](docs/hosting.md)
 
 ## Guides
 
