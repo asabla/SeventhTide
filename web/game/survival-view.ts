@@ -11,7 +11,7 @@ export function watchSeals(
   v: Pick<GameView, "rulesVersion" | "tide" | "mode" | "practice">,
 ) {
   if (v.practice)
-    return Array.from({ length: 5 }, (_, i) => ({
+    return Array.from({ length: v.practice.steps }, (_, i) => ({
       watch: i + 1,
       label: String(i + 1),
       crossing: false,

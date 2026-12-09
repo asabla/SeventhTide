@@ -6,7 +6,11 @@ import {
   saveJournal,
   type JournalEntry,
 } from "./journal.ts";
-import { practiceGuide, practiceStart } from "./practice.ts";
+import {
+  practiceGuide,
+  practiceStart,
+  type PracticeScenario,
+} from "./practice.ts";
 import {
   start,
   play,
@@ -76,6 +80,7 @@ function restore(): { run: SavedRun; state: Voyage } {
 export class VoyageSession {
   private run: SavedRun;
   private practiceOriginal: Voyage | undefined;
+  private practiceKind: PracticeScenario = "opening";
   private memoryJournal = readJournal();
   state: Voyage;
   room: Room | null;
@@ -156,6 +161,9 @@ export class VoyageSession {
   }
   get practiceActive() {
     return Boolean(this.practiceOriginal);
+  }
+  get practiceScenario(): PracticeScenario {
+    return this.practiceKind;
   }
   get roster(): CrewRoster {
     return this.shared?.roster ?? this.run.roster ?? defaultRoster;
@@ -269,17 +277,19 @@ export class VoyageSession {
       this.changed();
     }
   }
-  beginPractice() {
+  beginPractice(scenario: PracticeScenario = "opening") {
     if (this.room || !this.setup || this.practiceActive || this.busy) return;
+    const practice = practiceStart(this.roster, scenario);
     this.practiceOriginal = this.state;
-    this.state = practiceStart(this.roster);
+    this.practiceKind = scenario;
+    this.state = practice;
     this.setup = false;
     this.error = "";
     this.changed();
   }
   retryPractice() {
     if (!this.practiceActive) return;
-    this.state = practiceStart(this.roster);
+    this.state = practiceStart(this.roster, this.practiceKind);
     this.error = "";
     this.changed();
   }
@@ -287,6 +297,7 @@ export class VoyageSession {
     if (!this.practiceOriginal) return;
     this.state = this.practiceOriginal;
     this.practiceOriginal = undefined;
+    this.practiceKind = "opening";
     this.setup = true;
     this.error = "";
     this.changed();
@@ -388,7 +399,8 @@ export class VoyageSession {
     if (!this.acceptsOrder(expected)) return;
     if (
       this.busy ||
-      (this.practiceActive && practiceGuide(this.state).complete)
+      (this.practiceActive &&
+        practiceGuide(this.state, this.practiceKind).complete)
     )
       return;
     const s = this.shared;
