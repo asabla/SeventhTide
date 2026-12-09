@@ -140,7 +140,7 @@ for (const roster of rosters)
                 : history.reduce(play, start(seed, version, roster));
             assert.equal(position.phase, "event");
             const routes = previewRoutes(position);
-            if (version === rulesVersion && version !== baseline) {
+            if (version !== baseline) {
               assert.deepEqual(
                 routes.filter((r) => r.id !== "dive" && r.id !== "hull"),
                 previewRoutes(original).filter(
