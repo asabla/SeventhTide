@@ -4,12 +4,11 @@ import { botPlanLabel } from "../crew-planning.ts";
 import { crewPlayStatus } from "../crew-handoff.ts";
 import { boardingForecast } from "../survival-view.ts";
 import type { Controller } from "../deck/controller.ts";
-import { ivory, text, ink, redInk, teal, type Brush } from "../deck/ink.ts";
+import { ivory, text, gold, danger, teal, type Brush } from "../deck/ink.ts";
 import type { Player } from "../model.ts";
 import {
   cancel,
   edge,
-  cardFrame,
   image,
   line,
   orderButton,
@@ -20,7 +19,7 @@ import {
 
 function supplies(g: Brush, p: Player, w: number, y: number) {
   const mid = w / 2;
-  image(g, "marker-ink-cold.webp", mid - 77, y - 17, 34);
+  image(g, "marker-cold.webp", mid - 77, y - 17, 34);
   text(
     g,
     p.cold + "/5",
@@ -28,13 +27,52 @@ function supplies(g: Brush, p: Player, w: number, y: number) {
     y,
     43,
     26,
-    p.cold >= 4 ? redInk : ink,
+    p.cold >= 4 ? danger : ivory,
     "small",
   );
-  image(g, "marker-ink-ration.webp", mid + 11, y - 17, 34);
-  text(g, String(p.ration), mid + 60, y, 25, 26, ink, "small");
+  image(g, "marker-ration.webp", mid + 11, y - 17, 34);
+  text(g, String(p.ration), mid + 60, y, 25, 26, ivory, "small");
 }
 
+// The rope moulding in the portrait frame divides the painted face from
+// its readings. The lower edge of the portrait carries the sailor's name.
+function crewFace(
+  g: Brush,
+  p: Player,
+  w: number,
+  h: number,
+  caption: string,
+  water = false,
+) {
+  g.save();
+  g.beginPath();
+  g.roundRect(0, 0, w, h, w * 0.069);
+  g.clip();
+  stretch(g, "watch-crew.webp", w, h);
+  const x = w * 0.046,
+    top = h * 0.029,
+    bottom = h * 0.524;
+  g.beginPath();
+  g.roundRect(x, top, w - 2 * x, bottom - top, [w * 0.069, w * 0.069, 0, 0]);
+  g.clip();
+  portrait(g, p, x, top, w - 2 * x, bottom - top);
+  const shadow = g.createLinearGradient(0, bottom - 66, 0, bottom);
+  shadow.addColorStop(0, "#03101100");
+  shadow.addColorStop(0.64, "#031011d9");
+  shadow.addColorStop(1, "#031011fa");
+  g.fillStyle = shadow;
+  g.fillRect(0, bottom - 66, w, 66);
+  text(
+    g,
+    caption,
+    w / 2,
+    bottom - 22,
+    w * 0.84,
+    w > 220 ? 33 : 28,
+    water ? "#9feaff" : gold,
+  );
+  g.restore();
+}
 export function boarding(c: Controller) {
   const { v, t, s } = c;
   const cost =
@@ -54,7 +92,12 @@ export function boarding(c: Controller) {
       ? crossingPayment(cost) + " to shed " + cost.relief + " cold."
       : v.clue.includes("→")
         ? v.clue
-        : v.forecast);
+        : v.sighting?.state === "gripping"
+          ? v.forecast.replace(
+              "The timbers creak beneath the swell.",
+              v.sighting.name + " grips the raft.",
+            )
+          : v.forecast);
   line(
     c,
     "decision",
@@ -62,7 +105,7 @@ export function boarding(c: Controller) {
     205,
     detail,
     false,
-    990,
+    1070,
   );
   t.back = () => c.select("");
   v.crew.forEach((p, i) => {
@@ -93,17 +136,16 @@ export function boarding(c: Controller) {
       depth: true,
       ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
       paint(g) {
-        cardFrame(g, w, h, p.name + " · " + status);
-        portrait(g, p, w * 0.107, h * 0.17, w * 0.786, h * 0.344);
-        supplies(g, p, w, 217);
+        crewFace(g, p, w, h, p.name + " · " + status);
+        supplies(g, p, w, 223);
         text(
           g,
           "Swim   " + p.cold + " → " + f.projected + " cold",
           w / 2,
-          255,
+          261,
           w * 0.78,
           28,
-          f.warmth ? redInk : ink,
+          f.warmth ? danger : ivory,
           "small",
         );
         text(
@@ -112,20 +154,20 @@ export function boarding(c: Controller) {
             ? "Need " + f.warmth + " warmth"
             : f.margin + " cold to spare",
           w / 2,
-          287,
+          293,
           w * 0.77,
           25,
-          f.warmth ? redInk : ink,
+          f.warmth ? danger : ivory,
           "small",
         );
         text(
           g,
           v.channelScouts.includes(p.seat) ? "Mark channel" : plan,
           w / 2,
-          314,
-          w * 0.62,
+          326,
+          w * 0.805,
           24,
-          ink,
+          teal,
           "small",
         );
         edge(g, w, h, active);
@@ -133,7 +175,7 @@ export function boarding(c: Controller) {
     });
   });
   prop(c, "skills", "Skills", "mast-practice.webp", 149, 671);
-  prop(c, "equipment", "Equipment", "marker-card.webp", 1291, 671);
+  prop(c, "equipment", "Equipment", "abyss-back.webp", 1291, 671);
   if (swimmer) {
     orderButton(
       c,
@@ -186,31 +228,26 @@ export function sailors(c: Controller) {
       depth: true,
       angle: local ? -0.07 : side * 0.09,
       paint(g) {
-        stretch(g, "abyss-face.webp", w, h);
-        portrait(g, p, 12, 12, w - 24, 112);
-        g.fillStyle = "#04151de3";
-        g.fillRect(12, 123, w - 24, 42);
-        text(
+        crewFace(
           g,
+          p,
+          w,
+          h,
           p.name + " · " + (water ? "Water" : "Raft"),
-          w / 2,
-          145,
-          w - 34,
-          28,
-          water ? teal : ivory,
+          water,
         );
-        supplies(g, p, w, 186);
+        supplies(g, p, w, 172);
         text(
           g,
           crewPlayStatus(v, p.seat),
           w / 2,
-          plan ? 217 : 232,
+          plan ? 204 : 221,
           w - 29,
           25,
-          ink,
+          teal,
           "small",
         );
-        if (plan) text(g, plan, w / 2, 244, w - 34, 24, ink, "small");
+        if (plan) text(g, plan, w / 2, 232, w - 29, 24, ivory, "small");
       },
     });
   }

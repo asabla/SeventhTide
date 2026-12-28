@@ -1,3 +1,5 @@
+import { gripToolNames } from "@seventh-tide/rules";
+import { objective } from "../table-reading.ts";
 import { handReading, tagEffect } from "../hand-reading.ts";
 import {
   handPlaces,
@@ -28,7 +30,6 @@ import {
   cancel,
   cardFrame,
   image,
-  ring,
   line,
   shade,
 } from "./pieces.ts";
@@ -107,7 +108,7 @@ function refit(c: Controller, card: Card) {
     orderButton(
       c,
       move.id,
-      move.retain ? "Keep · 1 extra ration" : "Draw replacement",
+      move.retain ? "Keep · Pay 1 more ration" : "Draw replacement",
       move.retain ? 1004 : 436,
       y,
       () => c.act(move.id),
@@ -135,36 +136,88 @@ function refit(c: Controller, card: Card) {
   cancel(c, 1004, 649, () => c.close());
 }
 
+// Leave the wood visible through a compass cut into the play surface.
+// The open band through the rose carries the instruction.
+function inlay(g: Brush) {
+  g.save();
+  g.translate(173, 81);
+  g.shadowColor = "#090402";
+  g.shadowOffsetY = -2;
+  g.shadowBlur = 2;
+  g.strokeStyle = "#dda357aa";
+  g.fillStyle = "#f6ca7dbb";
+  for (const sign of [-1, 1]) {
+    g.save();
+    g.scale(1, sign);
+    for (const r of [59, 66]) {
+      g.lineWidth = r === 59 ? 2.5 : 1.25;
+      g.beginPath();
+      g.arc(0, 0, r, 0.44, Math.PI - 0.44);
+      g.stroke();
+    }
+    for (let i = -8; i <= 8; i++) {
+      g.save();
+      g.rotate((i * Math.PI) / 24);
+      if (i % 6 === 0) {
+        const tip = i === 0 ? 79 : 68;
+        g.beginPath();
+        g.moveTo(-8, 29);
+        g.lineTo(0, tip);
+        g.lineTo(8, 29);
+        g.stroke();
+        g.lineTo(0, 29);
+        g.lineTo(0, tip);
+        g.fill();
+      } else g.fillRect(-1, 61, 2, i % 2 ? 4 : 9);
+      g.restore();
+    }
+    g.restore();
+  }
+  g.restore();
+}
+
 function playArea(c: Controller, card?: Card) {
   const { v, t } = c;
   const r = handReading(v, card);
   const fatal = r.fatal;
   const idle = !card && v.moves.length;
-  const title = idle ? "Play a card" : r.order || r.title;
-  const caption = card
-    ? r.detail
-    : v.sighting?.state === "gripping"
-      ? r.context || r.detail
-      : r.detail;
+  const title = idle
+    ? v.hand.length
+      ? "Tap or drag a card"
+      : "Choose a crew action"
+    : r.order || r.title;
+  const grip = idle && !v.practice ? v.sighting?.tackle : undefined;
+  const caption =
+    grip && v.sighting ? v.sighting.name + " · " + objective(v) : r.detail;
+  const water = v.me === v.swimmer;
+  const tools = gripToolNames(v.rulesVersion);
+  const rig =
+    grip && !(grip.line && grip.hook)
+      ? grip.hook || (water && !grip.line)
+        ? "Water · " + tools.water
+        : "Raft · " + tools.raft
+      : "";
   const heading = fatal ? r.mark : r.caution;
   t.add({
     id: "choice",
     x: 720,
     y: 214,
     w: 680,
-    h: 100,
+    h: 139,
     paint(g) {
-      shade(g, 680, 100);
-      if (heading) text(g, heading, 340, 21, 597, 28, danger, "small");
+      shade(g, 680, 139);
+      if (heading)
+        text(g, heading, 340, rig ? 31 : 41, 597, 28, danger, "small");
+      if (rig) text(g, rig, 340, heading ? 97 : 88, 585, 25, gold, "small");
       wrap(
         g,
         caption,
         340,
-        heading ? 66 : 50,
+        rig ? (heading ? 65 : 54) : heading ? 86 : 70,
         594,
         27,
         ivory,
-        2,
+        rig ? 1 : 2,
         "center",
         "small",
       );
@@ -179,13 +232,10 @@ function playArea(c: Controller, card?: Card) {
       h: 162,
       cache: title,
       paint(g) {
-        g.globalAlpha = 0.88;
-        image(g, "mast-chart.webp", 100, 8, 146, 146, 73);
-        ring(g, 173, 81, 72);
-        g.globalAlpha = 1;
+        inlay(g);
         g.translate(0, 51);
         shade(g, 346, 60);
-        text(g, title, 173, 30, 310, 36, gold);
+        text(g, title, 173, 30, 320, 35, gold);
       },
       animate(f, time) {
         f.opacity *= 0.94 + 0.06 * Math.sin(time * 0.004);

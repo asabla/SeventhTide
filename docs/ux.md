@@ -8,7 +8,7 @@ Before drawing, identify the sailor who owns the decision, the object in reach, 
 
 Use the [raft](../art/raft/README.md) for a watch. The harbour and voyage preparations still use the [living woodcut](../art/README.md#living-woodcut). The [sixth tide studies](../exploration/README.md) compare three compositions with the same decision. Use earlier captures to identify problems. For a new direction, compare distinct compositions with the same legal replay.
 
-- Keep the centre of the raft clear for the current decision. A creature approaches from the far edge. Put the hull and brace readings near the lantern and the books in the upper right.
+- Keep the centre of the raft clear for the current decision. The water shows the scale of the Iron Maw. Keep the arms on the raft while the crew rigs tools. Only a confirmed release can clear the grip. Put the hull and brace readings near the lantern and the books in the upper right.
 - Keep the sailor portraits on the raft as the hand arrives. Mark the swimmer. Frost on a portrait and split timber show damage. Keep the numbers legible without these effects.
 - Fan the local hand towards the compass. Keep names, effects and prices clear of the gilded corners and adjacent cards. Use the same illustrations for confirmed plays. Leave space for the receipt below the courses.
 - Keep cues legible without colour, hover, motion or sound. Check [contrast](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/102) against the brightest part of the art. Preserve [context](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/114) while reading details. Limit [motion](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/117) near stationary text.
