@@ -1,3 +1,4 @@
+import { cordTurn } from "../web/game/deal.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { equipmentKey } from "../web/game/model.ts";
@@ -77,4 +78,18 @@ await test("the hanging tag reserves a separate area for the eye, art, live name
     assert.ok(rule - top >= 85);
     assert.ok(base - rule > title + rim);
   }
+});
+
+await test("opposite cords turn in opposite directions, settle and respect reduced motion", () => {
+  assert.equal(cordTurn(0, 1, false), 0);
+  assert.ok(cordTurn(90, 1, false) > 0);
+  assert.equal(cordTurn(90, 1, false), -cordTurn(90, -1, false));
+  assert.ok(
+    Math.abs(cordTurn(290, 1, false)) < Math.abs(cordTurn(90, 1, false)),
+  );
+  for (let age = 0; age < 800; age += 8) {
+    assert.equal(cordTurn(age, 1, true), 0);
+    assert.ok(Math.abs(cordTurn(age, 1, false)) < 0.05);
+  }
+  assert.equal(cordTurn(720, -1, false), 0);
 });

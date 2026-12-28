@@ -8,10 +8,6 @@ export const TABLEAU_WIDTH = 384;
 export const HAND_LIFT = 29;
 export const HAND_EDGE = 708;
 export const DROP_MARGIN = 10;
-export const RAIL = {
-  hull: { x: 1100, y: 435 },
-  brace: { x: 1290, y: 435 },
-};
 export function landscapePresentation(requested: string | null) {
   return requested === "ledger" ? "ledger" : "game";
 }

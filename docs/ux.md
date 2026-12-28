@@ -87,6 +87,8 @@ Use one clock per public transition. A menu, repeated poll, restored voyage or p
 | [Reaction](../web/game/encounter-view.ts) | A confirmed attack starts after 120 ms and lasts 830 ms. A prepared counter starts after 120 ms and lasts 610 ms. | Check the jaw, lure or singers at rest and at the peak. Keep a missed counter distinct from a confirmed loss.               |
 | [Receipts](../web/game/deck/feedback.ts)  | The play reveal lasts up to 3400 ms. The next watch summary lasts up to 2600 ms.                                  | Protect locked requirements, offers and active targets. Leave the full account available for review.                        |
 
+Deal tags down their own cords. Keep the crew strip clear during the turn. Match a lift or a return to the tag position. A rejected drop gets one rejection sound. A direct drop sounds at the order. The refit and sailor choices have their own page sound. Public effects follow the printed receipt. Centre the cue when a locked course takes that space.
+
 Keep sound opt-in with local foley, sea and score levels. Confirm the audible bell order matches the printed clue. Separate shelter, blocked swell, exposure, supply gain and spending. Use the same confirmed changes for audio and print. The sea follows the public watch and creature pursuit has a separate cue. With motion reduced, keep the same readings, choice and outcome. Silence must preserve every essential clue.
 
 ## Verify in the running game
