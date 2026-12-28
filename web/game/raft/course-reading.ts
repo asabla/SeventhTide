@@ -1,14 +1,25 @@
-import type { TideRoute } from "@seventh-tide/rules";
+import { mimicCourse, commonMimicCourse } from "../mimic-reading.ts";
+import type { TideRoute, CreatureId } from "@seventh-tide/rules";
 import { routeArt, routeDanger, type GameView } from "../model.ts";
 
-// Several watches share the hull and dive orders. Only a timber cut
-// belongs to the grip. Other creatures keep their own counter artwork.
+export function gripPrints(id: CreatureId) {
+  const prefix = id === "mimic" ? "watch-mimic-" : "watch-";
+  return {
+    cut: prefix + "cut.webp",
+    haul: prefix + "haul.webp",
+    pry: id === "choir" ? undefined : prefix + "pry.webp",
+  };
+}
+
+// Hull and dive orders can appear outside a grip.
 export function coursePicture(v: GameView, route: TideRoute) {
-  if (route.breakdown.pressureKind === "timber") return "watch-cut.webp";
   if (v.sighting?.state === "gripping") {
-    if (route.id === "dive") return "watch-haul.webp";
-    if (route.id === "pry" && v.sighting.id === "maw") return "watch-pry.webp";
+    const prints = gripPrints(v.sighting.id);
+    if (route.breakdown.pressureKind === "timber") return prints.cut;
+    if (route.id === "dive") return prints.haul;
+    if (route.id === "pry" && prints.pry) return prints.pry;
   }
+  if (route.breakdown.pressureKind === "timber") return "watch-cut.webp";
   if (route.id === "dive") return "float-on-the-line.webp";
   return routeArt(route.id, v.title, v.plays, v.swimmer, v.rulesVersion);
 }
@@ -35,10 +46,15 @@ export function courseReading(v: GameView, route: TideRoute) {
   const f = route.forecast;
   const risk = routeDanger(v, route);
   const flags = v.crew.filter((p) => v.recommendations[p.seat] === route.id);
+  const swimmer =
+    v.sighting?.id === "mimic" && v.swimmer !== null
+      ? v.crew[v.swimmer]?.name
+      : undefined;
+  const impact = Boolean(f.pursuitRation || route.breakdown.water.creature);
   const supply = [
     f.ration ? "+" + f.ration : "",
     f.rationSpent ? "−" + f.rationSpent : "",
-    f.pursuitRation ? "−" + f.pursuitRation : "",
+    f.pursuitRation && v.sighting?.id !== "mimic" ? "−" + f.pursuitRation : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -57,14 +73,20 @@ export function courseReading(v: GameView, route: TideRoute) {
             : "All three survive");
   const price = [
     v.hull === f.hull
-      ? "Hull holds at " + f.hull
+      ? (swimmer && supply ? "Hull " : "Hull holds at ") + f.hull
       : "Hull " + v.hull + " → " + f.hull,
-    supply ? supply + " ration" : "",
+    supply
+      ? (swimmer ? swimmer + " " : "") +
+        supply +
+        (f.ration > 1 ? " rations" : " ration")
+      : "",
     f.braceUsed ? f.braceUsed + " brace spent" : "",
   ]
     .filter(Boolean)
     .join(" · ");
   return {
+    mimic: impact || !commonMimicCourse(v) ? mimicCourse(v, route) : "",
+    impact,
     art: coursePicture(v, route),
     price,
     outcome,

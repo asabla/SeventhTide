@@ -1,3 +1,4 @@
+import { mimicWarning } from "../mimic-reading.ts";
 import {
   BOARD_CENTER,
   WATCH_STEP,
@@ -106,10 +107,12 @@ export function boarding(c: Controller) {
               v.sighting.name + " grips the raft.",
             )
           : v.forecast);
+  const warning = v.practice ? "" : mimicWarning(v, swimmer);
+  const keepClue = cost || v.clue.includes("→");
   heading(
     c,
     owner ? "Choose a swimmer" : v.crew[v.helm]?.name + " chooses the swimmer",
-    detail,
+    warning && keepClue ? warning + " · " + detail : warning || detail,
   );
   t.back = () => c.select("");
   v.crew.forEach((p, i) => {

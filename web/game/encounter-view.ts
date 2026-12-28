@@ -179,6 +179,7 @@ export function confirmedCreatureImpact(
 export type ReactionKind =
   "approach" | "prepare" | "ward" | "release" | "miss" | "attack";
 export interface CreatureReaction {
+  from?: CreatureSighting["state"];
   id: CreatureId;
   kind: ReactionKind;
   cue: Cue;
@@ -218,7 +219,14 @@ export function creatureReaction(
     cue: Cue,
     delay: number,
     duration: number,
-  ): CreatureReaction => ({ id, kind, cue, delay, duration });
+  ): CreatureReaction => ({
+    id,
+    kind,
+    cue,
+    delay,
+    duration,
+    ...(prior.sighting ? { from: prior.sighting.state } : {}),
+  });
   const result = newTideResult(prior, now);
   if (result) {
     if (confirmedCreatureImpact(result))

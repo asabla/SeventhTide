@@ -1,3 +1,4 @@
+import { mimicResult } from "../mimic-reading.ts";
 import { playReceiptPlace, WATCH_RESULT_X, WATCH_FOOTER_Y } from "../layout.ts";
 import {
   SETTLEMENT_HOLD_MS,
@@ -135,7 +136,7 @@ export function watchResult(t: Table, v: GameView, start: number) {
       text(
         g,
         [
-          v.result?.choice ?? "Last watch",
+          mimicResult(v) || v.result?.choice || "Last watch",
           "Hull " + bill.opening.hull + " → " + bill.after.hull,
         ].join("   /   "),
         325,

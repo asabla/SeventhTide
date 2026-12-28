@@ -1,3 +1,5 @@
+import { flame } from "./mimic-motion.ts";
+import { lanternMimic } from "./mimic.ts";
 import { ironMaw } from "./maw.ts";
 import { illustration, picture, type Brush } from "../deck/ink.ts";
 import type { Table } from "../deck/table.ts";
@@ -120,12 +122,15 @@ export function atSea(
       glow(g, 255, 255, 42, "#fff4c2ad");
     },
     animate(f, time) {
-      f.opacity =
-        0.65 + 0.2 * Math.sin(time * 0.008) + 0.13 * Math.sin(time * 0.031);
+      f.opacity = flame(time);
     },
   });
   const sight = v.sighting;
-  if (sight?.id !== "maw" && sight?.state !== "diverted") {
+  if (
+    sight?.id !== "maw" &&
+    sight?.id !== "mimic" &&
+    sight?.state !== "diverted"
+  ) {
     const art = sight ? "creature-" + sight.id + ".webp" : v.art;
     t.add({
       id: "surf",
@@ -162,6 +167,7 @@ export function atSea(
       },
     });
   }
+  lanternMimic(t, sight, reaction, start);
   ironMaw(t, sight, reaction, start);
   // Two staggered sheets of spray. Translate cached textures instead of
   // regenerating particles on each frame of the Canvas fallback.

@@ -218,13 +218,13 @@ export function voyageCues(
       }
     }
   }
-  // The creature breaks the surface directly across from the player.
+  // The false lamp answers from the starboard rail.
   const reaction = creatureReaction(previous, now);
   if (reaction)
     heard.push({
       cue: reaction.cue,
       delay: reaction.delay / 1000,
-      pan: 0,
+      pan: reaction.id === "mimic" ? 0.55 : 0,
     });
   if (!now.creature && previous.pursuit !== now.pursuit) {
     if (now.pursuit === "closing") cues.push("undertow");

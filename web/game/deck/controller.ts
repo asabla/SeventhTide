@@ -1,4 +1,4 @@
-import { coursePicture } from "../raft/course-reading.ts";
+import { coursePicture, gripPrints } from "../raft/course-reading.ts";
 import { preparePicture } from "./ink.ts";
 import { manualPage } from "../../playing-guide.ts";
 
@@ -149,16 +149,17 @@ export class Controller {
           preparePicture(name + ".webp");
       }
     }
+    if (v.creature === "mimic" && prior?.creature !== "mimic")
+      preparePicture("watch-mimic.webp");
     if (
       v.sighting?.state === "gripping" &&
       (prior?.sighting?.state !== "gripping" || prior.tide !== v.tide)
     ) {
-      preparePicture("watch-cut.webp");
-      preparePicture("watch-haul.webp");
-      if (v.sighting.id === "maw") {
-        preparePicture("watch-pry.webp");
-        preparePicture("mast-rope.webp");
-      }
+      const prints = gripPrints(v.sighting.id);
+      preparePicture(prints.cut);
+      preparePicture(prints.haul);
+      if (prints.pry) preparePicture(prints.pry);
+      if (v.sighting.id === "maw") preparePicture("mast-rope.webp");
     }
     this.v = v;
     this.director.sync(prior, v);

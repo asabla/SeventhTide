@@ -81,7 +81,14 @@ export function courseCard(
   text(g, route.name, mid, h * 0.567, w - 44, 33, gold);
   rule(g, mid, h * 0.63, w * 0.77);
   if (r.fatal) pennant(g);
-  const marks = [r.flag, shared ? "" : r.shelter].filter(Boolean);
+  // Fatal outcomes need both lines at the foot of the card. Keep the
+  // creature's part of the cost beside the pennant, including in review.
+  const foot = r.mimic && !r.fatal;
+  const marks = [
+    r.fatal ? r.mimic : "",
+    r.flag,
+    shared ? "" : r.shelter,
+  ].filter(Boolean);
   if (marks.length) {
     const x = r.fatal ? 78 : 10;
     g.fillStyle = "#04151de3";
@@ -115,15 +122,26 @@ export function courseCard(
       "small",
     );
   }
+  if (foot)
+    text(
+      g,
+      r.mimic,
+      mid,
+      h * 0.85,
+      w - 44,
+      24,
+      r.impact ? vermilion : foil,
+      "small",
+    );
   wrap(
     g,
     r.outcome,
     mid,
-    h * 0.88,
+    h * (foot ? 0.915 : 0.88),
     w - 44,
-    26,
+    foot ? 24 : 26,
     r.fatal ? vermilion : seaGlass,
-    2,
+    foot ? 1 : 2,
     "center",
     "title",
   );

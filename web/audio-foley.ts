@@ -576,6 +576,16 @@ export function synthesizeCue(
   }
   if (cue === "mimic-attack" || cue === "mimic-release") {
     const strike = cue === "mimic-attack";
+    glass(now, 0.038);
+    if (strike)
+      noise(now + 0.32, {
+        duration: 0.23,
+        attack: 0.014,
+        volume: 0.16,
+        pitch: [3150, 190],
+        resonance: 1.9,
+      });
+    else glass(now + 0.36, 0.014);
     noise(now, {
       duration: strike ? 0.42 : 0.79,
       attack: strike ? 0.075 : 0.16,
@@ -637,6 +647,8 @@ export function synthesizeCue(
       pitch: [1300, 420],
       resonance: 1.4,
     });
+    glass(now + 0.15, 0.034);
+    glass(now + 0.51, 0.026);
     tone(now + 0.15, 376, 0.76, 0.045);
     tone(now + 0.51, 401, 0.6, 0.035);
     tone(now + 0.51, 193, 0.83, 0.055);
@@ -798,6 +810,18 @@ export function synthesizeCue(
     return gain;
   }
 
+  // The little metal bail strikes the glass, then the lure copies it.
+  function glass(start: number, volume: number) {
+    tone(start, 1393, 0.21, volume);
+    tone(start + 0.009, 2286, 0.12, volume * 0.55);
+    noise(start, {
+      duration: 0.053,
+      attack: 0.002,
+      volume: volume * 2,
+      pitch: [4700, 1800],
+      resonance: 0.8,
+    });
+  }
   function tone(
     start: number,
     pitch: number,
