@@ -1,6 +1,6 @@
 # Playing Seventh Tide
 
-Play in landscape. Select a card to see what it changes. Confirm the play above your hand, or drag the card up to the target. Open **Crew actions** to use a skill or share a ration. Review the recipient or ration cost when prompted. Use Tab and Shift+Tab to focus controls, Enter or Space to activate, Escape to cancel a prompt or selection, and F2 to open the semantic ledger.
+Play in landscape. Select a card to see what it changes. Use the red order at the upper left or drag a tool to it. Open **Crew actions** to use a skill or share a ration. Review the recipient or ration cost when prompted. Use Tab and Shift+Tab to focus controls, Enter or Space to activate, Escape to cancel a prompt or selection, and F2 to open the semantic ledger.
 
 Keep the raft afloat and all three sailors warm through the outer breakers and final crossing of tide seven. The voyage ends when a watch settles with zero hull or any sailor at five or more cold. Critical cold during the plays is not yet fatal: the crew can still warm the sailor before the course settles. Older saved voyages use the rules of their original deal.
 
@@ -13,7 +13,7 @@ Use the [local quick start](../README.md#run-locally) for solo play or [start th
 
 Select a portrait to change the crew. **Practice** offers an opening watch and a final crossing. Practice leaves your saved voyage and journal intact. In a crew voyage, the **Signals** menu lets you propose an action before the helm chooses a swimmer. A flag and an offer to swim are separate choices.
 
-![A volunteer with a plan to brace from the water on a landscape phone](images/atlantic-boarding.jpg)
+![A volunteer with a plan to brace from the water on a landscape phone](images/woodcut-boarding.jpg)
 
 ## Chart the voyage (version 24)
 
@@ -35,7 +35,7 @@ At the start of the voyage, the helm selects a supply to review the immediate re
 
 Each sailor starts with two equipment cards. A card can have different effects on the raft and in the water. During boarding, compare both effects in the equipment preview. Your sailor is first on the left. The other rows show public plans or confirmed plays. The right side shows the raft and an immediate warning if no course is safe. Open **Watch notes** to read the full forecast. Open **Logbook** to review the last watch. A sailor must have a ration to play a face that spends one. Playing equipment discards it and draws a replacement. Crew actions such as **Lash the timbers** and **Share a ration** use your turn and keep your equipment. The crew reshuffles the discard pile when the draw pile runs out.
 
-Each player sees their own hand and the crew’s public plays. Before assignment or during card play, open **Signals** to ask for warmth or brace, or offer a ration. Select a signal, set its position or warmth target if needed, then use **Raise flag**. Use **Lower my flag** to withdraw. The raft instruments (Ship’s log in the ledger) shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves. From version 26, announce a tentative plan to repair, brace or warm before playing. The crew sees the plan on your face-down card. A plan does not reveal your cards, reserve resources or use a turn. It clears once you play. Bots show their current tentative plans and can change them as other crew members play.
+Each player sees their own hand and the crew’s public plays. Before assignment or during card play, open **Signals** to ask for warmth or brace, or offer a ration. Select a signal, set its position or warmth target if needed, then use **Raise flag**. Use **Lower my flag** to withdraw. The crew strip (Ship’s log in the ledger) shows the crew’s supplies, condition, and active flags. Signals and route recommendations clear when the tide resolves. From version 26, announce a tentative plan to repair, brace or warm before playing. The crew sees the plan beside your name. A plan does not reveal your cards, reserve resources or use a turn. It clears once you play. Bots show their current tentative plans and can change them as other crew members play.
 
 From rules version 19, each sailor has a signature action. It uses their turn, keeps their cards, and can be used once per voyage. The boarding portraits show where each action can be used and which actions have already been spent.
 
@@ -80,7 +80,7 @@ After rescue or loss, the host or current helm can choose **Sail again with this
 
 ### The answering light
 
-On tide six, the cutter’s lamp holds steady while a pale light moves against the swell. The boarding portraits show which sailors can mark the channel. Play Sounding line as the swimmer to mark it. The card gives one brace and costs one cold. On the final crossing, the marked channel spares the hull. Forcing a landing can cost up to four hull after brace. Scouting the reef adds two cold to the baseline exposure. Read the route forecast for exact costs.
+On tide six, watch for the Iron Maw. The boarding portraits show which sailors can mark the channel. Play Sounding line as the swimmer to mark it. The card gives one brace and costs one cold. On the final crossing, the marked channel spares the hull. Forcing a landing can cost up to four hull after brace. Scouting the reef adds two cold to the baseline exposure. Read the route forecast for exact costs.
 
 ### The second wake
 
@@ -120,7 +120,7 @@ F2 opens the ledger. The ledger uses direct activation for salvage, bearing and 
 
 Use the bell in the harbour to enable or mute sound. Open **Logbook** and select **Sound & motion** to adjust the equipment and impact sounds (**Foley**), water and wind (**Sea**) and music (**Score**). You can preview the two bell buoy clues here. The written clue stays visible if you mute the game. Your settings stay on this device. After a reload, tap, click or press a key to resume sound. The ledger has a single sound toggle.
 
-![Sound and motion settings on a landscape phone](images/atlantic-sound.jpg)
+![Sound and motion settings on a landscape phone](images/woodcut-mixer.jpg)
 
 ### Permanent raft fittings
 

@@ -105,7 +105,7 @@ export function playingGuide(
         title: "Make a play",
         notes: [
           "The helm assigns a swimmer. Friends can volunteer. Each sailor plays once per watch, in any human order; bots play after the humans. The water and raft faces have different effects.",
-          "Drag equipment to the play area, or select it and activate the play slot. A ration cost needs held stock. Crew actions use your turn but retain your cards. Share a ration warms the chosen sailor by 2.",
+          "Select a tool and use the red order, or drag it to the order. Pay with held rations. Crew actions use your turn but retain your cards. Share a ration warms the chosen sailor by 2.",
         ],
       },
       {
