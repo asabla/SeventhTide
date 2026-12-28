@@ -1,14 +1,10 @@
-import { engravedCard } from "./engraving.ts";
+import { port, harbourTools } from "./harbour.ts";
+import { dial, engravedCard } from "./engraving.ts";
 import { crossingPayment } from "../../finale-reading.ts";
 import { decisionPlaces } from "../layout.ts";
 import { botPlanLabel } from "../crew-planning.ts";
 import { horizon, ship, decisionRail, decisionOrder } from "./watch.ts";
-import {
-  characterIds,
-  characters,
-  challengeInfo,
-  finales,
-} from "@seventh-tide/rules";
+import { characterIds, characters, finales } from "@seventh-tide/rules";
 import { boardingForecast } from "../survival-view.ts";
 import { specialties } from "../harbour.ts";
 import type { Player } from "../model.ts";
@@ -77,36 +73,10 @@ function portrait(
 export function harbour(c: Controller) {
   const { s, v, t } = c,
     lobby = v.mode === "lobby";
-  const charter = challengeInfo(v.challengeId);
-  t.label(
-    "title",
-    lobby ? "Muster the crew" : "SEVENTH TIDE",
-    720,
-    62,
-    860,
-    65,
-  );
-  t.label(
-    "objective",
-    charter?.name ??
-      "Bring all three sailors through the breakers and the crossing",
-    720,
-    132,
-    790,
-    26,
-    gold,
-  );
-  t.label(
-    "stakes",
-    "Lose the raft at 0 hull or a sailor at 5 cold and the voyage ends.",
-    720,
-    164,
-    776,
-    22,
-  );
+  port(c);
   v.crew.forEach((p, i) => {
-    const x = across(i, 3, 296),
-      y = i === 1 ? 375 : 391;
+    const x = across(i, 3, 292),
+      y = i === 1 ? 374 : 393;
     const editable =
       !lobby ||
       (v.departureMode !== "retry" &&
@@ -132,20 +102,22 @@ export function harbour(c: Controller) {
       x,
       y,
       w: 276,
-      h: 376,
-      angle: (i - 1) * 0.042,
+      h: 392,
+      angle: (i - 1) * 0.072,
       depth: true,
       ...(editable ? { action: () => c.open("crew", i) } : {}),
-      paint: (g) => portrait(g, p, 276, 376, banner, false),
+      paint: (g) => portrait(g, p, 276, 392, banner, false),
     });
     if (lobby && v.invites.includes(i))
       t.button(
         "invite" + i,
         "Copy " + p.name + "’s invite",
         x,
-        620,
+        645,
         276,
         () => void s.invite(i),
+        false,
+        82,
       );
   });
   if (lobby) {
@@ -157,10 +129,11 @@ export function harbour(c: Controller) {
         "launch",
         v.joinedSeats.length >= v.humans ? "Cast off" : "Begin with open seats",
         720,
-        715,
-        300,
+        738,
+        355,
         () => void s.launch(),
         true,
+        85,
       );
     else
       t.label(
@@ -179,67 +152,59 @@ export function harbour(c: Controller) {
     "choose",
     "SELECT A PORTRAIT TO CHANGE YOUR CREW",
     720,
-    604,
+    619,
     700,
     21,
     gold,
     true,
   );
-  t.button("solo", "Solo voyage", 400, 665, 278, () => s.solo(), true, 76);
+  t.button("solo", "Solo voyage", 406, 678, 301, () => s.solo(), true, 84);
   t.button(
     "one",
     "Invite one friend",
     720,
-    665,
-    278,
+    678,
+    301,
     () => void s.host(2),
     false,
-    76,
+    84,
   );
   t.button(
     "two",
     "Invite two friends",
-    1040,
-    665,
-    278,
+    1034,
+    678,
+    301,
     () => void s.host(3),
     false,
-    76,
+    84,
   );
-  const items: [string, () => void][] = [
-    ["Practice", () => c.open("practice")],
-    ["Contracts", () => c.open("contracts")],
-    ["Journal", () => c.open("history")],
-  ];
-  if (v.resume) items.push(["Return to crew", () => s.resume()]);
-  items.forEach(([label, action], i) =>
-    t.button(
-      "tool" + i,
-      label,
-      across(i, items.length, 220),
-      761,
-      206,
-      action,
-      false,
-      53,
-    ),
-  );
+  harbourTools(c);
 }
 
 export function roster(c: Controller) {
   const { s, v, t, seat } = c;
+  t.label(
+    "seat",
+    seat === v.me ? "Choose your sailor" : "Choose a crewmate",
+    720,
+    74,
+    840,
+    51,
+  );
   characterIds.forEach((id, i) => {
-    const x = across(i % 4, 4, 256),
-      y = 225 + Math.floor(i / 4) * 176;
+    const x = across(i % 4, 4, 316),
+      y = 220 + Math.floor(i / 4) * 175;
     const p = characters[id],
       used = v.crew.find((m) => m.id === id);
     const locked = v.online && used && used.seat !== seat;
+    const selected = used?.seat === seat;
     t.add({
       id: "pick" + id,
       x,
       y,
-      w: 234,
-      h: 162,
+      w: 304,
+      h: 150,
       depth: true,
       ...(!locked
         ? {
@@ -250,19 +215,21 @@ export function roster(c: Controller) {
           }
         : {}),
       paint: (g) => {
-        frame(g, 234, 162, used?.seat === seat);
-        picture(g, id + ".webp", 8, 8, 218, 87, 5);
-        text(g, p.name + " · " + p.job, 117, 112, 210, 22);
+        frame(g, 304, 150, selected);
+        dial(g, 74, 75, 126);
+        picture(g, id + "-badge.webp", 21, 22, 106, 106, 53);
+        text(g, p.name, 217, 39, 144, 34, selected ? gold : ivory);
+        text(g, p.job, 217, 76, 144, 24, ivory, "small");
         text(
           g,
           locked
             ? "Already aboard"
             : specialties(id, v.rulesVersion).join(" + "),
-          117,
-          139,
-          210,
-          18,
-          gold,
+          217,
+          111,
+          144,
+          22,
+          locked ? gold : teal,
           "small",
         );
       },
