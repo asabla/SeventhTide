@@ -112,14 +112,14 @@ export interface PracticeGuide extends Step {
 const complete: Step = {
   step: 5,
   label: "Watch complete",
-  hint: "Read the receipt, then return to the harbour.",
+  hint: "Review the watch to see how each play changed the outcome.",
   complete: true,
 };
 const guides: Readonly<Record<Phase, Step>> = {
   salvage: {
     step: 1,
     label: "Salvage",
-    hint: "Select a supply to review it, then Take the named supply.",
+    hint: "Select a supply to see what it adds to the deck.",
     complete: false,
   },
   chart: {
@@ -131,19 +131,19 @@ const guides: Readonly<Record<Phase, Step>> = {
   board: {
     step: 3,
     label: "The swimmer",
-    hint: "Choose a sailor with room for exposure cold.",
+    hint: "Choose a swimmer who can stay below 5 cold.",
     complete: false,
   },
   cards: {
     step: 4,
     label: "Make a play",
-    hint: "Drag one card onto your place, or select it then the play area.",
+    hint: "Select a tool to check its cost. Use the red order to continue.",
     complete: false,
   },
   event: {
     step: 5,
     label: "Resolve the watch",
-    hint: "Select a course to preview the instruments, then Set course.",
+    hint: "Compare hull and cold. Select a course, then Set course.",
     complete: false,
   },
   recover: {

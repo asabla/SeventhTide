@@ -657,10 +657,17 @@ await test("the Iron Maw tags separate the swimmer's relief from the actor's wat
   assert.match(initial.caution, /No safe course yet/);
   assert.equal(tagEffect(current, line), "Ivo sheds 1 cold.");
   const selected = handReading(current, line);
-  assert.match(selected.mark, /Mara reaches 5 cold/);
+  assert.match(selected.mark, /Mara 4 → 5 cold \/ fatal at watch end/);
   assert.match(selected.detail, /Ivo drops to 2 cold/);
   assert.match(selected.caution, /No safe course yet/);
-  assert.equal(selected.order, "Choose payment");
+  assert.equal(selected.order, "Keep or replace");
+  assert.equal(
+    handReading(current, {
+      ...line,
+      moves: line.moves.filter((m) => !m.retain),
+    }).order,
+    "Review replacement",
+  );
   assert.doesNotMatch(selected.detail, /ration/);
   assert.equal(
     handReading(current, { ...line, moves: [], restriction: "Not available" })

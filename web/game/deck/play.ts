@@ -6,6 +6,7 @@ import {
   toolKey,
   type Card,
 } from "../model.ts";
+import { handReading, tagEffect } from "../hand-reading.ts";
 import { handSky, handFooter, printTool, cord } from "./rigging.ts";
 import { playCue } from "../../sound.ts";
 import {
@@ -48,10 +49,7 @@ function refit(c: Controller, card: Card) {
   const { t, v } = c;
   const draw = card.moves.find((m) => !m.retain);
   if (!draw || !card.refit) return;
-  const owner = v.crew[v.me];
-  const changes = v.actionPreviews[draw.id] ?? [];
-  const reading =
-    changes.map((d) => changeText(v, d)).join(" · ") || draw.detail;
+  const reading = handReading(v, card);
   t.add({
     id: "refit",
     x: 350,
@@ -61,12 +59,7 @@ function refit(c: Controller, card: Card) {
     paint(g) {
       text(
         g,
-        (
-          (owner?.name ?? "Crew") +
-          " / " +
-          (owner?.ration ?? 0) +
-          " held rations"
-        ).toUpperCase(),
+        reading.mark.toUpperCase(),
         0,
         44,
         586,
@@ -86,7 +79,9 @@ function refit(c: Controller, card: Card) {
         "title",
         "left",
       );
-      wrap(g, reading, 0, 162, 570, 29, ink, 3, "left", "small");
+      wrap(g, reading.detail, 0, 150, 586, 28, ink, 2, "left", "small");
+      if (reading.caution)
+        text(g, reading.caution, 0, 193, 586, 25, redInk, "small", "left");
     },
   });
   t.back = () => c.close();
@@ -151,7 +146,8 @@ function refit(c: Controller, card: Card) {
       h: 164,
       paint(g) {
         frame(g, 280, 164);
-        wrap(g, reason, 140, 82, 246, 26, ivory, 5, "center", "small");
+        text(g, "Cannot keep tool", 140, 43, 246, 28, danger);
+        wrap(g, reason, 140, 104, 246, 26, ivory, 3, "center", "small");
       },
     });
 }
@@ -404,6 +400,16 @@ export function plays(c: Controller) {
     t.add({
       id,
       deal: i,
+      cache: JSON.stringify([
+        card.name,
+        card.art,
+        active,
+        tagEffect(v, card),
+        card.restriction,
+        card.cost,
+        card.flavor,
+        card.pairHint,
+      ]),
       x,
       y: active ? y - HAND_LIFT : y,
       w,

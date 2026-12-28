@@ -311,8 +311,8 @@ export function salvage(c: Controller) {
         frame(g, 563, 302);
         text(g, tool.name, 30, 43, 498, 40, ivory, "title", "left");
         for (const [label, effect, y] of [
-          ["ON THE RAFT", tool.raft, 97],
-          ["IN THE WATER", tool.water, 195],
+          ["WHEN PLAYED ON THE RAFT", tool.raft, 97],
+          ["WHEN PLAYED IN THE WATER", tool.water, 195],
         ] as const) {
           text(g, label, 30, y, 490, 24, danger, "small", "left");
           wrap(g, effect, 30, y + 47, 493, 26, ivory, 2, "left", "small");
