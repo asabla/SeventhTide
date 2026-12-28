@@ -1,10 +1,8 @@
+import { coal, bone, blood } from "./palette.ts";
+export { coal, bone, blood };
 import type { Brush } from "../deck/ink.ts";
 import type { Table } from "../deck/table.ts";
 import type { Face } from "../world/surface.ts";
-
-export const coal = "#0b2227",
-  bone = "#efdfbb",
-  blood = "#bb3121";
 
 // All paths are in the same 1440 × 810 frame. A separate seed per plate
 // keeps its hatch marks in place if another plate is added or removed.
