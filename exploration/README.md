@@ -60,3 +60,7 @@ In the side view the decision, held tools and public readings were in separate p
 The [monitor](../docs/images/raft-orders.jpg) shows why the swimmer survives one course and dies on another. Spare brace warms the raft crew. The [landscape phone](../docs/images/raft-payment.jpg) shows the separate payment targets. A second tap where the first order appeared cannot pay for the tool.
 
 For the next review, start with the actual [watch artwork](../art/raft/README.md) and check the same legal replay on both screens.
+
+The first Iron Maw had a complete face above the far rail. It looked small enough to fit on the raft. Its pose did not explain what the tools could release. The revised watch shows a section of a spiral in the sea and separate arms over the timbers. Check that the [grip remains when both tools are set](../docs/images/raft-orders.jpg). The crew still has to choose a course.
+
+On deal 43, compare the next watch after [prying loose](../docs/images/raft-release.jpg) and [cutting a timber](../docs/images/raft-pursuit.jpg). Both save the swimmer. Prying loose preserves all five hull points and clears the Maw. Cutting costs two hull and leaves the spiral visible beyond the raft.

@@ -37,13 +37,16 @@ export function cardFrame(g: Brush, w: number, h: number, name: string) {
 }
 
 export function shade(g: Brush, w: number, h: number) {
-  const a = g.createLinearGradient(0, 0, w, 0);
-  a.addColorStop(0, "#02090f00");
-  a.addColorStop(0.17, "#02090fee");
-  a.addColorStop(0.83, "#02090fee");
-  a.addColorStop(1, "#02090f00");
-  g.fillStyle = a;
-  g.fillRect(0, 0, w, h);
+  g.save();
+  g.translate(w / 2, h / 2);
+  g.scale(w / 2, h / 2);
+  const pool = g.createRadialGradient(0, 0, 0.24, 0, 0, 1.05);
+  pool.addColorStop(0, "#02090fee");
+  pool.addColorStop(0.58, "#02090fba");
+  pool.addColorStop(1, "#02090f00");
+  g.fillStyle = pool;
+  g.fillRect(-1, -1, 2, 2);
+  g.restore();
 }
 
 export function line(
@@ -55,7 +58,7 @@ export function line(
   critical = false,
   width = 680,
 ) {
-  const h = detail ? 97 : 56;
+  const h = detail ? 139 : 90;
   c.t.add({
     id,
     x: 720,
@@ -68,9 +71,9 @@ export function line(
         g,
         title,
         width / 2,
-        detail ? 23 : 28,
+        detail ? 44 : 45,
         width * 0.82,
-        detail ? 37 : 30,
+        detail ? 40 : 30,
         critical ? danger : detail ? gold : ivory,
         detail ? "title" : "small",
       );
@@ -79,9 +82,9 @@ export function line(
           g,
           detail,
           width / 2,
-          68,
+          89,
           width * 0.8,
-          26,
+          27,
           ivory,
           2,
           "center",
@@ -145,19 +148,24 @@ export function portrait(
   g.fillRect(0, 0, w, h);
   g.strokeStyle = "#e0fcff";
   g.lineWidth = 1.4;
-  for (let i = 0; i < 34; i++) {
+  // Frost grows along the cold brass edge, leaving the face exposed.
+  for (let i = 0; i < 28; i++) {
     g.save();
-    g.translate((w * ((i * 17) % 37)) / 37, h);
-    g.rotate(Math.sin(i * 18) * 0.64);
-    const d = ((0.06 + ((i * 19) % 29) / 142) * h * (p.cold - 1)) / 2;
+    const side = i % 2;
+    const rise = ((i * 17) % 29) / 29;
+    g.translate(side * w, h * (0.94 - rise * 0.23 * (p.cold - 1)));
+    g.rotate((side ? -1 : 1) * (0.5 + Math.sin(i * 18) * 0.59));
+    const length = ((0.055 + ((i * 19) % 29) / 242) * h * (p.cold - 1)) / 2;
+    g.lineWidth = 1.2;
     g.beginPath();
     g.moveTo(0, 0);
-    g.lineTo(0, -d);
+    g.lineTo(0, -length);
     for (let j = 1; j <= 4; j++) {
-      g.moveTo(0, -d * j * 0.16);
-      g.lineTo(-0.18 * d, -d * (0.16 * j + 0.22));
-      g.moveTo(0, -d * j * 0.16);
-      g.lineTo(0.18 * d, -d * (0.16 * j + 0.22));
+      const branch = -length * j * 0.17;
+      for (const sign of [-1, 1]) {
+        g.moveTo(0, branch);
+        g.lineTo(sign * 0.15 * length, branch - length * 0.19);
+      }
     }
     g.stroke();
     g.restore();
@@ -186,15 +194,22 @@ export function orderButton(
     action,
     paint(g) {
       g.save();
-      g.beginPath();
-      g.moveTo(3, h / 2);
-      g.lineTo(29, 7);
-      g.lineTo(w - 29, 7);
-      g.lineTo(w - 3, h / 2);
-      g.lineTo(w - 29, h - 7);
-      g.lineTo(29, h - 7);
-      g.closePath();
-      g.clip();
+      const plate = new Path2D();
+      plate.moveTo(3, h / 2);
+      plate.lineTo(27, 6);
+      plate.lineTo(w - 27, 6);
+      plate.lineTo(w - 3, h / 2);
+      plate.lineTo(w - 27, h - 6);
+      plate.lineTo(27, h - 6);
+      plate.closePath();
+      g.shadowColor = "#010404";
+      g.shadowBlur = 7;
+      g.shadowOffsetY = 5;
+      g.strokeStyle = "#180f08";
+      g.lineWidth = 4;
+      g.stroke(plate);
+      g.shadowColor = "transparent";
+      g.clip(plate);
       image(
         g,
         alert ? "abyss-copper.webp" : "abyss-verdigris.webp",
@@ -204,26 +219,35 @@ export function orderButton(
         h,
       );
       g.fillStyle = alert ? "#770903a1" : "#02514983";
-      g.fill();
-      g.strokeStyle = "#291406";
-      g.lineWidth = 14;
-      g.stroke();
-      g.strokeStyle = "#e7bc70";
-      g.lineWidth = 8;
-      g.stroke();
-      g.strokeStyle = "#664325";
-      g.lineWidth = 4;
-      g.stroke();
-      g.restore();
+      g.fillRect(0, 0, w, h);
+      const brass = g.createLinearGradient(0, 0, 24, h);
+      for (const [i, tone] of [
+        "#643615",
+        "#ffe4a0",
+        "#aa6b2f",
+        "#f7ce7d",
+        "#58341d",
+      ].entries())
+        brass.addColorStop(i / 4, tone);
+      g.strokeStyle = "#1e1009";
+      g.lineWidth = 17;
+      g.stroke(plate);
+      g.strokeStyle = brass;
+      g.lineWidth = 13;
+      g.stroke(plate);
+      g.strokeStyle = "#563118";
+      g.lineWidth = 6;
+      g.stroke(plate);
+      g.fillStyle = brass;
       for (const px of [26, w - 26]) {
-        g.fillStyle = "#f1ca82";
         g.beginPath();
-        g.moveTo(px - 5, h / 2);
-        g.lineTo(px, h / 2 - 9);
-        g.lineTo(px + 5, h / 2);
-        g.lineTo(px, h / 2 + 9);
+        g.moveTo(px - 6, h / 2);
+        g.lineTo(px, h / 2 - 11);
+        g.lineTo(px + 6, h / 2);
+        g.lineTo(px, h / 2 + 11);
         g.fill();
       }
+      g.restore();
       text(g, label, w / 2, sub ? 39 : h / 2, w - 75, sub ? 29 : 34, "#fff0c4");
       if (sub) text(g, sub, w / 2, 73, w - 59, 25, ivory, "small");
     },
@@ -283,7 +307,15 @@ export function prop(
       g.shadowBlur = 9;
       g.shadowOffsetY = 6;
       g.shadowColor = "black";
-      image(g, key, (w - d) / 2, 3, d, d, big ? d / 2 : 0);
+      if (id === "equipment") {
+        g.save();
+        g.translate(w / 2, d / 2);
+        g.rotate(-0.16);
+        image(g, key, -27, -37, 54, 74, 4);
+        g.rotate(0.32);
+        image(g, key, -14, -32, 54, 74, 4);
+        g.restore();
+      } else image(g, key, (w - d) / 2, 3, d, d, big ? d / 2 : 0);
       g.shadowColor = "transparent";
       if (big) ring(g, w / 2, d / 2 + 3, d / 2 - 1);
       text(

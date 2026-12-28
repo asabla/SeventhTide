@@ -34,7 +34,11 @@ export function crossing(c: Controller) {
     "decision",
     prompt,
     204,
-    !selected && water ? water + " in the water · " + detail : detail,
+    !selected && water
+      ? [water + " in the water", v.sighting?.tackle && v.sighting.name, detail]
+          .filter(Boolean)
+          .join(" · ")
+      : detail,
     selected
       ? !!routeDanger(v, selected)
       : v.routes.every((r) => r.forecast.outcome === "lost"),
@@ -101,8 +105,9 @@ export function crossing(c: Controller) {
           text(
             g,
             f.raftCold < 0
-              ? (f.leeShelter ? "Shelter" : "Spare brace") + " · −1 raft cold"
-              : "Exposed · +1 raft cold",
+              ? (f.leeShelter ? "Shelter" : "Spare brace") +
+                  " · Raft sheds 1 cold"
+              : "Exposed · Raft gains 1 cold",
             w / 2,
             125,
             w - 42,
