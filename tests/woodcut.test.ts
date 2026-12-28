@@ -1,3 +1,4 @@
+import { motif } from "../web/game/woodcut/watches.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hinge } from "../web/game/woodcut/block.ts";
@@ -28,4 +29,30 @@ await test("the creature strikes with the confirmed cue and stays still in reduc
   assert.equal(pulse(reaction, 5920, 5000), 0);
   assert.equal(pulse(reaction, 0, 5000), 0);
   assert.ok(pulse({ ...reaction, kind: "release" }, 5520, 5000) < 0);
+});
+
+await test("landmarks, tools and wreckage have distinct prints before any text is drawn", () => {
+  const marked = [
+    "bell-buoy",
+    "drifting-locker",
+    "broken-hulk",
+    "sheltered-shoal",
+    "glass-sea",
+    "finale-breakwater",
+    "finale-false-light",
+    "finale-long-swell",
+    "finale-tow-cable",
+  ];
+  assert.equal(
+    new Set(marked.map((name) => motif("board", name + ".webp"))).size,
+    marked.length,
+  );
+  assert.notEqual(
+    motif("chart", "first-water.jpg"),
+    motif("salvage", "first-water.jpg"),
+  );
+  assert.equal(
+    motif("board", "bell-buoy.webp"),
+    motif("event", "bell-buoy.webp"),
+  );
 });
