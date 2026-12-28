@@ -8,11 +8,24 @@ Design one game for a computer monitor and a phone held horizontally. Keep the s
 
 The game is an original illustrated card table on a lamp-lit raft in the North Atlantic. Use the deep ink sea, worn parchment, verdigris metal, and burnished copper. Do not put a perspective photograph of a wooden table behind a web layout. Use the chart, printed parchment, and etched metal as physical materials. Brass line-art markers identify hull, brace, cold, rations, water, helm, and flags; use the ink variant on parchment. Keep labels next to symbols, not symbols alone. Use Alegreya for narrative and card titles, and Barlow Condensed for instruments, costs, and compact readings. Keep art and type readable at actual card size. Preserve Seventh Tide’s maritime horror identity rather than copying another game’s assets or interface.
 
+### Read the table
+
+Start with a player verb. For example, a sailor chooses whether to keep a tool. Put one tool on the table. Give each order its own price and show the ration stock that will remain. A second picture of the same tool suggests that the player owns two.
+
+![One tool with two payment choices](images/storm-refit.jpg)
+
+1. **Check the silhouette.** Reduce a capture until the text disappears. The creature or wreck establishes the threat above the rail. The brightest detailed object on the planks should be the piece in reach. Clear space around it before adding any trim.
+2. **Give each material a job.** Deal cards with a dark engraved crown, an illustration and ink on paper. Keep the same print when the card changes hands or enters the public play. Use circular gauges for ship readings, a chart for bearings and metal plates for orders. Pair each icon with a live label. Reserve the strongest enamel for the primary decision. Keep inspection and return controls quieter.
+3. **Show weight and ownership.** Deal each new card once. Select it with a lift and a lit edge in its original lane. The next tap in that lane must still reach it. Keep the cost visible and the final order outside the card. Only the player who owns the decision gets that order. With reduced motion, show the face immediately and retain the selection edge.
+4. **Review the sequence.** Inspect the first frame, rest, selection, cancellation and result. Test with touch and keyboard at actual size. Verify that long effects fit the paper, faces clear the title and no art seam crosses the sea. Compare the current build with the intended change. Replace a rejected design reference when the new direction is ready for review.
+
+![The harbour uses the same printed portraits as boarding](images/storm-harbour.jpg)
+
 ### The card decision
 
 Start with the three questions the player needs to answer. What is happening? What can I do? Who is at risk? Give the encounter the horizon, keep the playable cards in the light at the centre, and keep the crew and hull on opposite sides of the hand. A new prop must contribute to the decision or the sense of place without obscuring any of those readings.
 
-![The Iron Maw at the sixth tide, with the warning beside the hand](images/quarter-play.jpg)
+![The Iron Maw at the sixth tide, with the warning beside the hand](images/storm-hand.jpg)
 
 - **Horizon.** Give the player one immediate objective. Preserve the bell order, the channel clue and the current rigging state when they matter. Open Watch notes for the full forecast, counters and route requirements. Review the last watch through the Logbook.
 - **Crew.** Put the local sailor first. Show each public plan or committed action beside its owner. Keep the other hands private. After commitment, give the centre to the revealed plays until the crew is ready.
@@ -23,7 +36,7 @@ Start with the three questions the player needs to answer. What is happening? Wh
 
 Check the same decision at phone size. A finger must be able to cancel a selection, read the cost and choose a recipient without dragging. Test keyboard focus on the same path.
 
-![The same watch in an 852 by 393 landscape viewport](images/quarter-phone.jpg)
+![The same watch in an 852 by 393 landscape viewport](images/storm-hand-phone.jpg)
 
 The review criteria draw on the Xbox Accessibility Guidelines for [objective clarity](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-109-objective-clarity), [contrast](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-102-contrast), [focus](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-113-ui-focus-handling), [context](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-114-ui-context) and [motion](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-117-visual-distractions-motion). Inspect text against the brightest part of the moving art. Aim for 4.5:1 contrast for standard text and 3:1 for large text. Confirm that the action stays clear with sound and motion off.
 
@@ -37,13 +50,15 @@ Keep the question on the left of the painted horizon. Set the options on the pla
 - **Course.** Keep every legal course visible. The water mark identifies the swimmer. Keep the final cold, hull, ration changes and loss visible while the public plays clear. Open Course details for the full cost breakdown. A flag only recommends a course to the named chooser. Keep the fatal order behind a separate question.
 - **Recovery.** Put the public find to the left of the swimmer’s held cards. Show the resulting hand and ration stock before commitment. Keep Leave the find clear of the confirmation target so that a double tap cannot commit it. The swimmer can change the tool to cut loose, but cannot undo the course.
 
-![Selecting canvas reveals the tool without hiding the launch cost](images/outfit-supplies.jpg)
+![Selecting canvas reveals the tool without hiding the launch cost](images/storm-canvas.jpg)
 
-![The selected swimmer on the sixth tide](images/decision-board.jpg)
+![The selected swimmer on the sixth tide](images/storm-boarding.jpg)
 
-![The course preview on a landscape phone](images/decision-chosen-phone.jpg)
+![The course preview on a landscape phone](images/storm-course-phone.jpg)
 
-![Replacing a tool on a landscape phone](images/outfit-phone-swap.jpg)
+![Replacing a tool on a landscape phone](images/storm-swap-phone.jpg)
+
+![Choose the recipient by checking their cold and the donor’s payment](images/storm-recipient-phone.jpg)
 
 ### The rest of the voyage
 
@@ -51,7 +66,7 @@ Show the immediate resource changes in the central slot. Keep them distinct from
 
 For version 24, unfold the illustrated navigation chart after salvage. Mark the three bearings with ink traces on the physical chart. Use the same map on all seats; only the helm can set a course. Show the bearing in the encounter heading after commitment. Do not disclose the hidden encounter order or private cards.
 
-Tools have a separate type engraving. Show the complementary role and actual combination bonus on the card. The refit prompt uses a physical card and engraved alternatives with the remaining ration stock; choosing a normal play or retaining the tool commits one turn. The public tableau records retention and completed pairs. Keep target previews on portrait tokens and show all resource changes without exposing another hand.
+Print the complementary role and combination bonus on the tool when it has a pairing. Keep the immediate cost on its own line. The refit prompt uses a physical card and engraved alternatives with the remaining ration stock; choosing a normal play or retaining the tool commits one turn. The public tableau records retention and completed pairs. Keep target previews on portrait cards and show all resource changes without exposing another hand.
 
 From version 26, distinguish the teal tentative plans from amber requests and offers. Show a plan beside the sailor without exposing the hand. Label the actual course owner and allow the helm to recommend during a human swimmer decision. Keep bot cover on the instrument rail until requested so that the prompt does not hide the route options. Reserve header space for eight watch seals and the current decision tools. Put secondary tools in the Logbook.
 
