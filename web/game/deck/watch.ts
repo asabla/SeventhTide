@@ -2,7 +2,7 @@ import { rigs, tideName } from "@seventh-tide/rules";
 import { crewPlayStatus } from "../crew-handoff.ts";
 import { rosterY, RAIL } from "../layout.ts";
 import type { Card } from "../model.ts";
-import { tableWatch, objective } from "../table-reading.ts";
+import { tableWatch } from "../table-reading.ts";
 import type { Controller } from "./controller.ts";
 import {
   picture,
@@ -24,11 +24,25 @@ function rule(g: Brush, x: number, y: number, width: number) {
   g.fillRect(x, y, width, 1.5);
 }
 
-export function horizon(c: Controller, selected?: Card) {
+type Link = [id: string, label: string, action: () => void];
+
+export function horizon(
+  c: Controller,
+  heading: {
+    title: string;
+    detail: string;
+    compact?: boolean;
+    links?: Link[];
+  },
+) {
   const { v, t } = c;
-  const tide = v.practice
-    ? "Drill " + v.practice.step + " / " + v.practice.steps
-    : tideName(v.tide);
+  const { title, detail, compact } = heading;
+  const tide =
+    v.mode === "chart"
+      ? "The voyage"
+      : v.practice
+        ? "Drill " + v.practice.step + " / " + v.practice.steps
+        : tideName(v.tide);
   t.add({
     id: "objective",
     x: 398,
@@ -36,8 +50,6 @@ export function horizon(c: Controller, selected?: Card) {
     w: 670,
     h: 224,
     paint: (g) => {
-      const title =
-        v.sighting?.state === "gripping" ? v.sighting.name : v.title;
       const label = tide.toUpperCase();
       text(g, label, 8, 35, 252, 25, gold, "small", "left");
       const x = Math.min(g.measureText(label).width, 252) + 29;
@@ -53,47 +65,56 @@ export function horizon(c: Controller, selected?: Card) {
         title,
         6,
         100,
-        selected ? 384 : 635,
-        selected ? 44 : 62,
+        compact ? 384 : 635,
+        compact ? 44 : 62,
         ivory,
         "title",
         "left",
       );
       wrap(
         g,
-        objective(v),
+        detail,
         8,
         175,
-        selected ? 380 : 588,
-        selected ? 24 : 28,
+        compact ? 380 : 588,
+        compact || detail.length > 95 ? 24 : 28,
         ivory,
         3,
         "left",
       );
     },
   });
-  t.add({
-    id: "watchNotes",
-    x: 167,
-    y: 275,
-    w: 214,
-    h: 74,
-    action: () => c.open("notes"),
-    paint: (g) => {
-      text(g, "Watch notes", 12, 33, 157, 25, gold, "title", "left");
-      const end = g.measureText("Watch notes").width + 12;
-      g.fillStyle = gold;
-      g.fillRect(12, 53, end - 12, 1);
-      g.strokeStyle = gold;
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(end + 14, 26);
-      g.lineTo(end + 21, 33);
-      g.lineTo(end + 14, 40);
-      g.stroke();
-    },
+  const links: Link[] =
+    v.mode === "chart"
+      ? []
+      : [["watchNotes", "Watch notes", () => c.open("notes")]];
+  links.concat(heading.links ?? []).forEach(([id, label, action], index) => {
+    t.add({
+      id,
+      x: 167 + index * 215,
+      y: 275,
+      w: 214,
+      h: 74,
+      action,
+      paint: (g) => {
+        text(g, label, 12, 33, 157, 25, gold, "title", "left");
+        const end = Math.min(157, g.measureText(label).width) + 12;
+        g.fillStyle = gold;
+        g.fillRect(12, 53, end - 12, 1);
+        g.strokeStyle = gold;
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(end + 14, 26);
+        g.lineTo(end + 21, 33);
+        g.lineTo(end + 14, 40);
+        g.stroke();
+      },
+    });
   });
-  if (v.online && !v.acted.includes(v.me))
+  if (
+    v.online &&
+    (v.mode === "board" || (v.mode === "cards" && !v.acted.includes(v.me)))
+  )
     t.button("signals", "Signals", 1302, 155, 190, () => c.open("signals"));
   if (v.assistSeats.length || v.helmAway)
     t.button("help", "Crew cover", 1302, 241, 190, () => c.open("assist"));
@@ -172,10 +193,7 @@ export function company(c: Controller) {
   });
 }
 
-export function condition(c: Controller, selected?: Card) {
-  const { t, v } = c;
-  const reading = tableWatch(v, selected);
-  const warning = reading?.warning;
+export function ship({ v, t }: Controller) {
   t.add({
     id: "ship",
     x: 1195,
@@ -203,25 +221,49 @@ export function condition(c: Controller, selected?: Card) {
         text(g, rigs[v.rig].name, 81, 121, 228, 22, teal, "small", "left");
     },
   });
+}
+
+export function decisionRail(
+  c: Controller,
+  title: string,
+  detail: string,
+  color = ivory,
+) {
+  c.t.add({
+    id: "instruction",
+    x: 1195,
+    y: 587,
+    w: 332,
+    h: 132,
+    paint: (g) => {
+      rule(g, 0, 4, 332);
+      text(g, title, 166, 42, 314, 28, color);
+      wrap(g, detail, 166, 91, 312, 24, ivory, 2);
+    },
+  });
+}
+
+export function decisionOrder(
+  c: Controller,
+  label: string,
+  action: () => void,
+) {
+  c.t.button("decision", label, 1195, 708, 314, action, true, 86);
+}
+
+export function condition(c: Controller, selected?: Card) {
+  const { t, v } = c;
+  const reading = tableWatch(v, selected);
+  const warning = reading?.warning;
+  ship(c);
   if (reading)
-    t.add({
-      id: "forecast",
-      x: 1195,
-      y: 587,
-      w: 332,
-      h: 132,
-      paint: (g) => {
-        rule(g, 0, 4, 332);
-        const { watch } = reading;
-        const title =
-          warning?.title ??
-          (reading.projected ? "After this play" : "Before the course");
-        text(g, title, 166, 43, 312, 27, warning ? danger : ivory);
-        const detail =
-          warning?.alternative || "Swimmer +" + watch.exposure + " cold";
-        wrap(g, detail, 166, 88, 312, 24, ivory, 2);
-      },
-    });
+    decisionRail(
+      c,
+      warning?.title ??
+        (reading.projected ? "After this play" : "Before the course"),
+      warning?.alternative || "Swimmer +" + reading.watch.exposure + " cold",
+      warning ? danger : ivory,
+    );
   if (v.moves.length)
     t.button(
       "orders",

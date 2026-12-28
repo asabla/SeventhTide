@@ -1,3 +1,4 @@
+import { objective } from "../table-reading.ts";
 import {
   moveRecipient,
   changeText,
@@ -319,7 +320,11 @@ function waiting(c: Controller) {
 export function plays(c: Controller) {
   const { v, t } = c;
   const selected = chosen(c);
-  horizon(c, selected);
+  horizon(c, {
+    title: v.sighting?.state === "gripping" ? v.sighting.name : v.title,
+    detail: objective(v),
+    compact: Boolean(selected),
+  });
   company(c);
   condition(c, selected);
   if (!v.moves.length) return waiting(c);

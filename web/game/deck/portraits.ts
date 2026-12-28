@@ -1,3 +1,7 @@
+import { crossingPayment } from "../../finale-reading.ts";
+import { decisionPlaces } from "../layout.ts";
+import { botPlanLabel } from "../crew-planning.ts";
+import { horizon, ship, decisionRail, decisionOrder } from "./watch.ts";
 import {
   characterIds,
   characters,
@@ -17,7 +21,6 @@ import {
   ivory,
   gold,
   teal,
-  danger,
   type Brush,
 } from "./ink.ts";
 import type { Controller } from "./controller.ts";
@@ -261,97 +264,223 @@ export function roster(c: Controller) {
   });
 }
 
+export function skills(c: Controller) {
+  const { v, t } = c;
+  t.label("skillTitle", "Crew skills", 720, 89, 670, 52);
+  v.crew.forEach((p, i) => {
+    const x = across(i, 3, 356);
+    t.add({
+      id: "skills" + i,
+      x,
+      y: 343,
+      w: 316,
+      h: 382,
+      depth: true,
+      paint: (g) =>
+        portrait(
+          g,
+          p,
+          316,
+          382,
+          p.role +
+            " · " +
+            p.cold +
+            " COLD · " +
+            p.ration +
+            (p.ration === 1 ? " RATION" : " RATIONS"),
+          false,
+        ),
+    });
+    if (p.botRoles) {
+      t.label(
+        "water" + i,
+        "Water plan · " + botPlanLabel(p.botRoles.water, v.crew),
+        x,
+        576,
+        335,
+        23,
+        teal,
+        true,
+      );
+      t.label(
+        "raft" + i,
+        "Raft plan · " + botPlanLabel(p.botRoles.raft, v.crew),
+        x,
+        611,
+        335,
+        23,
+        teal,
+        true,
+      );
+    } else if (p.signal)
+      t.label("flag" + i, p.signal, x, 576, 335, 23, gold, true);
+  });
+}
+
 export function boarding(c: Controller) {
   const { v, t, s } = c;
   const cost =
     v.tide === 8 && v.finalePrepared && v.course
       ? finales[v.course].cost
       : undefined;
-  v.crew.forEach((p, i) => {
-    const x = across(i, 3, 296);
-    const id = "swim-" + i;
-    const allowed = v.moves.some((m) => m.id === id),
-      offer = v.offerSeats.includes(i);
-    const active = c.selected === id;
+  const swimmer = v.crew.find(
+    (p) =>
+      c.selected === "swim-" + p.seat &&
+      v.moves.some((m) => m.id === c.selected),
+  );
+  const baseline = boardingForecast(v, 0);
+  horizon(c, {
+    title: v.title,
+    detail:
+      v.practice?.hint ??
+      (cost
+        ? "Prepared crossing · " +
+          crossingPayment(cost) +
+          " to shed " +
+          cost.relief +
+          " cold."
+        : v.clue.includes("→")
+          ? v.clue
+          : v.forecast),
+    links: [
+      ["skills", "Crew skills", () => c.open("skills")],
+      ["equipment", "Equipment", () => c.open("equipment")],
+    ],
+  });
+  t.back = () => c.select("");
+  decisionPlaces(v.crew.length).forEach(({ x, y, w, h, angle }, i) => {
+    const p = v.crew[i];
+    if (!p) return;
+    const id = "swim-" + p.seat;
+    const allowed = v.moves.some((m) => m.id === id);
+    const active = p === swimmer;
+    const offered = v.volunteers.includes(p.seat);
     const forecast = boardingForecast(v, p.cold);
-    const banner =
-      (v.volunteers.includes(i) ? p.role + " · OFFERED" : p.role) +
-      "   ·   " +
-      p.cold +
-      " COLD   ·   " +
-      p.ration +
-      (p.ration === 1 ? " RATION" : " RATIONS");
+    const plan =
+      p.signal ||
+      (p.botRoles
+        ? "Water plan · " + botPlanLabel(p.botRoles.water, v.crew)
+        : p.job);
     t.add({
       id: "sailor" + i,
       x,
-      y: active ? 376 : 381,
-      w: 276,
-      h: 376,
+      y: active ? y - 18 : y,
+      w,
+      h,
+      angle: active ? 0 : angle,
       depth: true,
-      ...(allowed ? { action: () => c.select(id) } : {}),
-      paint: (g) => portrait(g, p, 276, 376, banner, active),
+      ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
+      paint: (g) => {
+        frame(g, w, h, active, true);
+        picture(g, p.id + ".webp", 11, 11, w - 22, 176, 6);
+        if (active) {
+          g.fillStyle = "#071c20ee";
+          g.beginPath();
+          g.arc(w - 45, 44, 25, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = gold;
+          g.lineWidth = 2;
+          g.stroke();
+          picture(g, "marker-water.webp", w - 64, 25, 38, 38);
+        }
+        const shade = g.createLinearGradient(0, 104, 0, 187);
+        shade.addColorStop(0, "#03131500");
+        shade.addColorStop(1, "#031315fa");
+        g.fillStyle = shade;
+        g.fillRect(11, 104, w - 22, 83);
+        text(g, p.name, 24, 157, 137, 38, ivory, "title", "left");
+        text(
+          g,
+          offered ? "OFFERED" : p.role,
+          w - 23,
+          160,
+          91,
+          22,
+          offered ? teal : gold,
+          "small",
+          "right",
+        );
+        picture(g, "marker-ink-cold.webp", 22, 201, 37, 37);
+        text(
+          g,
+          p.cold + " → " + forecast.projected,
+          68,
+          219,
+          92,
+          29,
+          ink,
+          "small",
+          "left",
+        );
+        picture(g, "marker-ink-ration.webp", 173, 201, 37, 37);
+        text(g, String(p.ration), 218, 219, 34, 29, ink, "small", "left");
+        const need = forecast.warmth;
+        if (need) picture(g, "marker-ink-warning.webp", 24, 246, 30, 30);
+        text(
+          g,
+          need
+            ? "Need " + need + " warmth"
+            : forecast.margin + " cold to spare",
+          w / 2 + (need ? 13 : 0),
+          261,
+          w - 74,
+          26,
+          ink,
+        );
+        g.fillStyle = "#54301866";
+        g.fillRect(27, 285, w - 54, 1.5);
+        text(g, plan, w / 2, 310, w - 39, 24, ink, "small");
+        const hint =
+          !allowed && v.me === v.helm
+            ? "Has not volunteered"
+            : v.channelScouts.includes(p.seat)
+              ? "Can mark channel"
+              : cost
+                ? "With relief · need " +
+                  Math.max(0, need - cost.relief) +
+                  " warmth"
+                : p.botRoles || p.signal
+                  ? p.job
+                  : "";
+        if (hint) text(g, hint, w / 2, 339, w - 35, 22, ink, "small");
+      },
     });
-    const need = forecast.warmth;
-    t.label(
-      "exposure" + i,
-      "Swim  " +
-        p.cold +
-        " + " +
-        forecast.exposure +
-        " cold   ·   " +
-        (need ? "Need " + need + " warmth" : "Before course"),
-      x,
-      599,
-      291,
-      22,
-      need ? danger : teal,
-      true,
-    );
-    const plan = cost
-      ? (cost.ration
-          ? "1 swimmer ration"
-          : cost.hull
-            ? "1 hull"
-            : cost.brace + " brace") +
-        " → −" +
-        cost.relief +
-        " cold · need " +
-        Math.max(0, need - cost.relief) +
-        " warmth"
-      : p.signal || (v.channelScouts.includes(i) ? "Can mark channel" : "");
-    if (plan) t.label("plan" + i, plan, x, 628, 286, 21, ivory, true);
-    if (cost && p.signal)
-      t.label("flag" + i, p.signal, x, 168, 285, 22, gold, true);
-    if (offer)
-      t.button(
-        "offer" + i,
-        v.volunteers.includes(i) ? "Withdraw offer" : "Volunteer",
-        x,
-        674,
-        260,
-        () => void s.volunteer(i, v.order),
-      );
   });
-  const decision = v.moves.find((m) => m.id === c.selected);
-  if (decision)
+  ship(c);
+  decisionRail(
+    c,
+    "Swim · +" + baseline.exposure + " cold",
+    v.me !== v.helm
+      ? v.volunteers.includes(v.me)
+        ? "You offered to swim. The helm chooses."
+        : "The helm chooses. Volunteer to take the line."
+      : v.online && !swimmer
+        ? "Choose a portrait or offer to swim yourself."
+        : "Before plays and course effects. 5 cold is fatal.",
+    gold,
+  );
+  if (swimmer)
+    decisionOrder(c, "Send " + swimmer.name + " into the water", () =>
+      c.act("swim-" + swimmer.seat),
+    );
+  else if (v.offerSeats.includes(v.me))
     t.button(
-      "swim",
-      "Send " + v.crew[Number(decision.id.slice(5))]?.name + " into the water",
-      720,
-      753,
-      414,
-      () => c.act(decision.id),
-      true,
-      73,
+      "offer",
+      v.volunteers.includes(v.me) ? "Withdraw offer" : "Volunteer",
+      1195,
+      708,
+      294,
+      () => void s.volunteer(v.me, v.order),
+      false,
+      86,
     );
   else
     t.label(
       "swimPrompt",
-      v.me === v.helm ? "Choose a swimmer" : "The helm chooses the swimmer",
-      720,
-      749,
-      650,
-      32,
+      v.me === v.helm ? "Choose a swimmer" : "The helm chooses",
+      1195,
+      703,
+      318,
+      30,
     );
-  t.button("equipment", "Equipment", 171, 733, 244, () => c.open("equipment"));
 }

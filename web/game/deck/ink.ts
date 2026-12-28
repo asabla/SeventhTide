@@ -113,8 +113,9 @@ export function wrap(
   color = ink,
   lines = 2,
   align: CanvasTextAlign = "center",
+  style: "title" | "body" = "body",
 ) {
-  g.font = "400 " + size + "px Alegreya";
+  g.font = (style === "title" ? "700 " : "400 ") + size + "px Alegreya";
   const rows: string[] = [];
   let line = "";
   for (const word of str.split(" ")) {
@@ -134,7 +135,7 @@ export function wrap(
       w,
       size,
       color,
-      "body",
+      style,
       align,
     ),
   );

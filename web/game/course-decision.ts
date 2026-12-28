@@ -60,29 +60,55 @@ export function noSurvivingCourse(routes: GameView["routes"]) {
   );
 }
 
-/** Use a short instruction rather than repeat a long route name. The plate
- * and explicit order already identify the route. Keep fatality visible while
- * a guest previews or flags a course. */
-export function coursePrompt(
-  v: Pick<CourseView, "routes" | "me" | "courseSeat" | "helm">,
-  owner: string,
-  state: "choose" | "preview" | "selected",
-) {
-  const prefix = noSurvivingCourse(v.routes)
-    ? "No course saves all three · "
+/** Keep the owner and irreversible losses visible while comparing courses. */
+export function coursePrompt(v: GameView, route?: GameView["routes"][number]) {
+  const owner = v.crew[v.courseSeat]?.name ?? "helm";
+  const choosing = v.me === v.courseSeat;
+  const title =
+    route?.name ?? (choosing ? "Choose a course" : "Recommend to " + owner);
+  const warning = noSurvivingCourse(v.routes)
+    ? "No course saves all three"
     : "";
-  if (v.me !== v.courseSeat)
-    return (
-      prefix + (state === "selected" ? "Flag for " : "Recommend to ") + owner
-    );
-  if (state === "preview") return prefix + "Preview course";
-  if (state === "selected") return prefix + "Course selected";
-  return (
-    prefix +
-    (v.courseSeat === v.helm
-      ? "Choose course"
-      : "You hold the line · Choose course")
-  );
+  const instruction = choosing
+    ? v.me === v.helm
+      ? "Compare courses"
+      : "You hold the line"
+    : "Flag for " + owner;
+  if (!route)
+    return {
+      title,
+      instruction,
+      detail: [warning, v.practice?.hint ?? v.forecast]
+        .filter(Boolean)
+        .join(". "),
+    };
+  const f = route.forecast;
+  const risk = routeDanger(v, route);
+  const water = v.crew.find((p) => p.seat === v.swimmer);
+  const consequence =
+    risk ||
+    [
+      f.hull === v.hull ? "Hull holds" : "Lose " + (v.hull - f.hull) + " hull",
+      water ? water.name + " reaches " + f.cold[water.seat] + " cold" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const detail = [
+    warning,
+    consequence,
+    f.ration
+      ? "Gain " + f.ration + (f.ration === 1 ? " ration" : " rations")
+      : "",
+    f.rationSpent ? "Spend " + f.rationSpent + " held ration" : "",
+    f.pursuitRation ? "Mimic steals 1 ration" : "",
+    f.braceUsed ? "Spend " + f.braceUsed + " brace" : "",
+    f.finalePrepared ? "Crossing prepared" : "",
+    route.breakdown.channelMarked ? "Mark safe channel" : "",
+    !risk && route.id === "cut-gear" ? "Lose one hand slot permanently" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return { title, instruction, detail };
 }
 
 export function courseAction(

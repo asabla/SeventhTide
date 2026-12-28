@@ -49,10 +49,12 @@ export class Director {
   }
   world(v: GameView) {
     const t = this.table;
-    const atSea = ["cards", "event", "board", "recover"].includes(v.mode);
+    const atSea = ["cards", "event", "board", "chart", "recover"].includes(
+      v.mode,
+    );
     if (!atSea) return;
     const weather = weatherProfile(v);
-    const atHand = v.mode === "cards" && !v.practice?.complete;
+    const atHand = v.mode !== "recover" && !v.practice?.complete;
     const reaction = this.reaction;
     // Leave the left of the painting in shadow for the current objective.
     // The lip of the physical deck is below this layer, at y = 320.
@@ -167,8 +169,8 @@ export class Director {
         const changes = p.changes.map((delta) => changeText(v, delta));
         t.add({
           id: "impact" + p.actor,
-          x: across(i, v.plays.length, 328),
-          y: 695,
+          x: across(i, v.plays.length, 315, 535),
+          y: 421,
           w: 306,
           h: 128,
           paint: (g) => {
@@ -192,7 +194,7 @@ export class Director {
               ? Math.max(0, Math.min(1, elapsed / 135, (1850 - elapsed) / 335))
               : 0;
             const travel = Math.max(0, 1 - elapsed / 325);
-            f.y += travel * 112;
+            f.y -= travel * 40;
             f.angle = 0.13 * travel;
           },
         });
@@ -222,8 +224,8 @@ export class Director {
       ];
       t.add({
         id: "summary",
-        x: 720,
-        y: 675,
+        x: 535,
+        y: 388,
         w: 828,
         h: 62,
         paint: (g) => {

@@ -25,7 +25,7 @@ import {
 } from "../web/game/motion-plan.ts";
 import {
   handPlaces,
-  routePlaces,
+  decisionPlaces,
   lockedCoursePlaces,
   playSeatX,
   rosterY,
@@ -208,8 +208,8 @@ await test("the center play slot belongs to the viewing sailor and layouts remai
       3,
     );
   }
-  for (const place of [...handPlaces(2), ...routePlaces(3)]) {
-    assert.ok(place.x - place.w / 2 > 210);
+  for (const place of [...handPlaces(2), ...decisionPlaces(3)]) {
+    assert.ok(place.x - place.w / 2 > 65);
     assert.ok(place.x + place.w / 2 < WIDTH);
     assert.ok(place.y - place.h / 2 > 0);
     assert.ok(place.y + place.h / 2 < HEIGHT);
@@ -234,10 +234,24 @@ await test("the fanned hand leaves space for the crew, forecast and bottom edge"
       assert.ok(!insidePlayArea(place.x, place.y - dy - 21));
     }
   }
-  for (const count of [2, 3]) {
-    for (const place of routePlaces(count)) {
-      assert.ok(place.y - place.h / 2 > 200);
-      assert.ok(place.y + place.h / 2 < 600);
+  for (const count of [1, 2, 3, 4, 5]) {
+    let edge = 40;
+    for (const { x, y, w, h, angle } of decisionPlaces(count)) {
+      const dx =
+        Math.max(
+          w * 1.035,
+          w * Math.cos(angle) + h * Math.abs(Math.sin(angle)),
+        ) / 2;
+      const dy =
+        Math.max(
+          h * 1.035,
+          h * Math.cos(angle) + w * Math.abs(Math.sin(angle)),
+        ) / 2;
+      assert.ok(x - dx > edge);
+      edge = x + dx;
+      assert.ok(edge < 1025);
+      assert.ok(y - dy - 24 > 320);
+      assert.ok(y + dy < HEIGHT);
     }
   }
 });
@@ -500,12 +514,12 @@ await test("locked course notices reserve separate space without covering legal 
     const left = Math.min(...notices.map((p) => p.x - p.w / 2));
     for (const n of notices) {
       assert.ok(n.x + n.w / 2 < WIDTH);
-      assert.ok(n.y + n.h / 2 < 693);
+      assert.ok(n.y + n.h / 2 < 665);
     }
     for (let legal = 2; legal <= 5 - locked; legal++) {
-      const plates = routePlaces(legal, locked);
+      const plates = decisionPlaces(legal);
       for (const p of plates) {
-        assert.ok(p.x - p.w / 2 > 210);
+        assert.ok(p.x - p.w / 2 > 60);
         assert.ok(p.x + p.w / 2 < left);
       }
     }
@@ -519,7 +533,7 @@ await test("landscape stage maps card drag, rail marks and route placements to t
   assert.equal(landscapePresentation("game"), "game");
   assert.equal(landscapePresentation("ledger"), "ledger");
   assert.ok(insidePlayArea(WIDTH / 2, TIDE_ROW));
-  for (const place of [...handPlaces(2), ...routePlaces(3)]) {
+  for (const place of [...handPlaces(2), ...decisionPlaces(3)]) {
     assert.ok(place.y + place.h / 2 < HEIGHT);
     assert.ok(place.y - place.h / 2 > 82);
   }

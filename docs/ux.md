@@ -27,6 +27,18 @@ Check the same decision at phone size. A finger must be able to cancel a selecti
 
 The review criteria draw on the Xbox Accessibility Guidelines for [objective clarity](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-109-objective-clarity), [contrast](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-102-contrast), [focus](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-113-ui-focus-handling), [context](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-114-ui-context) and [motion](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-117-visual-distractions-motion). Inspect text against the brightest part of the moving art. Aim for 4.5:1 contrast for standard text and 3:1 for large text. Confirm that the action stays clear with sound and motion off.
 
+### Decisions on the deck
+
+Keep the question on the left of the painted horizon. Set the options on the planks. The lower right corner holds the order. Select an option to preview it. Select it again or press Escape to cancel. A separate order confirms the decision. Keep this arrangement when the player rotates the phone back to landscape.
+
+- **Bearing.** Write the benefit and risk on the chart. Circle the selected landmark in ink. Show the pursuer, counter and crossing cost before the helm sets the bearing.
+- **Boarding.** Show current cold, baseline cold after exposure, warmth needed or margin, and held rations on each portrait. Mark the selected swimmer with the water symbol. A volunteer offer and a tentative water plan do not assign the swimmer. Keep skills, raft plans and local equipment available without clearing the selection.
+- **Course.** Keep every legal course visible. The water mark identifies the swimmer. Keep the final cold, hull, ration changes and loss visible while the public plays clear. Open Course details for the full cost breakdown. A flag only recommends a course to the named chooser. Keep the fatal order behind a separate question.
+
+![The selected swimmer on the sixth tide](images/decision-board.jpg)
+
+![The course preview on a landscape phone](images/decision-chosen-phone.jpg)
+
 ### The rest of the voyage
 
 Show the immediate resource changes in the central slot. Keep them distinct from the settled course forecast. Ask for the recipient or refit decision before commitment. Keep the grip offset when dragging. Restore the previous forecast after a cancelled drop. Time the impact and sound from the confirmed public play.
@@ -43,7 +55,7 @@ For version 27, give the character portrait a separate signature count and profe
 
 For survival rules, show a distinct crossing seal after the seventh tide’s breaker seal. Make the rising storm and two parts of the finale explicit. Show the prior watch’s shelter and supply result on boarding. A baseline cold forecast that reaches the limit warns that warmth is needed; it does not forbid a legal swimmer assignment. Course plates show the actual cold forecast for each raft sailor and the swimmer’s supply reading. Keep the live rail values intact; use outlined meter segments to show forecast changes. Require the helm to confirm a known losing course in a game prompt, with reconsideration as the default action. Guests can still raise or lower a course flag.
 
-Use the same portrait cards during crew setup and boarding. Show the sailor’s signature, required position, spent state, and baseline projected exposure separately from the signature effects. In a shared room, show joined or open seats and private invitations. Provide a game prompt for bot cover and helm handoff during every relevant phase. Let the player wait and reopen the prompt from the instrument rail.
+Use the same portrait art during setup and boarding. Open Crew skills to check the sailor’s signature, required position and spent state. Keep the baseline exposure on the boarding card. In a shared room, show joined or open seats and private invitations. Provide a game prompt for bot cover and helm handoff during every relevant phase. Let the player wait and reopen the prompt from the instrument rail.
 
 Recovery displays the found item and the available equipment as physical cards. Show both role effects and retain the encounter art. The ending uses a staggered portrait reveal to show each sailor’s condition, the result and the next voyage action. Entries and rules open as an illustrated two-page ship’s logbook. Keep persistent instruments in place during phase transitions.
 
@@ -81,11 +93,11 @@ The harbour's Contracts and Journal tools open physical charters and the illustr
 
 The sea changes with the current public watch. The opening chart retains its candlelight; the storm dims it with cold edge haze, faster rain and broken wave crests. The breakers and final crossing increase that pressure. At rescue, the sea calms and dawn replaces the cold light; at loss, the lantern goes out. The soundscape follows the same watch, with creature pursuit as a separate cue. Weather remains behind every playing surface, never moves the camera or changes an instrument. Reduced motion keeps the static lighting without moving rain, wakes or foam.
 
-During an encounter, selecting a fate plate keeps its forecast on the rail when the pointer leaves the plate. An engraved order between the plates and the completed plays sets the selected course; other seats raise or lower a flag using the same surface. The draft is local to the player and is cleared when the watch or course owner changes. A known fatal course still requires the separate warning prompt. A confirmed course, not the draft or a repeated room poll, strikes the seal and sends its resource glints and foley to the rail on one clock.
+During an encounter, selecting a course keeps its forecast visible when the pointer leaves the plate. The engraved order on the right sets the course. Other seats use that position to raise or lower a flag. The draft is local to the player and is cleared when the watch or course owner changes. A known fatal course still requires the separate warning prompt. A confirmed course, not the draft or a repeated room poll, strikes the seal and sends its resource glints and foley to the rail on one clock.
 
 Before the crew commits a play, show urgent warnings on the table. The hull course is a conditional reference, not a recommendation. Use Watch notes for pressure and shelter details. A selected card can change the conditional reading but not the live instruments. Keep the reference separate from the final course. A critical cold or hull reading before settlement indicates the resource required to survive, not a death or wreck.
 
-When the player previews or selects a course, the upper face of its plate becomes an engraved reading of the settlement components: hull pressure and protection, brace spent and spare, swimmer exposure and route cost, raft shelter, and supplies. Keep the exact resource totals and outcome on the lower face. The other plates retain their illustration. Do not show a fabricated cost for a course that does not exist, and keep the same breakdown available to the crew in the ledger.
+Open Course details to read hull pressure and protection, brace spent and spare, swimmer exposure, raft shelter, and supplies. Keep the illustrated plates and exact totals in place when the book closes. Do not show a fabricated cost for a course that does not exist, and keep the same breakdown available to the crew in the ledger.
 
 Keep the current sailor’s crew actions in a stable order. A blocked action stays in the crew list as a subdued, noninteractive medallion with the specific missing requirement or spent charge. Mark blocked equipment on the face, not with an unrelated browser button. Show the extra held-ration requirement for refit and distinguish use-and-replace from retain, including the resulting ration stock. A replacement card remains private and unknown until the play is confirmed.
 

@@ -1,6 +1,6 @@
 import { Controller } from "./controller.ts";
 import { harbour, boarding } from "./portraits.ts";
-import { outfit } from "./outfit.ts";
+import { chart, outfit } from "./outfit.ts";
 import { plays } from "./play.ts";
 import { crossing, ending } from "./crossing.ts";
 import { book } from "./book.ts";
@@ -44,21 +44,6 @@ function instruments(c: Controller) {
       if (v.rig) text(g, rigs[v.rig].name, 122, 134, 212, 20, teal, "small");
     },
   });
-  if (v.mode === "board" || v.mode === "event") {
-    t.button("notes", "Watch notes", 1320, 139, 208, () => c.open("notes"));
-    if (v.online && v.mode === "board")
-      t.button("signals", "Signals", 1334, 319, 173, () => c.open("signals"));
-    if (v.sighting || v.clue) {
-      const label = [
-        v.sighting?.name,
-        v.sighting?.detail,
-        v.sighting && v.tide === 8 ? "" : v.clue,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      t.label("pursuit", label, 720, 133, 877, 22, gold, true);
-    }
-  }
   if (v.assistSeats.length || v.helmAway)
     t.button("help", "Crew cover", 111, 354, 189, () => c.open("assist"));
   if (v.practice)
@@ -106,13 +91,11 @@ function render(c: Controller) {
     if (v.receipt)
       t.button("last", "Final watch", 130, 60, 225, () => c.open("watch"));
   } else if (v.mode === "cards") plays(c);
+  else if (v.mode === "board") boarding(c);
+  else if (v.mode === "event") crossing(c);
+  else if (v.mode === "chart") chart(c);
   else {
-    const title =
-      v.mode === "chart"
-        ? "Plot your course"
-        : v.mode === "salvage"
-          ? "Salvage"
-          : v.title;
+    const title = v.mode === "salvage" ? "Salvage" : v.title;
     t.label("title", title, 720, 37, 766, 43);
     const forecast = v.practice?.hint ?? v.forecast;
     t.add({
@@ -125,9 +108,7 @@ function render(c: Controller) {
       paint: (g) => wrap(g, forecast, 475, 28, 931, 23, gold),
     });
     instruments(c);
-    if (v.mode === "board") boarding(c);
-    else if (v.mode === "event") crossing(c);
-    else outfit(c);
+    outfit(c);
   }
   t.add({
     id: "logbook",

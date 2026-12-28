@@ -1,4 +1,5 @@
-import { routePlaces, lockedCoursePlaces } from "../layout.ts";
+import { coldLimit } from "@seventh-tide/rules";
+import { decisionPlaces, lockedCoursePlaces } from "../layout.ts";
 import {
   confirmFatalCourse,
   lockedRequirementDetail,
@@ -7,7 +8,8 @@ import {
   draftCourse,
 } from "../course-decision.ts";
 import { endingPlan } from "../ending-plan.ts";
-import { routeArt, routeDanger, routeLines } from "../model.ts";
+import { routeArt, routeDanger } from "../model.ts";
+import { decisionOrder, decisionRail, horizon, ship } from "./watch.ts";
 import { across } from "./table.ts";
 import {
   picture,
@@ -26,170 +28,205 @@ export function order(c: Controller) {
 }
 export function crossing(c: Controller) {
   const { v, t, s } = c;
-  const current = order(c),
-    owner = v.crew[v.courseSeat];
-  const n = v.routes.length;
+  const current = order(c);
+
   const locked = v.requirements.filter((r) => r.route && r.state === "locked");
+  const selected = current?.route;
+  const { title, detail, instruction } = coursePrompt(v, selected);
+  horizon(c, {
+    title,
+    detail,
+    links: current
+      ? [["breakdown", "Course details", () => c.open("breakdown")]]
+      : [],
+  });
+  t.back = () => c.select("");
+  if (locked.length < 2) ship(c);
+  else
+    t.label(
+      "live",
+      "Hull " + v.hull + " / 5     ·     Brace " + v.brace,
+      1195,
+      363,
+      320,
+      25,
+      ivory,
+      true,
+    );
   lockedCoursePlaces(locked.length).forEach(({ x, y, w, h }, i) => {
     const r = locked[i];
     if (!r) return;
+    const compact = locked.length >= 2;
     t.add({
       id: "locked" + r.id,
       x,
       y,
       w,
       h,
-      action: () => c.open("notes"),
       paint: (g) => {
-        frame(g, w, h);
-        text(g, "LOCKED", w / 2, 19, w - 28, 18, danger, "small");
-        text(g, r.name, w / 2, 44, w - 22, 22, gold);
+        text(
+          g,
+          "LOCKED · " + r.name,
+          w / 2,
+          compact ? 16 : 21,
+          w - 15,
+          24,
+          gold,
+          "small",
+        );
         wrap(
           g,
           lockedRequirementDetail(r, v.sighting).replaceAll("\n", " · "),
           w / 2,
-          h / 2 + 24,
-          w - 23,
-          18,
+          h / 2 + 14,
+          w - 13,
+          compact ? 20 : 23,
           ivory,
-          h < 135 ? 2 : 4,
+          compact ? 3 : 4,
         );
       },
     });
   });
-  t.label(
-    "routePrompt",
-    coursePrompt(v, owner?.name ?? "helm", current ? "selected" : "choose"),
-    720,
-    174,
-    800,
-    31,
-    gold,
-  );
-  routePlaces(n, locked.length).forEach(({ x, y, w, h }, i) => {
+  const swimmer = v.crew.find((p) => p.seat === v.swimmer);
+  if (!locked.length)
+    decisionRail(
+      c,
+      (swimmer?.name ?? "Swimmer") + " in the water",
+      "After the course, 5 cold or 0 hull ends the voyage.",
+      gold,
+    );
+  decisionPlaces(v.routes.length).forEach(({ x, y, w, h, angle }, i) => {
     const route = v.routes[i];
     if (!route) return;
-    const active = c.selected === route.id;
-    const forecast = route.forecast;
+    const active = selected === route;
+    const f = route.forecast;
     const risk = routeDanger(v, route);
     const flags = v.crew.filter((p) => v.recommendations[p.seat] === route.id);
+    const supply = [
+      f.ration ? "+" + f.ration : "",
+      f.rationSpent ? "−" + f.rationSpent : "",
+      f.pursuitRation ? "−" + f.pursuitRation : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const outcome =
+      risk ||
+      (f.outcome === "recover"
+        ? route.id === "cut-gear"
+          ? "Lose a hand slot"
+          : "Equipment decision"
+        : f.outcome === "won"
+          ? "Rescue"
+          : f.finalePrepared
+            ? "Crossing prepared"
+            : route.breakdown.channelMarked
+              ? "Mark safe channel"
+              : "All three survive");
     t.add({
       id: route.id,
       x,
-      y: active ? y - 15 : y,
+      y: active ? y - 18 : y,
       w,
       h,
+      angle: active ? 0 : angle,
       depth: true,
-      action: () => c.select(route.id),
+      action: () => c.select(active ? "" : route.id),
       paint: (g) => {
-        frame(g, w, 366, active);
+        frame(g, w, h, active);
+        const stacked = w < 260 && route.name.length > 19;
+        const bottom = stacked ? 109 : 135;
         picture(
           g,
           routeArt(route.id, v.title, v.plays, v.swimmer, v.rulesVersion),
-          9,
-          9,
-          w - 18,
-          104,
-          4,
-        );
-        text(g, route.name, w / 2, 138, w - 29, 28);
-        text(
-          g,
-          "Hull   " + v.hull + " → " + forecast.hull + " / 5",
-          w / 2,
-          179,
-          w - 32,
-          24,
-          forecast.hull ? gold : danger,
-        );
-        v.crew.forEach((p) => {
-          const next = forecast.cold[p.seat] ?? p.cold;
-          text(
-            g,
-            (v.swimmer === p.seat ? "≈ " : "") +
-              p.name +
-              "    " +
-              p.cold +
-              " → " +
-              next +
-              " cold",
-            w / 2,
-            211 + p.seat * 26,
-            w - 32,
-            22,
-            next >= 5 ? danger : ivory,
-            "small",
-          );
-        });
-        text(
-          g,
-          "+" +
-            forecast.ration +
-            (forecast.ration === 1 ? " ration" : " rations") +
-            (forecast.rationSpent ? "  ·  spend " + forecast.rationSpent : ""),
-          w / 2,
-          293,
-          w - 30,
-          21,
-          gold,
-          "small",
-        );
-        text(
-          g,
-          risk ||
-            (forecast.outcome === "recover"
-              ? "Equipment decision"
-              : "All three survive"),
-          w / 2,
-          331,
-          w - 31,
-          22,
-          risk ? danger : teal,
+          10,
+          10,
+          w - 20,
+          bottom - 10,
+          5,
         );
         if (flags.length) {
-          g.fillStyle = "#112728";
-          g.fillRect(10, 78, w - 20, 34);
+          g.fillStyle = "#07171be0";
+          g.fillRect(10, bottom - 37, w - 20, 37);
           text(
             g,
             "Flag · " + flags.map((p) => p.name).join(" + "),
             w / 2,
-            95,
-            w - 30,
-            20,
+            bottom - 19,
+            w - 29,
+            23,
             teal,
+            "small",
           );
         }
+        if (stacked)
+          wrap(
+            g,
+            route.name,
+            w / 2,
+            144,
+            w - 24,
+            25,
+            ivory,
+            2,
+            "center",
+            "title",
+          );
+        else text(g, route.name, w / 2, 160, w - 30, 29);
+        const mid = supply ? w * 0.36 : w / 2;
+        const span = Math.min(w * 0.32, 88);
+        picture(g, "marker-hull.webp", mid - span / 2 - 24, 181, 34, 34);
+        text(
+          g,
+          v.hull + " → " + f.hull,
+          mid + 16,
+          199,
+          span,
+          26,
+          f.hull ? gold : danger,
+          "small",
+        );
+        if (supply) {
+          picture(g, "marker-ration.webp", w * 0.65 - 9, 181, 34, 34);
+          text(g, supply, w * 0.83, 199, w * 0.21, 26, gold, "small");
+        }
+        const pad = w * (w < 260 ? 0.085 : 0.12);
+        v.crew.forEach((p, j) => {
+          const cold = f.cold[p.seat] ?? p.cold;
+          const color =
+            cold >= coldLimit ? danger : p === swimmer ? teal : ivory;
+          const line = 236 + 30 * j;
+          text(g, p.name, pad, line, w * 0.3, 25, color, "small", "left");
+          if (p === swimmer)
+            picture(g, "marker-water.webp", w * 0.39, line - 12, 24, 24);
+          text(
+            g,
+            p.cold + " → " + cold + " cold",
+            w - pad,
+            line,
+            w * 0.38,
+            24,
+            color,
+            "small",
+            "right",
+          );
+        });
+        g.fillStyle = "#ceab7377";
+        g.fillRect(pad, 316, w - pad * 2, 1.5);
+        text(g, outcome, w / 2, 341, w - 28, 24, risk ? danger : teal);
       },
     });
   });
-  const detail = current
-    ? current.route.detail +
-      "  ·  " +
-      routeLines(v, current.route).slice(3).join("  ·  ")
-    : v.plays.map((p) => v.crew[p.actor]?.name + " · " + p.name).join("      ");
-  t.add({
-    id: "details",
-    x: 720,
-    y: 641,
-    w: 980,
-    h: 74,
-    paint: (g) => wrap(g, detail, 490, 37, 966, 22, ivory, 3),
-  });
   if (current)
-    t.button(
-      "course",
-      current.label,
-      720,
-      741,
-      354,
+    decisionOrder(
+      c,
+      current.kind === "raise" ? instruction : current.label,
       () => {
         if (current.kind === "review") c.open("fatal");
         else if (current.kind === "commit") c.act(current.route.id);
         else void s.recommend(current.route.id, v.order);
       },
-      true,
-      76,
     );
+  else t.label("routePrompt", instruction, 1195, 706, 310, 30);
 }
 export function fatal(c: Controller) {
   const a = order(c);
@@ -318,7 +355,7 @@ export function ending(c: Controller) {
           65,
           158,
           22,
-          p.cold >= 5 ? danger : teal,
+          p.cold >= coldLimit ? danger : teal,
           "small",
         );
       },
