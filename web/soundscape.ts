@@ -145,17 +145,23 @@ export class Soundscape {
     this.score.connect(this.scoreFilter).connect(this.scoreGain).connect(music);
     this.score.start();
   }
-  setState(state: SeaState) {
+  setState(state: SeaState, alternateScore = false) {
     const p = seaProfile(state);
     const now = this.ctx.currentTime;
     const [surf, wind] = this.voices;
-    surf?.gain.gain.setTargetAtTime(p.surf, now, 0.7);
+    // Leave space for recorded water and the sustained low strings.
+    // Scale the swell modulation with the surf to keep its depth constant.
+    surf?.gain.gain.setTargetAtTime(p.surf * 0.5, now, 0.7);
     surf?.filter.frequency.setTargetAtTime(p.cutoff, now, 0.9);
-    wind?.gain.gain.setTargetAtTime(p.wind, now, 0.8);
+    wind?.gain.gain.setTargetAtTime(p.wind * 0.36, now, 0.8);
     wind?.filter.frequency.setTargetAtTime(p.cutoff * 1.6, now, 1.2);
     this.swell.frequency.setTargetAtTime(p.swell, now, 0.9);
-    this.depth.gain.setTargetAtTime(p.surf * 0.38, now, 0.9);
-    this.scoreGain.gain.setTargetAtTime(p.score, now, 1.6);
+    this.depth.gain.setTargetAtTime(p.surf * 0.19, now, 0.9);
+    this.scoreGain.gain.setTargetAtTime(
+      alternateScore ? 0 : p.score * 1.5,
+      now,
+      1.6,
+    );
     this.scoreFilter.frequency.setTargetAtTime(
       state === "lost"
         ? 130

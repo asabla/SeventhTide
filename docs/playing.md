@@ -118,7 +118,9 @@ F2 opens the ledger. The ledger uses direct activation for salvage, bearing and 
 
 ### Sound
 
-Select **Sound off** or **Sound on** in the desktop header to open the sound console. Enable or mute sound, and adjust effects and atmosphere independently. The game saves your settings on this device; after a reload the first interaction enables the browser audio. The narrow ledger uses a single sound toggle.
+Use the bell in the harbour to enable or mute sound. Open **Logbook** and select **Sound & motion** to adjust the equipment and impact sounds (**Foley**), water and wind (**Sea**) and music (**Score**). You can preview the two bell buoy clues here. The written clue stays visible if you mute the game. Your settings stay on this device. After a reload, tap, click or press a key to resume sound. The ledger has a single sound toggle.
+
+![Sound and motion settings on a landscape phone](images/atlantic-sound.jpg)
 
 ### Permanent raft fittings
 

@@ -55,3 +55,23 @@ await test("confirmed impacts create a bounded foreground, not UI clicks or mute
   assert.ok(Math.abs(ending.release - 3.22) < 1e-9);
   assert.ok(ending.sea > attack.sea);
 });
+
+await test("the recorded harbour score yields to the voyage and the swell tracks the storm", async () => {
+  const { recordingLevels } = await import("../web/recordings.ts");
+  assert.equal(recordingLevels("harbour", false).harbour, 0);
+  assert.ok(recordingLevels("harbour", true).harbour > 0);
+  const sailing = (["open", "storm", "breakers", "crossing"] as const).map(
+    (state) => recordingLevels(state, true),
+  );
+  let previous = recordingLevels("harbour", true).water;
+  for (const { water, harbour } of sailing) {
+    assert.equal(harbour, 0);
+    assert.ok(water > previous);
+    previous = water;
+  }
+  for (const end of ["shore", "lost"] as const) {
+    const { water, harbour } = recordingLevels(end, true);
+    assert.ok(water > 0 && water < previous);
+    assert.equal(harbour, 0);
+  }
+});
