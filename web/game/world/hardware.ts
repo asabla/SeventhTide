@@ -95,6 +95,7 @@ export async function hardwareSurface(
   return {
     sync: world.sync.bind(world),
     resize(w, h, ratio, scale) {
+      world.resize(w / scale, h / scale);
       camera.right = w / (scale * 180);
       camera.left = -camera.right;
       camera.top = h / (scale * 180);

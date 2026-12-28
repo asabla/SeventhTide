@@ -31,13 +31,13 @@ export function atlantic() {
                       cos(p.x*5.-p.y*6.-t*.8)+sin(p.y*3.+t*1.5));
       vec2 st=.5+uv+delta*(.0028+.004*swell);
       vec3 ink=texture2D(chart,abs(mod(st,2.)-1.)).rgb;
-      float line=length(max(abs(p)-vec2(5.83,3.),0.))-.48;
+      float line=p.y-.96+.08*sin(p.x*2.+t);
       float ripple=sin(21.*line+delta.x*3.+p.y*3.-t*3.);
       float spray=pow(max(0.,ripple),6.)*exp(-abs(line)*3.);
       vec3 col=ink*vec3(.88,1.24,1.36)+vec3(.007,.062,.067);
       col+=vec3(.24,.54,.56)*spray*(.34+swell);
       col+=mist*vec3(.14,.22,.24)*smoothstep(.0,1.7,delta.x*.6+delta.y*.3);
-      col*=.36+.64*smoothstep(-.23,.7,line);
+      col*=.38+.48*smoothstep(-.2,2.,line);
       col+=dawn*vec3(.85,.62,.36)*smoothstep(.0,6.,p.y);
       gl_FragColor=vec4(col,1.);
     }`,

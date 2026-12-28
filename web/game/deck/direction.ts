@@ -52,92 +52,71 @@ export class Director {
     const atSea = ["cards", "event", "board", "recover"].includes(v.mode);
     if (!atSea) return;
     const weather = weatherProfile(v);
+    const atHand = v.mode === "cards" && !v.practice?.complete;
+    const reaction = this.reaction;
+    // Leave the left of the painting in shadow for the current objective.
+    // The lip of the physical deck is below this layer, at y = 320.
     t.add({
-      id: "horizon" + v.art,
-      cache: v.art,
+      id: "horizon",
+      cache: v.art + atHand,
       x: 720,
-      y: 56,
-      w: 1270,
-      h: 252,
+      y: 85,
+      w: 1880,
+      h: 466,
       paint: (g) => {
-        picture(g, v.art, 0, 0, 1270, 252);
+        picture(g, v.art, 150, 0, 1430, 466);
+        g.globalCompositeOperation = "source-atop";
+        const shade = g.createLinearGradient(150, 0, 1580, 0);
+        shade.addColorStop(0, "#031215fd");
+        shade.addColorStop(0.24, "#031215d7");
+        shade.addColorStop(0.53, "#0312151f");
+        shade.addColorStop(0.77, "#03121500");
+        shade.addColorStop(1, "#031215b0");
+        g.fillStyle = atHand ? shade : "#041517b0";
+        g.fillRect(0, 0, 1880, 466);
+        const dusk = g.createRadialGradient(1527, 197, 0, 1527, 197, 171);
+        dusk.addColorStop(0, "#061317ea");
+        dusk.addColorStop(1, "#06131700");
+        g.fillStyle = dusk;
+        g.fillRect(0, 0, 1880, 466);
         g.globalCompositeOperation = "destination-in";
-        const fade = g.createRadialGradient(635, 105, 6, 635, 105, 632);
-        fade.addColorStop(0, "#000d");
-        fade.addColorStop(0.65, "#000a");
+        const edges = g.createLinearGradient(150, 0, 1580, 0);
+        edges.addColorStop(0, "#0000");
+        edges.addColorStop(0.09, "#000");
+        edges.addColorStop(0.9, "#000");
+        edges.addColorStop(1, "#0000");
+        g.fillStyle = edges;
+        g.fillRect(0, 0, 1880, 466);
+        const fade = g.createLinearGradient(0, 0, 0, 466);
+        fade.addColorStop(0, "#0000");
+        fade.addColorStop(0.21, "#000");
+        fade.addColorStop(0.86, "#000");
         fade.addColorStop(1, "#0000");
         g.fillStyle = fade;
-        g.fillRect(0, 0, 1270, 252);
-        const edge = g.createLinearGradient(0, 83, 0, 252);
-        edge.addColorStop(0, "#000");
-        edge.addColorStop(1, "#0000");
-        g.fillStyle = edge;
-        g.fillRect(0, 0, 1270, 252);
-        g.globalCompositeOperation = "source-atop";
-        g.fillStyle = "#05171b66";
-        g.fillRect(0, 0, 1270, 252);
+        g.fillRect(0, 0, 1880, 466);
+      },
+      animate: (f, time) => {
+        const beat =
+          reaction && time
+            ? Math.sin(
+                Math.PI *
+                  Math.min(
+                    1,
+                    Math.max(
+                      0,
+                      (time - this.changedAt - reaction.delay) /
+                        reaction.duration,
+                    ),
+                  ),
+              )
+            : 0;
+        const attack = reaction?.kind === "attack" ? beat : 0;
+        f.y += Math.sin(time * 0.00088) * 4 + beat * 6;
+        f.x += Math.sin(time * 0.00063) * 7 - attack * 36;
+        f.w += attack * 85;
+        f.h += attack * 22;
       },
     });
-    const reaction = this.reaction;
-    const creature =
-      v.sighting?.id ??
-      (reaction && t.clock - this.changedAt < 1400 ? reaction.id : undefined);
-    if (creature) {
-      const jaws = creature === "maw",
-        choir = creature === "choir";
-      const image = jaws
-        ? "abyss-jaw.webp"
-        : choir
-          ? "abyss-chorister.webp"
-          : "abyss-lure.webp";
-      const count = jaws ? 2 : choir ? 4 : 1;
-      for (let i = 0; i < count; i++) {
-        const w = jaws ? 328 : choir ? 155 : 248;
-        t.add({
-          id: "visitor" + creature + i,
-          cache: image,
-          x: 1360,
-          y: 410,
-          w,
-          h: w,
-          paint: (g) => picture(g, image, 0, 0, w, w),
-          animate: (f, time) => {
-            const period = time * 0.001,
-              elapsed = time - this.changedAt;
-            const a = reaction
-              ? Math.min(
-                  1,
-                  Math.max(0, (elapsed - reaction.delay) / reaction.duration),
-                )
-              : 0;
-            const pulse = Math.sin(a * Math.PI);
-            const attack = reaction?.kind === "attack" ? pulse : 0;
-            const approach = v.sighting?.adverse ? 0.85 : 0.46;
-            const depth =
-              v.sighting?.state === "diverted"
-                ? 0.13
-                : v.sighting
-                  ? approach
-                  : 0;
-            f.opacity *= Math.min(0.94, depth + pulse * 0.54);
-            const phase = period * 1.3 + i;
-            f.x = 1410 - 51 * depth + Math.sin(phase) * 17 - attack * 121;
-            f.y = 439 + Math.cos(phase) * 15;
-            if (jaws) {
-              const jaw = i === 0 ? -1 : 1;
-              f.y += jaw * (46 + 9 * Math.sin(period * 1.6) - attack * 46);
-              f.angle =
-                i * Math.PI +
-                jaw * (0.18 + Math.sin(period) * 0.07 - attack * 0.22);
-            } else if (choir) {
-              f.x = i % 2 ? f.x : 1440 - f.x;
-              f.y += i * 61 - 91;
-              f.angle = Math.sin(phase) * 0.28;
-            } else f.angle = 0.44 * Math.cos(phase);
-          },
-        });
-      }
-    }
     if (weather.rain > 0.3) {
       t.add({
         id: "rain",
@@ -161,7 +140,7 @@ export class Director {
         animate: (f, time) => {
           const offset = (time * 0.002) % 1;
           f.opacity *= time
-            ? weather.rain * 0.18 * Math.sin(offset * Math.PI)
+            ? weather.rain * 0.115 * Math.sin(offset * Math.PI)
             : 0;
           f.y += offset * 522 - 261;
           f.x -= offset * 203 - 101;
@@ -237,12 +216,12 @@ export class Director {
       t.add({
         id: "summary",
         x: 720,
-        y: 686,
-        w: 884,
-        h: 74,
+        y: 675,
+        w: 828,
+        h: 62,
         paint: (g) => {
-          frame(g, 884, 74);
-          text(g, lines.join("     ·     "), 442, 37, 832, 26, teal, "small");
+          frame(g, 828, 62);
+          text(g, lines.join("     ·     "), 414, 31, 796, 26, teal, "small");
         },
         animate: (f, time) => {
           const age = time - start;
@@ -252,7 +231,6 @@ export class Director {
                 Math.min(1, age / settlementTiming(0).flow, (2150 - age) / 300),
               )
             : 0;
-          f.y += Math.max(0, 1 - age / 300) * 30;
         },
       });
     }
