@@ -8,12 +8,18 @@ Use this protocol to test whether the balanced voyage is understandable, fair, c
 
 Use the same candidate commit and rules version for all sessions in a round of testing.
 
-| Session | Experience          | Configuration           | Task                                                                                          |
-| ------- | ------------------- | ----------------------- | --------------------------------------------------------------------------------------------- |
-| N1      | New player          | Solo with bots          | Start an unfamiliar deal, complete it without coaching, and choose whether to retry.          |
-| N2      | New players         | Two friends and one bot | Complete an unfamiliar deal; explain decisions to one another without exposing private hands. |
-| E1      | Experienced players | Three friends           | Try the same deal from N2 with different roles, then a fresh deal of their choice.            |
-| E2      | Experienced player  | Solo with bots          | Try a charter, a failed voyage if encountered, and the same-deal retry.                       |
+Use the [local quick start](../README.md#run-locally) for solo play and the
+[hosting guide](hosting.md#invite-friends-on-other-devices) for crew rooms on
+separate devices. Record the full commit from `git rev-parse HEAD` on the host.
+Use **Invite one friend** for N2 and **Invite two friends** for E1.
+Same-deal rematches keep the original seats and roster.
+
+| Session | Experience          | Configuration           | Task                                                                                                     |
+| ------- | ------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| N1      | New player          | Solo with bots          | Complete an unfamiliar deal without coaching and choose whether to retry.                                |
+| N2      | New players         | Two friends and one bot | Complete an unfamiliar deal. Explain decisions to each other while keeping private hands hidden.         |
+| E1      | Experienced players | Three friends           | Create a three-seat room and finish a voyage. Use Same deal to test the rematch and vary crew decisions. |
+| E2      | Experienced player  | Solo with bots          | Try a charter and a same-deal retry. If the voyage ends in defeat, review the final watch.               |
 
 Each group should play at least one complete voyage. Do not direct players to win or lose, and do not manufacture a failed session. If a result category is not reached naturally, use an explicitly labelled legal replay checkpoint for an additional focused check. Test the landscape-phone presentation after the shared layout changes, not as a separate rules variant.
 
@@ -34,6 +40,21 @@ Observe:
 - Course: could they distinguish an earned route, a legal but fatal route, a provisional prediction, and a confirmed settlement?
 - Outcome: can the crew explain the actual rescue or loss, the charter result, and the meaning of a same or fresh deal?
 - Pacing: note the watch when players first felt repetitive, overwhelmed, bored, or wanted another meaningful choice.
+
+## Physical phone and listening checks
+
+Use a physical phone in landscape for one solo and one crew session. Record
+the phone model, browser and visible play area. During the crew session, use
+the phone to volunteer, play a card, flag a course and rejoin. Rotate while a
+card is selected and return to landscape. Check that the draft is still
+available and the rotation did not commit a move. Check readability and finger
+targets with the browser controls visible and reduced motion enabled.
+
+On the same build, use the [listening checklist](audio-review-v02.md#listening-gate)
+with headphones and a phone speaker. Use a separate profile with a
+[legal replay checkpoint](development.md#reproduce-the-acceptance-histories)
+to inspect recovery, final crossings or endings that the sessions did not reach.
+Mark the observations from a checkpoint as focused checks.
 
 ## Session record (copy once per session)
 
