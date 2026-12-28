@@ -26,14 +26,7 @@ export function printTag(
   const edge = rim / 2;
   g.save();
   g.lineJoin = "round";
-  g.beginPath();
-  g.moveTo(edge + 3 * k, 42 * k);
-  g.lineTo(edge + 41 * k, edge);
-  g.lineTo(w - edge - 41 * k, edge);
-  g.lineTo(w - edge, 41 * k);
-  g.lineTo(w - edge - 2 * k, h - edge - 4 * k);
-  g.lineTo(edge, h - edge);
-  g.closePath();
+  tagOutline(g, w, h, edge, k);
   g.fillStyle = back ? coal : bone;
   g.fill();
   g.strokeStyle = back ? bone : active ? blood : coal;
@@ -51,4 +44,21 @@ export function printTag(
   g.stroke();
   g.restore();
   return frame;
+}
+
+export function tagOutline(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  edge: number,
+  k: number,
+) {
+  g.beginPath();
+  g.moveTo(edge + 3 * k, 42 * k);
+  g.lineTo(edge + 41 * k, edge);
+  g.lineTo(w - edge - 41 * k, edge);
+  g.lineTo(w - edge, 41 * k);
+  g.lineTo(w - edge - 2 * k, h - edge - 4 * k);
+  g.lineTo(edge, h - edge);
+  g.closePath();
 }

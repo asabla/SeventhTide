@@ -2,7 +2,7 @@ import { dragGrip, dragPosition } from "../layout.ts";
 import type { Stage } from "../world/stage.ts";
 import type { Face } from "../world/surface.ts";
 import { playCue } from "../../sound.ts";
-import { printTag } from "./tag.ts";
+import { printTag, tagOutline } from "./tag.ts";
 import { cordTurn, dealPose } from "../deal.ts";
 import { plaque } from "./engraving.ts";
 import { print, text, gold, ivory, type Brush } from "./ink.ts";
@@ -423,8 +423,13 @@ export class Table {
             p.paint(g);
             if (!outlined) return;
             g.globalAlpha = 1;
-            g.beginPath();
-            g.roundRect(5, 5, p.w - 10, p.h - 10, 7);
+            if (p.deal !== undefined) {
+              g.lineJoin = "round";
+              tagOutline(g, p.w, p.h, 7, Math.min(p.w / 221, p.h / 348));
+            } else {
+              g.beginPath();
+              g.roundRect(5, 5, p.w - 10, p.h - 10, 7);
+            }
             g.lineWidth = 9;
             g.strokeStyle = "#071416";
             g.stroke();
