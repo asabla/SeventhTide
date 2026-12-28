@@ -36,6 +36,8 @@ import {
 } from "../web/game/motion-plan.ts";
 import {
   handPlaces,
+  sailorPlace,
+  refitPlaces,
   decisionPlaces,
   playReceiptPlace,
   insidePlayArea,
@@ -232,22 +234,40 @@ await test("the middle receipt belongs to the viewing sailor and layouts remain 
   assert.ok(!insidePlayArea(1035, TIDE_ROW));
 });
 await test("the fanned hand clears the portraits, play area and lower edge on lift", () => {
-  for (const count of [1, 2]) {
-    let right = 433;
+  for (const count of [1, 2, 3]) {
+    const local = sailorPlace("local", count === 3);
+    let right = local.x + (local.w + Math.abs(local.angle) * local.h) / 2;
     for (const place of handPlaces(count)) {
       const angle = Math.abs(place.angle);
       const dx = (place.w * Math.cos(angle) + place.h * Math.sin(angle)) / 2;
       const dy = (place.h * Math.cos(angle) + place.w * Math.sin(angle)) / 2;
       const halfWidth = Math.max(dx, (place.w * 1.035) / 2);
-      // The decorative corners can overlap. Keep the faces readable.
-      assert.ok(place.x - halfWidth > right - 27);
+      assert.ok(place.x - halfWidth >= right + 20);
       right = place.x + halfWidth;
-      assert.ok(right < WIDTH - 420);
-      assert.ok(place.y + dy < HAND_EDGE);
-      assert.ok(place.y - (place.h * 1.035) / 2 - HAND_LIFT - 13 > 290);
+      assert.ok(right < WIDTH - (count === 3 ? 300 : 420));
+      assert.ok(place.y + dy <= HAND_EDGE - 36);
+      const lifted = place.y - (place.h * 1.035) / 2 - HAND_LIFT - 13;
+      assert.ok(lifted > TIDE_ROW + TABLEAU_HEIGHT / 2 + 20);
       assert.ok(!insidePlayArea(place.x, place.y - dy - HAND_LIFT));
     }
   }
+});
+
+await test("both payment plates clear the tool and the local portrait on focus", () => {
+  const local = sailorPlace("local", true);
+  const { card, replace, keep, width } = refitPlaces();
+  const half = (width * 1.035) / 2;
+  const before = card.x - card.w / 2 - (replace + half);
+  const after = keep - half - (card.x + card.w / 2);
+  assert.ok(before >= 20);
+  assert.equal(before, after);
+  assert.ok(
+    replace - half >
+      local.x + (local.w + Math.abs(local.angle) * local.h) / 2 + 20,
+  );
+});
+
+await test("the salvage and recovery choices stay clear of each other", () => {
   for (const count of [1, 2, 3, 4, 5]) {
     let edge = 40;
     for (const { x, y, w, h, angle } of decisionPlaces(count)) {
@@ -348,15 +368,16 @@ await test("the three plays settle below all legal course cards", () => {
     for (const { x, y, w, h } of [0, 1, 2]
       .map((a) => playReceiptPlace(local, a))
       .toSorted((a, b) => a.x - b.x)) {
-      assert.ok(x - w / 2 >= right);
+      assert.ok(x - w / 2 >= right + 24);
       right = x + w / 2;
-      assert.ok(y + h / 2 < HEIGHT);
+      assert.ok(right <= WIDTH - 24);
+      assert.ok(y + h / 2 <= HEIGHT - 32);
       for (let count = 1; count <= 5; count++)
         for (let i = 0; i < count; i++) {
           const plate = decisionPlace(i, count);
           assert.ok(
             plate.y + plate.h / 2 + (plate.w * Math.abs(plate.angle)) / 2 <
-              y - h / 2 - 7,
+              y - h / 2 - 7 - 10,
           );
         }
     }
@@ -604,19 +625,19 @@ await test("route illustrations, raised cards and locked notices have distinct p
     for (let i = 0; i < count; i++) {
       const p = decisionPlace(i, count);
       const extent = Math.max(p.w * 1.035, p.w + Math.abs(p.angle) * p.h) / 2;
-      assert.ok(p.x - extent > edge);
+      assert.ok(p.x - extent >= edge + 24);
       edge = p.x + extent;
       assert.ok(edge < WIDTH);
       const active = decisionPlace(i, count, true);
       // Include the 3.5% focus enlargement and the hover lift.
-      assert.ok(active.y - (active.h * 1.035) / 2 - 13 > DECISION_BOTTOM);
+      assert.ok(active.y - (active.h * 1.035) / 2 - 13 > DECISION_BOTTOM + 8);
       for (let locked = 1; locked <= 3; locked++)
         for (let j = 0; j < locked; j++) {
           const n = requirementPlace(j, locked);
           assert.ok(n.x - n.w / 2 >= 0 && n.x + n.w / 2 <= WIDTH);
           assert.ok(n.y + n.h / 2 < HEIGHT);
           assert.ok(
-            n.y - n.h / 2 > p.y + p.h / 2 + (Math.abs(p.angle) * p.w) / 2,
+            n.y - n.h / 2 >= p.y + p.h / 2 + (Math.abs(p.angle) * p.w) / 2 + 16,
           );
         }
     }

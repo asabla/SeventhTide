@@ -1,7 +1,7 @@
 import { courseCard } from "../raft/course-card.ts";
 import { orderButton } from "../raft/pieces.ts";
 import { coldLimit } from "@seventh-tide/rules";
-import { ordersAtSea } from "../course-layout.ts";
+import { decisionPlace, ordersAtSea } from "../course-layout.ts";
 import {
   confirmFatalCourse,
   courseAction,
@@ -21,15 +21,16 @@ export function fatal(c: Controller) {
   const a = order(c);
   if (a?.kind !== "review") return;
   const { t, v } = c;
+  const { w, h } = decisionPlace(0, 1);
   t.add({
     id: "lastCourse",
-    x: 418,
+    x: 388,
     y: 396,
-    w: 286,
-    h: 408,
+    w,
+    h,
     depth: true,
     angle: -0.065,
-    paint: (g) => courseCard(g, v, a.route, 286, 408, false, false),
+    paint: (g) => courseCard(g, v, a.route, w, h, false, false),
   });
   const owner = v.crew[v.courseSeat]?.name ?? "Helm";
   t.label("fatal", owner + " · The voyage will end", 892, 252, 573, 46, danger);

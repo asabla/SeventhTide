@@ -1,4 +1,4 @@
-import { playReceiptPlace, WATCH_RESULT_X } from "../layout.ts";
+import { playReceiptPlace, WATCH_RESULT_X, WATCH_FOOTER_Y } from "../layout.ts";
 import {
   SETTLEMENT_HOLD_MS,
   showPlayReceipts,
@@ -74,14 +74,14 @@ export function revealPlays(
         text(
           g,
           actor.name +
-            " · " +
+            (p.card ? " played " : " used ") +
             p.name +
             (p.retained ? " · kept" : "") +
             (p.pair ? " · pair" : ""),
           91,
-          32,
+          27,
           w - 97,
-          29,
+          28,
           gold,
           "small",
           "left",
@@ -91,7 +91,7 @@ export function revealPlays(
             g,
             row.join(" · "),
             91,
-            rows.length === 1 ? 78 : 65 + i * 28,
+            rows.length === 1 ? 72 : 58 + i * 29,
             w - 98,
             27,
             ivory,
@@ -127,7 +127,7 @@ export function watchResult(t: Table, v: GameView, start: number) {
   t.add({
     id: "summary",
     x: WATCH_RESULT_X,
-    y: 734,
+    y: WATCH_FOOTER_Y,
     w: 650,
     h: 98,
     paint(g) {

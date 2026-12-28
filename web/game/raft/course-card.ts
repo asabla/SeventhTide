@@ -78,7 +78,7 @@ export function courseCard(
   g.roundRect(0, 0, w, h, 7);
   g.clip();
   broadside(g, w, h, r.art);
-  text(g, route.name, mid, h * 0.567, w - 27, 34, gold);
+  text(g, route.name, mid, h * 0.567, w - 44, 33, gold);
   rule(g, mid, h * 0.63, w * 0.77);
   if (r.fatal) pennant(g);
   const marks = [r.flag, shared ? "" : r.shelter].filter(Boolean);
@@ -95,21 +95,21 @@ export function courseCard(
     r.price,
     mid,
     h * 0.688,
-    w - 32,
+    w - 44,
     26,
     route.forecast.hull < v.hull ? foil : ivory,
     "body",
   );
-  image(g, "marker-cold.webp", 17, h * 0.775 - 14, 28);
-  const step = (w - 57) / v.crew.length;
+  image(g, "marker-cold.webp", 21, h * 0.775 - 14, 28);
+  const step = (w - 70) / v.crew.length;
   for (const [i, p] of v.crew.entries()) {
     const cold = route.forecast.cold[p.seat] ?? 0;
     text(
       g,
       p.name + " " + cold,
-      43 + (i + 0.5) * step,
+      49 + (i + 0.5) * step,
       h * 0.775,
-      step - 4,
+      step - 7,
       24,
       cold >= coldLimit ? vermilion : ivory,
       "small",
@@ -120,7 +120,7 @@ export function courseCard(
     r.outcome,
     mid,
     h * 0.88,
-    w - 34,
+    w - 44,
     26,
     r.fatal ? vermilion : seaGlass,
     2,

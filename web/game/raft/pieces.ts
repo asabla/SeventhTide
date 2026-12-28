@@ -248,14 +248,14 @@ export function orderButton(
         g.fillRect(0, h * 0.105, w, h * 0.765);
         g.restore();
       }
-      const span = w - 2 * cap - 7;
+      const span = w - 2 * cap - 18;
       text(
         g,
         label,
         w / 2,
         sub ? 39 : h * 0.488,
         span,
-        sub ? 29 : 34,
+        sub ? 28 : 33,
         "#fff0c4",
       );
       if (sub) text(g, sub, w / 2, 72, span, 25, ivory, "small");
@@ -303,14 +303,14 @@ export function prop(
   y: number,
   big = false,
 ) {
-  const d = big ? 140 : 76,
+  const d = big ? 136 : 72,
     w = big ? 230 : 134;
   c.t.add({
     id,
     x,
     y,
     w,
-    h: d + 39,
+    h: d + 44,
     action: () => c.open(id),
     paint(g) {
       g.shadowBlur = 9;
@@ -331,7 +331,7 @@ export function prop(
         g,
         label,
         w / 2,
-        d + 20,
+        d + 25,
         w - 5,
         big ? 32 : 25,
         gold,
@@ -344,8 +344,8 @@ export function belongings(c: Controller) {
   const { v, t } = c;
   t.add({
     id: "condition",
-    x: 181,
-    y: 75,
+    x: 197,
+    y: 88,
     w: 350,
     h: 143,
     paint(g) {
@@ -377,13 +377,13 @@ export function belongings(c: Controller) {
         text(g, rigs[v.rig].name, 28, 111, 235, 23, gold, "body", "left");
     },
   });
-  prop(c, "log", "Logbook", "mast-entries.webp", 1351, 70);
-  prop(c, "notes", "Watch notes", "mast-rules.webp", 1216, 70);
+  prop(c, "log", "Logbook", "mast-entries.webp", 1328, 84);
+  prop(c, "notes", "Watch notes", "mast-rules.webp", 1180, 84);
   if (
     v.online &&
     (v.mode === "board" || (v.mode === "cards" && !v.acted.includes(v.me)))
   )
-    prop(c, "signals", "Signals", "mast-pennant.webp", 1080, 70);
+    prop(c, "signals", "Signals", "mast-pennant.webp", 1032, 84);
   if (v.assistSeats.length || v.helmAway)
-    prop(c, "assist", "Crew cover", "mast-invites.webp", 355, 70);
+    prop(c, "assist", "Crew cover", "mast-invites.webp", 386, 84);
 }

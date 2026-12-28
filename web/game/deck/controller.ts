@@ -127,6 +127,11 @@ export class Controller {
         this.panel = undefined;
     }
     if (!prior || prior.mode !== v.mode) {
+      // Load both halves of a confirmation before the first selection.
+      if (["chart", "board", "cards", "event"].includes(v.mode)) {
+        for (const name of ["watch-order", "marker-close", "abyss-copper"])
+          preparePicture(name + ".webp");
+      }
       if (v.mode === "event") {
         for (const route of v.routes) preparePicture(coursePicture(v, route));
       }
@@ -136,7 +141,6 @@ export class Controller {
         for (const name of [
           "watch-raft",
           "watch-crew",
-          "watch-order",
           "marker-cold",
           "marker-ration",
           "abyss-back",

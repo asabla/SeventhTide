@@ -99,14 +99,32 @@ export function heading(
     paint(g) {
       shade(g, 1010, 152);
       g.letterSpacing = "2px";
-      text(g, title.toUpperCase(), 505, 54, 774, 44, critical ? danger : gold);
+      // Guest signals and crew cover occupy the inner header slots.
+      const inner =
+        c.v.assistSeats.length ||
+        c.v.helmAway ||
+        (c.v.online && c.v.mode === "board");
+      const span = inner ? 470 : 712;
+      const caps = title.toUpperCase();
+      g.font = font(43, "title");
+      const compact = g.measureText(caps).width > span * 1.08;
+      if (compact) g.letterSpacing = "0px";
+      text(
+        g,
+        compact ? title : caps,
+        505,
+        49,
+        span,
+        compact ? 40 : 43,
+        critical ? danger : gold,
+      );
       g.letterSpacing = "0px";
-      rule(g, 505, 86, 480);
+      rule(g, 505, 84, 444);
       // Split long readings near their middle so a tool name or a cost
       // does not end up alone on the second line.
       g.font = font(28, "body");
       const width = g.measureText(detail).width;
-      if (width <= 1060) text(g, detail, 505, 121, 918, 28, ivory, "body");
+      if (width <= 1060) text(g, detail, 505, 123, 874, 28, ivory, "body");
       else {
         let split = 0;
         let score = width;
@@ -124,7 +142,7 @@ export function heading(
           detail.slice(0, split).replace(/\s*·$/, ""),
           505,
           106,
-          918,
+          874,
           26,
           ivory,
           "body",
@@ -134,7 +152,7 @@ export function heading(
           detail.slice(split).replace(/^\s*·?\s*/, ""),
           505,
           134,
-          918,
+          874,
           26,
           ivory,
           "body",

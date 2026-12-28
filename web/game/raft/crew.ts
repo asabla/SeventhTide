@@ -1,3 +1,9 @@
+import {
+  BOARD_CENTER,
+  WATCH_STEP,
+  WATCH_FOOTER_Y,
+  sailorPlace,
+} from "../layout.ts";
 import { decisionPlace } from "../course-layout.ts";
 import { heading, seaGlass, vermilion, rule } from "./print.ts";
 import { finales } from "@seventh-tide/rules";
@@ -68,7 +74,7 @@ function crewFace(
     g,
     caption,
     w / 2,
-    bottom - 22,
+    bottom - (w > 220 ? 29 : 24),
     w * 0.84,
     w > 220 ? 33 : 28,
     water ? "#9feaff" : gold,
@@ -169,26 +175,33 @@ export function boarding(c: Controller) {
       },
     });
   });
-  prop(c, "skills", "Skills", "mast-practice.webp", 149, 671);
-  prop(c, "equipment", "Equipment", "abyss-back.webp", 1291, 671);
+  prop(c, "skills", "Skills", "mast-practice.webp", 149, WATCH_FOOTER_Y - 10);
+  prop(
+    c,
+    "equipment",
+    "Equipment",
+    "abyss-back.webp",
+    1291,
+    WATCH_FOOTER_Y - 10,
+  );
   if (swimmer) {
     orderButton(
       c,
       "send",
       "Send " + swimmer.name + " into the water",
       720,
-      731,
+      WATCH_FOOTER_Y,
       () => c.act("swim-" + swimmer.seat),
       457,
     );
-    cancel(c, 1034, 728);
+    cancel(c, BOARD_CENTER + WATCH_STEP, WATCH_FOOTER_Y);
   } else if (offer)
     orderButton(
       c,
       "offer",
       v.volunteers.includes(v.me) ? "Withdraw offer" : "Volunteer",
       720,
-      731,
+      WATCH_FOOTER_Y,
       () => void s.volunteer(v.me, v.order),
     );
   else
@@ -198,7 +211,7 @@ export function boarding(c: Controller) {
       "Swimmer +" +
         boardingForecast(v, 0).exposure +
         " cold at settlement. Five is fatal.",
-      734,
+      WATCH_FOOTER_Y,
     );
 }
 
@@ -208,20 +221,18 @@ export function sailors(c: Controller) {
   const comparing = c.panel === "choices";
   for (const p of v.crew) {
     const local = p.seat === v.me;
-    const side = crew.indexOf(p) === 0 ? -1 : 1;
-    const w = 201,
-      h = 279;
+    const place = sailorPlace(
+      local ? "local" : crew.indexOf(p) === 0 ? "left" : "right",
+      comparing || (!v.moves.length && v.plays.length > 2),
+    );
+    const { w, h } = place;
     const plan =
       v.plays.find((play) => play.actor === p.seat)?.name ?? p.signal;
     const water = v.swimmer === p.seat;
     t.add({
       id: "crew" + p.seat,
-      x: local ? (comparing ? 169 : 277) : 720 + side * 452,
-      y: local ? 623 : 298,
-      w,
-      h,
+      ...place,
       depth: true,
-      angle: local ? -0.07 : side * 0.09,
       paint(g) {
         crewFace(
           g,
@@ -231,18 +242,18 @@ export function sailors(c: Controller) {
           p.name + " · " + (water ? "Water" : "Raft"),
           water,
         );
-        supplies(g, p, w, 172);
+        supplies(g, p, w, h * 0.617);
         text(
           g,
           crewPlayStatus(v, p.seat),
           w / 2,
-          plan ? 204 : 221,
+          h * (plan ? 0.735 : 0.79),
           w - 29,
           25,
           teal,
           "small",
         );
-        if (plan) text(g, plan, w / 2, 232, w - 29, 24, ivory, "small");
+        if (plan) text(g, plan, w / 2, h * 0.85, w - 40, 24, ivory, "small");
       },
     });
   }
