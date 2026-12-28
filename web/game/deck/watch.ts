@@ -127,8 +127,8 @@ export function slip(
 export function waitingSailor(c: Controller, sailor: Player, task: string) {
   c.t.add({
     id: "waitingSailor",
-    x: 535,
-    y: 545,
+    x: 1074,
+    y: 551,
     w: 630,
     h: 344,
     paint: (g) => {
