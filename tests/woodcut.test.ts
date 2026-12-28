@@ -1,3 +1,4 @@
+import { edgeProfile, thickness } from "../web/game/world/thickness.ts";
 import { motif } from "../web/game/woodcut/watches.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -55,4 +56,12 @@ await test("landmarks, tools and wreckage have distinct prints before any text i
     motif("board", "bell-buoy.webp"),
     motif("event", "bell-buoy.webp"),
   );
+});
+
+await test("the cut stock clears both corners and keeps its thickness on edge", () => {
+  const front = edgeProfile(221, 348, 0);
+  const side = edgeProfile(221, 348, Math.PI / 2);
+  assert.ok(front.every(([x, y]) => Math.abs(x) < 105 || y > -120));
+  const xs = side.map(([x]) => x);
+  assert.ok(Math.abs(Math.max(...xs) - Math.min(...xs) - thickness) < 1e-10);
 });
