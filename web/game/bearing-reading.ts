@@ -45,7 +45,7 @@ export function bearingReadings(version: number) {
         : "1 brace or raft Wreck bell",
       preparation: finale?.condition,
       payment,
-      relief: cost ? `−${cost.relief} swimmer exposure cold` : undefined,
+      relief: cost ? `−${cost.relief} swimmer cold` : undefined,
     };
   });
 }

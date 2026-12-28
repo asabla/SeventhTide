@@ -19,6 +19,8 @@ import { Table } from "./table.ts";
 
 type Panel =
   | "crew"
+  | "skills"
+  | "breakdown"
   | "log"
   | "sound"
   | "practice"
@@ -114,7 +116,11 @@ export class Controller {
           .some((c) => c.key === this.selected && c.moves.length)
       )
         this.selected = "";
-      if (this.panel === "fatal" || this.panel === "choices")
+      if (
+        this.panel === "fatal" ||
+        this.panel === "choices" ||
+        this.panel === "breakdown"
+      )
         this.panel = undefined;
     }
     if (!prior || prior.mode !== v.mode) {
@@ -128,6 +134,9 @@ export class Controller {
         ])
           preparePicture(art);
       if (v.mode === "salvage") preparePicture("voyage-chart.webp");
+      if (v.mode === "chart" || v.mode === "board")
+        for (const marker of ["ink-cold", "ink-ration", "ink-warning", "water"])
+          preparePicture("marker-" + marker + ".webp");
       if (v.mode === "board" || v.mode === "cards") {
         // The swimmer is undecided. Warm both faces of the local hand only.
         if (v.mode === "board") {

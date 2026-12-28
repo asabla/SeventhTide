@@ -203,26 +203,34 @@ await test("the final crossing allows choosing either inevitable consequence, wi
   assert.ok((dive?.forecast.hull ?? 0) > 0);
 });
 
-await test("course prompts retain authority and inevitable loss without repeating the selected route name", () => {
+await test("the horizon keeps ownership, actual cost and inevitable loss in the course decision", () => {
   const fatal = {
     ...crossing,
     routes: crossing.routes.filter((r) => r.forecast.outcome === "lost"),
   };
-  assert.ok(fatal.routes.length);
-  assert.equal(coursePrompt(crossing, "Mara", "choose"), "Choose course");
-  assert.equal(coursePrompt(crossing, "Mara", "selected"), "Course selected");
-  assert.equal(
-    coursePrompt(fatal, "Mara", "preview"),
-    "No course saves all three · Preview course",
+  const lost = fatal.routes[0];
+  assert.ok(lost);
+  assert.equal(coursePrompt(crossing).title, "Choose a course");
+  assert.match(coursePrompt(fatal).detail, /No course saves all three/);
+  const guest = { ...fatal, me: 1 };
+  assert.equal(coursePrompt(guest).title, "Recommend to Mara");
+  assert.equal(coursePrompt(guest, lost).instruction, "Flag for Mara");
+  assert.match(
+    coursePrompt(guest, lost).detail,
+    /No course saves all three.*lost/i,
   );
   assert.equal(
-    coursePrompt({ ...fatal, me: 1 }, "Mara", "selected"),
-    "No course saves all three · Flag for Mara",
+    coursePrompt({ ...crossing, me: 1, courseSeat: 1 }).instruction,
+    "You hold the line",
   );
-  assert.equal(
-    coursePrompt({ ...crossing, me: 1, courseSeat: 1 }, "Ivo", "choose"),
-    "You hold the line · Choose course",
+  const safe = crossing.routes.find((r) => r.forecast.outcome === "won");
+  assert.ok(safe);
+  const prompt = coursePrompt(crossing, safe);
+  assert.equal(prompt.title, safe.name);
+  assert.ok(
+    prompt.detail.includes("reaches " + safe.forecast.cold[2] + " cold"),
   );
+  assert.doesNotMatch(prompt.detail, /No course/);
 });
 
 await test("locked grip plaque shows public role status and leaves tool details to watch notes", () => {

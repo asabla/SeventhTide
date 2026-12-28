@@ -1,3 +1,5 @@
+import { courseReadings } from "../../course-reading.ts";
+import { changeText, routeLines } from "../model.ts";
 import { challenges } from "@seventh-tide/rules";
 import { manualVersion, playingGuide } from "../../playing-guide.ts";
 import { journalSections, reportTitle } from "../journal.ts";
@@ -24,8 +26,8 @@ import { tableWatch } from "../table-reading.ts";
 import { across } from "./table.ts";
 import { chosen, choices, orders } from "./play.ts";
 import { equipment } from "./outfit.ts";
-import { fatal } from "./crossing.ts";
-import { roster } from "./portraits.ts";
+import { fatal, order } from "./crossing.ts";
+import { roster, skills } from "./portraits.ts";
 import { picture, text, frame, wrap, ink, ivory, gold, teal } from "./ink.ts";
 import type { Controller } from "./controller.ts";
 
@@ -257,6 +259,16 @@ export function notes(c: Controller) {
       ].filter(Boolean),
     },
     {
+      title: "Crew plays",
+      notes: v.plays.map((p) =>
+        [
+          v.crew[p.actor]?.name,
+          p.name,
+          ...p.changes.map((delta) => changeText(v, delta)),
+        ].join(" · "),
+      ),
+    },
+    {
       title: readings?.projected ? "If you play this" : "Before the course",
       notes: readings?.readings.map((a) => a.text) ?? [],
     },
@@ -381,6 +393,30 @@ export function book(c: Controller) {
     } else c.close();
   };
   switch (c.panel) {
+    case "skills":
+      skills(c);
+      break;
+    case "breakdown": {
+      const route = order(c)?.route;
+      if (route) {
+        const readings = courseReadings(route.breakdown, false, false).map(
+          (r) => r.text,
+        );
+        const lines = routeLines(v, route);
+        pages(c, [
+          { title: route.name, notes: readings.slice(0, 4) },
+          {
+            title: "After the course",
+            notes: [
+              ...readings.slice(4),
+              lines.slice(0, 2).join(" · "),
+              lines.slice(3).join(" · "),
+            ].filter(Boolean),
+          },
+        ]);
+      }
+      break;
+    }
     case "crew":
       roster(c);
       break;
@@ -408,7 +444,12 @@ export function book(c: Controller) {
         c,
         bearingReadings(v.rulesVersion).map((b) => ({
           title: (b.id === v.course ? "Our course · " : "") + b.name,
-          notes: [b.benefit, b.risk, b.counter, b.preparation ?? ""],
+          notes: [
+            b.benefit,
+            b.risk,
+            [b.creature?.name, b.counter].filter(Boolean).join(" · "),
+            [b.preparation, b.payment, b.relief].filter(Boolean).join(" · "),
+          ],
         })),
       );
       break;

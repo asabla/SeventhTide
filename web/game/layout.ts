@@ -25,24 +25,28 @@ export function handPlaces(count: number) {
     };
   });
 }
-export function routePlaces(count: number, locked = 0) {
-  const available = locked ? 960 : 1210;
-  const step = Math.min(320, available / Math.max(1, count));
-  const center = locked ? 705 : 720;
-  return Array.from({ length: count }, (_, i) => ({
-    x: center + (i - (count - 1) / 2) * step,
-    y: 410,
-    w: step - 16,
-    h: 366,
-  }));
+// Keep the illustrated horizon and the order at the right clear, including
+// the lift when a pointer or keyboard selection brings a face forward.
+export function decisionPlaces(count: number) {
+  const step = Math.min(count === 2 ? 365 : 308, 950 / Math.max(1, count));
+  return Array.from({ length: count }, (_, i) => {
+    const offset = i - (count - 1) / 2;
+    return {
+      x: 535 + offset * step,
+      y: count > 3 ? 552 : 549 + Math.abs(offset) * 8,
+      w: step - (count > 3 ? 15 : 30),
+      h: 372,
+      angle: count > 3 ? 0 : offset * 0.045,
+    };
+  });
 }
 export function lockedCoursePlaces(count: number) {
-  const step = Math.min(178, 378 / Math.max(1, count));
+  const step = Math.min(154, 270 / Math.max(1, count));
   return Array.from({ length: count }, (_, i) => ({
-    x: 1310,
-    y: 410 + (i - (count - 1) / 2) * step,
-    w: 218,
-    h: step - 10,
+    x: 1195,
+    y: count === 1 ? 585 : 520 + (i - (count - 1) / 2) * step,
+    w: 320,
+    h: step - 8,
   }));
 }
 export function insidePlayArea(x: number, y: number) {
