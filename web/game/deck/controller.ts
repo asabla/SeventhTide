@@ -25,6 +25,7 @@ type Panel =
   | "contracts"
   | "equipment"
   | "signals"
+  | "orders"
   | "choices"
   | "fatal"
   | "watch"

@@ -71,3 +71,37 @@ export function tableTools(v: GameView, audioOn: boolean) {
   ] as const;
   return tools.filter(({ show }) => show);
 }
+
+// Keep the actionable cue on the horizon. Watch notes retain the full
+// narrative, including simultaneous threats and secondary objectives.
+export function objective(v: GameView) {
+  if (v.practice) return v.practice.hint;
+  const tackle = v.sighting?.tackle;
+  if (tackle) {
+    if (tackle.line && tackle.hook)
+      return "Both tools are set. Brace the raft to ease the haul.";
+    if (tackle.hook) return "Set the water line to pry it loose.";
+    if (tackle.line) return "Rig the raft tackle to pry it loose.";
+    return "Rig both tools to pry it loose.";
+  }
+  if (v.title === "The glass sea") return v.forecast;
+  if (v.clue.includes("→")) return v.clue;
+  if (v.tide === 8 && v.clue) return v.clue;
+  const threat = v.sighting;
+  if (
+    threat?.ward &&
+    (threat.state === "closing" || threat.state === "following")
+  )
+    return (
+      threat.name +
+      " · " +
+      threat.detail +
+      ". Reach " +
+      threat.ward.required +
+      " brace or use " +
+      threat.counter +
+      " on the raft."
+    );
+  if (threat) return threat.name + " · " + threat.detail;
+  return v.forecast;
+}

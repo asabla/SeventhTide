@@ -27,6 +27,7 @@ interface Body {
   vy: number;
   missing: Set<string>;
   dirty: boolean;
+  outlined: boolean;
 }
 export function across(i: number, n: number, spacing: number, center = 720) {
   return center + (i - (n - 1) / 2) * spacing;
@@ -261,6 +262,7 @@ export class Table {
         vy: 0,
         missing,
         dirty: false,
+        outlined: false,
       };
       this.bodies.set(p.id, body);
     } else {
@@ -350,8 +352,27 @@ export class Table {
         !this.grip?.moving &&
         this.controls.includes(b) &&
         (this.hot || this.focus) === p.id;
-      if (b.dirty) {
-        const { missing } = print(p.w, p.h, p.paint, f.image);
+      const outlined = this.focus === p.id && this.controls.includes(b);
+      if (b.dirty || b.outlined !== outlined) {
+        b.outlined = outlined;
+        const { missing } = print(
+          p.w,
+          p.h,
+          (g) => {
+            p.paint(g);
+            if (!outlined) return;
+            g.globalAlpha = 1;
+            g.beginPath();
+            g.roundRect(5, 5, p.w - 10, p.h - 10, 7);
+            g.lineWidth = 9;
+            g.strokeStyle = "#071416";
+            g.stroke();
+            g.lineWidth = 4;
+            g.strokeStyle = "#fff4af";
+            g.stroke();
+          },
+          f.image,
+        );
         b.missing = missing;
         f.version++;
         b.dirty = false;

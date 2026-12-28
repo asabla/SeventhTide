@@ -112,6 +112,7 @@ export function wrap(
   size: number,
   color = ink,
   lines = 2,
+  align: CanvasTextAlign = "center",
 ) {
   g.font = "400 " + size + "px Alegreya";
   const rows: string[] = [];
@@ -134,6 +135,7 @@ export function wrap(
       size,
       color,
       "body",
+      align,
     ),
   );
 }
