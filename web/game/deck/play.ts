@@ -1,3 +1,4 @@
+import { engravedCard, plaque } from "./engraving.ts";
 import { objective } from "../table-reading.ts";
 import {
   moveRecipient,
@@ -28,6 +29,8 @@ import {
   gold,
   danger,
   teal,
+  redInk,
+  greenInk,
   ink,
 } from "./ink.ts";
 import type { Controller } from "./controller.ts";
@@ -41,22 +44,95 @@ function choose(c: Controller, card: Card) {
   else if (card.moves[0]) c.act(card.moves[0].id);
 }
 
+function refit(c: Controller, card: Card) {
+  const { t, v } = c;
+  const draw = card.moves.find((m) => !m.retain);
+  if (!draw || !card.refit) return;
+  const x = 919;
+  t.add({
+    id: "refitTool",
+    x: 475,
+    y: 394,
+    w: 324,
+    h: 430,
+    depth: true,
+    angle: -0.058,
+    paint: (g) => equipment(g, card, 324, 430, false),
+  });
+  t.label(
+    "titlePick",
+    card.moves.length > 1 ? "Keep the tool?" : "Use this tool",
+    x,
+    197,
+    465,
+    46,
+  );
+  // Both orders play the same tool. Only the keep order spends the extra ration.
+  const changes = v.actionPreviews[draw.id] ?? [];
+  t.add({
+    id: "effect",
+    x,
+    y: 272,
+    w: 478,
+    h: 96,
+    paint: (g) =>
+      wrap(
+        g,
+        changes.map((d) => changeText(v, d)).join(" · ") || draw.detail,
+        239,
+        48,
+        468,
+        29,
+        ivory,
+        3,
+        "center",
+        "small",
+      ),
+  });
+  card.moves.forEach((move, i) => {
+    const y = 365 + i * 150;
+    const after = move.retain ? card.refit?.rationAfter : card.rationAfter;
+    t.button(
+      move.id,
+      move.retain ? "Keep for 1 extra ration" : "Draw replacement",
+      x,
+      y,
+      420,
+      () => c.act(move.id),
+      true,
+      94,
+    );
+    if (after !== undefined)
+      t.label(
+        "remaining" + i,
+        after + (after === 1 ? " ration left" : " rations left"),
+        x,
+        y + 65,
+        398,
+        27,
+        gold,
+        true,
+      );
+  });
+  const reason = card.refit.reason;
+  if (reason)
+    t.add({
+      id: "refit",
+      x,
+      y: 522,
+      w: 440,
+      h: 100,
+      paint: (g) =>
+        wrap(g, "To keep it · " + reason, 220, 50, 424, 27, gold, 3),
+    });
+}
+
 export function choices(c: Controller) {
   const { t, v } = c;
   const card = chosen(c);
   if (!card) return;
-  t.label(
-    "titlePick",
-    card.refit
-      ? card.moves.length > 1
-        ? "Keep the tool?"
-        : "Use this tool"
-      : "Choose a sailor",
-    720,
-    156,
-    890,
-    43,
-  );
+  if (card.refit) return refit(c, card);
+  t.label("titlePick", "Choose a sailor", 720, 156, 890, 43);
   card.moves.forEach((move, i) => {
     const x = across(i, card.moves.length, 312);
     const target = moveRecipient(move.id, v.crew);
@@ -69,10 +145,7 @@ export function choices(c: Controller) {
         (target.cold + (cold?.amount ?? 0)) +
         " cold" +
         (cold?.amount ? "" : " · No warmth gained")
-      : move.retain
-        ? (card.moves.find((option) => !option.retain)?.detail ?? move.detail)
-        : move.detail;
-    const after = move.retain ? card.refit?.rationAfter : card.rationAfter;
+      : move.detail;
     const lines =
       v.actionPreviews[move.id]?.filter((delta) => delta !== cold) ?? [];
     t.add({
@@ -84,33 +157,27 @@ export function choices(c: Controller) {
       depth: true,
       action: () => c.act(move.id),
       paint: (g) => {
-        frame(g, 286, 362, !target);
-        if (target) {
-          picture(g, target.id + "-badge.webp", 83, 20, 120, 120, 60);
-          g.strokeStyle = gold;
-          g.lineWidth = 2;
-          g.beginPath();
-          g.arc(143, 80, 60, 0, Math.PI * 2);
-          g.stroke();
-        } else picture(g, card.art, 10, 10, 266, 126, 6);
-        text(
+        engravedCard(
           g,
-          target?.name ??
-            (move.retain ? "Keep · 1 extra ration" : "Draw replacement"),
-          143,
-          168,
-          250,
-          27,
+          286,
+          362,
+          target?.name ?? move.name,
+          target ? target.id + ".webp" : card.art,
+          180,
+          false,
+          target ? 0 : 0.5,
         );
         wrap(
           g,
           detail,
           143,
-          224,
-          242,
-          23,
-          target && !cold?.amount ? danger : ivory,
-          3,
+          225,
+          230,
+          29,
+          target && !cold?.amount ? redInk : ink,
+          2,
+          "center",
+          "small",
         );
         lines
           .slice(0, 3)
@@ -119,39 +186,18 @@ export function choices(c: Controller) {
               g,
               changeText(v, line),
               143,
-              278 + 23 * j,
-              248,
-              21,
+              276 + 25 * j,
+              230,
+              26,
               (line.resource === "cold" ? line.amount > 0 : line.amount < 0)
-                ? danger
-                : teal,
+                ? redInk
+                : greenInk,
               "small",
             ),
-          );
-        if (after !== undefined)
-          text(
-            g,
-            after + (after === 1 ? " ration left" : " rations left"),
-            143,
-            342,
-            248,
-            19,
-            gold,
-            "small",
           );
       },
     });
   });
-  if (card.refit?.reason)
-    t.label(
-      "refit",
-      "To keep it · " + card.refit.reason,
-      720,
-      607,
-      980,
-      26,
-      gold,
-    );
 }
 
 export function orders(c: Controller) {
@@ -235,44 +281,56 @@ function playTarget(c: Controller, card: Card) {
     y: TIDE_ROW,
     w,
     h,
-    depth: true,
     ...(card.moves.length ? { action: () => choose(c, card) } : {}),
     paint: (g) => {
-      frame(g, w, h);
-      text(g, card.name, w / 2, 33, w - 42, 31, gold);
-      wrap(g, printedEffect(card), w / 2, 80, w - 50, 22, ivory, 3);
-      text(
-        g,
-        details.join(" · ") || card.cost || card.pairHint || "",
+      const reading = details.join(" · ") || card.pairHint || card.cost;
+      g.save();
+      g.scale(1, h / w);
+      const shade = g.createRadialGradient(
         w / 2,
-        128,
-        w - 44,
-        24,
+        w / 2,
+        0,
+        w / 2,
+        w / 2,
+        w / 2,
+      );
+      shade.addColorStop(0, "#020b10fc");
+      shade.addColorStop(0.64, "#031215dc");
+      shade.addColorStop(1, "#03121500");
+      g.fillStyle = shade;
+      g.fillRect(0, 0, w, w);
+      g.restore();
+      text(g, card.name, w / 2, 32, w - 42, 33, gold);
+      wrap(
+        g,
+        reading || printedEffect(card),
+        w / 2,
+        83,
+        w - 68,
+        26,
         cost ? danger : details.length ? teal : ivory,
+        2,
+        "center",
         "small",
       );
+      g.save();
+      g.translate(30, 119);
+      plaque(g, w - 60, 82, Boolean(card.moves.length));
       text(
         g,
         card.restriction ??
-          (preview?.kind === "choice" ? preview.prompt + "  ›" : "Play now  ›"),
-        w / 2,
-        170,
-        w - 38,
-        27,
-        card.moves.length ? gold : danger,
+          (preview?.kind === "choice" ? preview.prompt : "Play now"),
+        w / 2 - 30,
+        40,
+        w - 152,
+        30,
+        card.moves.length ? ivory : danger,
       );
+      g.restore();
     },
   });
 
-  t.add({
-    id: "putBack",
-    x: 720,
-    y: 44,
-    w: 245,
-    h: 68,
-    action: () => c.select(""),
-    paint: (g) => text(g, "Cancel", 122, 34, 226, 25, ivory),
-  });
+  t.button("putBack", "Cancel", 720, 44, 221, () => c.select(""), false, 68);
 }
 
 function waiting(c: Controller) {
@@ -290,24 +348,25 @@ function waiting(c: Controller) {
       depth: Boolean(play.card),
       paint: (g) => {
         if (play.card) {
-          frame(g, 226, 282, false, true);
-          picture(
+          engravedCard(
             g,
+            226,
+            282,
+            play.name,
             equipmentKey(play.card, v.swimmer === play.actor),
-            12,
-            55,
-            202,
-            119,
-            4,
+            112,
+            false,
           );
-        } else picture(g, toolKey(play.id), 55, 56, 116, 116, 58);
-        text(g, play.name, 113, 31, 194, 25, play.card ? ink : gold);
+        } else {
+          picture(g, toolKey(play.id), 55, 56, 116, 116, 58);
+          text(g, play.name, 113, 31, 194, 25, gold);
+        }
         wrap(
           g,
           play.changes.map((d) => changeText(v, d)).join(" · ") || "Played",
           113,
-          222,
-          193,
+          214,
+          180,
           21,
           play.card ? ink : ivory,
           3,
@@ -337,6 +396,7 @@ export function plays(c: Controller) {
 
     t.add({
       id: "hand" + card.key,
+      deal: i,
       x,
       y: active ? y - 21 : y,
       w,

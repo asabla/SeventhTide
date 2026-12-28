@@ -1,4 +1,6 @@
 import { rigs, tideName } from "@seventh-tide/rules";
+import { dial } from "./engraving.ts";
+import { watchSeals } from "../survival-view.ts";
 import { crewPlayStatus } from "../crew-handoff.ts";
 import { rosterY, RAIL } from "../layout.ts";
 import type { Card, Player } from "../model.ts";
@@ -52,23 +54,63 @@ export function horizon(
     w: 670,
     h: 224,
     paint: (g) => {
-      const label = tide.toUpperCase();
-      text(g, label, 8, 35, 252, 25, gold, "small", "left");
-      const x = Math.min(g.measureText(label).width, 252) + 29;
-      g.fillStyle = gold;
-      g.fillRect(x, 34, 81, 1.5);
-      g.save();
-      g.translate(x + 85, 35);
-      g.rotate(Math.PI / 4);
-      g.fillRect(-3, -3, 6, 6);
-      g.restore();
+      const atSea = !v.practice && v.mode !== "salvage" && v.mode !== "chart";
+      dial(g, 66, 79, 122);
+      if (atSea) {
+        text(g, "TIDE", 66, 59, 64, 21, gold, "small");
+        text(g, v.tide === 8 ? "VII" : String(v.tide), 66, 94, 58, 43);
+      } else {
+        picture(
+          g,
+          v.mode === "salvage" ? "marker-anchor.webp" : "marker-helm.webp",
+          34,
+          47,
+          64,
+          64,
+        );
+      }
+      const seals = watchSeals(v);
+      if (atSea && v.tide !== 8) {
+        seals.forEach((s, i) => {
+          const x = 157 + i * 30;
+          g.save();
+          g.translate(x, 42);
+          g.rotate(Math.PI / 4);
+          g.fillStyle = s.current ? "#ffcd72" : s.done ? "#78c7be" : "#122328";
+          g.strokeStyle = s.current
+            ? "#ffeba0"
+            : s.done
+              ? "#bdf6db"
+              : "#ad946b";
+          g.lineWidth = 2;
+          const d = s.current ? 14 : 10;
+          if (s.current) {
+            g.shadowColor = "#ff8f32";
+            g.shadowBlur = 14;
+          }
+          g.fillRect(-d / 2, -d / 2, d, d);
+          g.strokeRect(-d / 2, -d / 2, d, d);
+          g.restore();
+        });
+      } else
+        text(
+          g,
+          (v.tide === 8 && atSea ? "Final crossing" : tide).toUpperCase(),
+          150,
+          42,
+          255,
+          26,
+          gold,
+          "small",
+          "left",
+        );
       text(
         g,
         title,
-        6,
-        100,
-        compact ? 384 : 635,
-        compact ? 44 : 62,
+        148,
+        96,
+        compact ? 250 : 510,
+        compact ? 42 : 55,
         ivory,
         "title",
         "left",
@@ -76,9 +118,9 @@ export function horizon(
       wrap(
         g,
         detail,
-        8,
+        9,
         175,
-        compact ? 380 : 588,
+        compact ? 390 : 592,
         compact || detail.length > 95 ? 24 : 28,
         ivory,
         3,
@@ -90,26 +132,32 @@ export function horizon(
     v.mode === "chart" || v.mode === "salvage" || v.mode === "recover"
       ? []
       : [["watchNotes", "Watch notes", () => c.open("notes")]];
+  const marks: Record<string, string> = {
+    skills: "helm",
+    equipment: "card",
+    bearings: "anchor",
+    cancel: "close",
+    breakdown: "flag",
+  };
   links.concat(heading.links ?? []).forEach(([id, label, action], index) => {
     t.add({
       id,
-      x: 167 + index * 215,
-      y: 275,
-      w: 214,
+      x: 168 + index * 213,
+      y: 277,
+      w: 208,
       h: 74,
       action,
       paint: (g) => {
-        text(g, label, 12, 33, 157, 25, gold, "title", "left");
-        const end = Math.min(157, g.measureText(label).width) + 12;
-        g.fillStyle = gold;
-        g.fillRect(12, 53, end - 12, 1);
-        g.strokeStyle = gold;
-        g.lineWidth = 2.5;
-        g.beginPath();
-        g.moveTo(end + 14, 26);
-        g.lineTo(end + 21, 33);
-        g.lineTo(end + 14, 40);
-        g.stroke();
+        dial(g, 34, 37, 62);
+        picture(
+          g,
+          "marker-" + (marks[id] ?? "exposed") + ".webp",
+          14,
+          17,
+          40,
+          40,
+        );
+        text(g, label, 72, 37, 133, 25, ivory, "small", "left");
       },
     });
   });
@@ -218,24 +266,28 @@ export function ship({ v, t }: Controller) {
     w: 328,
     h: 136,
     paint: (g) => {
-      picture(g, "marker-hull.webp", 24, 10, 46, 46);
-      text(g, "Hull", 81, 31, 76, 27, ivory, "title", "left");
-      text(
-        g,
-        v.hull + " / 5",
-        294,
-        31,
-        96,
-        28,
-        v.hull <= 1 ? danger : gold,
-        "small",
-        "right",
-      );
-      picture(g, "marker-brace.webp", 24, 61, 46, 46);
-      text(g, "Brace", 81, 83, 100, 27, ivory, "title", "left");
-      text(g, String(v.brace), 294, 83, 82, 28, gold, "small", "right");
-      if (v.rig)
-        text(g, rigs[v.rig].name, 81, 121, 228, 22, teal, "small", "left");
+      for (const [x, mark, label, value] of [
+        [69, "hull", "Hull", v.hull],
+        [259, "brace", "Brace", v.brace],
+      ] as const) {
+        dial(g, x, 61, 115);
+        const hull = mark === "hull";
+        text(
+          g,
+          hull ? value + " / 5" : String(value),
+          x,
+          49,
+          76,
+          hull ? 31 : 35,
+          hull && value <= 1 ? danger : ivory,
+          "small",
+        );
+        text(g, label, x, 80, 74, 22, gold, "small");
+      }
+      if (v.rig) {
+        picture(g, "rig-" + v.rig + ".webp", 133, 20, 62, 62, 31);
+        text(g, rigs[v.rig].name, 164, 99, 103, 21, teal, "small");
+      }
     },
   });
 }

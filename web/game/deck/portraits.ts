@@ -1,3 +1,4 @@
+import { engravedCard } from "./engraving.ts";
 import { crossingPayment } from "../../finale-reading.ts";
 import { decisionPlaces } from "../layout.ts";
 import { botPlanLabel } from "../crew-planning.ts";
@@ -33,23 +34,26 @@ function portrait(
   banner: string,
   selected: boolean,
 ) {
-  frame(g, w, h, selected, true);
-  picture(g, p.id + ".webp", 11, 11, w - 22, 149, 6);
-  g.fillStyle = "#101e20df";
-  g.fillRect(11, 126, w - 22, 34);
-  text(g, banner, w / 2, 143, w - 34, 20, ivory, "small");
-  text(g, p.name, w / 2, 184, w - 28, 37, ink);
-  text(g, p.job.toUpperCase(), w / 2, 211, w - 28, 19, ink, "small");
+  const base = engravedCard(g, w, h, p.name, p.id + ".webp", 210, selected, 0);
+  const shade = g.createLinearGradient(0, base - 54, 0, base - 3);
+  shade.addColorStop(0, "#03131500");
+  shade.addColorStop(1, "#031315ff");
+  g.fillStyle = shade;
+  const edge = Math.round(w * 0.062);
+  g.fillRect(edge, base - 54, w - 2 * edge, 51);
+  text(g, banner, w / 2, base - 20, w - 2 * edge - 8, 20, ivory, "small");
+  text(g, p.job.toUpperCase(), w / 2, base + 18, w - 44, 21, ink, "small");
   text(
     g,
     p.signature + " · " + (p.signatureUsed ? "spent" : p.signaturePosition),
     w / 2,
-    241,
-    w - 32,
-    21,
+    base + 46,
+    w - 53,
+    23,
     ink,
+    "small",
   );
-  wrap(g, p.signatureDetail, w / 2, 272, w - 32, 20);
+  wrap(g, p.signatureDetail, w / 2, base + 80, w - 44, 20, ink, 2);
   if (p.professionLeft !== null) {
     text(
       g,
@@ -60,12 +64,13 @@ function portrait(
         p.professionLeft +
         " left",
       w / 2,
-      306,
-      w - 32,
-      21,
+      base + 123,
+      w - 53,
+      23,
       ink,
+      "small",
     );
-    wrap(g, p.professionDetail, w / 2, 339, w - 32, 20);
+    wrap(g, p.professionDetail, w / 2, base + 158, w - 44, 20, ink, 2);
   }
 }
 
@@ -123,6 +128,7 @@ export function harbour(c: Controller) {
       specialties(p.id, v.rulesVersion).join(" + ").toUpperCase();
     t.add({
       id: "sailor" + i,
+      deal: i,
       x,
       y,
       w: 276,
@@ -363,6 +369,7 @@ export function boarding(c: Controller) {
         : p.job);
     t.add({
       id: "sailor" + i,
+      deal: i,
       x,
       y: active ? y - 18 : y,
       w,
@@ -371,65 +378,62 @@ export function boarding(c: Controller) {
       depth: true,
       ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
       paint: (g) => {
-        frame(g, w, h, active, true);
-        picture(g, p.id + ".webp", 11, 11, w - 22, 176, 6);
+        engravedCard(g, w, h, p.name, p.id + ".webp", 193, active, 0);
         if (active) {
           g.fillStyle = "#071c20ee";
           g.beginPath();
-          g.arc(w - 45, 44, 25, 0, Math.PI * 2);
+          g.arc(w - 49, 82, 24, 0, Math.PI * 2);
           g.fill();
           g.strokeStyle = gold;
           g.lineWidth = 2;
           g.stroke();
-          picture(g, "marker-water.webp", w - 64, 25, 38, 38);
+          picture(g, "marker-water.webp", w - 68, 63, 38, 38);
         }
-        const shade = g.createLinearGradient(0, 104, 0, 187);
+        const shade = g.createLinearGradient(0, 128, 0, 176);
         shade.addColorStop(0, "#03131500");
         shade.addColorStop(1, "#031315fa");
         g.fillStyle = shade;
-        g.fillRect(11, 104, w - 22, 83);
-        text(g, p.name, 24, 157, 137, 38, ivory, "title", "left");
+        g.fillRect(17, 128, w - 34, 48);
         text(
           g,
           offered ? "OFFERED" : p.role,
-          w - 23,
-          160,
-          91,
+          w / 2,
+          158,
+          138,
           22,
-          offered ? teal : gold,
+          offered ? teal : ivory,
           "small",
-          "right",
         );
-        picture(g, "marker-ink-cold.webp", 22, 201, 37, 37);
+        picture(g, "marker-ink-cold.webp", 32, 187, 37, 37);
         text(
           g,
           p.cold + " → " + forecast.projected,
-          68,
-          219,
+          74,
+          206,
           92,
           29,
           ink,
           "small",
           "left",
         );
-        picture(g, "marker-ink-ration.webp", 173, 201, 37, 37);
-        text(g, String(p.ration), 218, 219, 34, 29, ink, "small", "left");
+        picture(g, "marker-ink-ration.webp", 173, 187, 37, 37);
+        text(g, String(p.ration), 218, 206, 34, 29, ink, "small", "left");
         const need = forecast.warmth;
-        if (need) picture(g, "marker-ink-warning.webp", 24, 246, 30, 30);
+        if (need) picture(g, "marker-ink-warning.webp", 30, 232, 30, 30);
         text(
           g,
           need
             ? "Need " + need + " warmth"
             : forecast.margin + " cold to spare",
           w / 2 + (need ? 13 : 0),
-          261,
+          247,
           w - 74,
           26,
           ink,
         );
         g.fillStyle = "#54301866";
-        g.fillRect(27, 285, w - 54, 1.5);
-        text(g, plan, w / 2, 310, w - 39, 24, ink, "small");
+        g.fillRect(33, 270, w - 66, 1.5);
+        text(g, plan, w / 2, 291, w - 54, 24, ink, "small");
         const hint =
           !allowed && v.me === v.helm
             ? "Has not volunteered"
@@ -442,7 +446,7 @@ export function boarding(c: Controller) {
                 : p.botRoles || p.signal
                   ? p.job
                   : "";
-        if (hint) text(g, hint, w / 2, 339, w - 35, 22, ink, "small");
+        if (hint) text(g, hint, w / 2, 322, w - 54, 22, ink, "small");
       },
     });
   });

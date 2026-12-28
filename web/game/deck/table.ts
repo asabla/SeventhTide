@@ -2,7 +2,9 @@ import { dragGrip, dragPosition } from "../layout.ts";
 import type { Stage } from "../world/stage.ts";
 import type { Face } from "../world/surface.ts";
 import { playCue } from "../../sound.ts";
-import { print, frame, text, gold, ivory, type Brush } from "./ink.ts";
+import { dealPose } from "../deal.ts";
+import { plaque } from "./engraving.ts";
+import { picture, print, text, gold, ivory, type Brush } from "./ink.ts";
 
 interface Point {
   x: number;
@@ -14,6 +16,7 @@ interface Piece extends Point {
   h: number;
   angle?: number;
   depth?: boolean;
+  deal?: number;
   cache?: string;
   animate?: (face: Face, time: number) => void;
   action?: () => void;
@@ -28,7 +31,13 @@ interface Body {
   missing: Set<string>;
   dirty: boolean;
   outlined: boolean;
+  arrival: number | undefined;
+  back: boolean;
 }
+function cardBack(g: Brush, p: Piece) {
+  picture(g, "abyss-back.webp", 0, 0, p.w, p.h, 10);
+}
+
 export function across(i: number, n: number, spacing: number, center = 720) {
   return center + (i - (n - 1) / 2) * spacing;
 }
@@ -54,7 +63,8 @@ export function contains(f: Face, p: Point) {
     c = Math.cos(f.angle),
     s = Math.sin(f.angle);
   return (
-    Math.abs(c * dx + s * dy) < f.w / 2 && Math.abs(c * dy - s * dx) < f.h / 2
+    Math.abs(c * dx + s * dy) < (Math.cos(f.tilt) * f.w) / 2 &&
+    Math.abs(c * dy - s * dx) < f.h / 2
   );
 }
 
@@ -83,7 +93,7 @@ export class Table {
     const { canvas, pointer } = stage;
     const opts = { signal: this.events.signal };
     const hit = (p: Point) =>
-      this.controls.findLast((b) => contains(b.face, p));
+      this.controls.findLast((b) => !b.back && contains(b.face, p));
     canvas.addEventListener(
       "pointerdown",
       (e) => {
@@ -242,15 +252,19 @@ export class Table {
     p.id = this.scope + p.id;
     let body = this.bodies.get(p.id);
     if (!body) {
-      const { sheet, missing } = print(p.w, p.h, p.paint);
+      const { sheet, missing } = print(
+        p.w,
+        p.h,
+        p.deal === undefined ? p.paint : (g) => cardBack(g, p),
+      );
       body = {
         piece: p,
         face: {
           version: 0,
           image: sheet,
-          x: p.x,
-          y: p.y + (p.depth ? 42 : 0),
-          angle: p.angle ?? 0,
+          x: p.x + (p.deal === undefined ? 0 : (720 - p.x) * 0.36),
+          y: p.y + (p.deal !== undefined ? 115 : p.depth ? 42 : 0),
+          angle: p.deal === undefined ? (p.angle ?? 0) : -0.26,
           w: p.w,
           h: p.h,
           depth: p.depth ?? false,
@@ -263,6 +277,8 @@ export class Table {
         missing,
         dirty: false,
         outlined: false,
+        arrival: p.deal === undefined ? undefined : this.clock + p.deal * 54,
+        back: p.deal !== undefined,
       };
       this.bodies.set(p.id, body);
     } else {
@@ -327,15 +343,22 @@ export class Table {
       y,
       w,
       h,
-      depth: true,
       cache: JSON.stringify([label, active]),
       action: () => {
         playCue("click");
         action();
       },
       paint: (g) => {
-        frame(g, w, h, active);
-        text(g, label, w / 2, h / 2, w - 32, 26, active ? ivory : gold);
+        plaque(g, w, h, active);
+        text(
+          g,
+          label,
+          w / 2,
+          h / 2,
+          w - h * 0.94,
+          h >= 76 ? 29 : 26,
+          active ? ivory : gold,
+        );
       },
     });
   }
@@ -353,12 +376,20 @@ export class Table {
         this.controls.includes(b) &&
         (this.hot || this.focus) === p.id;
       const outlined = this.focus === p.id && this.controls.includes(b);
-      if (b.dirty || b.outlined !== outlined) {
+      const age = b.arrival === undefined ? undefined : this.clock - b.arrival;
+      const pose = dealPose(age, reduced || outlined || Boolean(dragging));
+      if (!pose.back && !pose.tilt) b.arrival = undefined;
+      if (b.dirty || b.back !== pose.back || b.outlined !== outlined) {
+        b.back = pose.back;
         b.outlined = outlined;
         const { missing } = print(
           p.w,
           p.h,
           (g) => {
+            if (b.back) {
+              cardBack(g, p);
+              return;
+            }
             p.paint(g);
             if (!outlined) return;
             g.globalAlpha = 1;
@@ -377,13 +408,16 @@ export class Table {
         f.version++;
         b.dirty = false;
       }
+      if (age !== undefined && age < 0 && pose.back) continue;
       const response = reduced ? 1 : 1 - Math.exp(-22 * dt);
-      const lift = dragging ? 36 : hover ? 11 : 0;
+      const lift = dragging ? 42 : hover ? (p.deal === undefined ? 11 : 29) : 0;
       const held = dragging
         ? dragPosition(dragging.point, dragging.offset)
         : undefined;
       const targetX = held?.x ?? p.x;
-      const targetY = held?.y ?? p.y - (hover && !reduced ? 6 : 0);
+      const targetY =
+        held?.y ??
+        p.y - (hover && !reduced ? (p.deal === undefined ? 6 : 13) : 0);
       if (reduced || dragging) {
         f.x = targetX;
         f.y = targetY;
@@ -394,9 +428,18 @@ export class Table {
       }
       f.angle +=
         ((hover || dragging ? 0 : (p.angle ?? 0)) - f.angle) * response;
-      f.tilt += ((dragging && !reduced ? 0.12 : 0) - f.tilt) * response;
+      f.tilt +=
+        ((!reduced && (dragging || (hover && p.deal !== undefined))
+          ? 0.15
+          : 0) -
+          f.tilt) *
+        response;
       f.lift += (lift - f.lift) * response;
-      f.opacity = Math.min(1, f.opacity + (reduced ? 1 : dt * 9));
+      if (b.arrival !== undefined) {
+        f.tilt = pose.tilt;
+        f.lift = pose.lift;
+      }
+      f.opacity = Math.min(1, f.opacity + (reduced ? 1 : dt * 12));
       const size = 1 + (hover ? 0.035 : 0);
       f.w += (p.w * size - f.w) * response;
       f.h += (p.h * size - f.h) * response;
