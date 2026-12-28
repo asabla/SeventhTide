@@ -19,13 +19,19 @@ Start with a player verb. For example, a sailor chooses whether to keep a tool. 
 3. **Show weight and ownership.** Deal each new card once. Select it with a lift and a lit edge in its original lane. The next tap in that lane must still reach it. Keep the cost visible and the final order outside the card. Only the player who owns the decision gets that order. With reduced motion, show the face immediately and retain the selection edge.
 4. **Review the sequence.** Inspect the first frame, rest, selection, cancellation and result. Test with touch and keyboard at actual size. Verify that long effects fit the paper, faces clear the title and no art seam crosses the sea. Compare the current build with the intended change. Replace a rejected design reference when the new direction is ready for review.
 
-![The harbour uses the same printed portraits as boarding](images/storm-harbour.jpg)
+### At the harbour
+
+Frame the three printed cards between the ship and the lighthouse. Keep the beam below the Logbook label throughout its sweep. Give the voyage orders the strongest contrast. Check that the player can still find Practice, Contracts, Journal and Return to crew below them.
+
+![Crew cards and voyage orders at the night harbour](images/beacon-harbour.jpg)
+
+Open a portrait to [compare the twelve sailors on a landscape phone](images/beacon-crew-phone.jpg). Check the face, trade and skills together. After a swap, the new sailor must appear in the same seat.
 
 ### The card decision
 
 Start with the three questions the player needs to answer. What is happening? What can I do? Who is at risk? Give the encounter the horizon, keep the playable cards in the light at the centre, and keep the crew and hull on opposite sides of the hand. A new prop must contribute to the decision or the sense of place without obscuring any of those readings.
 
-![The Iron Maw at the sixth tide, with the warning beside the hand](images/storm-hand.jpg)
+![The Iron Maw at the sixth tide, with the warning beside the hand](images/beacon-hand.jpg)
 
 - **Horizon.** Give the player one immediate objective. Preserve the bell order, the channel clue and the current rigging state when they matter. Open Watch notes for the full forecast, counters and route requirements. Review the last watch through the Logbook.
 - **Crew.** Put the local sailor first. Show each public plan or committed action beside its owner. Keep the other hands private. After commitment, give the centre to the revealed plays until the crew is ready.
@@ -34,11 +40,19 @@ Start with the three questions the player needs to answer. What is happening? Wh
 - **Crew actions.** Open a single list. Keep the order stable. Show the effect for each action and why a blocked action is unavailable. Skip blocked actions during keyboard navigation. Open the sailor choice directly when a ration needs a recipient.
 - **Course.** Compare illustrated plates with the hull, swimmer cold, raft shelter, supplies, loss warnings and recommendations. Keep the commitment control clear during the transition.
 
-Check the same decision at phone size. A finger must be able to cancel a selection, read the cost and choose a recipient without dragging. Test keyboard focus on the same path.
+Check the shadow as a card lifts. It should separate from the paper while the card stays in reach. Keep the spray and rain behind the text. Check the same decision at phone size. A finger must be able to cancel a selection, read the cost and choose a recipient without dragging. Test keyboard focus on the same path.
 
 ![The same watch in an 852 by 393 landscape viewport](images/storm-hand-phone.jpg)
 
 The review criteria draw on the Xbox Accessibility Guidelines for [objective clarity](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-109-objective-clarity), [contrast](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-102-contrast), [focus](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-113-ui-focus-handling), [context](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-114-ui-context) and [motion](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-117-visual-distractions-motion). Inspect text against the brightest part of the moving art. Aim for 4.5:1 contrast for standard text and 3:1 for large text. Confirm that the action stays clear with sound and motion off.
+
+### From play to course
+
+Show each sailor’s portrait, play and effect above the courses. Keep all three illustrations clear from the first frame that accepts input. Check this on a [monitor](images/beacon-plays.jpg) and a [landscape phone](images/beacon-plays-phone.jpg). Select a course immediately to check that Course details takes the place of the reveal.
+
+Time the light on the hull or brace dial to the sound of each confirmed change. If two plays cancel each other, the player should still hear both. With reduced motion, keep the readings and omit the expanding rings.
+
+![The last watch shows the change in hull and cold above the next swimmer choice](images/beacon-result.jpg)
 
 ### Decisions on the deck
 
