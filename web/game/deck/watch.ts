@@ -1,7 +1,5 @@
 import { rigs, tideName } from "@seventh-tide/rules";
-import { dial } from "./engraving.ts";
 import { cut } from "./stock.ts";
-import { RAIL } from "../layout.ts";
 import type { Player } from "../model.ts";
 import type { Controller } from "./controller.ts";
 import {
@@ -10,8 +8,6 @@ import {
   wrap,
   ivory,
   gold,
-  teal,
-  danger,
   ink,
   redInk,
   type Brush,
@@ -142,68 +138,4 @@ export function waitingSailor(c: Controller, sailor: Player, task: string) {
       text(g, task, 315, 302, 600, 30);
     },
   });
-}
-
-export function ship({ v, t }: Controller) {
-  t.add({
-    id: "ship",
-    x: (RAIL.hull.x + RAIL.brace.x) / 2,
-    y: RAIL.hull.y + 7,
-    w: 328,
-    h: 136,
-    paint: (g) => {
-      cut(g, 328, 136, ink);
-      for (const [x, mark, label, value] of [
-        [69, "hull", "Hull", v.hull],
-        [259, "brace", "Brace", v.brace],
-      ] as const) {
-        dial(g, x, 61, 115);
-        const hull = mark === "hull";
-        text(
-          g,
-          hull ? value + " / 5" : String(value),
-          x,
-          49,
-          76,
-          hull ? 31 : 35,
-          hull && value <= 1 ? danger : ivory,
-          "small",
-        );
-        text(g, label, x, 80, 74, 22, gold, "small");
-      }
-      if (v.rig) {
-        picture(g, "rig-" + v.rig + ".webp", 133, 20, 62, 62, 31);
-        text(g, rigs[v.rig].name, 164, 99, 103, 21, teal, "small");
-      }
-    },
-  });
-}
-
-export function decisionRail(
-  c: Controller,
-  title: string,
-  detail: string,
-  color = ivory,
-  y = 587,
-) {
-  c.t.add({
-    id: "instruction",
-    x: 1195,
-    y,
-    w: 332,
-    h: 132,
-    paint: (g) => {
-      cut(g, 332, 132, ink);
-      text(g, title, 166, 42, 314, 28, color);
-      wrap(g, detail, 166, 91, 312, 24, ivory, 2);
-    },
-  });
-}
-
-export function decisionOrder(
-  c: Controller,
-  label: string,
-  action: () => void,
-) {
-  c.t.button("decision", label, 1195, 708, 314, action, true, 86);
 }

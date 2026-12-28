@@ -377,13 +377,13 @@ export function ending(c: Controller) {
     t.button("done", "Harbour", 549, 712, 313, () => s.endPractice(), true);
     return;
   }
-  t.button("return", "Harbour", 196, 712, 296, () => s.restart());
+  t.button("return", "Harbour", 638, 726, 209, () => s.restart(), false, 86);
   if (v.rematchPending)
     t.button(
       "join",
       "Join next voyage",
-      536,
-      712,
+      245,
+      726,
       304,
       () => void s.rematch(),
       true,
@@ -393,9 +393,9 @@ export function ending(c: Controller) {
       t.button(
         mode,
         i ? "Fresh deal" : "Same deal",
-        196 + i * 340,
-        608,
-        304,
+        160 + i * 244,
+        726,
+        226,
         () => (v.online ? void s.rematch(mode) : s.retryDeal(mode)),
         !i,
         86,
