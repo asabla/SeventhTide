@@ -3,6 +3,7 @@ import { objective } from "../table-reading.ts";
 import { handReading, rigOrders, tagEffect } from "../hand-reading.ts";
 import {
   handPlaces,
+  refitPlaces,
   HAND_LIFT,
   insidePlayArea,
   PLAY_X,
@@ -33,7 +34,7 @@ function tool(
   g.clip();
   broadside(g, w, h, art);
   const mid = w / 2;
-  text(g, name, mid, h * 0.536, w - 30, 31, gold);
+  text(g, name, mid, h * 0.536, w - 44, 30, gold);
   rule(g, mid, h * 0.605, w * 0.8);
   const dense = hint || effect.length > 42;
   wrap(
@@ -41,7 +42,7 @@ function tool(
     effect,
     mid,
     h * (dense ? 0.68 : 0.7),
-    w - 32,
+    w - 42,
     dense ? 22 : 25,
     ivory,
     2,
@@ -53,14 +54,14 @@ function tool(
     cost,
     mid,
     h * (hint ? 0.816 : 0.862),
-    w - 32,
+    w - 42,
     hint ? 21 : 24,
     vermilion,
     2,
     "center",
     "small",
   );
-  if (hint) text(g, hint, mid, h * 0.924, w - 31, 21, seaGlass, "small");
+  if (hint) text(g, hint, mid, h * 0.924, w - 42, 21, seaGlass, "small");
   g.restore();
   edge(g, w, h, active);
 }
@@ -71,13 +72,10 @@ function refit(c: Controller, card: Card) {
   const fatal = r.fatal;
   line(c, "price", fatal ? r.mark : card.name, 220, r.detail, fatal, 798);
   if (r.caution) line(c, "risk", r.caution, 299, "", true, 861);
-  const y = 508;
-  const [place] = handPlaces(1);
-  if (!place) return;
+  const { card: place, keep, replace, width } = refitPlaces();
   t.add({
     id: "hand" + card.key,
     ...place,
-    y: 586,
     depth: true,
     playingCard: true,
     paint: (g) =>
@@ -99,10 +97,10 @@ function refit(c: Controller, card: Card) {
       c,
       move.id,
       move.retain ? "Keep for 1 more ration" : "Draw replacement",
-      move.retain ? 1004 : 436,
-      y,
+      move.retain ? keep : replace,
+      place.y,
       () => c.act(move.id),
-      305,
+      width,
       false,
       after === undefined
         ? "Use tool"
@@ -113,8 +111,8 @@ function refit(c: Controller, card: Card) {
   if (reason)
     t.add({
       id: "refitReason",
-      x: 1004,
-      y,
+      x: keep,
+      y: place.y,
       w: 335,
       h: 105,
       paint(g) {
@@ -123,7 +121,7 @@ function refit(c: Controller, card: Card) {
         wrap(g, reason, 167, 68, 295, 24, ivory, 2, "center", "small");
       },
     });
-  cancel(c, 1004, 649, () => c.close());
+  cancel(c, keep, place.y + 139, () => c.close());
 }
 
 // Leave the wood visible through a compass cut into the play surface.
@@ -131,6 +129,7 @@ function refit(c: Controller, card: Card) {
 function inlay(g: Brush) {
   g.save();
   g.translate(173, 81);
+  g.scale(0.9, 0.9);
   g.shadowColor = "#090402";
   g.shadowOffsetY = -2;
   g.shadowBlur = 2;
@@ -184,7 +183,7 @@ function playArea(c: Controller, card?: Card) {
   t.add({
     id: "choice",
     x: 720,
-    y: jobs.length ? 188 : 214,
+    y: jobs.length ? 174 : 194,
     w: 680,
     h: 139,
     paint(g) {
@@ -195,7 +194,7 @@ function playArea(c: Controller, card?: Card) {
         if (heading) text(g, heading, 340, first, 597, 28, danger, "small");
         text(g, caption, 340, start, 594, 27, ivory, "small");
         jobs.forEach((job, i) =>
-          text(g, job, 340, start + 31 + i * 29, 585, 25, gold, "small"),
+          text(g, job, 340, start + 32 + i * 32, 596, 27, gold, "small"),
         );
         return;
       }
@@ -284,7 +283,7 @@ export function plays(c: Controller) {
     });
     return;
   }
-  prop(c, "orders", "Crew actions", "lash-the-timbers.webp", 1165, 621, true);
+  prop(c, "orders", "Crew actions", "lash-the-timbers.webp", 1180, 602, true);
   handPlaces(v.hand.length).forEach(({ x, y, w, h, angle }, i) => {
     const card = v.hand[i];
     if (!card) return;

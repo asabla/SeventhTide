@@ -2,7 +2,7 @@ export const WIDTH = 1440;
 export const HEIGHT = 810;
 export const BOARD_CENTER = WIDTH / 2;
 export const PLAY_X = BOARD_CENTER;
-export const TIDE_ROW = 333;
+export const TIDE_ROW = 318;
 export const TABLEAU_HEIGHT = 92;
 export const TABLEAU_WIDTH = 304;
 export const HAND_LIFT = 35;
@@ -12,15 +12,51 @@ export function landscapePresentation(requested: string | null) {
   return requested === "ledger" ? "ledger" : "game";
 }
 
+const HAND_ROW = 602;
+export const WATCH_STEP = 348;
+
+export function sailorPlace(
+  position: "local" | "left" | "right",
+  compact: boolean,
+) {
+  if (position === "local")
+    return {
+      x: compact ? 155 : 260,
+      y: HAND_ROW,
+      w: compact ? 180 : 201,
+      h: compact ? 250 : 279,
+      angle: -0.07,
+    };
+  const side = position === "left" ? -1 : 1;
+  return {
+    x: BOARD_CENTER + side * 460,
+    y: 291,
+    w: 201,
+    h: 279,
+    angle: side * 0.09,
+  };
+}
+
+// Leave equal clearances from the selected tool to the two payment plates.
+export function refitPlaces() {
+  const card = { x: BOARD_CENTER, y: 552, w: 216, h: 300 };
+  const width = 296;
+  const offset = (card.w + width) / 2 + 28;
+  return { card, width, replace: card.x - offset, keep: card.x + offset };
+}
+
+// Both lower corners must clear the next card at rest. The third slot
+// is used by public plays while waiting for the crew.
 export function handPlaces(count: number) {
+  const crowded = count > 2;
   return Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
     return {
-      x: BOARD_CENTER + offset * 242,
-      y: 613,
-      w: 232,
-      h: 334,
-      angle: offset * 0.22,
+      x: BOARD_CENTER + offset * (crowded ? 252 : 284),
+      y: HAND_ROW,
+      w: crowded ? 210 : 232,
+      h: crowded ? 300 : 322,
+      angle: offset * (crowded ? 0.068 : 0.16),
     };
   });
 }
@@ -77,13 +113,22 @@ export function dragPosition(
   };
 }
 
+// All three footer states share the same baseline. Reserve a margin
+// below the two-line receipt even on a 16:9 screen.
+export const WATCH_FOOTER_Y = HEIGHT - 88;
 export const WATCH_RESULT_X = BOARD_CENTER;
 
-// A receipt and its contact movement stay above the inspection controls.
+// Previous plays use a wider row so they read separately from the courses.
+// Keep the local play centred and retain the same order as the audio cues.
 export function playReceiptPlace(local: number, actor: number) {
   const firstRemote = local === 0 ? 1 : 0;
   const lane = actor === local ? 0 : actor === firstRemote ? -1 : 1;
-  return { x: BOARD_CENTER + lane * 345, y: 738, w: 337, h: 120 };
+  return {
+    x: BOARD_CENTER + lane * 394,
+    y: WATCH_FOOTER_Y,
+    w: 368,
+    h: 112,
+  };
 }
 
 export function crewActionPlaces(count: number) {

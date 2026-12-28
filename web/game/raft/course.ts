@@ -1,3 +1,4 @@
+import { BOARD_CENTER, WATCH_STEP, WATCH_FOOTER_Y } from "../layout.ts";
 import { heading } from "./print.ts";
 import { decisionPlace, requirementPlace } from "../course-layout.ts";
 import {
@@ -22,6 +23,12 @@ export function crossing(c: Controller) {
   const holder = v.crew[v.courseSeat]?.name ?? "Crew";
   const water = v.swimmer === null ? undefined : v.crew[v.swimmer]?.name;
   const owner = v.me === v.courseSeat ? holder + " (you)" : holder;
+  const chooser = v.me === v.courseSeat || selected ? owner : "";
+  const swimmer = !selected && water ? water + " in water" : "";
+  const crew =
+    swimmer && chooser && v.swimmer === v.courseSeat
+      ? [chooser + " in water"]
+      : [chooser, swimmer];
   const shared = !v.practice ? sharedShelter(v.routes) : "";
   const ready = v.sighting?.tackle?.line && v.sighting.tackle.hook;
   const danger = selected
@@ -39,14 +46,7 @@ export function crossing(c: Controller) {
   heading(
     c,
     title,
-    [
-      v.me === v.courseSeat || selected ? owner : "",
-      !selected && water ? water + " in water" : "",
-      message,
-      shared,
-    ]
-      .filter(Boolean)
-      .join("  ·  "),
+    [...crew, message, shared].filter(Boolean).join("  ·  "),
     danger,
   );
   t.back = () => c.select("");
@@ -71,7 +71,7 @@ export function crossing(c: Controller) {
       "decisionOrder",
       current.kind === "raise" ? instruction : current.label,
       720,
-      724,
+      WATCH_FOOTER_Y,
       () => {
         if (current.kind === "review") c.open("fatal");
         else if (current.kind === "commit") c.act(current.route.id);
@@ -80,8 +80,15 @@ export function crossing(c: Controller) {
       447,
       current.kind === "review",
     );
-    cancel(c, 1033, 724);
-    prop(c, "breakdown", "Details", "mast-chart.webp", 377, 722);
+    cancel(c, BOARD_CENTER + WATCH_STEP, WATCH_FOOTER_Y);
+    prop(
+      c,
+      "breakdown",
+      "Details",
+      "mast-chart.webp",
+      BOARD_CENTER - WATCH_STEP,
+      WATCH_FOOTER_Y,
+    );
   } else
     locked.forEach((r, i) => {
       const place = requirementPlace(i, locked.length);

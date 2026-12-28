@@ -1,3 +1,5 @@
+import { BOARD_CENTER, WATCH_FOOTER_Y, WATCH_STEP } from "./layout.ts";
+
 // Fixed waterline. The widest alternative stays clear of the watch tools
 // even while it springs toward the pointer.
 export function ordersAtSea(count: number) {
@@ -15,18 +17,23 @@ export function ordersAtSea(count: number) {
 export const DECISION_BOTTOM = 200;
 
 export function decisionPlace(i: number, count: number, active = false) {
-  const step = Math.min(328, 1260 / count);
+  const step = Math.min(WATCH_STEP, 1312 / count);
   const off = i - (count - 1) / 2;
   return {
-    x: 720 + off * step,
-    y: 436 + (active ? -9 : Math.abs(off) * (count <= 3 ? 12 : 6)),
-    w: Math.min(286, step - 32),
-    h: count > 4 ? 380 : 408,
-    angle: active ? 0 : off * (count <= 3 ? 0.078 : 0.034),
+    x: BOARD_CENTER + off * step,
+    y: 432 + (active ? -6 : Math.abs(off) * (count <= 3 ? 8 : 4)),
+    w: Math.min(286, step - 42),
+    h: count > 4 ? 380 : 396,
+    angle: active ? 0 : off * (count <= 3 ? 0.066 : 0.025),
   };
 }
 
 export function requirementPlace(i: number, count: number) {
   const w = Math.min(690, 1350 / count);
-  return { x: 720 + (i - (count - 1) / 2) * w, y: 720, w, h: 113 };
+  return {
+    x: BOARD_CENTER + (i - (count - 1) / 2) * w,
+    y: WATCH_FOOTER_Y,
+    w,
+    h: 113,
+  };
 }
