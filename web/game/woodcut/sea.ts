@@ -82,7 +82,7 @@ export function sailor(
     );
   g.restore();
 }
-export function boat(p: Pen, wet: boolean) {
+export function boat(p: Pen, wet: boolean, damage: number) {
   const { path, line, hatch, roll } = p;
   const sail =
     "M1065 66Q1094 100 1187 179L1170 181 1211 212 1201 222 1216 244Q1146 205 1082 221L1083 196 1091 190 1081 186Z";
@@ -116,6 +116,18 @@ export function boat(p: Pen, wet: boolean) {
   path(
     "M779 266L842 326 817 317 778 281 M1178 279L1238 251 1228 269 1185 295Z",
   );
+  // One split per lost hull. Preserve the bow and the point where the
+  // swimmer is attached. At two hull the pennant tears away.
+  for (let i = 0; i < damage; i++) {
+    const x = 948 + 59 * i;
+    path(`M${x} 271l18 13 -15 12 23 25 -15 -3 -20 -24 12 -9 -12 -13Z`, bone);
+    path(`M${1116 + i * 11} ${167 + i * 17}l58 -7 -53 14Z`, blood);
+  }
+  if (damage >= 3) {
+    path("M919 8L972 1 949 22 986 28 937 41 885 32Z", bone);
+    line("M1027 142L998 103 977 134", 3);
+  }
+  if (damage >= 4) line("M1074 115L1032 162 986 157 998 199", 7);
 }
 export function surf({ path, roll, dot }: Pen) {
   for (let i = 0; i < 87; i++)

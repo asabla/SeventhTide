@@ -58,6 +58,34 @@ export function hinge(
   f.angle += angle;
 }
 
+// A small repeat of dry pigment survives both rendering paths. Apply it
+// directly to the wet paint on a cache miss, without a screen-sized overlay.
+let specks: HTMLCanvasElement | undefined;
+function tooth(g: Brush, left: number, top: number, w: number, h: number) {
+  if (!specks) {
+    const sheet = document.createElement("canvas");
+    sheet.width = sheet.height = 193;
+    const c = sheet.getContext("2d");
+    if (!c) return;
+    const { roll } = burin(c);
+    const pixels = c.createImageData(193, 193);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      pixels.data[i] = 11;
+      pixels.data[i + 1] = 34;
+      pixels.data[i + 2] = 39;
+      pixels.data[i + 3] = roll(11) ? roll(24) : roll(110);
+    }
+    c.putImageData(pixels, 0, 0);
+    specks = sheet;
+  }
+  const tile = g.createPattern(specks, "repeat");
+  if (tile) {
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = tile;
+    g.fillRect(left, top, w, h);
+  }
+}
+
 export function printBlock(
   table: Table,
   id: string,
@@ -65,6 +93,7 @@ export function printBlock(
   draw: (p: Pen) => void,
   animate?: Motion,
   cache = "",
+  loop = false,
 ) {
   table.add({
     id: "block-" + id,
@@ -73,9 +102,13 @@ export function printBlock(
     w,
     h,
     cache,
+    loop,
     paint(g) {
       g.translate(-left, -top);
+      g.save();
       draw(burin(g));
+      g.restore();
+      if (w > 16) tooth(g, left, top, w, h);
     },
     ...(animate ? { animate } : {}),
   });

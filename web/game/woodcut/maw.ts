@@ -44,7 +44,7 @@ function pupil({ g, path, dot }: Pen) {
 function head(p: Pen) {
   const { path, hatch, roll, line } = p;
   const snout =
-    "M-360 476L-145 364 -15 394Q40 363 112 377L85 357 195 383 175 363Q276 377 360 412L350 398Q441 385 532 415L504 395Q623 410 659 429L700 411Q765 383 800 437L768 439 760 458Q490 506 390 677Q334 795 180 890H-360Z";
+    "M-360 476L-145 364 -15 394Q40 363 112 377L85 357 195 383 175 363Q276 377 360 412L350 398Q441 385 532 415L504 395Q623 410 659 429L700 411Q765 383 800 437L768 439 760 458Q490 506 390 677Q334 795 180 890L-216 1030 -360 911Z";
   const mouth = "M90 795Q419 485 744 437Q443 675 830 582L712 689 583 789H90Z";
   path(mouth, blood);
   hatch(mouth, () => {
@@ -109,7 +109,7 @@ function jaw(p: Pen) {
       164 - i * 1.6,
     );
   const mandible =
-    "M215 787Q361 688 411 587Q414 664 588 664Q818 678 873 554L912 588 878 664Q779 788 626 891H155Z";
+    "M215 787Q361 688 411 587Q414 664 588 664Q818 678 873 554L912 588 878 664Q779 788 626 891L311 976 155 910Z";
   path(mandible);
   hatch(mandible, () => {
     for (let i = 0; i < 45; i++)
@@ -124,12 +124,12 @@ function jaw(p: Pen) {
   line("M424 663Q486 732 681 705", 3, bone);
 }
 export function ironMaw(t: Table, impact: (time: number) => number) {
-  printBlock(t, "snout", [-362, 350, 1200, 545], head);
+  printBlock(t, "snout", [-362, 350, 1200, 696], head);
   printBlock(t, "pupil", [216, 458, 112, 118], pupil, (f, time) => {
     f.x += Math.sin(time * 0.00066) * 9;
     f.y -= Math.sin(time * 0.00066) * 2;
   });
-  printBlock(t, "jaw", [150, 448, 775, 450], jaw, (f, time) => {
+  printBlock(t, "jaw", [150, 448, 775, 540], jaw, (f, time) => {
     hinge(f, 367, 653, Math.sin(time * 0.00061) * 0.036 - impact(time) * 0.15);
   });
 }
