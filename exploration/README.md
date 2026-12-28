@@ -64,3 +64,9 @@ For the next review, start with the actual [watch artwork](../art/raft/README.md
 The first Iron Maw had a complete face above the far rail. It looked small enough to fit on the raft. Its pose did not explain what the tools could release. The revised watch shows a section of a spiral in the sea and separate arms over the timbers. Check that the [grip remains when both tools are set](../docs/images/raft-orders.jpg). The crew still has to choose a course.
 
 On deal 43, compare the next watch after [prying loose](../docs/images/raft-release.jpg) and [cutting a timber](../docs/images/raft-pursuit.jpg). Both save the swimmer. Prying loose preserves all five hull points and clears the Maw. Cutting costs two hull and leaves the spiral visible beyond the raft.
+
+## Reading a course
+
+The old grip choices repeated one shelter message across three small equipment crops. The timber cut used the ordinary hull illustration. Compare the [new course cards](../docs/images/raft-decision.jpg) at phone size. Identify the rope, axe and swimmer before reading the titles. The two bindings on the arms indicate that both tools are set. The Maw still holds the raft.
+
+On the [final warning](../docs/images/raft-warning.jpg), the selected course and the name of the chooser stay visible. A second tap in the original review position cannot accept the loss. Reconsider returns to the selected card. Check the [four-course crossing](../docs/images/raft-crossing.jpg) too. There the shelter differs between routes and must stay on the affected cards.

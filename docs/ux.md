@@ -100,3 +100,7 @@ Keep sound opt-in with local foley, sea and score levels. Confirm the audible be
 5. Correct the defects, recapture the sequence and attach captioned evidence to the PR. Name the seat, viewport, renderer and decision. Distinguish emulation from a physical phone test. Record any path still unchecked.
 
 Tests and simulations check logic. A visual review checks what the player can see and do. Use the [playtest protocol](playtest-v02.md) to investigate enjoyment.
+
+### Compare the course illustrations
+
+Use the [grip comparison](../exploration/README.md#reading-a-course) to check a course change. Read the pressure kind from the route breakdown. The hull order can cut a timber or take swell damage. When all routes have the same shelter and the forecast fits, show the shelter once above the cards. Keep each final cold reading on its card. Mark a fatal course with a pennant and the written loss. Keep the chosen card in the confirmation and give Reconsider the first keyboard position.
