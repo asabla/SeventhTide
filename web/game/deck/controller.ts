@@ -54,6 +54,8 @@ export class Controller {
   private stage: Stage;
   private render: (c: Controller) => void;
   constructor(stage: Stage, render: (c: Controller) => void) {
+    for (const art of ["storm-card.webp", "binnacle.webp", "abyss-back.webp"])
+      preparePicture(art);
     this.stage = stage;
     this.render = render;
     this.t = new Table(stage);
@@ -128,7 +130,7 @@ export class Controller {
     if (!prior || prior.mode !== v.mode) {
       if (v.mode === "setup" || v.mode === "lobby")
         for (const art of [
-          "salvage.jpg",
+          "storm-salvage.webp",
           ...practiceScenarios.map((scenario) => scenario.art),
           "voyage-book.webp",
           "abyss-copper.webp",
@@ -149,7 +151,8 @@ export class Controller {
         // The swimmer is undecided. Warm both faces of the local hand only.
         if (v.mode === "board") {
           for (const { art } of v.hand) {
-            if (art.startsWith("salvage:")) preparePicture("salvage.jpg");
+            if (art.startsWith("salvage:"))
+              preparePicture("storm-salvage.webp");
             else {
               preparePicture(art.replace("-water.", "-raft."));
               preparePicture(art.replace("-raft.", "-water."));

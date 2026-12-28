@@ -91,6 +91,7 @@ function choices(
     );
     t.add({
       id: find ? "find" : "held" + i,
+      deal: i,
       x: center,
       y: active ? 558 : 579,
       w,

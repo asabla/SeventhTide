@@ -5,7 +5,8 @@ import {
   decisionRail,
   decisionOrder,
 } from "./watch.ts";
-import { decisionPlaces } from "../layout.ts";
+import { salvagePlaces } from "../deal.ts";
+import { engravedCard } from "./engraving.ts";
 import { bearingReadings, bearingCharterWarning } from "../bearing-reading.ts";
 
 import type { Card } from "../model.ts";
@@ -13,8 +14,8 @@ import { across } from "./table.ts";
 import {
   picture,
   text,
-  frame,
   wrap,
+  greenInk,
   ink,
   ivory,
   gold,
@@ -36,22 +37,26 @@ export function equipment(
   h: number,
   active: boolean,
 ) {
-  frame(g, w, h, active, true);
-  text(g, card.name, w / 2, 29, w - 35, 28, ink);
-  const tall = Boolean(card.positions),
-    bottom = tall ? h - 178 : h - 120;
-  picture(g, card.art, 12, 52, w - 24, bottom - 52, 5);
+  const bottom = engravedCard(
+    g,
+    w,
+    h,
+    card.name,
+    card.art,
+    card.positions ? 181 : card.pairHint ? 164 : 138,
+    active,
+  );
   if (card.positions) {
     for (const [offset, role, effect] of [
-      [43, "Raft", card.positions.raft],
-      [125, "Water", card.positions.water],
+      [40, "Raft", card.positions.raft],
+      [118, "Water", card.positions.water],
     ] as const) {
       wrap(
         g,
         role + " · " + effect,
         w / 2,
         bottom + offset,
-        w - 34,
+        w - 50,
         23,
         ink,
         3,
@@ -60,22 +65,35 @@ export function equipment(
       );
     }
     g.fillStyle = "#71472d88";
-    g.fillRect(32, bottom + 84, w - 64, 1.5);
+    g.fillRect(32, bottom + 79, w - 64, 1.5);
   } else {
-    wrap(g, printedEffect(card), w / 2, bottom + 43, w - 29, 22, ink, 3);
+    wrap(
+      g,
+      printedEffect(card),
+      w / 2,
+      bottom + 42,
+      w - 45,
+      23,
+      ink,
+      3,
+      "center",
+      "title",
+    );
     const rule = g.createLinearGradient(19, 0, w - 19, 0);
     rule.addColorStop(0, "#71472d00");
     rule.addColorStop(0.5, "#71472dea");
     rule.addColorStop(1, "#71472d00");
     g.fillStyle = rule;
-    g.fillRect(19, h - 52, w - 38, 1.5);
+    g.fillRect(19, bottom + 80, w - 38, 1.5);
+    if (card.pairHint)
+      text(g, card.pairHint, w / 2, h - 40, w - 48, 22, greenInk, "small");
     text(
       g,
-      card.restriction ?? (card.cost || card.pairHint || card.flavor),
+      card.restriction ?? (card.cost || card.flavor),
       w / 2,
-      h - 30,
-      w - 28,
-      21,
+      bottom + 98,
+      w - 48,
+      22,
       ink,
       "small",
     );
@@ -187,25 +205,23 @@ export function chart(c: Controller) {
 // Salvage changes the launch now and adds equipment to the shared deck.
 // Keep those effects apart so a player cannot mistake a card for a free play.
 function supply(g: Brush, card: Card, w: number, h: number, active: boolean) {
-  frame(g, w, h, active, true);
-  text(g, card.name, w / 2, 36, w - 44, 35, ink);
-  picture(g, card.art, 13, 64, w - 26, 150, 5);
+  const base = engravedCard(g, w, h, card.name, card.art, 176, active);
   const readings = card.salvageReadings;
   if (!readings) {
-    wrap(g, card.effect, w / 2, 287, w - 42, 22, ink, 6);
+    wrap(g, card.effect, w / 2, base + 76, w - 64, 22, ink, 6);
     return;
   }
   readings.forEach((r, i) => {
-    const y = 246 + i * 43;
-    picture(g, "marker-ink-" + r.resource + ".webp", 28, y - 18, 36, 36);
-    text(g, r.label, 76, y, 125, 25, ink, "small", "left");
+    const y = base + 32 + i * 44;
+    picture(g, "marker-ink-" + r.resource + ".webp", 39, y - 18, 36, 36);
+    text(g, r.label, 79, y, 108, 26, ink, "small", "left");
     text(
       g,
       r.before === r.after ? String(r.after) : r.before + " → " + r.after,
-      w - 36,
+      w - 38,
       y,
-      93,
-      29,
+      86,
+      30,
       ink,
       "small",
       "right",
@@ -234,7 +250,7 @@ export function salvage(c: Controller) {
       : (selected?.effect ?? v.practice?.hint ?? v.forecast),
   });
   t.back = () => c.select("");
-  decisionPlaces(v.decisions.length).forEach(({ x, y, w, h, angle }, i) => {
+  salvagePlaces(v.decisions.length).forEach(({ x, y, w, h, angle }, i) => {
     const card = v.decisions[i];
     const move = card?.moves[0];
     if (!card || !move) return;
@@ -242,27 +258,17 @@ export function salvage(c: Controller) {
     t.add({
       id: "supply" + i,
       x,
-      y: active ? y - 18 : y,
+      y: active ? y - 35 : y,
       w,
       h,
       depth: true,
       angle: active ? 0 : angle,
+      deal: i,
       action: () => c.select(active ? "" : move.id),
       paint: (g) => supply(g, card, w, h, active),
     });
   });
-  if (!selected) {
-    ship(c);
-    decisionRail(
-      c,
-      "Choose a supply",
-      v.decisions.some((card) => card.positions)
-        ? "Inspect the tool it adds to the crew deck."
-        : "Review the cost before you take it.",
-      gold,
-    );
-    return;
-  }
+  if (!selected) return;
   if (tool) {
     t.add({
       id: "launchTool",

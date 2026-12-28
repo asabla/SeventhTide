@@ -62,14 +62,14 @@ export class Director {
     const atHand = !v.practice?.complete;
     const reaction = this.reaction;
     // Leave the left of the painting in shadow for the current objective.
-    // The lip of the physical deck is below this layer, at y = 320.
+    // The wash runs over the lip of the model so the scene has no straight cutoff.
     t.add({
       id: "horizon",
       cache: v.art + atHand,
       x: 720,
-      y: 85,
+      y: 132,
       w: 1880,
-      h: 466,
+      h: 560,
       paint: (g) => {
         // The choir's faces and the mimic's light sit near the top edge.
         // Frame these paintings inside the 16:9 safe area, even on a phone.
@@ -78,7 +78,7 @@ export class Director {
         const left = high ? 438 : 150;
         const top = high ? 165 : 0;
         const width = high ? 912 : 1430;
-        picture(g, v.art, left, top, width, 466 - top);
+        picture(g, v.art, left, top, width, 560 - top);
         g.globalCompositeOperation = "source-atop";
         const shade = g.createLinearGradient(150, 0, 1580, 0);
         shade.addColorStop(0, "#031215fd");
@@ -87,12 +87,12 @@ export class Director {
         shade.addColorStop(0.77, "#03121500");
         shade.addColorStop(1, "#031215b0");
         g.fillStyle = atHand ? shade : "#041517b0";
-        g.fillRect(0, 0, 1880, 466);
+        g.fillRect(0, 0, 1880, 560);
         const dusk = g.createRadialGradient(1527, 197, 0, 1527, 197, 171);
         dusk.addColorStop(0, "#061317ea");
         dusk.addColorStop(1, "#06131700");
         g.fillStyle = dusk;
-        g.fillRect(0, 0, 1880, 466);
+        g.fillRect(0, 0, 1880, 560);
         g.globalCompositeOperation = "destination-in";
         const edges = g.createLinearGradient(left, 0, left + width, 0);
         edges.addColorStop(0, "#0000");
@@ -100,14 +100,14 @@ export class Director {
         edges.addColorStop(high ? 0.83 : 0.9, "#000");
         edges.addColorStop(1, "#0000");
         g.fillStyle = edges;
-        g.fillRect(0, 0, 1880, 466);
-        const fade = g.createLinearGradient(0, top, 0, 466);
+        g.fillRect(0, 0, 1880, 560);
+        const fade = g.createLinearGradient(0, top, 0, 560);
         fade.addColorStop(0, "#0000");
         fade.addColorStop(high ? 0.11 : 0.21, "#000");
-        fade.addColorStop(0.86, "#000");
+        fade.addColorStop(0.72, "#000");
         fade.addColorStop(1, "#0000");
         g.fillStyle = fade;
-        g.fillRect(0, 0, 1880, 466);
+        g.fillRect(0, 0, 1880, 560);
       },
       animate: (f, time) => {
         const beat =
@@ -129,6 +129,28 @@ export class Director {
         f.x += Math.sin(time * 0.00063) * 7 - attack * 36;
         f.w += attack * 85;
         f.h += attack * 22;
+      },
+    });
+    t.add({
+      id: "lamplight",
+      cache: "lamp",
+      x: 720,
+      y: 578,
+      w: 2050,
+      h: 650,
+      paint: (g) => {
+        const wash = g.createLinearGradient(0, 0, 0, 650);
+        wash.addColorStop(0, "#01111400");
+        wash.addColorStop(0.24, "#03131477");
+        wash.addColorStop(0.55, "#010a0b55");
+        wash.addColorStop(1, "#010708e8");
+        g.fillStyle = wash;
+        g.fillRect(0, 0, 2050, 650);
+        const pool = g.createRadialGradient(910, 315, 0, 910, 315, 460);
+        pool.addColorStop(0, "#ffaf522b");
+        pool.addColorStop(1, "#ed9a4600");
+        g.fillStyle = pool;
+        g.fillRect(0, 0, 2050, 650);
       },
     });
     if (weather.rain > 0.3) {

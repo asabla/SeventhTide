@@ -8,8 +8,18 @@ export const ivory = "#f8eaca",
   gold = "#e3b87c",
   teal = "#91dfce",
   danger = "#ff977f",
-  ink = "#2b1d16";
+  ink = "#2b1d16",
+  redInk = "#812415",
+  greenInk = "#104944";
 export type Brush = CanvasRenderingContext2D;
+
+export function illustration(name: string) {
+  const img = preparePicture(name);
+  if (!img) return undefined;
+  if (ready.has(name)) return img;
+  pending.add(name);
+  return undefined;
+}
 
 export function picture(
   g: Brush,
@@ -19,20 +29,19 @@ export function picture(
   w: number,
   h: number,
   round = 0,
+  anchorY = 0.5,
 ) {
   const salvage = key.startsWith("salvage:");
-  const name = salvage ? "salvage.jpg" : key;
-  const img = preparePicture(name);
+  const img = illustration(salvage ? "storm-salvage.webp" : key);
   if (!img) return;
-  if (!ready.has(name)) {
-    pending.add(name);
-    return;
-  }
-  const sw = img.naturalWidth / (salvage ? 3 : 1),
-    sh = img.naturalHeight;
-  const sx = salvage
-    ? sw * Math.max(0, ["locker", "canvas", "spar"].indexOf(key.slice(8)))
+  const sw = img.naturalWidth;
+  const row = salvage
+    ? Math.max(0, ["locker", "canvas", "spar"].indexOf(key.slice(8)))
     : 0;
+  const step = img.naturalHeight / (salvage ? 3 : 1);
+  // Inset the printed scene to keep the adjacent row out of the filter.
+  const inset = salvage ? 3 : 0;
+  const sh = step - 2 * inset;
   const scale = Math.max(w / sw, h / sh);
   g.save();
   g.beginPath();
@@ -40,8 +49,8 @@ export function picture(
   g.clip();
   g.drawImage(
     img,
-    sx + (sw - w / scale) / 2,
-    (sh - h / scale) / 2,
+    (sw - w / scale) / 2,
+    step * row + inset + (sh - h / scale) * anchorY,
     w / scale,
     h / scale,
     x,
@@ -97,7 +106,7 @@ export function text(
   g.font = font(size, style);
   g.textAlign = align;
   g.textBaseline = "middle";
-  if (color !== ink) {
+  if (color !== ink && color !== redInk && color !== greenInk) {
     g.shadowColor = "#02090b";
     g.shadowBlur = 6;
     g.shadowOffsetY = 2;
