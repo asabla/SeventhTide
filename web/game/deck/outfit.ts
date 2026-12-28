@@ -205,7 +205,15 @@ export function chart(c: Controller) {
 // Salvage changes the launch now and adds equipment to the shared deck.
 // Keep those effects apart so a player cannot mistake a card for a free play.
 function supply(g: Brush, card: Card, w: number, h: number, active: boolean) {
-  const base = engravedCard(g, w, h, card.name, card.art, 176, active);
+  const base = engravedCard(
+    g,
+    w,
+    h,
+    card.name,
+    "supply:" + card.key,
+    176,
+    active,
+  );
   const readings = card.salvageReadings;
   if (!readings) {
     wrap(g, card.effect, w / 2, base + 76, w - 64, 22, ink, 6);

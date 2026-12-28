@@ -1,3 +1,5 @@
+import { handReading, tagEffect } from "../web/game/hand-reading.ts";
+import { ordersAtSea } from "../web/game/course-layout.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -27,7 +29,6 @@ import {
 import {
   handPlaces,
   decisionPlaces,
-  lockedCoursePlaces,
   playSeatX,
   playReceiptPlace,
   rosterY,
@@ -36,7 +37,11 @@ import {
   dragPosition,
   BOARD_CENTER,
   TIDE_ROW,
+  PLAY_X,
+  HAND_LIFT,
+  HAND_EDGE,
   TABLEAU_WIDTH,
+  TABLEAU_HEIGHT,
   DROP_MARGIN,
   WIDTH,
   HEIGHT,
@@ -216,24 +221,27 @@ await test("the center play slot belongs to the viewing sailor and layouts remai
     assert.ok(place.y - place.h / 2 > 0);
     assert.ok(place.y + place.h / 2 < HEIGHT);
   }
-  assert.ok(insidePlayArea(720, TIDE_ROW));
+  assert.ok(insidePlayArea(PLAY_X, TIDE_ROW));
   assert.ok(!insidePlayArea(790, 798));
   assert.ok(!insidePlayArea(1070, 446));
   assert.ok(!insidePlayArea(940, 610));
-  assert.ok(!insidePlayArea(405, TIDE_ROW));
+  assert.ok(!insidePlayArea(541, TIDE_ROW));
   assert.ok(!insidePlayArea(1035, TIDE_ROW));
 });
-await test("the fanned hand leaves space for the crew, forecast and bottom edge", () => {
+await test("hanging tools clear the swimmer, crew strip and each other at rest and on lift", () => {
   for (const count of [1, 2]) {
+    let right = 900;
     for (const place of handPlaces(count)) {
       const angle = Math.abs(place.angle);
       const dx = (place.w * Math.cos(angle) + place.h * Math.sin(angle)) / 2;
       const dy = (place.h * Math.cos(angle) + place.w * Math.sin(angle)) / 2;
-      assert.ok(place.x - dx > 455);
-      assert.ok(place.x + dx < 985);
-      assert.ok(place.y + dy < HEIGHT);
-      assert.ok(place.y - dy - 21 > 320);
-      assert.ok(!insidePlayArea(place.x, place.y - dy - 21));
+      const halfWidth = Math.max(dx, (place.w * 1.035) / 2);
+      assert.ok(place.x - halfWidth > right);
+      right = place.x + halfWidth;
+      assert.ok(right < WIDTH);
+      assert.ok(place.y + dy < HAND_EDGE);
+      assert.ok(place.y - (place.h * 1.035) / 2 - HAND_LIFT - 13 > 290);
+      assert.ok(!insidePlayArea(place.x, place.y - dy - HAND_LIFT));
     }
   }
   for (const count of [1, 2, 3, 4, 5]) {
@@ -346,24 +354,27 @@ await test("motion feedback reveals only new public plays and uses confirmed res
   );
 });
 
-await test("crew results clear the highest course and both horizon controls from every seat", () => {
-  for (const local of [0, 1, 2])
-    for (const cover of [false, true]) {
-      const slots = [0, 1, 2]
-        .map((actor) => playReceiptPlace(local, actor, cover))
-        .toSorted((a, b) => a.x - b.x);
-      let right = 272;
-      for (const { x, y, w, h } of slots) {
-        assert.ok(x - w / 2 >= right);
-        assert.ok(x - w / 2 - 20 >= 272);
-        right = x + w / 2;
-        assert.ok(right < (cover ? 1207 : WIDTH));
-        for (const count of [2, 3, 4]) {
-          for (const route of decisionPlaces(count))
-            assert.ok(y + h / 2 < route.y - 13 - (route.h * 1.035) / 2);
-        }
+await test("public receipts and their full motion clear the inspection controls and all live slips", () => {
+  for (const local of [0, 1, 2]) {
+    let right = 15;
+    for (const { x, y, w, h } of [0, 1, 2]
+      .map((a) => playReceiptPlace(local, a))
+      .toSorted((a, b) => a.x - b.x)) {
+      assert.ok(x - w / 2 >= right);
+      right = x + w / 2;
+      assert.ok(y + 18 + h / 2 < 714);
+    }
+    for (const n of [1, 2, 3, 4, 5]) {
+      let bottom = 292;
+      for (const { x, w, y, h } of ordersAtSea(n)) {
+        assert.ok(x - w * 0.518 - 15 > right);
+        assert.ok(x + w * 0.518 < WIDTH);
+        assert.ok(y - h * 0.518 - 6 > bottom);
+        bottom = y + h * 0.518;
+        assert.ok(bottom < HEIGHT);
       }
     }
+  }
 });
 
 await test("new seat-specific foley distinguishes cards and actions and includes confirmed net-zero exchanges", () => {
@@ -461,8 +472,14 @@ await test("the audible buoy clue plays once when the card phase begins and not 
 await test("card grip keeps a bounded offset until the pointer reaches the visible play corners", () => {
   const grip = dragGrip({ x: 800, y: 810 }, { x: 990, y: 995 });
   assert.deepEqual(grip, { x: -90, y: -100 });
+  assert.ok(
+    !insidePlayArea(PLAY_X, TIDE_ROW - TABLEAU_HEIGHT / 2 - DROP_MARGIN - 1),
+  );
+  assert.ok(
+    !insidePlayArea(PLAY_X, TIDE_ROW + TABLEAU_HEIGHT / 2 + DROP_MARGIN + 1),
+  );
   const outer = {
-    x: BOARD_CENTER + TABLEAU_WIDTH / 2 + DROP_MARGIN + 1,
+    x: PLAY_X + TABLEAU_WIDTH / 2 + DROP_MARGIN + 1,
     y: TIDE_ROW,
   };
   assert.deepEqual(dragPosition(outer, grip), {
@@ -479,12 +496,12 @@ await test("card grip keeps a bounded offset until the pointer reaches the visib
     snap: 0,
   });
   const half = dragPosition(
-    { x: BOARD_CENTER + (TABLEAU_WIDTH / 2 + DROP_MARGIN) / 2, y: TIDE_ROW },
+    { x: PLAY_X + (TABLEAU_WIDTH / 2 + DROP_MARGIN) / 2, y: TIDE_ROW },
     grip,
   );
   assert.equal(half.snap, 0.25);
-  assert.deepEqual(dragPosition({ x: BOARD_CENTER, y: TIDE_ROW }, grip), {
-    x: BOARD_CENTER,
+  assert.deepEqual(dragPosition({ x: PLAY_X, y: TIDE_ROW }, grip), {
+    x: PLAY_X,
     y: TIDE_ROW,
     over: true,
     snap: 1,
@@ -547,17 +564,17 @@ await test("selected card forecasts show only immediate authorized changes and l
 
 await test("locked course notices reserve separate space without covering legal plates", () => {
   for (let locked = 1; locked <= 3; locked++) {
-    const notices = lockedCoursePlaces(locked);
-    const left = Math.min(...notices.map((p) => p.x - p.w / 2));
+    const notices = ordersAtSea(locked, true);
+    const edge = Math.max(...notices.map((p) => p.x + p.w / 2));
     for (const n of notices) {
       assert.ok(n.x + n.w / 2 < WIDTH);
-      assert.ok(n.y + n.h / 2 < 665);
+      assert.ok(n.y + n.h / 2 < 704);
     }
     for (let legal = 2; legal <= 5 - locked; legal++) {
-      const plates = decisionPlaces(legal);
+      const plates = ordersAtSea(legal);
       for (const p of plates) {
         assert.ok(p.x - p.w / 2 > 60);
-        assert.ok(p.x + p.w / 2 < left);
+        assert.ok(p.x - p.w * 0.518 - 15 > edge);
       }
     }
   }
@@ -569,7 +586,7 @@ await test("landscape stage maps card drag, rail marks and route placements to t
   assert.equal(landscapePresentation(null), "game");
   assert.equal(landscapePresentation("game"), "game");
   assert.equal(landscapePresentation("ledger"), "ledger");
-  assert.ok(insidePlayArea(WIDTH / 2, TIDE_ROW));
+  assert.ok(insidePlayArea(PLAY_X, TIDE_ROW));
   for (const place of [...handPlaces(2), ...decisionPlaces(3)]) {
     assert.ok(place.y + place.h / 2 < HEIGHT);
     assert.ok(place.y - place.h / 2 > 82);
@@ -625,4 +642,30 @@ await test("the horizon keeps the channel clue and reacts to each public rig", (
     }),
     forecast,
   );
+});
+await test("the Iron Maw tags separate the swimmer's relief from the actor's watch risk and the optional retention cost", () => {
+  const history =
+    "spar course-wreck swim-0 lantern-0 bell-1 mitts-2 hull swim-2 feed-0-0 hook-1 patch-2 keep-gear swim-0 line-0 wrap-1-0 lull-2 chain swim-1 cask-0 belt-1 craftnell-2 haul-locker rig-screen swim-0 anchor-0 feed-1-2 lash-2 dive swim-1";
+  const state = history
+    .split(" ")
+    .reduce((s, id) => commitMove(s, id), start(43, 34));
+  const current = view(state);
+  const line = current.hand.find((c) => c.key.startsWith("line:"));
+  assert.ok(line);
+  const initial = handReading(current);
+  assert.match(initial.detail, /Ivo has 3 cold/);
+  assert.match(initial.caution, /No safe course yet/);
+  assert.equal(tagEffect(current, line), "Ivo sheds 1 cold.");
+  const selected = handReading(current, line);
+  assert.match(selected.mark, /Mara reaches 5 cold/);
+  assert.match(selected.detail, /Ivo drops to 2 cold/);
+  assert.match(selected.caution, /No safe course yet/);
+  assert.equal(selected.order, "Choose payment");
+  assert.doesNotMatch(selected.detail, /ration/);
+  assert.equal(
+    handReading(current, { ...line, moves: [], restriction: "Not available" })
+      .order,
+    "",
+  );
+  assert.equal(handReading(current).mark, initial.mark);
 });

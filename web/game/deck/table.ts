@@ -4,7 +4,7 @@ import type { Face } from "../world/surface.ts";
 import { playCue } from "../../sound.ts";
 import { dealPose } from "../deal.ts";
 import { plaque } from "./engraving.ts";
-import { picture, print, text, gold, ivory, type Brush } from "./ink.ts";
+import { frame, print, text, gold, ivory, type Brush } from "./ink.ts";
 
 interface Point {
   x: number;
@@ -36,7 +36,23 @@ interface Body {
   back: boolean;
 }
 function cardBack(g: Brush, p: Piece) {
-  picture(g, "abyss-back.webp", 0, 0, p.w, p.h, 10);
+  frame(g, p.w, p.h);
+  g.save();
+  g.translate(p.w / 2, p.h / 2);
+  const r = Math.min(p.w, p.h) * 0.23;
+  g.fillStyle = "#bb3121";
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = ivory;
+  g.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) {
+    g.beginPath();
+    g.moveTo(i * 12 - 6, -r * 0.52);
+    g.lineTo(i * 12 + 5, r * 0.52);
+    g.stroke();
+  }
+  g.restore();
 }
 
 export function across(i: number, n: number, spacing: number, center = 720) {
@@ -221,6 +237,9 @@ export class Table {
     this.events.abort();
     this.bodies.clear();
   }
+  pose(id: string): Readonly<Face> | undefined {
+    return this.bodies.get(this.scope + id)?.face;
+  }
   cancelGrip() {
     this.grip = undefined;
   }
@@ -336,7 +355,7 @@ export class Table {
     w: number,
     action: () => void,
     active = false,
-    h = 62,
+    h = 68,
   ) {
     this.add({
       id,
@@ -356,9 +375,10 @@ export class Table {
           label,
           w / 2,
           h / 2,
-          w - h * 0.94,
-          h >= 76 ? 29 : 26,
+          w - 30,
+          h >= 76 ? 32 : 27,
           active ? ivory : gold,
+          "small",
         );
       },
     });

@@ -1,16 +1,34 @@
 import { Controller } from "./controller.ts";
 import { harbour, boarding } from "./portraits.ts";
 import { chart, salvage } from "./outfit.ts";
-import { plays } from "./play.ts";
+import { plays, chosen } from "./play.ts";
 import { crossing, ending } from "./crossing.ts";
 import { book } from "./book.ts";
 import { audioSettings, toggleAudio } from "../../sound.ts";
-import { gold, danger, picture, text } from "./ink.ts";
+import { gold, danger, ink, ivory, text } from "./ink.ts";
 import { recover } from "./recover.ts";
 
 function render(c: Controller) {
   const { t, v, s } = c;
   c.director.world(v);
+  const payment =
+    v.mode === "cards" && c.panel === "choices" && chosen(c)?.refit;
+  if (
+    v.mode === "join" ||
+    (v.practice?.complete && v.mode !== "won" && v.mode !== "lost")
+  ) {
+    t.add({
+      id: "reviewScreen",
+      x: 720,
+      y: 405,
+      w: 1200,
+      h: 560,
+      paint(g) {
+        g.fillStyle = ink;
+        g.fillRect(0, 0, 1200, 560);
+      },
+    });
+  }
   if (v.practice?.complete && v.mode !== "won" && v.mode !== "lost") {
     t.label(
       "result",
@@ -57,52 +75,48 @@ function render(c: Controller) {
   else if (v.mode === "recover") recover(c);
   t.add({
     id: "logbook",
-    cache: "book",
-    x: 1319,
-    y: 54,
-    w: 207,
+    cache: "log",
+    x: 1310,
+    y: 52,
+    w: 208,
     h: 80,
     action: () => c.open("log"),
-    paint: (g) => {
-      picture(g, "mast-entries.webp", 1, 3, 74, 74, 37);
-      text(g, "Logbook", 140, 40, 120, 26);
+    paint(g) {
+      g.fillStyle = ink;
+      g.fillRect(8, 5, 193, 70);
+      g.fillStyle = ivory;
+      g.beginPath();
+      g.moveTo(24, 22);
+      g.lineTo(45, 28);
+      g.lineTo(45, 62);
+      g.lineTo(24, 56);
+      g.closePath();
+      g.moveTo(48, 28);
+      g.lineTo(69, 22);
+      g.lineTo(69, 56);
+      g.lineTo(48, 62);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#c43423";
+      g.fillRect(55, 24, 6, 25);
+      text(g, "Logbook", 132, 40, 107, 27, ivory, "small");
     },
   });
   if (v.mode === "setup" || v.mode === "lobby") {
     const on = audioSettings().enabled;
-    t.add({
-      id: "bell",
-      x: 129,
-      y: 54,
-      w: 226,
-      h: 80,
-      cache: String(on),
-      action: () => {
-        toggleAudio();
-        c.draw();
-      },
-      paint: (g) => {
-        picture(
-          g,
-          on ? "mast-bell.webp" : "mast-bell-muted.webp",
-          3,
-          2,
-          76,
-          76,
-          26,
-        );
-        text(g, on ? "Sound on" : "Sound off", 150, 40, 130, 25);
-      },
+    t.button("bell", on ? "Sound on" : "Sound off", 1311, 137, 198, () => {
+      toggleAudio();
+      c.draw();
     });
   }
   if (!c.selected && !c.panel) c.director.feedback(v);
-  if (c.panel) book(c);
+  if (c.panel && !payment) book(c);
   if (v.busy) t.modal();
   if (v.error || v.message || v.busy)
     t.add({
       id: "notice",
       x: 720,
-      y: 26,
+      y: 323,
       w: 1050,
       h: 46,
       paint: (g) => {
