@@ -25,3 +25,12 @@ export function salvagePlaces(count: number) {
     };
   });
 }
+
+// A tug swings a tag once, then the short wet cord damps it. Derive the
+// angle from elapsed seconds so a slow frame cannot add another impulse.
+export function cordTurn(ageMs: number, side: number, reduced: boolean) {
+  if (reduced || ageMs <= 0 || ageMs >= 720) return 0;
+  const age = ageMs / 1000;
+  const envelope = (1 - ageMs / 720) ** 2;
+  return Math.sign(side) * 0.064 * envelope * Math.sin(age * 17);
+}

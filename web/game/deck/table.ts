@@ -2,9 +2,10 @@ import { dragGrip, dragPosition } from "../layout.ts";
 import type { Stage } from "../world/stage.ts";
 import type { Face } from "../world/surface.ts";
 import { playCue } from "../../sound.ts";
-import { dealPose } from "../deal.ts";
+import { printTag } from "./tag.ts";
+import { cordTurn, dealPose } from "../deal.ts";
 import { plaque } from "./engraving.ts";
-import { frame, print, text, gold, ivory, type Brush } from "./ink.ts";
+import { print, text, gold, ivory, type Brush } from "./ink.ts";
 
 interface Point {
   x: number;
@@ -33,10 +34,12 @@ interface Body {
   dirty: boolean;
   outlined: boolean;
   arrival: number | undefined;
+  tug?: number;
+  restingAngle: number;
   back: boolean;
 }
 function cardBack(g: Brush, p: Piece) {
-  frame(g, p.w, p.h);
+  printTag(g, p.w, p.h, p.h * 0.36, false, true);
   g.save();
   g.translate(p.w / 2, p.h / 2);
   const r = Math.min(p.w, p.h) * 0.23;
@@ -277,14 +280,17 @@ export class Table {
         p.h,
         p.deal === undefined ? p.paint : (g) => cardBack(g, p),
       );
+      // Deal each tag down its own cord. A deal from the middle would
+      // sweep across the swimmer and start below the crew strip.
+      const restingAngle = p.angle ?? 0;
       body = {
         piece: p,
         face: {
           version: 0,
           image: sheet,
-          x: p.x + (p.deal === undefined ? 0 : (720 - p.x) * 0.36),
-          y: p.y + (p.deal !== undefined ? 115 : p.depth ? 42 : 0),
-          angle: p.deal === undefined ? (p.angle ?? 0) : -0.26,
+          x: p.x,
+          y: p.y + (p.deal !== undefined ? -34 : p.depth ? 42 : 0),
+          angle: restingAngle,
           w: p.w,
           h: p.h,
           depth: p.depth ?? false,
@@ -292,6 +298,7 @@ export class Table {
           lift: 0,
           opacity: 0,
         },
+        restingAngle,
         vx: 0,
         vy: 0,
         missing,
@@ -310,6 +317,8 @@ export class Table {
       if (p.w !== body.piece.w || p.h !== body.piece.h) {
         body.face.image = document.createElement("canvas");
       }
+      if (p.drag && body.piece.drag && body.piece.y !== p.y)
+        body.tug = this.clock;
       body.face.depth = p.depth ?? false;
       body.piece = p;
     }
@@ -447,8 +456,16 @@ export class Table {
         [f.x, b.vx] = spring(f.x, b.vx, targetX, dt);
         [f.y, b.vy] = spring(f.y, b.vy, targetY, dt);
       }
-      f.angle +=
-        ((hover || dragging ? 0 : (p.angle ?? 0)) - f.angle) * response;
+      const lean =
+        held && !reduced
+          ? Math.max(-0.09, Math.min(0.09, (held.x - p.x) / 2400)) *
+            (1 - held.snap)
+          : 0;
+      const rest = hover || held ? lean : (p.angle ?? 0);
+      b.restingAngle += (rest - b.restingAngle) * response;
+      f.angle = b.restingAngle;
+      if (b.tug !== undefined && !held)
+        f.angle += cordTurn(this.clock - b.tug, p.angle ?? 1, reduced);
       f.tilt +=
         ((!reduced && (dragging || (hover && p.deal !== undefined))
           ? 0.15

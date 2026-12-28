@@ -19,6 +19,7 @@ export function printTag(
   h: number,
   foot: number,
   active: boolean,
+  back = false,
 ) {
   const frame = tagLayout(w, h, foot);
   const { scale: k, rim, eyelet } = frame;
@@ -33,12 +34,12 @@ export function printTag(
   g.lineTo(w - edge - 2 * k, h - edge - 4 * k);
   g.lineTo(edge, h - edge);
   g.closePath();
-  g.fillStyle = bone;
+  g.fillStyle = back ? coal : bone;
   g.fill();
-  g.strokeStyle = active ? blood : coal;
+  g.strokeStyle = back ? bone : active ? blood : coal;
   g.lineWidth = rim;
   g.stroke();
-  g.fillStyle = coal;
+  g.fillStyle = back ? bone : coal;
   g.beginPath();
   g.arc(w / 2, eyelet, 11 * k, 0, Math.PI * 2);
   g.fill();
