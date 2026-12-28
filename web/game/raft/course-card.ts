@@ -1,17 +1,8 @@
+import { broadside, foil, rule, seaGlass, vermilion } from "./print.ts";
 import { coldLimit, type TideRoute } from "@seventh-tide/rules";
 import type { GameView } from "../model.ts";
-import {
-  type Brush,
-  illustration,
-  text,
-  wrap,
-  ink,
-  gold,
-  ivory,
-  redInk,
-  greenInk,
-} from "../deck/ink.ts";
-import { edge, image, stretch } from "./pieces.ts";
+import { type Brush, text, wrap, gold, ivory } from "../deck/ink.ts";
+import { edge, image } from "./pieces.ts";
 import { courseReading } from "./course-reading.ts";
 
 // A torn red pennant marks a fatal course even when the last line wraps.
@@ -84,30 +75,11 @@ export function courseCard(
   const mid = w / 2;
   g.save();
   g.beginPath();
-  g.roundRect(0, 0, w, h, 13);
+  g.roundRect(0, 0, w, h, 7);
   g.clip();
-  stretch(g, "abyss-face.webp", w, h);
-  // Only the upper half of the crew frame is used, including the rope
-  // moulding. The order and its consequences sit on different materials.
-  g.save();
-  g.beginPath();
-  g.rect(0, 0, w, 181);
-  g.clip();
-  stretch(g, "watch-crew.webp", w, 335);
-  // A slow image must leave the order and cost available. The art-ready
-  // listener replaces the chart as soon as the requested print arrives.
-  const print =
-    r.art.startsWith("salvage:") || illustration(r.art)
-      ? r.art
-      : "abyss-back.webp";
-  image(g, print, 11, 9, w - 22, 164, 9);
-  const shadow = g.createLinearGradient(0, 98, 0, 174);
-  shadow.addColorStop(0, "#07131200");
-  shadow.addColorStop(0.6, "#041214e0");
-  shadow.addColorStop(1, "#041214");
-  g.fillStyle = shadow;
-  g.fillRect(10, 98, w - 20, 78);
-  text(g, route.name, mid, 149, w - 38, 33, gold);
+  broadside(g, w, h, r.art);
+  text(g, route.name, mid, h * 0.567, w - 27, 34, gold);
+  rule(g, mid, h * 0.63, w * 0.77);
   if (r.fatal) pennant(g);
   const marks = [r.flag, shared ? "" : r.shelter].filter(Boolean);
   if (marks.length) {
@@ -118,36 +90,42 @@ export function courseCard(
       text(g, s, (x + w - 10) / 2, 29 + 35 * i, w - x - 19, 24, ivory, "small"),
     );
   }
-  g.restore();
-  text(g, r.price, mid, 209, w - 42, 28, ink, "small");
-  image(g, "marker-ink-cold.webp", 18, 232, 30);
-  const step = (w - 61) / v.crew.length;
+  text(
+    g,
+    r.price,
+    mid,
+    h * 0.688,
+    w - 32,
+    26,
+    route.forecast.hull < v.hull ? foil : ivory,
+    "body",
+  );
+  image(g, "marker-cold.webp", 17, h * 0.775 - 14, 28);
+  const step = (w - 57) / v.crew.length;
   for (const [i, p] of v.crew.entries()) {
     const cold = route.forecast.cold[p.seat] ?? 0;
     text(
       g,
       p.name + " " + cold,
-      46 + (i + 0.5) * step,
-      247,
+      43 + (i + 0.5) * step,
+      h * 0.775,
       step - 4,
-      26,
-      cold >= coldLimit ? redInk : ink,
+      24,
+      cold >= coldLimit ? vermilion : ivory,
       "small",
     );
   }
-  g.fillStyle = "#794a2777";
-  g.fillRect(31, 271, w - 62, 1.5);
   wrap(
     g,
     r.outcome,
     mid,
-    302,
-    w - 39,
-    28,
-    r.fatal ? redInk : greenInk,
+    h * 0.88,
+    w - 34,
+    26,
+    r.fatal ? vermilion : seaGlass,
     2,
     "center",
-    "small",
+    "title",
   );
   g.restore();
   edge(g, w, h, active);

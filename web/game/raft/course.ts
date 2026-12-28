@@ -1,12 +1,17 @@
-import { routePlace, requirementPlace } from "../course-layout.ts";
-import { coursePrompt, lockedRequirementDetail } from "../course-decision.ts";
+import { heading } from "./print.ts";
+import { decisionPlace, requirementPlace } from "../course-layout.ts";
+import {
+  coursePrompt,
+  lockedRequirementDetail,
+  noSurvivingCourse,
+} from "../course-decision.ts";
 import { order } from "../deck/crossing.ts";
 import type { Controller } from "../deck/controller.ts";
 import { text, wrap, gold, ivory } from "../deck/ink.ts";
 import { courseCard } from "./course-card.ts";
 import { sharedShelter } from "./course-reading.ts";
 import { routeDanger } from "../model.ts";
-import { cancel, line, orderButton, prop, shade } from "./pieces.ts";
+import { cancel, orderButton, prop, shade } from "./pieces.ts";
 
 export function crossing(c: Controller) {
   const { v, t, s } = c;
@@ -17,39 +22,38 @@ export function crossing(c: Controller) {
   const holder = v.crew[v.courseSeat]?.name ?? "Crew";
   const water = v.swimmer === null ? undefined : v.crew[v.swimmer]?.name;
   const owner = v.me === v.courseSeat ? holder + " (you)" : holder;
-  const prompt = selected
-    ? owner + " · " + title
-    : v.me === v.courseSeat
-      ? "Choose a course · " + owner
-      : title;
-  const context =
-    !selected && water
-      ? [water + " in the water", v.sighting?.tackle && v.sighting.name]
-          .filter(Boolean)
-          .join(" · ")
-      : "";
-  // Long forecasts and drills keep the full two lines. In that case the
-  // shelter reading stays with each card.
-  const shared =
-    !v.practice && detail.length < 82 ? sharedShelter(v.routes) : "";
-  line(
+  const shared = !v.practice ? sharedShelter(v.routes) : "";
+  const ready = v.sighting?.tackle?.line && v.sighting.tackle.hook;
+  const danger = selected
+    ? !!routeDanger(v, selected)
+    : noSurvivingCourse(v.routes);
+  const message =
+    !selected &&
+    ready &&
+    !danger &&
+    !v.practice &&
+    v.routes.some((r) => r.id === "pry") &&
+    v.sighting?.state === "gripping"
+      ? "Both tools set"
+      : detail;
+  heading(
     c,
-    "decision",
-    prompt,
-    204,
-    shared
-      ? [detail, [context, shared].filter(Boolean).join(" · ")]
-      : [context, detail].filter(Boolean).join(" · "),
-    selected
-      ? !!routeDanger(v, selected)
-      : v.routes.every((r) => r.forecast.outcome === "lost"),
-    951,
+    title,
+    [
+      v.me === v.courseSeat || selected ? owner : "",
+      !selected && water ? water + " in water" : "",
+      message,
+      shared,
+    ]
+      .filter(Boolean)
+      .join("  ·  "),
+    danger,
   );
   t.back = () => c.select("");
   const count = v.routes.length;
   v.routes.forEach((route, i) => {
     const active = selected === route;
-    const place = routePlace(i, count, active);
+    const place = decisionPlace(i, count, active);
     const { w, h } = place;
     t.add({
       id: route.id,

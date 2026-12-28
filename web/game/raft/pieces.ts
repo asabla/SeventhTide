@@ -24,16 +24,28 @@ export function image(
 ) {
   picture(g, key, x, y, w, h, r, anchor, true);
 }
+// Print the engraving over the original colours without altering the ledger.
+export function overprint(
+  g: Brush,
+  key: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  amount: number,
+  anchor = 0.5,
+) {
+  image(g, key, x, y, w, h, 4, anchor);
+  g.save();
+  g.globalCompositeOperation = "overlay";
+  g.globalAlpha = amount;
+  picture(g, key, x, y, w, h, 4, anchor);
+  g.restore();
+}
+
 export function stretch(g: Brush, key: string, w: number, h: number) {
   const img = illustration(key);
   if (img) g.drawImage(img, 0, 0, w, h);
-}
-
-export function cardFrame(g: Brush, w: number, h: number, name: string) {
-  stretch(g, "storm-card.webp", w, h);
-  g.fillStyle = "#031119ee";
-  g.fillRect(w * 0.105, h * 0.054, w * 0.79, h * 0.11);
-  text(g, name, w / 2, h * 0.107, w * 0.765, 30, gold);
 }
 
 export function shade(g: Brush, w: number, h: number) {
@@ -138,7 +150,7 @@ export function portrait(
   w: number,
   h: number,
 ) {
-  image(g, p.id + ".webp", x, y, w, h, 4, 0.16);
+  overprint(g, p.id + ".webp", x, y, w, h, 0.5, 0.16);
   if (p.cold < 2) return;
   g.save();
   g.translate(x, y);
@@ -196,63 +208,57 @@ export function orderButton(
     h,
     action,
     paint(g) {
-      g.save();
-      const plate = new Path2D();
-      plate.moveTo(3, h / 2);
-      plate.lineTo(27, 6);
-      plate.lineTo(w - 27, 6);
-      plate.lineTo(w - 3, h / 2);
-      plate.lineTo(w - 27, h - 6);
-      plate.lineTo(27, h - 6);
-      plate.closePath();
-      g.shadowColor = "#010404";
-      g.shadowBlur = 7;
-      g.shadowOffsetY = 5;
-      g.strokeStyle = "#180f08";
-      g.lineWidth = 4;
-      g.stroke(plate);
-      g.shadowColor = "transparent";
-      g.clip(plate);
-      image(
-        g,
-        alert ? "abyss-copper.webp" : "abyss-verdigris.webp",
-        0,
-        0,
-        w,
-        h,
-      );
-      g.fillStyle = alert ? "#770903a1" : "#02514983";
-      g.fillRect(0, 0, w, h);
-      const brass = g.createLinearGradient(0, 0, 24, h);
-      for (const [i, tone] of [
-        "#643615",
-        "#ffe4a0",
-        "#aa6b2f",
-        "#f7ce7d",
-        "#58341d",
-      ].entries())
-        brass.addColorStop(i / 4, tone);
-      g.strokeStyle = "#1e1009";
-      g.lineWidth = 17;
-      g.stroke(plate);
-      g.strokeStyle = brass;
-      g.lineWidth = 13;
-      g.stroke(plate);
-      g.strokeStyle = "#563118";
-      g.lineWidth = 6;
-      g.stroke(plate);
-      g.fillStyle = brass;
-      for (const px of [26, w - 26]) {
+      // Preserve the compass roses at both ends. Only the enamel can stretch.
+      const sheet = illustration("watch-order.webp");
+      const cap = Math.min(50, w * 0.15);
+      if (sheet) {
+        const { naturalWidth: sw, naturalHeight: sh } = sheet;
+        const rim = Math.round(sw * 0.12);
+        g.drawImage(sheet, 0, 0, rim, sh, 0, 0, cap, h);
+        g.drawImage(
+          sheet,
+          rim,
+          0,
+          sw - 2 * rim,
+          sh,
+          cap - 1,
+          0,
+          w - 2 * cap + 2,
+          h,
+        );
+        g.drawImage(sheet, sw - rim, 0, rim, sh, w - cap, 0, cap, h);
+      } else {
+        g.fillStyle = "#042223";
         g.beginPath();
-        g.moveTo(px - 6, h / 2);
-        g.lineTo(px, h / 2 - 11);
-        g.lineTo(px + 6, h / 2);
-        g.lineTo(px, h / 2 + 11);
+        g.roundRect(4, 6, w - 8, h - 12, 20);
         g.fill();
+        g.strokeStyle = gold;
+        g.lineWidth = 2;
+        g.stroke();
       }
-      g.restore();
-      text(g, label, w / 2, sub ? 39 : h / 2, w - 75, sub ? 29 : 34, "#fff0c4");
-      if (sub) text(g, sub, w / 2, 73, w - 59, 25, ivory, "small");
+      if (alert) {
+        g.save();
+        g.globalCompositeOperation = "source-atop";
+        const stain = g.createLinearGradient(0, 0, w, 0);
+        stain.addColorStop(0, "#430a0100");
+        stain.addColorStop(0.18, "#821707db");
+        stain.addColorStop(0.82, "#821707db");
+        stain.addColorStop(1, "#430a0100");
+        g.fillStyle = stain;
+        g.fillRect(0, h * 0.105, w, h * 0.765);
+        g.restore();
+      }
+      const span = w - 2 * cap - 7;
+      text(
+        g,
+        label,
+        w / 2,
+        sub ? 39 : h * 0.488,
+        span,
+        sub ? 29 : 34,
+        "#fff0c4",
+      );
+      if (sub) text(g, sub, w / 2, 72, span, 25, ivory, "small");
     },
   });
 }
@@ -271,16 +277,16 @@ export function cancel(
     h: 90,
     action,
     paint(g) {
-      image(g, "abyss-copper.webp", 26, 3, 58, 58, 29);
-      ring(g, 55, 32, 28);
-      image(g, "marker-close.webp", 36, 13, 38);
+      image(g, "abyss-copper.webp", 23, 1, 64, 64, 32);
+      ring(g, 55, 33, 31);
+      image(g, "marker-close.webp", 34, 12, 42);
       text(
         g,
         c.panel === "choices" ? "Back" : "Cancel",
         55,
-        75,
+        78,
         105,
-        24,
+        26,
         ivory,
         "small",
       );
@@ -329,7 +335,7 @@ export function prop(
         w - 5,
         big ? 32 : 25,
         gold,
-        big ? "title" : "small",
+        big ? "title" : "body",
       );
     },
   });
@@ -343,34 +349,32 @@ export function belongings(c: Controller) {
     w: 350,
     h: 143,
     paint(g) {
-      image(g, "abyss-verdigris.webp", 14, 12, 116, 116, 58);
-      ring(g, 72, 70, 56);
-      text(
-        g,
-        v.practice ? "Drill" : v.tide === 8 ? "Final" : "Tide",
-        72,
-        48,
-        90,
-        25,
-        gold,
-      );
-      text(g, String(v.practice?.step ?? v.tide), 72, 87, 82, 52);
+      shade(g, 350, 143);
+      const tide = v.practice
+        ? "Drill " + v.practice.step
+        : v.tide === 8
+          ? "Final crossing"
+          : "Tide " + v.tide;
+      g.letterSpacing = "2px";
+      text(g, tide.toUpperCase(), 27, 31, 230, 31, gold, "title", "left");
+      g.letterSpacing = "0px";
       for (const [i, key] of ["hull", "brace"].entries()) {
-        image(g, "marker-" + key + ".webp", 142, 13 + 45 * i, 47);
+        const x = 23 + i * 148;
+        image(g, "marker-" + key + ".webp", x, 54, 34);
         text(
           g,
-          i ? "Brace  " + v.brace : "Hull  " + v.hull + "/5",
-          198,
-          37 + 45 * i,
-          145,
-          30,
+          i ? "Brace " + v.brace : "Hull " + v.hull + "/5",
+          x + 40,
+          71,
+          100,
+          26,
           !i && v.hull < 3 ? danger : ivory,
-          "small",
+          "body",
           "left",
         );
       }
       if (v.rig)
-        text(g, rigs[v.rig].name, 149, 123, 185, 24, gold, "small", "left");
+        text(g, rigs[v.rig].name, 28, 111, 235, 23, gold, "body", "left");
     },
   });
   prop(c, "log", "Logbook", "mast-entries.webp", 1351, 70);

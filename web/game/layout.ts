@@ -83,7 +83,7 @@ export const WATCH_RESULT_X = BOARD_CENTER;
 export function playReceiptPlace(local: number, actor: number) {
   const firstRemote = local === 0 ? 1 : 0;
   const lane = actor === local ? 0 : actor === firstRemote ? -1 : 1;
-  return { x: BOARD_CENTER + lane * 310, y: 729, w: 302, h: 126 };
+  return { x: BOARD_CENTER + lane * 345, y: 738, w: 337, h: 120 };
 }
 
 export function crewActionPlaces(count: number) {

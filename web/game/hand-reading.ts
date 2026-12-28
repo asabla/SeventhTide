@@ -1,4 +1,4 @@
-import { coldLimit } from "@seventh-tide/rules";
+import { coldLimit, gripToolNames } from "@seventh-tide/rules";
 import { objective, tableWatch } from "./table-reading.ts";
 import { playPreview } from "./play-preview.ts";
 import { waitingHumans } from "./crew-handoff.ts";
@@ -10,6 +10,21 @@ export function tagEffect(v: GameView, card: Card) {
   if (!card.effect.startsWith("They shed ")) return card.effect;
   const name = card.flavor.includes("swimmer") ? swimmer?.name : undefined;
   return card.effect.replace("They shed ", (name ?? "One sailor") + " sheds ");
+}
+
+// A tool in the wrong position still has its ordinary effect, but cannot
+// set that rig. Name both jobs without making assumptions about other hands.
+export function rigOrders(v: GameView) {
+  const grip = v.sighting?.tackle;
+  if (!grip || v.practice) return [];
+  const swimmer = v.swimmer === null ? undefined : v.crew[v.swimmer];
+  const tools = gripToolNames(v.rulesVersion);
+  return [
+    grip.line
+      ? ""
+      : (swimmer?.name ?? "Swimmer") + " in water · " + tools.water,
+    grip.hook ? "" : "On raft · " + tools.raft,
+  ].filter(Boolean);
 }
 
 function status(v: GameView) {

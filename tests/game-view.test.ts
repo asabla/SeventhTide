@@ -1,5 +1,9 @@
-import { handReading, tagEffect } from "../web/game/hand-reading.ts";
-import { routePlace, requirementPlace } from "../web/game/course-layout.ts";
+import { handReading, rigOrders, tagEffect } from "../web/game/hand-reading.ts";
+import {
+  DECISION_BOTTOM,
+  decisionPlace,
+  requirementPlace,
+} from "../web/game/course-layout.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -349,7 +353,7 @@ await test("the three plays settle below all legal course cards", () => {
       assert.ok(y + h / 2 < HEIGHT);
       for (let count = 1; count <= 5; count++)
         for (let i = 0; i < count; i++) {
-          const plate = routePlace(i, count);
+          const plate = decisionPlace(i, count);
           assert.ok(
             plate.y + plate.h / 2 + (plate.w * Math.abs(plate.angle)) / 2 <
               y - h / 2 - 7,
@@ -598,13 +602,14 @@ await test("route illustrations, raised cards and locked notices have distinct p
   for (let count = 1; count <= 5; count++) {
     let edge = 0;
     for (let i = 0; i < count; i++) {
-      const p = routePlace(i, count);
-      const extent = (p.w + Math.abs(p.angle) * p.h) / 2;
+      const p = decisionPlace(i, count);
+      const extent = Math.max(p.w * 1.035, p.w + Math.abs(p.angle) * p.h) / 2;
       assert.ok(p.x - extent > edge);
       edge = p.x + extent;
       assert.ok(edge < WIDTH);
-      const active = routePlace(i, count, true);
-      assert.ok(active.y - active.h * 0.518 - 6 > 250);
+      const active = decisionPlace(i, count, true);
+      // Include the 3.5% focus enlargement and the hover lift.
+      assert.ok(active.y - (active.h * 1.035) / 2 - 13 > DECISION_BOTTOM);
       for (let locked = 1; locked <= 3; locked++)
         for (let j = 0; j < locked; j++) {
           const n = requirementPlace(j, locked);
@@ -682,6 +687,17 @@ await test("the Iron Maw tags separate the swimmer's relief from the actor's wat
   assert.ok(line);
   const initial = handReading(current);
   assert.match(initial.detail, /Ivo has 3 cold/);
+  const jobs = rigOrders(current);
+  assert.equal(jobs.length, 2);
+  assert.match(jobs[0] ?? "", /Ivo in water · Sounding line/);
+  assert.match(jobs[1] ?? "", /On raft · Boathook/);
+  const one = commitMove(state, "line-0");
+  assert.deepEqual(rigOrders(view(one)), jobs);
+  assert.deepEqual(rigOrders(view(commitMove(one, "line-1"))), [jobs[1]]);
+  assert.deepEqual(
+    rigOrders(view(commitMove(commitMove(one, "line-1"), "block-2"))),
+    [],
+  );
   assert.match(initial.caution, /No safe course yet/);
   assert.equal(tagEffect(current, line), "Ivo sheds 1 cold.");
   const selected = handReading(current, line);

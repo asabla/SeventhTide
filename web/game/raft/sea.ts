@@ -111,13 +111,13 @@ export function atSea(
   t.add({
     id: "flame",
     x: 124,
-    y: 267,
+    y: 296,
     w: 510,
     h: 510,
     cache: "lamp",
     paint(g) {
-      glow(g, 255, 255, 250, "#ff92277a");
-      glow(g, 255, 255, 42, "#fff4c2");
+      glow(g, 255, 255, 250, "#ff922751");
+      glow(g, 255, 255, 42, "#fff4c2ad");
     },
     animate(f, time) {
       f.opacity =
@@ -190,7 +190,7 @@ export function atSea(
         const phase = (time / (932 - layer * 358) + layer / 2) % 1;
         f.y += phase * 444;
         f.x -= phase * 131;
-        f.opacity *= Math.sin(Math.PI * phase) * 0.36;
+        f.opacity *= Math.sin(Math.PI * phase) * 0.24;
       },
     });
 }

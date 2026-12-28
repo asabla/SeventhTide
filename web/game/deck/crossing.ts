@@ -25,11 +25,11 @@ export function fatal(c: Controller) {
     id: "lastCourse",
     x: 418,
     y: 396,
-    w: 315,
-    h: 348,
+    w: 286,
+    h: 408,
     depth: true,
     angle: -0.065,
-    paint: (g) => courseCard(g, v, a.route, 315, 348, false, false),
+    paint: (g) => courseCard(g, v, a.route, 286, 408, false, false),
   });
   const owner = v.crew[v.courseSeat]?.name ?? "Helm";
   t.label("fatal", owner + " · The voyage will end", 892, 252, 573, 46, danger);

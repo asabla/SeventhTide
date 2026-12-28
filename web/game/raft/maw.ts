@@ -58,12 +58,12 @@ export function ironMaw(
     t.clock - start < r.delay + r.duration;
   if (state === "diverted" && !withdrawing) return;
   const pose = (time: number) => mawMotion(state, r, time - start, !time);
-  const w = 1128,
-    h = 376;
+  const w = 1040,
+    h = 334;
   t.add({
     id: "maw",
     x: 720,
-    y: 48,
+    y: 22,
     w,
     h,
     cache: "undertow",
@@ -72,14 +72,14 @@ export function ironMaw(
       const m = pose(time);
       f.y += Math.sin(time * 0.0014) * 4 - m.reach * 0.23;
       f.angle = Math.sin(time * 0.00085) * 0.013;
-      f.opacity *= m.light;
+      f.opacity *= m.light * 0.61;
     },
   });
   // The small point at the bottom of the spiral is a light below the surface.
   t.add({
     id: "fathom",
     x: 728,
-    y: 91,
+    y: 60,
     w: 146,
     h: 146,
     cache: "lumen",
@@ -103,7 +103,7 @@ export function ironMaw(
   for (const { id, x, y, length, angle, mirror, phase } of [
     {
       id: "port",
-      x: 355,
+      x: 313,
       y: -46,
       length: 350,
       angle: -0.22,
