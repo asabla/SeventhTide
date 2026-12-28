@@ -4,7 +4,7 @@ Seventh Tide is a cooperative maritime horror card game for computer monitors an
 
 Play solo with two bots or invite one or two friends to join from their own devices.
 
-![The Iron Maw approaches as Mara chooses between her equipment and crew actions](docs/images/quarter-play.jpg)
+![The Iron Maw approaches as Mara chooses between her equipment and crew actions](docs/images/woodcut-iron-maw.jpg)
 
 ## Run locally
 
