@@ -31,19 +31,23 @@ The review criteria draw on the Xbox Accessibility Guidelines for [objective cla
 
 Keep the question on the left of the painted horizon. Set the options on the planks. The lower right corner holds the order. Select an option to preview it. Select it again or press Escape to cancel. A separate order confirms the decision. Keep this arrangement when the player rotates the phone back to landscape.
 
+- **Salvage.** Print the immediate hull, cold and ration changes on the supplies. Use the same ink markers as the equipment cards. Put the selected tool and its two roles above the order. Only the helm can choose a supply.
 - **Bearing.** Write the benefit and risk on the chart. Circle the selected landmark in ink. Show the pursuer, counter and crossing cost before the helm sets the bearing.
 - **Boarding.** Show current cold, baseline cold after exposure, warmth needed or margin, and held rations on each portrait. Mark the selected swimmer with the water symbol. A volunteer offer and a tentative water plan do not assign the swimmer. Keep skills, raft plans and local equipment available without clearing the selection.
 - **Course.** Keep every legal course visible. The water mark identifies the swimmer. Keep the final cold, hull, ration changes and loss visible while the public plays clear. Open Course details for the full cost breakdown. A flag only recommends a course to the named chooser. Keep the fatal order behind a separate question.
+- **Recovery.** Put the public find to the left of the swimmer’s held cards. Show the resulting hand and ration stock before commitment. Keep Leave the find clear of the confirmation target so that a double tap cannot commit it. The swimmer can change the tool to cut loose, but cannot undo the course.
+
+![Selecting canvas reveals the tool without hiding the launch cost](images/outfit-supplies.jpg)
 
 ![The selected swimmer on the sixth tide](images/decision-board.jpg)
 
 ![The course preview on a landscape phone](images/decision-chosen-phone.jpg)
 
+![Replacing a tool on a landscape phone](images/outfit-phone-swap.jpg)
+
 ### The rest of the voyage
 
 Show the immediate resource changes in the central slot. Keep them distinct from the settled course forecast. Ask for the recipient or refit decision before commitment. Keep the grip offset when dragging. Restore the previous forecast after a cancelled drop. Time the impact and sound from the confirmed public play.
-
-Salvage faces compare hull, cold per sailor and rations per sailor before and after the legal choice. Use the same ink resource markers as the equipment cards. Show the acquired equipment and both position effects separately from the immediate resource change. Keep the selection on the physical card itself.
 
 For version 24, unfold the illustrated navigation chart after salvage. Mark the three bearings with ink traces on the physical chart. Use the same map on all seats; only the helm can set a course. Show the bearing in the encounter heading after commitment. Do not disclose the hidden encounter order or private cards.
 

@@ -25,6 +25,7 @@ import { buoyClueCue } from "../audio-plan.ts";
 import { tableWatch } from "../table-reading.ts";
 import { across } from "./table.ts";
 import { chosen, choices, orders } from "./play.ts";
+import { fittings } from "./recover.ts";
 import { equipment } from "./outfit.ts";
 import { fatal, order } from "./crossing.ts";
 import { roster, skills } from "./portraits.ts";
@@ -503,6 +504,9 @@ export function book(c: Controller) {
       return;
     case "signals":
       signal(c);
+      break;
+    case "fittings":
+      fittings(c);
       break;
     case "equipment":
       v.hand.forEach((card, i) =>

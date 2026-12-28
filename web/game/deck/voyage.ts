@@ -1,54 +1,13 @@
 import { Controller } from "./controller.ts";
 import { harbour, boarding } from "./portraits.ts";
-import { chart, outfit } from "./outfit.ts";
+import { chart, salvage } from "./outfit.ts";
 import { plays } from "./play.ts";
 import { crossing, ending } from "./crossing.ts";
 import { book } from "./book.ts";
 import { audioSettings, toggleAudio } from "../../sound.ts";
-import { wrap, gold, danger, picture, text, ivory, teal } from "./ink.ts";
-import { rigs, tideName } from "@seventh-tide/rules";
-import { watchSeals } from "../survival-view.ts";
+import { gold, danger, picture, text } from "./ink.ts";
+import { recover } from "./recover.ts";
 
-function instruments(c: Controller) {
-  const { t, v } = c;
-  t.add({
-    id: "dial",
-    x: 122,
-    y: 84,
-    w: 244,
-    h: 149,
-    paint: (g) => {
-      const label = v.practice
-        ? "Drill " + v.practice.step + " / " + v.practice.steps
-        : tideName(v.tide);
-      text(g, label, 114, 31, 220, 26, gold);
-      watchSeals(v).forEach((seal, i) => {
-        g.fillStyle = seal.current ? gold : seal.done ? teal : "#435051";
-        g.beginPath();
-        g.arc(22 + 26 * i, 61, seal.current ? 9 : 6, 0, 7);
-        g.fill();
-      });
-      picture(g, "marker-hull.webp", 7, 83, 37, 37);
-      text(
-        g,
-        "Hull " + v.hull + "/5",
-        82,
-        102,
-        76,
-        23,
-        v.hull <= 1 ? danger : ivory,
-        "small",
-      );
-      picture(g, "marker-brace.webp", 125, 83, 37, 37);
-      text(g, "Brace " + v.brace, 199, 102, 74, 23, ivory, "small");
-      if (v.rig) text(g, rigs[v.rig].name, 122, 134, 212, 20, teal, "small");
-    },
-  });
-  if (v.assistSeats.length || v.helmAway)
-    t.button("help", "Crew cover", 111, 354, 189, () => c.open("assist"));
-  if (v.practice)
-    t.button("exit", "Exit drill", 126, 304, 189, () => c.s.endPractice());
-}
 function render(c: Controller) {
   const { t, v, s } = c;
   c.director.world(v);
@@ -94,22 +53,8 @@ function render(c: Controller) {
   else if (v.mode === "board") boarding(c);
   else if (v.mode === "event") crossing(c);
   else if (v.mode === "chart") chart(c);
-  else {
-    const title = v.mode === "salvage" ? "Salvage" : v.title;
-    t.label("title", title, 720, 37, 766, 43);
-    const forecast = v.practice?.hint ?? v.forecast;
-    t.add({
-      id: "subtitle",
-      cache: forecast,
-      x: 720,
-      y: 88,
-      w: 950,
-      h: 57,
-      paint: (g) => wrap(g, forecast, 475, 28, 931, 23, gold),
-    });
-    instruments(c);
-    outfit(c);
-  }
+  else if (v.mode === "salvage") salvage(c);
+  else if (v.mode === "recover") recover(c);
   t.add({
     id: "logbook",
     cache: "book",

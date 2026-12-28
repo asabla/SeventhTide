@@ -26,6 +26,7 @@ type Panel =
   | "practice"
   | "contracts"
   | "equipment"
+  | "fittings"
   | "signals"
   | "orders"
   | "choices"
@@ -119,7 +120,8 @@ export class Controller {
       if (
         this.panel === "fatal" ||
         this.panel === "choices" ||
-        this.panel === "breakdown"
+        this.panel === "breakdown" ||
+        this.panel === "fittings"
       )
         this.panel = undefined;
     }
@@ -133,7 +135,13 @@ export class Controller {
           "abyss-verdigris.webp",
         ])
           preparePicture(art);
-      if (v.mode === "salvage") preparePicture("voyage-chart.webp");
+      if (v.mode === "salvage") {
+        preparePicture("voyage-chart.webp");
+        for (const resource of ["hull", "cold", "ration"])
+          preparePicture("marker-ink-" + resource + ".webp");
+      }
+      if (v.mode === "recover")
+        for (const rig of v.rigMoves) preparePicture(rig.id + ".webp");
       if (v.mode === "chart" || v.mode === "board")
         for (const marker of ["ink-cold", "ink-ration", "ink-warning", "water"])
           preparePicture("marker-" + marker + ".webp");

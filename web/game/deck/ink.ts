@@ -73,6 +73,16 @@ export function print(
   return { sheet, missing: new Set(pending) };
 }
 
+type Style = "title" | "small" | "body";
+function font(size: number, style: Style) {
+  return (
+    (style === "body" ? "400 " : "700 ") +
+    size +
+    "px " +
+    (style === "small" ? '"Barlow Condensed"' : "Alegreya")
+  );
+}
+
 export function text(
   g: Brush,
   str: string,
@@ -81,14 +91,10 @@ export function text(
   width: number,
   size: number,
   color = ivory,
-  style: "title" | "small" | "body" = "title",
+  style: Style = "title",
   align: CanvasTextAlign = "center",
 ) {
-  g.font =
-    (style === "body" ? "400 " : "700 ") +
-    size +
-    "px " +
-    (style === "small" ? '"Barlow Condensed"' : "Alegreya");
+  g.font = font(size, style);
   g.textAlign = align;
   g.textBaseline = "middle";
   if (color !== ink) {
@@ -113,9 +119,9 @@ export function wrap(
   color = ink,
   lines = 2,
   align: CanvasTextAlign = "center",
-  style: "title" | "body" = "body",
+  style: Style = "body",
 ) {
-  g.font = (style === "title" ? "700 " : "400 ") + size + "px Alegreya";
+  g.font = font(size, style);
   const rows: string[] = [];
   let line = "";
   for (const word of str.split(" ")) {

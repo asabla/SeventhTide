@@ -1,7 +1,7 @@
 import { rigs, tideName } from "@seventh-tide/rules";
 import { crewPlayStatus } from "../crew-handoff.ts";
 import { rosterY, RAIL } from "../layout.ts";
-import type { Card } from "../model.ts";
+import type { Card, Player } from "../model.ts";
 import { tableWatch } from "../table-reading.ts";
 import type { Controller } from "./controller.ts";
 import {
@@ -38,11 +38,13 @@ export function horizon(
   const { v, t } = c;
   const { title, detail, compact } = heading;
   const tide =
-    v.mode === "chart"
-      ? "The voyage"
-      : v.practice
-        ? "Drill " + v.practice.step + " / " + v.practice.steps
-        : tideName(v.tide);
+    v.mode === "salvage" && !v.practice
+      ? "Salvage"
+      : v.mode === "chart"
+        ? "The voyage"
+        : v.practice
+          ? "Drill " + v.practice.step + " / " + v.practice.steps
+          : tideName(v.tide);
   t.add({
     id: "objective",
     x: 398,
@@ -85,7 +87,7 @@ export function horizon(
     },
   });
   const links: Link[] =
-    v.mode === "chart"
+    v.mode === "chart" || v.mode === "salvage" || v.mode === "recover"
       ? []
       : [["watchNotes", "Watch notes", () => c.open("notes")]];
   links.concat(heading.links ?? []).forEach(([id, label, action], index) => {
@@ -193,6 +195,21 @@ export function company(c: Controller) {
   });
 }
 
+export function waitingSailor(c: Controller, sailor: Player, task: string) {
+  c.t.add({
+    id: "waitingSailor",
+    x: 535,
+    y: 545,
+    w: 630,
+    h: 344,
+    paint: (g) => {
+      picture(g, sailor.id + "-badge.webp", 218, 8, 194, 194, 97);
+      text(g, sailor.name, 315, 244, 560, 44, gold);
+      text(g, task, 315, 302, 600, 30);
+    },
+  });
+}
+
 export function ship({ v, t }: Controller) {
   t.add({
     id: "ship",
@@ -228,11 +245,12 @@ export function decisionRail(
   title: string,
   detail: string,
   color = ivory,
+  y = 587,
 ) {
   c.t.add({
     id: "instruction",
     x: 1195,
-    y: 587,
+    y,
     w: 332,
     h: 132,
     paint: (g) => {
