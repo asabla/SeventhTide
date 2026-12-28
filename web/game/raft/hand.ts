@@ -178,7 +178,13 @@ function playArea(c: Controller, card?: Card) {
   const grip = idle && !v.practice ? v.sighting?.tackle : undefined;
   const caption =
     grip && v.sighting ? v.sighting.name + " · " + objective(v) : r.detail;
-  const jobs = grip ? rigOrders(v) : [];
+  const bell =
+    idle &&
+    !v.practice &&
+    v.sighting?.id === "mimic" &&
+    v.sighting.ward &&
+    v.clue.includes("→");
+  const jobs = grip ? rigOrders(v) : bell ? [v.clue] : [];
   const heading = fatal ? r.mark : r.caution;
   t.add({
     id: "choice",

@@ -1,3 +1,12 @@
+import { flame, mimicMotion } from "../web/game/raft/mimic-motion.ts";
+import {
+  mimicCourse,
+  commonMimicCourse,
+  mimicWarning,
+  mimicResult,
+} from "../web/game/mimic-reading.ts";
+import { courseReading } from "../web/game/raft/course-reading.ts";
+import { handReading } from "../web/game/hand-reading.ts";
 import { mawMotion } from "../web/game/raft/maw-motion.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -349,7 +358,7 @@ await test("real counter and attack histories emit their own confirmed reaction 
     );
     assert.equal(audio.length, 1, key);
     assert.equal(audio[0]?.delay, reaction.delay / 1000, key);
-    assert.equal(audio[0]?.pan, 0, key);
+    assert.equal(audio[0]?.pan, reaction.id === "mimic" ? 0.55 : 0, key);
     assert.equal(creatureReaction(current, current), undefined, key);
     assert.equal(creatureReaction(undefined, current), undefined, key);
     assert.equal(
@@ -428,4 +437,95 @@ await test("the Maw keeps its grip until release and withdraws with the confirme
   const ward = { ...cue, kind: "ward" } as const;
   assert.equal(mawMotion("held", ward, 0, false).reach, closing.reach);
   assert.deepEqual(mawMotion("held", ward, 1040, false), held);
+});
+
+await test("the Mimic copies the lamp, falls back under brace and disappears on release", () => {
+  const resting = mimicMotion("gripping", undefined, 0, 900);
+  const distant = mimicMotion("following", undefined, 0, 900);
+  const held = mimicMotion("held", undefined, 0, 900);
+  assert.ok(resting.scale > distant.scale && distant.scale > held.scale);
+  assert.equal(resting.light, flame(540));
+  const f = creatureReactionReplays["mimic-counter"];
+  const before = f.history.reduce(play, start(f.seed, f.version));
+  const release = creatureReaction(
+    project(before),
+    project(play(before, f.choice)),
+  );
+  assert.equal(release?.from, "following");
+  assert.deepEqual(mimicMotion("diverted", release, 900, 900), distant);
+  const cue = {
+    id: "mimic",
+    kind: "release",
+    delay: 100,
+    duration: 800,
+    cue: "mimic-release",
+  } as const;
+  assert.equal(mimicMotion("diverted", cue, 800, 900).opacity, 1);
+  assert.equal(mimicMotion("diverted", cue, 400, 900).opacity, 0.5);
+  assert.equal(mimicMotion("diverted", cue, 0, 900).light, 0);
+  assert.equal(mimicMotion("diverted", cue, 800, 0).opacity, 0);
+  const strike = { ...cue, kind: "attack", cue: "mimic-attack" } as const;
+  const still = mimicMotion("closing", undefined, 0, 0);
+  assert.deepEqual(mimicMotion("closing", strike, 700, 0), still);
+  assert.ok(mimicMotion("closing", strike, 400, 900).x < still.x);
+});
+
+await test("the Mimic names the held ration before and after the order", () => {
+  const f = creatureReactionReplays["mimic-attack"];
+  const s = f.history.reduce(play, start(f.seed, f.version));
+  const event = project(s);
+  assert.match(commonMimicCourse(event), /Nell’s ration/);
+  const chain = event.routes.find((r) => r.id === "chain");
+  assert.ok(chain);
+  assert.match(courseReading(event, chain).price, /Nell \+2 rations/);
+  assert.match(courseReading(event, chain).mimic, /steals Nell’s ration/);
+  assert.doesNotMatch(courseReading(event, chain).price, /−1 ration/);
+  assert.match(mimicResult(project(play(s, f.choice))), /stole Nell’s ration/);
+  const board = project(
+    f.history.slice(0, -4).reduce(play, start(f.seed, f.version)),
+  );
+  assert.match(mimicWarning(board, board.crew[0]), /Mara risks 1 extra cold/);
+  assert.match(mimicWarning(board, board.crew[2]), /Nell risks 1 held ration/);
+});
+
+await test("the grip prints belong to the Mimic and only the raft can draw it away", () => {
+  const f = creatureReactionReplays["grip-ready"];
+  const grip = project(f.history.reduce(play, start(f.seed, f.version)));
+  assert.deepEqual(
+    grip.routes.map((r) => courseReading(grip, r).art),
+    ["watch-mimic-pry.webp", "watch-mimic-cut.webp", "watch-mimic-haul.webp"],
+  );
+  assert.deepEqual(
+    grip.routes.map((r) => mimicCourse(grip, r)),
+    ["Mimic lets go", "Mimic follows", "Mimic follows"],
+  );
+  const counter = creatureReactionReplays["mimic-counter"];
+  const before = counter.history
+    .slice(0, -1)
+    .reduce(play, start(counter.seed, counter.version));
+  for (const seat of [0, 2]) {
+    const hand = project(play(before, "swim-" + seat));
+    const lantern = hand.hand.find((c) =>
+      c.moves.some((m) => m.id === counter.choice),
+    );
+    assert.ok(lantern);
+    assert.equal(
+      handReading(hand, lantern).detail.includes("Draw the Mimic away"),
+      seat === 2,
+    );
+  }
+});
+
+await test("an empty swimmer pays cold before recovery", () => {
+  const s = setup("course-refuge", 34);
+  assert.ok(s.crew[0]);
+  s.crew[0].food = 0;
+  s.phase = "event";
+  s.acted = [0, 1, 2];
+  const event = project(s);
+  const route = event.routes.find((r) => r.breakdown.water.creature);
+  assert.ok(route);
+  assert.match(mimicCourse(event, route), /Mara \+1 cold/);
+  const after = project(play(s, route.id));
+  assert.match(mimicResult(after), /Mara \+1 cold/);
 });

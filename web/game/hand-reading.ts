@@ -1,4 +1,4 @@
-import { coldLimit, gripToolNames } from "@seventh-tide/rules";
+import { creatures, coldLimit, gripToolNames } from "@seventh-tide/rules";
 import { objective, tableWatch } from "./table-reading.ts";
 import { playPreview } from "./play-preview.ts";
 import { waitingHumans } from "./crew-handoff.ts";
@@ -100,6 +100,12 @@ export function handReading(v: GameView, card?: Card) {
         ? actor.name + " drops to " + r.after + " cold"
         : r.label + " " + r.before + " → " + r.after;
     });
+  const drawsOff =
+    v.sighting?.id === "mimic" &&
+    (v.sighting.ward || v.sighting.state === "crossing") &&
+    v.me !== v.swimmer &&
+    card.moves.some((m) => m.card === creatures.mimic.counter);
+  if (drawsOff) details.unshift("Draw the Mimic away");
   const detail =
     card.restriction ||
     details.join(" · ") ||

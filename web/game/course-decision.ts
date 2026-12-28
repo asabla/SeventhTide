@@ -1,3 +1,4 @@
+import { mimicCourse, commonMimicCourse } from "./mimic-reading.ts";
 import type { EncounterRequirement } from "@seventh-tide/rules";
 import type { GameView } from "./model.ts";
 import { routeDanger } from "./model.ts";
@@ -78,7 +79,10 @@ export function coursePrompt(v: GameView, route?: GameView["routes"][number]) {
     return {
       title,
       instruction,
-      detail: [warning, v.practice?.hint ?? v.forecast]
+      detail: [
+        warning,
+        v.practice?.hint ?? (commonMimicCourse(v) || v.forecast),
+      ]
         .filter(Boolean)
         .join(". "),
     };
@@ -100,7 +104,7 @@ export function coursePrompt(v: GameView, route?: GameView["routes"][number]) {
       ? "Gain " + f.ration + (f.ration === 1 ? " ration" : " rations")
       : "",
     f.rationSpent ? "Spend " + f.rationSpent + " held ration" : "",
-    f.pursuitRation ? "Mimic steals 1 ration" : "",
+    mimicCourse(v, route),
     f.braceUsed ? "Spend " + f.braceUsed + " brace" : "",
     f.finalePrepared ? "Crossing prepared" : "",
     route.breakdown.channelMarked ? "Mark safe channel" : "",

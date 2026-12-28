@@ -1,3 +1,4 @@
+import { mimicWarning } from "./mimic-reading.ts";
 import type { GameView } from "./model.ts";
 import type { Card } from "./model.ts";
 import {
@@ -84,6 +85,13 @@ export function objective(v: GameView) {
     if (tackle.line) return "Rig the raft tackle to pry it loose.";
     return "Rig both tools to pry it loose.";
   }
+  const mimic = mimicWarning(
+    v,
+    v.swimmer === null ? undefined : v.crew[v.swimmer],
+  );
+  if (mimic && !(v.tide === 8 && v.finalePrepared)) return mimic;
+  if (v.sighting?.id === "mimic" && v.sighting.state === "held")
+    return "Brace holds off the Mimic this watch.";
   if (v.title === "The glass sea") return v.forecast;
   if (v.clue.includes("→")) return v.clue;
   if (v.tide === 8 && v.clue) return v.clue;
