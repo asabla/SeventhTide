@@ -1,4 +1,3 @@
-import { CANVAS, Game, Scene } from "phaser";
 import seaUrl from "./assets/first-water.jpg";
 import lanternsUrl from "./assets/answering-light.jpg";
 import reefUrl from "./assets/answering-light-reef.webp";
@@ -25,43 +24,29 @@ const framing = {
 
 // The image below the canvas is also the first paint while the engine loads.
 export function mountSea(frame: HTMLElement, parent: HTMLElement) {
-  let backdrop: Phaser.GameObjects.Image;
+  const images = {
+    "wreck-field": seaUrl,
+    approach: lanternsUrl,
+    reef: reefUrl,
+    pursuit: pursuitUrl,
+    "sea-pursuit": seaPursuitUrl,
+    wake: wakeUrl,
+    buoy: buoyUrl,
+    grip: gripUrl,
+    locker: lockerUrl,
+    undertow: undertowUrl,
+  };
+  const backdrop = new Image();
+  const canvas = document.createElement("canvas");
+  const brush = canvas.getContext("2d");
+  parent.appendChild(canvas);
+  let current = "";
+  backdrop.addEventListener("load", paint);
   const lights = parent.querySelector<HTMLElement>("#lantern-glows");
   const motion = parent.querySelector<HTMLElement>("#wake-motion");
   const pursuitMotion = parent.querySelector<HTMLElement>("#pursuit-motion");
-  class SeaScene extends Scene {
-    preload() {
-      this.load.image("wreck-field", seaUrl);
-      this.load.image("approach", lanternsUrl);
-      this.load.image("reef", reefUrl);
-      this.load.image("pursuit", pursuitUrl);
-      this.load.image("sea-pursuit", seaPursuitUrl);
-      this.load.image("wake", wakeUrl);
-      this.load.image("buoy", buoyUrl);
-      this.load.image("grip", gripUrl);
-      this.load.image("locker", lockerUrl);
-      this.load.image("undertow", undertowUrl);
-    }
-    create() {
-      backdrop = this.add.image(0, 0, "wreck-field").setOrigin(0, 0);
-      paint();
-    }
-  }
-
-  const game = new Game({
-    type: CANVAS,
-    parent,
-    width: Math.max(1, parent.clientWidth),
-    height: Math.max(1, parent.clientHeight),
-    banner: false,
-    transparent: true,
-    audio: { noAudio: true },
-    input: { keyboard: false, mouse: false, touch: false, gamepad: false },
-    scene: SeaScene,
-  });
-
   function paint() {
-    if (!backdrop) return;
+    if (!brush) return;
     const width = parent.clientWidth;
     const height = parent.clientHeight;
     if (!width || !height) return;
@@ -86,36 +71,40 @@ export function mountSea(frame: HTMLElement, parent: HTMLElement) {
                     ? "sea-pursuit"
                     : "wreck-field";
     const [x, y] = framing[texture];
-    backdrop.setTexture(texture);
-    const scale = Math.max(width / backdrop.width, height / backdrop.height);
-    game.scale.resize(width, height);
-    backdrop.setScale(scale);
-    backdrop.setPosition(
-      (width - backdrop.displayWidth) * x,
-      (height - backdrop.displayHeight) * y,
-    );
     if (lights) lights.hidden = !landing;
     if (motion) motion.hidden = !wake || landfall === "lost";
     if (pursuitMotion) pursuitMotion.hidden = !frame.dataset.seaPursuit;
+    if (current !== texture) {
+      current = texture;
+      backdrop.src = images[texture];
+    }
+    if (!backdrop.complete || !backdrop.naturalWidth) return;
+    const scale = Math.max(
+      width / backdrop.naturalWidth,
+      height / backdrop.naturalHeight,
+    );
+    const w = backdrop.naturalWidth * scale,
+      h = backdrop.naturalHeight * scale;
+    const left = (width - w) * x,
+      top = (height - h) * y;
+    canvas.width = width;
+    canvas.height = height;
+    brush.drawImage(backdrop, left, top, w, h);
     for (const overlay of [lights, motion, pursuitMotion]) {
       if (!overlay || overlay.hidden) continue;
-      overlay.style.left = backdrop.x + "px";
-      overlay.style.top = backdrop.y + "px";
-      overlay.style.width = backdrop.displayWidth + "px";
-      overlay.style.height = backdrop.displayHeight + "px";
+      overlay.style.left = left + "px";
+      overlay.style.top = top + "px";
+      overlay.style.width = w + "px";
+      overlay.style.height = h + "px";
     }
-    // This scene only changes on a turn or resize. Stop rendering between them.
-    game.loop.wake();
-    game.events.once("postrender", () => game.loop.sleep());
   }
-
   const observer = new ResizeObserver(paint);
   observer.observe(parent);
   if (import.meta.hot)
     import.meta.hot.dispose(() => {
       observer.disconnect();
-      game.loop.wake();
-      game.destroy(true);
+      backdrop.removeEventListener("load", paint);
+      canvas.remove();
     });
   return paint;
 }

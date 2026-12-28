@@ -1,6 +1,6 @@
 # Playing Seventh Tide
 
-The desktop game is a Phaser table. Use Tab and Shift+Tab to focus controls, Enter or Space to activate, Escape to cancel a prompt or selection, and F2 to open the semantic ledger.
+Play in landscape. Drag equipment into the middle slot or select a card or crew action and activate the slot. Review the recipient or ration cost when prompted. Use Tab and Shift+Tab to focus controls, Enter or Space to activate, Escape to cancel a prompt or selection, and F2 to open the semantic ledger.
 
 Keep the raft afloat and all three sailors warm through the outer breakers and final crossing of tide seven. The voyage ends when a watch settles with zero hull or any sailor at five or more cold. Critical cold during the plays is not yet fatal: the crew can still warm the sailor before the course settles. Older saved voyages use the rules of their original deal.
 
@@ -10,6 +10,10 @@ Keep the raft afloat and all three sailors warm through the outer breakers and f
 - **Invite one friend** gives your friend the second seat, with the third sailor as a bot. **Invite two friends** gives each friend a seat. Share the private links in the crew lobby. A seat shows **Joined** when its player opens the link. You can start with open seats and friends can still join later.
 
 Use the [local quick start](../README.md#run-locally) for solo play or [start the multiplayer server](hosting.md) to play with friends.
+
+Select a portrait to change the crew. **Practice** offers an opening watch and a final crossing. Practice leaves your saved voyage and journal intact. In a crew voyage, the **Signals** menu lets you propose an action before the helm chooses a swimmer. A flag and an offer to swim are separate choices.
+
+![A volunteer with a plan to brace from the water on a landscape phone](images/atlantic-boarding.jpg)
 
 ## Chart the voyage (version 24)
 
@@ -39,7 +43,7 @@ From rules version 19, each sailor has a signature action. It uses their turn, k
 - **Ivo** can **Caulk the seam** from the raft when the hull is damaged. Restore 1 hull without taking cold.
 - **Nell** can **Call the lull** from the raft. The swimmer takes 1 less cold from exposure this tide. Cold charged by the chosen route still applies.
 
-Open **Rules** to look up the encounter rules for your voyage. The manual opens to the current phase and its chapter tabs let you jump to a topic. The version on each spread identifies current or archived rules. Open **Entries** to read the crew’s previous plays and tide results.
+Open **Logbook** and select **Voyage rules** to look up the encounter rules for your voyage. The manual opens to the current phase and **Previous** and **Next** turn the pages. The version on each spread identifies current or archived rules. Open **Voyage entries** to read the crew’s previous plays and tide results.
 
 ## Retain and combine equipment (version 25)
 

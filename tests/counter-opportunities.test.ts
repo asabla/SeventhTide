@@ -117,14 +117,15 @@ await test("the extra rigging order fits the spacious crew action tray", () => {
   for (let n = 1; n <= 5; n++) {
     const rows = crewActionPlaces(n);
     assert.equal(rows.length, n);
-    assert.ok(
-      rows.every(
-        (row, i) =>
-          row.y + row.h <= 832 &&
-          row.x >= 300 &&
-          row.x + row.w <= 1300 &&
-          (i < 2 || row.y > (rows[i - 2]?.y ?? 0) + (rows[i - 2]?.h ?? 0)),
-      ),
-    );
+    for (const [i, row] of rows.entries()) {
+      assert.ok(row.y - row.h / 2 > 500 && row.y + row.h / 2 <= 810);
+      assert.ok(row.left ? row.x + row.w / 2 < 455 : row.x - row.w / 2 > 985);
+      for (const other of rows.slice(i + 1)) {
+        assert.ok(
+          Math.abs(other.x - row.x) > (row.w + other.w) / 2 ||
+            Math.abs(other.y - row.y) > (row.h + other.h) / 2,
+        );
+      }
+    }
   }
 });

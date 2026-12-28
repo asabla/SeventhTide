@@ -8,7 +8,7 @@ If npm reports an unreviewed dependency install script, review it before you rec
 
 Run `mise exec -- npm run dev` for Vite’s development server with live updates. `mise exec -- npm start` serves the production build on port 4173. The browser keeps a separate solo save for each origin, including each port. See [Hosting](hosting.md) for server and PostgreSQL configuration.
 
-- [`web/`](../web/) contains the client. The Phaser game at `/` starts from its own scene and typed session. The separate ledger at `/ledger.html` supplies a semantic alternative.
+- [`web/`](../web/) contains the client. The landscape game at `/` uses Three.js and a typed session. The separate ledger at `/ledger.html` supplies a semantic alternative.
 - [`packages/rules/`](../packages/rules/) contains the shared TypeScript rules for solo play and the voyage API.
 - [`server/`](../server/) contains the Fastify service, voyage routes, and database migrations.
 - [`tests/`](../tests/) covers shared rules, browser saves, and the voyage API with PostgreSQL.
@@ -19,7 +19,13 @@ Follow [the repository conventions](../AGENTS.md) and review player-facing chang
 
 ### Landscape game engine
 
-The shared Phaser game uses a 1600 × 900 landscape stage on monitors and phones. Phaser fits the stage to the safe viewport without stretching assets and selects WebGL or Canvas. The [session](../web/game/session.ts) owns saved runs, room synchronization, and legal move submission. The [view model](../web/game/model.ts) projects the private hand and the public crew from the shared rules or authenticated snapshot. It does not read HTML. The [scene](../web/game/scene.ts) controls input and transitions. [Surface primitives](../web/game/surface.ts) draw physical cards, materials, controls and their animations. [Layout functions](../web/game/layout.ts) determine the fan and seat-relative play area.
+The [session](../web/game/session.ts) owns saved runs, room synchronization and legal move submission. The [view model](../web/game/model.ts) projects the local hand and public crew. The [controller](../web/game/deck/controller.ts) updates the table from this projection. Keep the game independent of ledger HTML.
+
+The [stage](../web/game/world/stage.ts) fits a 1440 × 810 play area inside the safe viewport. Its inverse transform maps pointer positions to the same coordinates on a monitor and a phone. The [table](../web/game/deck/table.ts) owns focus, drag capture, movement and the printed faces. The [director](../web/game/deck/direction.ts) reacts to confirmed changes. A frame cannot submit a move. Keep card text and hit areas in these shared modules.
+
+WebGL 2 uses an orthographic Three.js camera, a lit launch and a sea shader. If WebGL 2 is unavailable, the [Canvas renderer](../web/game/world/painted.ts) composites the same pieces over offline renders of the launch. Both renderers use the same weather, motion preference and voyage state. See the [Blender export instructions](../art/README.md#the-launch-and-the-abyss). Check both paths after changing the world. The hardware renderer loads in a separate chunk.
+
+![The chart in the WebGL renderer](images/atlantic-webgl.jpg)
 
 F2 or the Logbook opens the separate accessible ledger and preserves the room and saved voyage. A narrow portrait viewport prompts the player to rotate, or explicitly open the ledger. The query `?presentation=ledger` opens the ledger directly. Its Game view link returns to the same voyage. The game build has relative asset URLs so a native webview can serve it from a local origin. Multiplayer still requires the same-origin service and PostgreSQL.
 
