@@ -106,11 +106,18 @@ export function orderOnSky(
     c.t.button("clear", "Cancel", 504, 253, 184, () => c.select(""), false, 85);
 }
 
-export function slip(g: Brush, w: number, h: number, active: boolean) {
+export function slip(
+  g: Brush,
+  w: number,
+  h: number,
+  active: boolean,
+  actionable = true,
+) {
   cut(g, w, h, ivory);
   g.lineWidth = active ? 7 : 2;
   g.strokeStyle = active ? redInk : ink;
   g.stroke();
+  if (!actionable) return;
   g.fillStyle = redInk;
   const x = w - 31,
     y = h / 2;
