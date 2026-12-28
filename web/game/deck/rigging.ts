@@ -17,6 +17,7 @@ export function handSky(c: Controller, selected?: Card) {
   const height = 281;
   t.add({
     id: "handSky",
+    cache: JSON.stringify([mark, title, detail, context, caution, !!selected]),
     x: 365,
     y: 12 + height / 2,
     w: 630,
@@ -232,6 +233,7 @@ export function handFooter(c: Controller) {
       w,
       h: 84,
       action: open,
+      cache: label,
       paint(g) {
         text(g, label, w / 2, 39, w - 10, 30, ivory, "small");
         const length = Math.min(g.measureText(label).width + 14, w - 6);

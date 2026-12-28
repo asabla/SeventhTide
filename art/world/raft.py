@@ -9,7 +9,7 @@ import bpy
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 art = Path(__file__).resolve().parents[1]
-out = art.parent / "web/assets"
+out = art / "world"
 rng = random.Random(1898)
 scene = bpy.context.scene
 width, height = 16.4, 5.68

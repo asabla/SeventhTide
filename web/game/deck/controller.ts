@@ -1,11 +1,10 @@
 import { preparePicture } from "./ink.ts";
-import { practiceScenarios } from "../practice.ts";
 import { manualPage } from "../../playing-guide.ts";
 
 import { Director } from "./direction.ts";
 import type { CrewIntent } from "../../../shared/crew-signals.ts";
 import { VoyageSession } from "../session.ts";
-import { projectGame, toolKey, type GameView } from "../model.ts";
+import { projectGame, type GameView } from "../model.ts";
 import { animationPrior } from "../motion-plan.ts";
 import { seaState } from "../weather-plan.ts";
 import { voyageCues } from "../audio-plan.ts";
@@ -127,44 +126,10 @@ export class Controller {
         this.panel = undefined;
     }
     if (!prior || prior.mode !== v.mode) {
-      if (v.mode === "setup" || v.mode === "lobby")
-        for (const art of [
-          "storm-salvage.webp",
-          ...practiceScenarios.map((scenario) => scenario.art),
-          "voyage-book.webp",
-        ])
-          preparePicture(art);
-      if (v.mode === "salvage") {
-        preparePicture("voyage-chart.webp");
-        for (const resource of ["hull", "cold", "ration"])
-          preparePicture("marker-ink-" + resource + ".webp");
-      }
-      if (v.mode === "recover")
-        for (const rig of v.rigMoves) preparePicture(rig.id + ".webp");
-      if (v.mode === "chart" || v.mode === "board")
-        for (const marker of ["ink-cold", "ink-ration", "ink-warning", "water"])
-          preparePicture("marker-" + marker + ".webp");
-      if (v.mode === "board" || v.mode === "cards") {
-        // The swimmer is undecided. Warm both faces of the local hand only.
-        if (v.mode === "board") {
-          for (const { art } of v.hand) {
-            if (art.startsWith("salvage:"))
-              preparePicture("storm-salvage.webp");
-            else {
-              preparePicture(art.replace("-water.", "-raft."));
-              preparePicture(art.replace("-raft.", "-water."));
-            }
-          }
-          for (const action of ["float", "lash", "feed", "haul", "sound"])
-            preparePicture(toolKey(action));
-        }
-        for (const sailor of v.crew) {
-          preparePicture(sailor.id + "-badge.webp");
-          preparePicture(sailor.id + ".webp");
-        }
-        for (const art of ["marker-cold.webp", "marker-ration.webp"])
-          preparePicture(art);
-      }
+      // Tools, supplies and charts print from vector blocks. Only warm
+      // portraits that can appear in the next crew decision.
+      if (v.mode === "chart" || v.mode === "board" || v.mode === "cards")
+        for (const sailor of v.crew) preparePicture(sailor.id + "-badge.webp");
     }
     this.v = v;
     this.director.sync(prior, v);

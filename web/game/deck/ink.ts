@@ -1,3 +1,4 @@
+import { coal, bone } from "../woodcut/palette.ts";
 import { cut, impression } from "./stock.ts";
 import { brush } from "../world/surface.ts";
 import { assets } from "../art.ts";
@@ -5,11 +6,11 @@ const names = new Map(assets.map((a) => [a.name, a.url]));
 const ready = new Set<string>();
 const pictures = new Map<string, HTMLImageElement>();
 const failed = new Set<string>();
-export const ivory = "#efdfbb",
+export const ivory = bone,
   gold = "#f4dfb9",
   teal = "#acd5ca",
   danger = "#ff9781",
-  ink = "#0b2227",
+  ink = coal,
   redInk = "#a32617",
   greenInk = "#104944";
 export type Brush = CanvasRenderingContext2D;

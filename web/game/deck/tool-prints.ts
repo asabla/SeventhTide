@@ -1,11 +1,11 @@
+import { coal, bone, blood } from "../woodcut/palette.ts";
+export { coal, bone, blood };
 import type { equipmentPreview } from "@seventh-tide/rules";
 import { equipmentKey } from "../model.ts";
 
 // The 180 × 136 block fits beneath the eyelet of a 221 × 348 tag.
 // Leave prices, effects and crew names to the typesetter.
-export const coal = "#0b2227",
-  bone = "#efdfbb",
-  blood = "#bb3121";
+
 type CardId = Parameters<typeof equipmentPreview>[0];
 interface Cut {
   d: string;

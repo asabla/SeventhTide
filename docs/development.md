@@ -23,7 +23,7 @@ The [session](../web/game/session.ts) owns saved runs, room synchronization and 
 
 The [stage](../web/game/world/stage.ts) fits a 1440 × 810 play area inside the safe viewport. Its inverse transform maps pointer positions to the same coordinates on a monitor and a phone. The [table](../web/game/deck/table.ts) owns focus, drag capture, movement and the printed faces. The [director](../web/game/deck/direction.ts) reacts to confirmed changes. A frame cannot submit a move. Keep card text and hit areas in these shared modules.
 
-WebGL 2 uses an orthographic Three.js camera, a lit launch and a sea shader. If WebGL 2 is unavailable, the [Canvas renderer](../web/game/world/painted.ts) composites the same pieces over offline renders of the launch. Both renderers use the same weather, motion preference and voyage state. See the [Blender export instructions](../art/README.md#the-launch-and-the-abyss). Check both paths after changing the world. The hardware renderer loads in a separate chunk.
+The [woodcut](../art/README.md#living-woodcut) uses the same printed layers for WebGL 2 and the [Canvas renderer](../web/game/world/painted.ts). The Three.js camera is orthographic. Both renderers use the same cut edges, weather, motion preference and voyage state. Check both paths after changing the world. The hardware renderer loads in a separate chunk.
 
 ![The chart in the WebGL renderer](images/atlantic-webgl.jpg)
 
