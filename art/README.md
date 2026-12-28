@@ -1,17 +1,42 @@
 # Art direction
 
+## Living woodcut
+
+The playable scene is an original side view through the water. Use coal `#0b2227`, bone `#efdfbb` and vermilion `#bb3121` for the print. Preserve the silhouette when the red ink disappears. A raised edge, a name and a written consequence must still identify the choice. See the [interactive study](../exploration/woodcut/) for the composition and the [UX guide](../docs/ux.md#read-the-table) for the actual game checks.
+
+### Author a print
+
+| Source                                                                                                                              | What to change                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [World](../web/game/woodcut/world.ts) and [printing tools](../web/game/woodcut/block.ts)                                            | Set the layer order, crop, cache key and pivot. Draw in the shared 1440 × 810 coordinates. Keep the sky clear for orders on the left and the Logbook on the right.                                    |
+| [Sea](../web/game/woodcut/sea.ts) and [landfall](../web/game/woodcut/landfall.ts)                                                   | Draw the waterline near y = 320. Extend both inks through the margins. Show the current hull damage and the assigned swimmer. Reserve the broken raft for zero hull.                                  |
+| [Watches](../web/game/woodcut/watches.ts), [creatures](../web/game/woodcut/creatures.ts) and [Iron Maw](../web/game/woodcut/maw.ts) | Place each threat relative to the swimmer. Draw the moving part separately. Turn the jaw around its hinge, the lure around its stalk and the eye in its socket. Inspect both limits of travel.        |
+| [Tools](../web/game/deck/tool-prints.ts), [tags](../web/game/deck/tag.ts) and [chart](../web/game/deck/landmarks.ts)                | Cut equipment on a 180 × 136 grid. Use the same mark for the raft and water roles. Register supplies separately. Keep the hole, illustration, live name, effect and price clear at the smallest size. |
+
+These paths are the artwork source. Use deterministic cuts. A menu redraw must leave every hatch in the same place. Keep moving pieces independent of the text and input targets. For a new bitmap, keep the full source and its provenance in `art/`. Record the prompt for generated art. Export the smaller game image into `web/assets/` and inspect the crop at play size. The [stock painter](../web/game/deck/stock.ts) limits imported images to 768 pixels wide and caches a tonal print per image. The ledger can still use the original colours.
+
+### Budget the layers
+
+The [table](../web/game/deck/table.ts) paints a face when its content changes. Keep the piece ID stable. Include every value that changes the printed pixels in its cache key. Move or rotate the face in the animation callback. Changing the texture every frame forces a new upload. Keep the transparent bounds tight and test outlines on both inks.
+
+The [painter](../web/game/deck/ink.ts) uses up to 1.6 pixels per unit and limits sheet width to 2048 pixels. The sea covers 2420 × 1210 units on a 2048 × 1024 sheet. This takes 8 MiB for one RGBA copy before mipmaps. Count the source canvas and GPU storage separately. Reuse the paper grain tile and half-size rain layers. Measure the first draw and repeated room updates on the target device before adding another large layer.
+
+The [WebGL renderer](../web/game/world/hardware.ts) uses an orthographic Three.js camera. The [Canvas fallback](../web/game/world/painted.ts) draws the same ordered faces. Both use [one paper contour](../web/game/world/thickness.ts), with three units of thickness visible on a turn. Inspect the clipped corners, shadow, edge-on silhouette and reverse face in both paths. See [motion and sound](../docs/ux.md#motion-and-sound) for the clocks.
+
+### Source archive
+
+The remaining sections record source paintings, original prompts, ledger imagery and earlier studies. Some filenames still identify encounters in the game model. Check the print mapping before changing a bitmap. The production sky, sea and creatures come from the paths above.
+
 ## The launch and the abyss
 
-Use Blender 4.3.2 from the repository root. The game loads the checked-in exports. A game build does not require Blender.
+The earlier 3D table is archived. The live game does not load its oak model or offline render. To reproduce the study, run Blender 4.3.2 from the repository root.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 --python art/world/raft.py
 mise exec -- node --test tests/launch.test.ts
 ```
 
-[The launch](world/raft.py) models three uneven boards with rolled edges and iron studs. The camera looks along the negative Z axis. Each board uses a strip of the same [oak painting](tarred-oak.png). The rope and cleat stay in the margins of the painting. Keep the texture aligned with the seams. Export the painting as `web/assets/tarred-oak.webp` at quality 91 for the Three.js material. The script writes `launch.glb` and the matching orthographic `oak-launch.webp` for Canvas.
-
-The [deck pose](../web/game/world/deck-pose.ts) sets the size, roll and light for both paths. Check the timber lip at scene Y 320. Keep the upper surface clear for the crew, hand and hull readings. The [director](../web/game/deck/direction.ts) frames the encounter painting beyond the timber. Keep the creature, crew and wreck at the same scale within that painting. Check a wide screen and a taller window before changing the crop.
+[The model script](world/raft.py) maps the [oak painting](tarred-oak.png) across three boards. It exports [the model](world/launch.glb) and [the matching orthographic render](world/oak-launch.webp) beside the script. The [overhead study](../exploration/wreck/) still uses the oak and abyss textures.
 
 The original oak plate used this prompt.
 
@@ -19,7 +44,7 @@ The original oak plate used this prompt.
 
 ## The abyss table
 
-The illustrated table uses three original generated source plates. Runtime WebPs are in `web/assets/`. The card face and card back share a single source plate cut at the exact half. The metal surfaces are separate crops of a second atlas. All typography, rules, gauges, borders and animation use the shared deck renderer.
+The earlier table used three generated plates. The card face and back share one plate cut at the centre. The metal surfaces use separate crops of a second atlas.
 
 - [Abyss table](abyss-table.png). Prompt: “Original production game background for Seventh Tide, a gritty late Victorian maritime occult horror card game. Wide 16:10, a single uninterrupted top-down impossible ocean, not a literal wooden raft. Almost-black Prussian blue and bottle-green Atlantic currents, hand-painted copperplate linework and grain, subtle spiraling swells at the upper and right outer edges, an ominous submerged leviathan silhouette, and quiet dark center for card readability. No cards, words, panels, UI or border.”
 - [Card plate](abyss-card-plate.png). Prompt: “Exactly two separate portrait panels, hard seam at halfway. Left: blank ivory bone-colored coarse vintage rag paper, salt-worn edges and a fine double-line ink perimeter. Right: dark petrol teal antique playing-card back with oxidized gold symmetric frame, central compass rosette and eye-like whirlpool, sea-wave scroll marks and tiny abstract stars. Authentic nineteenth-century copperplate lithography. No text, numbers, logos or objects outside the panels.”
@@ -195,7 +220,7 @@ The ledger and opening drill use the same 1200 × 800 export. [Original PNG](fir
 
 ## Printed cards and ship instruments
 
-The [card painter](../web/game/deck/engraving.ts) loads the same components for both renderers. The live game supplies the title, costs and readings. Keep these originals and runtime exports together. Inspect the complete deal and the selected piece in the [table reference](../docs/ux.md#read-the-table).
+These are the earlier card, instrument and salvage exports. For current equipment art, use the [tag painter](../web/game/deck/engraving.ts) and [tool cuts](../web/game/deck/tool-prints.ts).
 
 ```sh
 convert art/storm-card.png -resize 810x1080 -quality 92 web/assets/storm-card.webp
@@ -348,7 +373,7 @@ Prompt: Create a single wide 3:2 illustrated diptych game texture for original 1
 
 ### Outcome-specific aftermath paintings
 
-The five new full-resolution 16:9 sources replace the old two-panel ending crop. Export each to a 1,440-pixel-wide WebP under `web/assets/ending-*.webp`. Keep the actual crew portrait art separate. The renderer uses the whole scene as a faded stage, with a quiet left side for live narrative, rather than placing generated text over the painting.
+The five 16:9 sources replaced the earlier two-panel crop. The source scene and crew portraits remain separate. Use the matching condition in [landfall](../web/game/woodcut/landfall.ts) for the current sea print.
 
 Shared prompt: Seventh Tide, original late Victorian 1898 North Atlantic maritime survival and folk-horror game. A single full-bleed wide 16:9 cinematic painting, museum-quality maritime oil illustration with restrained hand-engraved details, broad readable forms, natural seas and weathered wet timber, desaturated sea-green/charcoal with old brass and ivory accents, nuanced light and deep readable shadows, not a glossy modern concept-art render. No text, symbols, graphic borders, UI, numbers, typography, watermark, or gore. The main subject must read at thumbnail size from the middle 60% vertical band. Deliberate open space on the left and atmospheric depth behind the central area so live game typography and crew portrait cards can be layered above. Do not depict any identifiable character faces or detailed people, the game overlays its own portraits.
 
@@ -360,7 +385,7 @@ Shared prompt: Seventh Tide, original late Victorian 1898 North Atlantic maritim
 
 ## The harbour at night
 
-[Original painting](night-harbour.png) · [Runtime scene](../web/assets/night-harbour.webp). Export the complete 1774 × 887 painting with `convert art/night-harbour.png -quality 91 web/assets/night-harbour.webp`. The [harbour painter](../web/game/deck/harbour.ts) centres the beacon on the lens at source pixel (1558, 251). Check the lens against the Logbook, the rigging against the bell and the sky behind the title. Keep all lettering live.
+[Original painting](night-harbour.png) · [Earlier harbour export](../web/assets/night-harbour.webp). The [current harbour](../web/game/woodcut/landfall.ts) uses separate cuts for the lighthouse, cutter and submerged coil.
 
 > Create a single uninterrupted very wide 2:1 landscape panoramic background painting for the title scene of Seventh Tide, a richly illustrated nautical gothic survival game. No typography. An extraordinary 1890s North Atlantic whaling harbour at night in a gale, seen offshore from a small boat in the water. Cinematic full bleed, richly textured hand engraved crosshatching like a Victorian woodcut with expressive oil and gouache overpainting. Velvety deep indigo, black pine green, smoky petrol blue, mist, specular moon-silver foam and luminous amber torchlight with rich burnt orange reflections. The beauty and dread of setting out on a cursed voyage.
 > VERY IMPORTANT graphic composition for use behind a game. The two large recognizable subjects occupy the OUTER SIDES. At 19 percent from the left a huge weathered tall ship looming facing us in three-quarter view, sharply defined glowing captain's cabin windows, raised rigging and frayed sails, rain and sea spray. At 81 percent from the left a spectacular lighthouse on a rocky coast high on a jagged black headland above a handful of little village lights. Lantern shining fiery gold through a veil of mist. Horizon slightly BELOW center. Heavy waves in the foreground with distant hints of a tentacular sea creature in the spray, subtle. MIDDLE 44 percent of canvas is EMPTY, low-contrast almost black night sky full of dark swirling storm cloud, a dark atmospheric negative space for a game logo to be added later. Leave the dark upper centre extremely quiet and clean. Both ship and lighthouse visible in the middle vertical band from 24 to 68 percent down. Dark corners. Powerful silhouette. Handmade prestige illustrated board game box art. Absolutely no title, words, letters, graphics, frame, borders, panels, logos, land in foreground, cards, characters, or user interface.
