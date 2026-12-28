@@ -9,7 +9,6 @@ import { practiceScenarios } from "../practice.ts";
 import {
   crewSignals,
   signalLabels,
-  signalMarkers,
   intentLabel,
   intentPositions,
   canTarget,
@@ -29,15 +28,26 @@ import { fittings } from "./recover.ts";
 import { equipment } from "./outfit.ts";
 import { fatal, order } from "./crossing.ts";
 import { roster, skills } from "./portraits.ts";
-import { picture, text, frame, wrap, ink, ivory, gold, teal } from "./ink.ts";
+import { picture, text, wrap, ink, ivory, redInk } from "./ink.ts";
+import {
+  port,
+  starboard,
+  column,
+  spread,
+  entry,
+  letterpress,
+  vignette,
+} from "./logbook.ts";
+import { printTool, toolPrint } from "./tool-prints.ts";
 import type { Controller } from "./controller.ts";
 
 interface Page {
   title: string;
   notes: readonly string[];
 }
-function pages(c: Controller, items: Page[], manual = false) {
+function pages(c: Controller, items: Page[], chapters?: readonly string[]) {
   const { t } = c;
+  const manual = Boolean(chapters);
   const leaves = manual
     ? items
     : items.flatMap((p) => {
@@ -50,51 +60,69 @@ function pages(c: Controller, items: Page[], manual = false) {
     leaves.push({ title: "Ship’s log", notes: ["No entries yet."] });
   const end = Math.floor((leaves.length - 1) / 2);
   c.page = Math.min(c.page, end);
-  t.add({
-    id: "bookPages",
-    x: 720,
-    y: 327,
-    w: 1040,
-    h: 646,
-    depth: true,
-    paint: (g) => {
-      frame(g, 1040, 646, false, true);
-      picture(g, "voyage-book.webp", 0, 0, 1040, 646, 10);
-      leaves.slice(c.page * 2, c.page * 2 + 2).forEach((p, i) => {
-        const x = 298 + 444 * i;
-        text(g, p.title, x, 68, 385, 33, ink);
-        g.fillStyle = "#54301866";
-        g.fillRect(x - 151, 97, 302, 1.5);
-        p.notes.forEach((s, j) =>
-          wrap(g, s, x, 163 + j * 121, 380, 22, ink, 5),
-        );
-        text(g, "— " + (1 + i + c.page * 2) + " —", x, 588, 280, 19, ink);
-      });
+  const pair = leaves.slice(c.page * 2, c.page * 2 + 2);
+  const title = manual
+    ? manualVersion(c.v.rulesVersion)
+    : c.panel === "notes"
+      ? "Watch notes"
+      : "Ship’s log";
+  const indicator = title + "  /  " + (c.page + 1) + " of " + (end + 1);
+  spread(
+    t,
+    [indicator, pair[0]?.title ?? title],
+    [
+      manual ? "Voyage rules" : "Seventh Tide",
+      pair[1]?.title ?? "End of record",
+    ],
+    (g) => {
+      letterpress(g, pair, manual ? 338 : 402);
+      if (!pair[1]) vignette(g, starboard, 397, 420);
     },
-  });
-  if (c.page)
-    t.button("prev", "Previous", 354, 719, 243, () => {
-      c.page--;
-      c.draw();
-    });
-  if (c.page < end)
-    t.button("next", "Next", 1086, 719, 243, () => {
-      c.page++;
-      c.draw();
-    });
-  t.label(
-    "pageNo",
-    (manual ? manualVersion(c.v.rulesVersion) + " · " : "") +
-      (c.page + 1) +
-      " / " +
-      (end + 1),
-    720,
-    671,
-    240,
-    20,
-    gold,
-    true,
   );
+  const turn = (page: number) => {
+    c.page = page;
+    playCue("page");
+    c.draw();
+  };
+  if (chapters) {
+    const split = Math.ceil(chapters.length / 2);
+    chapters.forEach((tab, i) => {
+      const count = i < split ? split : chapters.length - split;
+      const w = column / count;
+      const active = i === c.page;
+      t.add({
+        id: "chapter" + i,
+        x: across(i % split, count, w, i < split ? port : starboard),
+        y: 573,
+        w,
+        h: 74,
+        action: () => turn(i),
+        paint(g) {
+          if (active) {
+            g.fillStyle = redInk;
+            g.fillRect(1, 7, w - 2, 60);
+          } else {
+            g.fillStyle = ink;
+            g.fillRect(6, 64, w - 12, 2);
+          }
+          text(g, tab, w / 2, 36, w - 13, 25, active ? ivory : ink, "small");
+        },
+      });
+    });
+  }
+  if (c.page)
+    t.button(
+      "prev",
+      "Previous",
+      269,
+      729,
+      242,
+      () => turn(c.page - 1),
+      false,
+      82,
+    );
+  if (c.page < end)
+    t.button("next", "Next", 1171, 729, 242, () => turn(c.page + 1), false, 82);
 }
 function options(c: Controller) {
   const { t, v, s } = c;
@@ -124,104 +152,131 @@ function options(c: Controller) {
         () => void s.invite(seat),
       ]);
   }
-  t.add({
-    id: "cover",
-    x: 720,
-    y: 392,
-    w: 980,
-    h: 588,
-    cache: "cover" + v.mode,
-    depth: true,
-    paint: (g) => {
-      picture(g, "voyage-book.webp", 0, 0, 980, 588, 12);
-      text(g, "The ship’s log", 285, 68, 354, 39, ink);
-      text(g, "Seventh Tide", 695, 68, 354, 39, ink);
-      if (v.mode === "setup") {
-        picture(g, "mast-chart.webp", 219, 277, 125, 125, 56);
-        picture(g, "mast-rules.webp", 631, 277, 125, 125, 56);
+  const atSea = items.length > 4;
+  spread(
+    t,
+    ["Contents", "The ship’s log"],
+    atSea ? ["This voyage", "On watch"] : ["At the harbour", "Seventh Tide"],
+    (g) => {
+      if (!atSea) {
+        vignette(g, starboard, 312, 455);
         wrap(
           g,
           "Start with a practice watch to learn the ropes. The journal keeps your last 36 voyages.",
-          280,
-          461,
-          314,
-          22,
+          starboard,
+          498,
+          column,
+          29,
           ink,
           4,
+          "center",
+          "small",
         );
-        wrap(
+        text(
           g,
-          "Select a card to read it. Drag it into the centre to play. Press F2 for the ledger.",
-          690,
-          461,
-          318,
-          22,
-          ink,
-          4,
+          "F2   /   Open the accessible ledger",
+          starboard,
+          587,
+          column,
+          25,
+          redInk,
+          "small",
         );
       }
     },
-  });
-  items.forEach(([label, action], i) =>
-    t.button(
-      "page" + i,
-      label,
-      across(i % 2, 2, 418),
-      230 +
-        Math.floor(i / 2) *
-          Math.min(87, 405 / Math.max(1, Math.floor((items.length - 1) / 2))),
-      353,
-      action,
-    ),
   );
+  const height = Math.min(100, 421 / Math.max(1, items.length - 4));
+  items.forEach(([label, action], i) => {
+    const step = i < 4 ? 100 : height;
+    entry(
+      t,
+      "page" + i,
+      i < 4 ? port : starboard,
+      188 + ((i < 4 ? i : i - 4) + 0.5) * step,
+      step - 4,
+      String(i + 1).padStart(2, "0"),
+      label,
+      action,
+    );
+  });
 }
 function mixer(c: Controller) {
   const { t } = c;
   const settings = audioSettings();
+  const channels = ["effects", "atmosphere", "music"] as const;
+  spread(t, ["Settings", "Sound & motion"], ["Mixer", "Levels"], (g) => {
+    const bell = toolPrint("bell-raft.webp");
+    if (bell) printTool(g, bell, port - 139, 193, 278, 194);
+    text(
+      g,
+      settings.enabled ? "Sound on" : "Sound off",
+      port,
+      417,
+      column,
+      28,
+      ink,
+      "small",
+    );
+    if (!settings.enabled)
+      text(
+        g,
+        "Enable sound to hear samples.",
+        starboard,
+        561,
+        column,
+        28,
+        ink,
+        "small",
+      );
+    if (c.motion.matches)
+      text(
+        g,
+        "Your device limits motion.",
+        port,
+        607,
+        column,
+        23,
+        redInk,
+        "small",
+      );
+    channels.forEach((key, i) => {
+      const y = 237 + 109 * i;
+      const level = Math.round(settings[key] * 100);
+      text(
+        g,
+        ["Foley", "Sea", "Score"][i] + "    " + level + "%",
+        starboard,
+        y - 19,
+        298,
+        31,
+        ink,
+        "small",
+      );
+      for (let j = 0; j < 10; j++) {
+        g.fillStyle = j * 10 < level ? redInk : "#0b22273c";
+        g.fillRect(starboard - 138 + j * 28, y + 12, 24, 16);
+      }
+    });
+  });
   t.button(
     "sound",
     settings.enabled ? "Mute" : "Enable sound",
-    720,
-    175,
-    346,
+    port,
+    477,
+    369,
     () => {
       toggleAudio();
       c.draw();
     },
-    true,
+    !settings.enabled,
+    76,
   );
-  (["effects", "atmosphere", "music"] as const).forEach((key, i) => {
-    const y = 284 + 80 * i;
-    t.label(
-      "bus" + key,
-      ["Foley", "Sea", "Score"][i] +
-        "    " +
-        Math.round(settings[key] * 100) +
-        "%",
-      720,
-      y,
-      398,
-      32,
-    );
-    for (const d of [-1, 1])
-      t.button(
-        "gain" + key + d,
-        d < 0 ? "−" : "+",
-        720 + d * 294,
-        y,
-        124,
-        () => {
-          setAudioLevel(key, Math.max(0, Math.min(1, settings[key] + d * 0.1)));
-          c.draw();
-        },
-      );
-  });
   t.button(
     "motion",
-    c.quiet ? "Motion reduced" : "Reduce motion",
-    720,
-    552,
-    379,
+    c.quiet ? "Restore motion" : "Reduce motion",
+    port,
+    559,
+    369,
     () => {
       c.quiet = !c.quiet;
       try {
@@ -231,13 +286,45 @@ function mixer(c: Controller) {
       }
       c.draw();
     },
+    false,
+    76,
   );
+  channels.forEach((key, i) => {
+    for (const d of [-1, 1])
+      t.button(
+        "gain" + key + d,
+        d < 0 ? "−" : "+",
+        starboard + d * 202,
+        237 + 109 * i,
+        90,
+        () => {
+          setAudioLevel(key, Math.max(0, Math.min(1, settings[key] + d * 0.1)));
+          c.draw();
+        },
+        false,
+        86,
+      );
+  });
   if (settings.enabled) {
-    t.button("shelter", "Hear shelter", 412, 635, 263, () =>
-      playCue("shelter"),
+    t.button(
+      "shelter",
+      "Hear shelter",
+      starboard - 124,
+      561,
+      229,
+      () => playCue("shelter"),
+      false,
+      82,
     );
-    t.button("surge", "Hear surge", 1028, 635, 263, () =>
-      playCue("storm-rise"),
+    t.button(
+      "surge",
+      "Hear surge",
+      starboard + 124,
+      561,
+      229,
+      () => playCue("storm-rise"),
+      false,
+      82,
     );
   }
 }
@@ -281,68 +368,88 @@ export function notes(c: Controller) {
   pages(c, pagesOfNotes);
   const cue = buoyClueCue(v.clue);
   if (cue)
-    t.button("hear", "Hear clue", 720, 35, 224, () =>
+    t.button("hear", "Hear clue", 489, 729, 174, () =>
       audioSettings().enabled ? playCue(cue) : toggleAudio(cue),
     );
 }
 function signal(c: Controller) {
   const { t, v, s } = c;
   const intent = c.intent;
-  t.label("flags", "Signal the crew", 720, 68, 730, 44);
-  t.label("intent", intentLabel(intent, v.crew), 720, 128, 820, 28, gold);
-  crewSignals.forEach((id, i) => {
-    const active = id === intent.signal;
-    t.add({
+  const canChoose = canTarget(intent.signal);
+  spread(
+    t,
+    ["Orders", "Signal the crew"],
+    ["Your flag", "Position & target"],
+    (g) => {
+      wrap(
+        g,
+        intentLabel(intent, v.crew),
+        starboard,
+        225,
+        column,
+        32,
+        redInk,
+        2,
+        "center",
+        "small",
+      );
+      if (v.mode !== "board")
+        text(
+          g,
+          v.swimmer === v.me ? "You are in the water" : "You are on the raft",
+          starboard,
+          310,
+          column,
+          29,
+          ink,
+          "small",
+        );
+      if (!canChoose) vignette(g, starboard, 424, 276);
+      else
+        text(g, "For which sailor?", starboard, 387, column, 28, ink, "small");
+    },
+  );
+  crewSignals.forEach((id, i) =>
+    entry(
+      t,
       id,
-      x: across(i % 4, i < 4 ? 4 : 3, 293),
-      y: 208 + Math.floor(i / 4) * 83,
-      w: 271,
-      h: 73,
-      depth: true,
-      action: () => {
+      port,
+      210 + i * 62,
+      60,
+      String(i + 1).padStart(2, "0"),
+      signalLabels[id],
+      () => {
         c.intent = { signal: id, position: intent.position, target: null };
-        playCue("lift");
         c.draw();
       },
-      paint: (g) => {
-        frame(g, 271, 73, active);
-        picture(g, "marker-" + signalMarkers[id] + ".webp", 14, 11, 51, 51);
-        text(g, signalLabels[id], 163, 37, 180, 24, active ? ivory : gold);
-      },
-    });
-  });
+      "",
+      id === intent.signal,
+    ),
+  );
   if (v.mode === "board")
     intentPositions.forEach((pos, i) =>
       t.button(
         pos,
         "From " + pos,
-        across(i, 3, 281),
-        401,
-        260,
+        across(i, 3, 169, starboard),
+        310,
+        160,
         () => {
           c.intent = { ...intent, position: pos };
           c.draw();
         },
         pos === intent.position,
+        78,
       ),
     );
-  else
-    t.label(
-      "post",
-      v.swimmer === v.me ? "You are in the water" : "You are on the raft",
-      720,
-      403,
-      760,
-      28,
-    );
-  if (canTarget(intent.signal))
+  if (canChoose)
     v.crew.forEach((p, i) =>
       t.button(
         "target" + i,
         p.name,
-        across(i, 3, 281),
-        485,
-        260,
+        across(i, 3, 169, starboard),
+        450,
+        160,
         () => {
           c.intent = {
             ...intent,
@@ -351,23 +458,35 @@ function signal(c: Controller) {
           c.draw();
         },
         intent.target === i,
+        78,
       ),
     );
   const send = (flag: CrewIntent | null) => {
     c.close();
     void s.signal(flag, v.tide, v.mode);
   };
+  const raised = v.crew[v.me]?.intention;
   t.button(
     "send",
     "Raise flag",
-    v.crew[v.me]?.intention ? 560 : 720,
-    606,
-    271,
+    raised ? starboard - 128 : starboard,
+    558,
+    232,
     () => send(intent),
     true,
+    86,
   );
-  if (v.crew[v.me]?.intention)
-    t.button("lower", "Lower flag", 880, 606, 271, () => send(null));
+  if (raised)
+    t.button(
+      "lower",
+      "Lower flag",
+      starboard + 128,
+      558,
+      232,
+      () => send(null),
+      false,
+      86,
+    );
 }
 export function book(c: Controller) {
   const { t, v, s } = c;
@@ -427,13 +546,15 @@ export function book(c: Controller) {
     case "sound":
       mixer(c);
       break;
-    case "rules":
+    case "rules": {
+      const guide = playingGuide(v);
       pages(
         c,
-        playingGuide(v).flatMap((p) => [p.left, p.right]),
-        true,
+        guide.flatMap((p) => [p.left, p.right]),
+        guide.map((p) => p.tab),
       );
       break;
+    }
     case "watch":
       pages(c, watchSections(v.watchHistory.slice(-1), v.crew));
       break;
@@ -459,38 +580,70 @@ export function book(c: Controller) {
       break;
     case "history": {
       const list = s.journal;
-      t.label("past", "Past voyages", 720, 95, 860, 48);
-      if (!list.length)
-        t.label(
-          "empty",
-          "Complete a voyage to record its story here.",
-          720,
-          349,
-          910,
-          28,
+      c.page = Math.min(c.page, Math.max(0, Math.ceil(list.length / 6) - 1));
+      const group = list.slice(c.page * 6, c.page * 6 + 6);
+      spread(
+        t,
+        ["Journal", "Past voyages"],
+        ["Seventh Tide", list.length ? "Watch records" : "First entry"],
+        (g) => {
+          if (!list.length) {
+            vignette(g, port, 382, 440);
+            wrap(
+              g,
+              "Complete a voyage to record its story here.",
+              starboard,
+              355,
+              column - 50,
+              35,
+              ink,
+              3,
+            );
+          } else if (group.length <= 3) vignette(g, starboard, 384, 420);
+        },
+      );
+      group.forEach((report, i) => {
+        const index = c.page * 6 + i + 1;
+        entry(
+          t,
+          "journal" + i,
+          i < 3 ? port : starboard,
+          251 + (i % 3) * 141,
+          131,
+          String(index).padStart(2, "0"),
+          reportTitle(report),
+          () => c.open("archive", index),
+          report.mode + " · " + report.event,
         );
-      list
-        .slice(c.page * 6, c.page * 6 + 6)
-        .forEach((entry, i) =>
-          t.button(
-            "journal" + i,
-            reportTitle(entry) + " · " + entry.mode + " · " + entry.event,
-            720,
-            178 + i * 85,
-            832,
-            () => c.open("archive", c.page * 6 + i + 1),
-          ),
-        );
+      });
       if (c.page > 0)
-        t.button("previous", "Previous", 320, 719, 235, () => {
-          c.page--;
-          c.draw();
-        });
+        t.button(
+          "previous",
+          "Previous",
+          300,
+          729,
+          249,
+          () => {
+            c.page--;
+            c.draw();
+          },
+          false,
+          82,
+        );
       if (list.length > c.page * 6 + 6)
-        t.button("next", "Next", 1120, 719, 235, () => {
-          c.page++;
-          c.draw();
-        });
+        t.button(
+          "next",
+          "Next",
+          1140,
+          729,
+          249,
+          () => {
+            c.page++;
+            c.draw();
+          },
+          false,
+          82,
+        );
       break;
     }
     case "orders":
@@ -509,11 +662,12 @@ export function book(c: Controller) {
       fittings(c);
       break;
     case "equipment":
+      t.label("equipmentTitle", "Your equipment", 720, 76, 924, 52);
       v.hand.forEach((card, i) =>
         t.add({
           id: "review" + i,
           x: across(i, v.hand.length, 382),
-          y: 367,
+          y: 385,
           w: 344,
           h: 447,
           depth: true,
@@ -522,66 +676,112 @@ export function book(c: Controller) {
       );
       break;
     case "contracts":
-      t.label("charters", "Choose a contract", 720, 108, 930, 49);
+      spread(
+        t,
+        ["At the harbour", "Choose a contract"],
+        ["Seventh Tide", "Terms of passage"],
+      );
       challenges.forEach((a, i) => {
-        t.button(
-          "charter" + i,
-          a.name,
-          413,
-          219 + i * 104,
-          324,
-          () => {
+        const active = v.challengeId === a.id;
+        t.add({
+          id: "charter" + i,
+          x: i < 2 ? port : starboard,
+          y: i % 2 ? 499 : 281,
+          w: column,
+          h: 205,
+          action: () => {
+            playCue("click");
             c.close();
             s.selectChallenge(a.id);
           },
-          v.challengeId === a.id,
-        );
-        t.label("goal" + i, a.objective, 896, 215 + i * 104, 566, 24);
-        t.label("story" + i, a.description, 896, 244 + i * 104, 566, 20, gold);
+          paint(g) {
+            if (active) {
+              g.fillStyle = ink;
+              g.fillRect(0, 0, column, 203);
+            }
+            const label = active ? ivory : ink,
+              accent = active ? ivory : redInk;
+            text(g, a.name, 20, 36, 370, 38, accent, "title", "left");
+            text(g, active ? "✓" : "›", 455, 34, 48, 42, accent);
+            wrap(g, a.objective, 20, 97, 451, 29, label, 2, "left", "small");
+            wrap(g, a.description, 20, 161, 448, 24, label, 2, "left", "small");
+            g.fillStyle = ink;
+            g.fillRect(0, 200, column, 2);
+          },
+        });
       });
-      t.button("none", "No contract", 720, 608, 384, () => {
-        c.close();
-        s.selectChallenge(undefined);
-      });
+      t.button(
+        "none",
+        "No contract",
+        starboard,
+        502,
+        382,
+        () => {
+          c.close();
+          s.selectChallenge(undefined);
+        },
+        !v.challengeId,
+        90,
+      );
       break;
     case "practice":
-      t.label("drill", "Practice without risking a voyage", 720, 135, 1000, 45);
+      spread(
+        t,
+        ["Practice", practiceScenarios[0].name],
+        ["Practice", practiceScenarios[1].name],
+      );
       practiceScenarios.forEach((a, i) =>
         t.add({
           id: a.id,
-          x: across(i, 2, 458),
-          y: 394,
-          w: 425,
-          h: 372,
-          depth: true,
+          x: i ? starboard : port,
+          y: 397,
+          w: column,
+          h: 430,
           action: () => s.beginPractice(a.id),
-          paint: (g) => {
-            frame(g, 425, 372);
-            picture(g, a.art, 9, 9, 407, 170, 5);
-            text(g, a.name, 213, 218, 378, 33);
-            wrap(g, a.description, 213, 287, 374, 21, ivory, 3);
-            text(g, a.note, 213, 342, 360, 20, teal, "small");
+          paint(g) {
+            picture(g, a.art, 0, 9, column, 165);
+            text(g, a.note, 0, 203, column, 26, redInk, "small", "left");
+            wrap(g, a.description, 0, 276, column, 29, ink, 3, "left", "small");
+            g.fillStyle = ink;
+            g.fillRect(0, 352, column, 73);
+            text(
+              g,
+              "Begin " + a.name.toLowerCase(),
+              column / 2,
+              388,
+              column - 36,
+              31,
+              ivory,
+              "small",
+            );
           },
         }),
       );
       break;
     case "assist":
+      spread(t, ["This watch", "Crew cover"], ["Orders", "Keep watch"], (g) =>
+        vignette(g, port, 380, 420),
+      );
       if (v.helmAway)
         t.button(
           "helm",
           "Take the helm",
-          720,
-          198,
-          388,
+          starboard,
+          248,
+          382,
           () => void s.takeHelm(v.order),
+          true,
+          84,
         );
       v.assistSeats.forEach((seat, i) =>
-        t.button(
+        entry(
+          t,
           "assist" + i,
+          starboard,
+          347 + i * 96,
+          91,
+          String(i + 1),
           "Bot covers " + v.crew[seat]?.name,
-          720,
-          313 + i * 91,
-          482,
           () => {
             c.close();
             void s.assist(seat, v.order);
@@ -590,17 +790,45 @@ export function book(c: Controller) {
       );
       break;
     case "restart":
-      t.label(
-        "restart",
-        v.online ? "Leave the crew room?" : "Abandon the current voyage?",
-        720,
-        295,
-        916,
-        42,
+      spread(
+        t,
+        ["This voyage", "Return to harbour"],
+        ["Orders", "Leave the ship?"],
+        (g) => {
+          vignette(g, port, 382, 423);
+          wrap(
+            g,
+            v.online ? "Leave the crew room?" : "Abandon the current voyage?",
+            starboard,
+            281,
+            column,
+            38,
+            ink,
+            2,
+          );
+        },
       );
-      t.button("stay", "Stay aboard", 515, 429, 341, () => c.close(), true);
-      t.button("return", "Return to harbour", 925, 429, 341, () => s.restart());
+      t.button(
+        "stay",
+        "Stay aboard",
+        starboard,
+        408,
+        416,
+        () => c.close(),
+        true,
+        85,
+      );
+      t.button(
+        "return",
+        "Return to harbour",
+        starboard,
+        513,
+        416,
+        () => s.restart(),
+        false,
+        85,
+      );
       break;
   }
-  t.button("close", "Return", 720, 720, 257, t.back);
+  t.button("close", "Return", 720, 729, 257, t.back, false, 82);
 }
