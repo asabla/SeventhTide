@@ -30,7 +30,7 @@ export function handReading(v: GameView, card?: Card) {
   const reading = tableWatch(v, card);
   const warning = reading?.warning;
   const exposure = reading
-    ? "Swimmer +" + reading.watch.exposure + " cold"
+    ? "Swimmer +" + reading.watch.exposure + " cold at watch end"
     : "";
   const caution = warning
     ? [warning.title, warning.alternative || warning.detail].join(" · ")
@@ -93,7 +93,12 @@ export function handReading(v: GameView, card?: Card) {
   return {
     mark:
       fatal && sailor
-        ? sailor + " reaches " + fatal.after + " cold / fatal at watch end"
+        ? sailor +
+          " " +
+          fatal.before +
+          " → " +
+          fatal.after +
+          " cold / fatal at watch end"
         : mark,
     title: card.name,
     detail,
@@ -102,7 +107,9 @@ export function handReading(v: GameView, card?: Card) {
     order: !card.moves.length
       ? ""
       : card.refit
-        ? "Choose payment"
+        ? card.moves.length > 1
+          ? "Keep or replace"
+          : "Review replacement"
         : preview?.kind === "choice"
           ? preview.prompt
           : "Play now",

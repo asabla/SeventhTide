@@ -39,9 +39,13 @@ export function botPlanLabel(
     goal +
     (plan.risk && plan.goal !== "adapt"
       ? " · " +
-        ({ cold: "+cold", hull: "−hull", both: "cold/hull" } as const)[
-          plan.risk
-        ]
+        (
+          {
+            cold: "Cold risk",
+            hull: "Hull risk",
+            both: "Cold and hull risk",
+          } as const
+        )[plan.risk]
       : "")
   );
 }

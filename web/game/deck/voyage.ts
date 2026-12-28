@@ -5,7 +5,7 @@ import { plays, chosen } from "./play.ts";
 import { crossing, ending } from "./crossing.ts";
 import { book } from "./book.ts";
 import { audioSettings, toggleAudio } from "../../sound.ts";
-import { gold, danger, ink, ivory, text } from "./ink.ts";
+import { gold, danger, ink, ivory, text, wrap, redInk } from "./ink.ts";
 import { recover } from "./recover.ts";
 
 function render(c: Controller) {
@@ -13,56 +13,95 @@ function render(c: Controller) {
   c.director.world(v);
   const payment =
     v.mode === "cards" && c.panel === "choices" && chosen(c)?.refit;
-  if (
-    v.mode === "join" ||
-    (v.practice?.complete && v.mode !== "won" && v.mode !== "lost")
-  ) {
+  const drill = v.practice?.complete && v.mode !== "won" && v.mode !== "lost";
+  if (drill || v.mode === "join") {
+    const practice = drill ? v.practice : undefined;
+    const title = practice
+      ? (practice.verdict ?? "Watch complete")
+      : v.error
+        ? "Cannot join this crew"
+        : "Joining the crew…";
     t.add({
       id: "reviewScreen",
-      x: 720,
-      y: 405,
-      w: 1200,
-      h: 560,
+      x: 355,
+      y: 106,
+      w: 610,
+      h: 212,
       paint(g) {
-        g.fillStyle = ink;
-        g.fillRect(0, 0, 1200, 560);
+        text(
+          g,
+          practice ? "PRACTICE" : "CREW INVITE",
+          0,
+          37,
+          600,
+          27,
+          redInk,
+          "small",
+          "left",
+        );
+        text(g, title, 0, 91, 606, 66, ink, "title", "left");
+        if (practice)
+          wrap(
+            g,
+            practice.lesson ?? practice.hint,
+            0,
+            159,
+            596,
+            29,
+            ink,
+            3,
+            "left",
+            "small",
+          );
       },
     });
-  }
-  if (v.practice?.complete && v.mode !== "won" && v.mode !== "lost") {
-    t.label(
-      "result",
-      v.practice.verdict ?? "Watch complete",
-      720,
-      233,
-      965,
-      55,
-    );
-    t.label(
-      "lesson",
-      v.practice.lesson ?? v.practice.hint,
-      720,
-      317,
-      971,
-      28,
-      gold,
-    );
-    t.button("receipt", "Review watch", 720, 420, 345, () => c.open("watch"));
-    t.button("retry", "Try again", 720, 520, 345, () => s.retryPractice());
-    t.button("done", "Harbour", 720, 620, 345, () => s.endPractice(), true);
-  } else if (v.mode === "setup" || v.mode === "lobby") harbour(c);
-  else if (v.mode === "join") {
-    t.label(
-      "joining",
-      v.error ? "Cannot join this crew" : "Joining the crew…",
-      720,
-      333,
-      920,
-      52,
-    );
-    if (v.error)
-      t.button("retry", "Try again", 720, 435, 337, () => void s.refresh());
-    t.button("home", "Harbour", 720, 529, 337, () => s.restart());
+    if (practice) {
+      t.button(
+        "receipt",
+        "Review watch",
+        208,
+        256,
+        320,
+        () => c.open("watch"),
+        true,
+        84,
+      );
+      t.button(
+        "retry",
+        "Try again",
+        1086,
+        513,
+        425,
+        () => s.retryPractice(),
+        false,
+        93,
+      );
+      t.button(
+        "done",
+        "Harbour",
+        1086,
+        629,
+        425,
+        () => s.endPractice(),
+        false,
+        93,
+      );
+    } else {
+      if (v.error)
+        t.button(
+          "retry",
+          "Try again",
+          205,
+          253,
+          309,
+          () => void s.refresh(),
+          true,
+          82,
+        );
+      t.button("home", "Harbour", 505, 253, 239, () => s.restart(), false, 82);
+    }
+  } else if (v.mode === "setup" || v.mode === "lobby") {
+    harbour(c);
   } else if (v.mode === "won" || v.mode === "lost") {
     ending(c);
     if (v.receipt)

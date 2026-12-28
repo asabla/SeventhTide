@@ -50,7 +50,7 @@ function portrait(
     ink,
     "small",
   );
-  wrap(g, p.signatureDetail, w / 2, base + 80, w - 44, 20, ink, 2);
+  wrap(g, p.signatureDetail, w / 2, base + 80, w - 44, 23, ink, 2);
   if (p.professionLeft !== null) {
     text(
       g,
@@ -61,13 +61,13 @@ function portrait(
         p.professionLeft +
         " left",
       w / 2,
-      base + 123,
+      base + 127,
       w - 53,
       23,
       ink,
       "small",
     );
-    wrap(g, p.professionDetail, w / 2, base + 158, w - 44, 20, ink, 2);
+    wrap(g, p.professionDetail, w / 2, base + 168, w - 44, 23, ink, 2);
   }
 }
 
@@ -215,22 +215,22 @@ export function roster(c: Controller) {
 
 export function skills(c: Controller) {
   const { v, t } = c;
-  t.label("skillTitle", "Crew skills", 720, 89, 670, 52);
+  t.label("skillTitle", "Crew skills", 720, 56, 670, 52);
   v.crew.forEach((p, i) => {
-    const x = across(i, 3, 356);
+    const x = across(i, 3, 421);
     t.add({
       id: "skills" + i,
       x,
-      y: 343,
-      w: 316,
-      h: 382,
+      y: 330,
+      w: 394,
+      h: 444,
       depth: true,
       paint: (g) =>
         portrait(
           g,
           p,
-          316,
-          382,
+          394,
+          444,
           p.role +
             " · " +
             p.cold +
@@ -240,29 +240,38 @@ export function skills(c: Controller) {
           false,
         ),
     });
+    if (p.botRoles || p.signal)
+      t.add({
+        id: "plan" + i,
+        x,
+        y: 609,
+        w: 392,
+        h: 96,
+        paint: (g) => frame(g, 392, 96),
+      });
     if (p.botRoles) {
       t.label(
         "water" + i,
-        "Water plan · " + botPlanLabel(p.botRoles.water, v.crew),
+        "Water · " + botPlanLabel(p.botRoles.water, v.crew),
         x,
-        576,
-        335,
-        23,
+        590,
+        359,
+        26,
         teal,
         true,
       );
       t.label(
         "raft" + i,
-        "Raft plan · " + botPlanLabel(p.botRoles.raft, v.crew),
+        "Raft · " + botPlanLabel(p.botRoles.raft, v.crew),
         x,
-        611,
-        335,
-        23,
+        628,
+        359,
+        26,
         teal,
         true,
       );
     } else if (p.signal)
-      t.label("flag" + i, p.signal, x, 576, 335, 23, gold, true);
+      t.label("flag" + i, p.signal, x, 590, 359, 23, gold, true);
   });
 }
 
@@ -397,7 +406,7 @@ export function boarding(c: Controller) {
       paint(g) {
         text(
           g,
-          "Swim +" + baseline.exposure + " cold before plays. Five is fatal.",
+          "Swim +" + baseline.exposure + " cold at settlement. Five is fatal.",
           6,
           36,
           583,

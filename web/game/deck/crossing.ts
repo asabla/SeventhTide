@@ -131,6 +131,15 @@ export function crossing(c: Controller) {
     const dense = h < 110;
     t.add({
       id: route.id,
+      cache: JSON.stringify([
+        route.name,
+        active,
+        marker,
+        price,
+        cold,
+        outcome,
+        !!risk,
+      ]),
       x: active ? x - 15 : x,
       y,
       w,
@@ -308,7 +317,7 @@ export function ending(c: Controller) {
   ordersAtSea(v.crew.length).forEach(({ x, y, w, h }, i) => {
     const p = v.crew[i];
     if (!p) return;
-    const fatal = p.cold >= coldLimit;
+    const fatalCold = p.cold >= coldLimit;
     t.add({
       id: "rescued" + i,
       animate: (face, time) => {
@@ -333,7 +342,7 @@ export function ending(c: Controller) {
         text(g, p.name, 139, 42, 197, 42, ink, "title", "left");
         text(
           g,
-          fatal
+          fatalCold
             ? "FATAL COLD"
             : v.mode === "won"
               ? "RESCUED"
@@ -342,7 +351,7 @@ export function ending(c: Controller) {
           42,
           208,
           26,
-          fatal ? redInk : ink,
+          fatalCold ? redInk : ink,
           "small",
           "right",
         );
@@ -356,7 +365,7 @@ export function ending(c: Controller) {
           91,
           w - 190,
           30,
-          fatal ? redInk : ink,
+          fatalCold ? redInk : ink,
           "small",
           "left",
         );
