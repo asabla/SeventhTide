@@ -2,7 +2,6 @@ import type { CreatureReaction, CreatureSighting } from "../encounter-view.ts";
 import type { Table } from "../deck/table.ts";
 import type { Brush } from "../deck/ink.ts";
 import { stretch } from "./pieces.ts";
-
 import { mawMotion } from "./maw-motion.ts";
 
 function chasm(g: Brush, w: number, h: number) {
@@ -23,6 +22,27 @@ function chasm(g: Brush, w: number, h: number) {
   foam.addColorStop(0.86, "transparent");
   g.fillStyle = foam;
   g.fillRect(0, 0, w, h);
+}
+
+// The coiled line belongs to the limb texture, so it turns with the arm.
+// Coordinates refer to the unreflected 265 x 398 illustration.
+function binding(g: Brush, width: number) {
+  g.save();
+  g.scale(width / 265, width / 265);
+  g.translate(140, 194);
+  g.rotate(1.1);
+  g.shadowColor = "#080907";
+  g.shadowBlur = 4;
+  g.shadowOffsetY = 4;
+  for (const offset of [-9, 0, 9]) {
+    g.save();
+    g.translate(0, offset);
+    g.rotate(offset * 0.008);
+    g.translate(-34, -12);
+    stretch(g, "mast-rope.webp", 68, 24);
+    g.restore();
+  }
+  g.restore();
 }
 
 export function ironMaw(
@@ -101,13 +121,16 @@ export function ironMaw(
     },
   ]) {
     const width = (length * 2) / 3;
+    const tied =
+      state === "gripping" &&
+      (mirror ? sight?.tackle?.line : sight?.tackle?.hook);
     t.add({
       id: "grip:" + id,
       x,
       y,
       w: width,
       h: length,
-      cache: id,
+      cache: tied ? id + ":bound" : id,
       paint(g) {
         if (mirror) {
           g.translate(width, 0);
@@ -118,6 +141,7 @@ export function ironMaw(
         g.shadowOffsetY = 12;
         stretch(g, "watch-grip.webp", width, length);
         g.shadowColor = "transparent";
+        if (tied) binding(g, width);
         const mist = g.createLinearGradient(0, 0, 0, length);
         mist.addColorStop(0, "transparent");
         mist.addColorStop(0.19, "white");
@@ -127,7 +151,7 @@ export function ironMaw(
       },
       animate(f, time) {
         const m = pose(time);
-        const bend = Math.sin(time * 0.0017 + phase) * 0.045;
+        const bend = Math.sin(time * 0.0017 + phase) * (tied ? 0.012 : 0.045);
         const turn = angle + bend + (mirror ? -1 : 1) * m.twist;
         // Even at rest the tip can curl past the root. Pull the
         // entire limb beyond the rail when the creature is at sea.

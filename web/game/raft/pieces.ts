@@ -54,7 +54,7 @@ export function line(
   id: string,
   title: string,
   y: number,
-  detail = "",
+  detail: string | readonly [string, string] = "",
   critical = false,
   width = 680,
 ) {
@@ -77,7 +77,10 @@ export function line(
         critical ? danger : detail ? gold : ivory,
         detail ? "title" : "small",
       );
-      if (detail)
+      if (typeof detail !== "string") {
+        text(g, detail[0], width / 2, 76, width * 0.86, 27, ivory, "small");
+        text(g, detail[1], width / 2, 106, width * 0.86, 26, gold, "small");
+      } else if (detail)
         wrap(
           g,
           detail,

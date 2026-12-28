@@ -11,6 +11,10 @@ import {
   previewRoutes,
   type Voyage,
 } from "@seventh-tide/rules";
+import {
+  courseReading,
+  sharedShelter,
+} from "../web/game/raft/course-reading.ts";
 import { crewActionPlaces } from "../web/game/layout.ts";
 import { projectGame, routeArt } from "../web/game/model.ts";
 
@@ -128,4 +132,41 @@ await test("crew actions leave room for the heading and return control, includin
       }
     }
   }
+});
+
+await test("the grip illustrates the actual hazard and separates shared protection from the individual losses", () => {
+  const opening = start(2654435761, counterRulesVersion);
+  const event = view(
+    [...gripHistory, "sound-0", "block-1", "lull-2"].reduce(play, opening),
+  );
+  const pictures = event.routes.map((route) => courseReading(event, route).art);
+  assert.deepEqual(pictures, [
+    "watch-pry.webp",
+    "watch-cut.webp",
+    "watch-haul.webp",
+  ]);
+  const ordinary = view(gripHistory.slice(0, 6).reduce(play, opening));
+  const hull = ordinary.routes.find((r) => r.id === "hull");
+  assert.ok(hull);
+  assert.notEqual(courseReading(ordinary, hull).art, "watch-cut.webp");
+  const [first, second] = event.routes;
+  assert.ok(first && second);
+  const sheltered = {
+    ...first,
+    forecast: { ...first.forecast, raftCold: -1 as const },
+  };
+  const exposed = {
+    ...second,
+    forecast: { ...second.forecast, raftCold: 1 as const },
+  };
+  assert.match(sharedShelter([sheltered, sheltered]), /sheds/);
+  assert.equal(sharedShelter([sheltered, exposed]), "");
+  assert.equal(sharedShelter([sheltered]), "");
+  const loss = {
+    ...exposed,
+    forecast: { ...exposed.forecast, hull: 0, cold: [2, 5, 3] },
+  };
+  const reading = courseReading(event, loss);
+  assert.equal(reading.fatal, true);
+  assert.match(reading.outcome, /Raft lost.*lost to cold/);
 });
