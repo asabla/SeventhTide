@@ -5,9 +5,9 @@ import {
   showWatchResult,
   type publicArrivals,
 } from "../motion-plan.ts";
-import { image, stretch } from "../raft/pieces.ts";
+import { image, stretch, shade } from "../raft/pieces.ts";
 import { equipmentKey, toolKey, changeText, type GameView } from "../model.ts";
-import { gold, ivory, text, wrap, ink } from "./ink.ts";
+import { type Brush, gold, ivory, text } from "./ink.ts";
 
 import type { Table } from "./table.ts";
 
@@ -16,6 +16,24 @@ export interface Reveal {
   arrivals: ReturnType<typeof publicArrivals>;
 }
 const revealTime = 3400;
+
+function summaryPlate(g: Brush, w: number, h: number) {
+  g.save();
+  g.beginPath();
+  g.roundRect(0, 0, w, h, 12);
+  g.clip();
+  g.fillStyle = "#051317";
+  g.fillRect(0, 0, w, h);
+  stretch(g, "abyss-verdigris.webp", w, h);
+  g.fillStyle = "#041416b8";
+  g.fillRect(0, 0, w, h);
+  g.lineWidth = 2;
+  g.strokeStyle = "#b69153";
+  g.beginPath();
+  g.roundRect(4, 4, w - 8, h - 8, 9);
+  g.stroke();
+  g.restore();
+}
 
 // The previous watch is always available in the book. Never cover the
 // actual decision or replace the forecast with provisional values.
@@ -35,17 +53,24 @@ export function revealPlays(
       id: "impact" + p.actor,
       ...place,
       paint(g) {
-        stretch(g, "abyss-face.webp", w, h);
+        shade(g, w, h);
         image(
           g,
           p.card ? equipmentKey(p.card, v.swimmer === p.actor) : toolKey(p.id),
-          12,
-          13,
-          74,
-          h - 26,
-          3,
+          8,
+          20,
+          73,
+          h - 40,
+          7,
         );
-        const mid = (w + 76) / 2;
+        // Each line keeps an actor, value and resource together. Pair
+        // changes can add more than two readings to one play.
+        const changes = p.changes.map((d) => changeText(v, d));
+        if (!changes.length) changes.push("Played");
+        const split = Math.ceil(changes.length / 2);
+        const rows = [changes.slice(0, split), changes.slice(split)].filter(
+          (row) => row.length,
+        );
         text(
           g,
           actor.name +
@@ -53,24 +78,26 @@ export function revealPlays(
             p.name +
             (p.retained ? " · kept" : "") +
             (p.pair ? " · pair" : ""),
-          mid,
-          38,
-          w - 111,
+          91,
+          32,
+          w - 97,
           26,
-          ink,
+          gold,
           "small",
+          "left",
         );
-        wrap(
-          g,
-          p.changes.map((d) => changeText(v, d)).join(" · ") || "Played",
-          mid,
-          84,
-          w - 108,
-          24,
-          ink,
-          2,
-          "center",
-          "small",
+        rows.forEach((row, i) =>
+          text(
+            g,
+            row.join(" · "),
+            91,
+            rows.length === 1 ? 78 : 65 + i * 28,
+            w - 98,
+            25,
+            ivory,
+            "small",
+            "left",
+          ),
         );
       },
       animate(f, time) {
@@ -104,8 +131,7 @@ export function watchResult(t: Table, v: GameView, start: number) {
     w: 650,
     h: 98,
     paint(g) {
-      g.fillStyle = "#020c10";
-      g.fillRect(0, 0, 650, 98);
+      summaryPlate(g, 650, 98);
       text(
         g,
         [

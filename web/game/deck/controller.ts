@@ -1,3 +1,4 @@
+import { coursePicture } from "../raft/course-reading.ts";
 import { preparePicture } from "./ink.ts";
 import { manualPage } from "../../playing-guide.ts";
 
@@ -126,16 +127,32 @@ export class Controller {
         this.panel = undefined;
     }
     if (!prior || prior.mode !== v.mode) {
+      if (v.mode === "event") {
+        for (const route of v.routes) preparePicture(coursePicture(v, route));
+      }
       // Warm the next watch while the crew prepares to board.
       if (v.mode === "chart" || v.mode === "board" || v.mode === "cards") {
         for (const sailor of v.crew) preparePicture(sailor.id + ".webp");
         for (const name of [
           "watch-raft",
+          "watch-crew",
+          "marker-ink-cold",
           "storm-card",
           "abyss-back",
           "abyss-face",
         ])
           preparePicture(name + ".webp");
+      }
+    }
+    if (
+      v.sighting?.state === "gripping" &&
+      (prior?.sighting?.state !== "gripping" || prior.tide !== v.tide)
+    ) {
+      preparePicture("watch-cut.webp");
+      preparePicture("watch-haul.webp");
+      if (v.sighting.id === "maw") {
+        preparePicture("watch-pry.webp");
+        preparePicture("mast-rope.webp");
       }
     }
     this.v = v;

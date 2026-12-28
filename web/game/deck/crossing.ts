@@ -1,3 +1,4 @@
+import { courseCard } from "../raft/course-card.ts";
 import { orderButton } from "../raft/pieces.ts";
 import { coldLimit } from "@seventh-tide/rules";
 import { ordersAtSea } from "../course-layout.ts";
@@ -20,32 +21,36 @@ export function fatal(c: Controller) {
   const a = order(c);
   if (a?.kind !== "review") return;
   const { t, v } = c;
-  t.label("fatal", "The voyage will end", 720, 246, 912, 48, danger);
-  t.label(
-    "reason",
-    a.route.name + " · " + routeDanger(v, a.route),
-    720,
-    331,
-    999,
-    33,
-  );
+  t.add({
+    id: "lastCourse",
+    x: 418,
+    y: 396,
+    w: 315,
+    h: 348,
+    depth: true,
+    angle: -0.065,
+    paint: (g) => courseCard(g, v, a.route, 315, 348, false, false),
+  });
+  const owner = v.crew[v.courseSeat]?.name ?? "Helm";
+  t.label("fatal", owner + " · The voyage will end", 892, 252, 573, 46, danger);
+  t.label("reason", routeDanger(v, a.route), 892, 330, 556, 36);
   t.label(
     "alternatives",
     a.inevitable
       ? "No remaining course can save all three."
       : "Another course can save all three.",
-    720,
-    397,
-    990,
-    27,
+    892,
+    391,
+    553,
+    30,
     gold,
   );
-  orderButton(c, "review", "Reconsider", 535, 516, () => c.close(), 314);
+  orderButton(c, "review", "Reconsider", 737, 516, () => c.close(), 277);
   orderButton(
     c,
     "accept",
     "Accept this loss",
-    905,
+    1048,
     516,
     () => {
       const route = confirmFatalCourse(
@@ -56,7 +61,7 @@ export function fatal(c: Controller) {
       );
       if (route) c.act(route.id);
     },
-    314,
+    277,
     true,
   );
 }
