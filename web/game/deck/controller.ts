@@ -7,7 +7,7 @@ import { VoyageSession } from "../session.ts";
 import { projectGame, type GameView } from "../model.ts";
 import { animationPrior } from "../motion-plan.ts";
 import { seaState } from "../weather-plan.ts";
-import { voyageCues } from "../audio-plan.ts";
+import { selectionCue, voyageCues } from "../audio-plan.ts";
 import {
   playCue,
   playVoyageCues,
@@ -149,8 +149,14 @@ export class Controller {
     this.t.end();
   }
   select(id: string) {
+    const sound = selectionCue(this.v, this.selected, id);
     this.selected = id;
-    playCue("lift");
+    if (sound) playCue(sound.cue, sound.delay, sound.pan);
+    this.draw();
+  }
+  rejectDrop() {
+    this.selected = "";
+    playCue("reject");
     this.draw();
   }
   open(panel: Panel, seat = 0) {

@@ -1,3 +1,5 @@
+import { playCue } from "../../sound.ts";
+import { panAt } from "../audio-plan.ts";
 import { engravedCard } from "./engraving.ts";
 import {
   moveRecipient,
@@ -8,7 +10,6 @@ import {
 } from "../model.ts";
 import { handReading, tagEffect } from "../hand-reading.ts";
 import { handSky, handFooter, printTool, cord } from "./rigging.ts";
-import { playCue } from "../../sound.ts";
 import {
   handPlaces,
   crewActionPlaces,
@@ -38,10 +39,14 @@ import type { Controller } from "./controller.ts";
 export function chosen(c: Controller) {
   return c.v.hand.concat(c.v.tools).find((a) => a.key === c.selected);
 }
-function choose(c: Controller, card: Card) {
+function choose(c: Controller, card: Card, dragged = false) {
   if (!card.moves.length) return;
   if (card.moves.length > 1 || card.refit) c.open("choices");
-  else if (card.moves[0]) c.act(card.moves[0].id);
+  else if (card.moves[0]) {
+    // Buttons already click, and a recipient or refit opens with a page turn.
+    if (dragged) playCue("drop", 0, panAt(PLAY_X));
+    c.act(card.moves[0].id);
+  }
 }
 
 // Keep the held tool on its own cord while its two costs are compared.
@@ -420,11 +425,9 @@ export function plays(c: Controller) {
       drag: {
         select,
         drop: (p) => {
-          if (insidePlayArea(p.x, p.y) && card.moves.length) choose(c, card);
-          else {
-            playCue("reject");
-            c.select("");
-          }
+          if (insidePlayArea(p.x, p.y) && card.moves.length)
+            choose(c, card, true);
+          else c.rejectDrop();
         },
       },
       paint: (g) => printTool(g, v, card, w, h, active),

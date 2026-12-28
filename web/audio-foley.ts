@@ -23,6 +23,8 @@ export const cueNames = [
   "buoy-echo",
   "click",
   "lift",
+  "tag-lift",
+  "tag-return",
   "deal",
   "drop",
   "reject",
@@ -198,6 +200,35 @@ export function synthesizeCue(
     return;
   }
   // Each physical object has a different attack and decay.
+  if (cue === "tag-lift" || cue === "tag-return") {
+    const lift = cue === "tag-lift";
+    // The stiff paper flexes first on lift. On release the cord slips
+    // through the eyelet before the tag snaps taut and settles.
+    noise(now + (lift ? 0 : 0.058), {
+      duration: lift ? 0.105 : 0.135,
+      attack: lift ? 0.006 : 0.018,
+      volume: lift ? 0.18 : 0.12,
+      pitch: lift ? [3200, 1300] : [2100, 480],
+      resonance: 0.78,
+    });
+    noise(now + (lift ? 0.022 : 0), {
+      duration: lift ? 0.165 : 0.13,
+      attack: 0.024,
+      volume: 0.2,
+      pitch: lift ? [760, 2350] : [1650, 530],
+      resonance: 1.25,
+      rope: true,
+    });
+    if (!lift)
+      noise(now + 0.11, {
+        duration: 0.098,
+        attack: 0.003,
+        volume: 0.28,
+        pitch: [650, 155],
+        resonance: 1.6,
+      });
+    return;
+  }
   if (cue === "flip" || cue === "stow") {
     noise(now, {
       duration: 0.15,
@@ -727,8 +758,9 @@ export function synthesizeCue(
       ctx.sampleRate,
     );
     const samples = buffer.getChannelData(0);
+    const rub = (2 * Math.PI * 45) / ctx.sampleRate;
     for (let i = 0; i < samples.length; i++) {
-      const friction = rope ? 0.55 + 0.45 * Math.sin(i / 170) : 1;
+      const friction = rope ? 0.55 + 0.45 * Math.sin(i * rub) : 1;
       samples[i] = (2 * Math.random() - 1) * friction;
     }
     const source = ctx.createBufferSource();

@@ -1,5 +1,10 @@
-import { playReceiptPlace } from "../layout.ts";
-import { SETTLEMENT_HOLD_MS, type publicArrivals } from "../motion-plan.ts";
+import { playReceiptPlace, WATCH_RESULT_X } from "../layout.ts";
+import {
+  SETTLEMENT_HOLD_MS,
+  showPlayReceipts,
+  showWatchResult,
+  type publicArrivals,
+} from "../motion-plan.ts";
 import { changeText, type GameView } from "../model.ts";
 import { gold, ivory, text, wrap } from "./ink.ts";
 import { cut } from "./stock.ts";
@@ -18,11 +23,7 @@ export function revealPlays(
   v: GameView,
   { start, arrivals }: Reveal,
 ) {
-  if (
-    t.clock - start >= revealTime ||
-    v.requirements.some((r) => r.route && r.state === "locked")
-  )
-    return;
+  if (t.clock - start >= revealTime || !showPlayReceipts(v)) return;
   for (const p of v.plays) {
     const actor = v.crew[p.actor];
     if (!actor) continue;
@@ -77,11 +78,11 @@ export function revealPlays(
 }
 export function watchResult(t: Table, v: GameView, start: number) {
   const bill = v.receipt;
-  if (!bill || v.offerSeats.length || t.clock - start >= SETTLEMENT_HOLD_MS)
+  if (!bill || !showWatchResult(v) || t.clock - start >= SETTLEMENT_HOLD_MS)
     return;
   t.add({
     id: "summary",
-    x: 365,
+    x: WATCH_RESULT_X,
     y: 640,
     w: 650,
     h: 98,
