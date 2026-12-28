@@ -3,9 +3,9 @@ import { finaleIn, type ResourceChange } from "@seventh-tide/rules";
 import type { Cue } from "../sound.ts";
 import type { GameView } from "./model.ts";
 import {
-  newPublicPlay,
+  publicArrivals,
+  resourceImpact,
   newTideResult,
-  publicPlayTiming,
   settlementImpacts,
   settlementTiming,
   RESOURCE_IMPACT_STAGGER_MS,
@@ -36,6 +36,11 @@ function impactCue(change: ResourceChange): Cue {
   }
 }
 
+function impactPan(change: ResourceChange) {
+  const x = resourceImpact(change)?.destination.x ?? BOARD_CENTER;
+  return (x - BOARD_CENTER) / (BOARD_CENTER * 1.2);
+}
+
 /** The two printed bell orders have distinct audible counterparts. */
 export function buoyClueCue(clue: string): Cue | undefined {
   if (clue.startsWith("Two chain knocks")) return "buoy-chain";
@@ -53,36 +58,24 @@ export function voyageCues(
   const heard: PlannedCue[] = [];
   const changed = now.mode !== previous.mode || now.tide !== previous.tide;
   if (now.error && now.error !== previous.error) cues.push("reject");
-  const arrivals = now.plays.filter((play) =>
-    newPublicPlay(previous, now, play),
-  );
-  arrivals
-    .filter((play) => play.actor !== now.me)
-    .forEach((play, i) => {
-      const pan = (playSeatX(now.me, play.actor) - BOARD_CENTER) / 630;
+  const batch = publicArrivals(previous, now);
+  const arrivals = batch.map(({ play }) => play);
+  const impactVoices: PlannedCue[] = [];
+  for (const { play: arrival, timing } of batch) {
+    if (arrival.actor !== now.me) {
+      const pan = (playSeatX(now.me, arrival.actor) - BOARD_CENTER) / 630;
       heard.push({
-        cue: play.card ? "flip" : "medallion",
-        delay: publicPlayTiming(i, false, Boolean(play.card)).contact / 1000,
+        cue: arrival.card ? "flip" : "medallion",
+        delay: timing.contact / 1000,
         pan,
       });
-    });
-  // Schedule actual resource consequences on the same clock as the travelling
-  // glints. Preserve separate gains and losses even if a bot batch nets to zero.
-  const impactVoices: PlannedCue[] = [];
-  let remoteIndex = 0;
-  for (const arrival of arrivals) {
-    const local = arrival.actor === now.me;
-    const timing = publicPlayTiming(
-      local ? 0 : remoteIndex++,
-      local,
-      Boolean(arrival.card),
-    );
+    }
     arrival.changes.forEach((change, i) => {
       if (change.amount)
         impactVoices.push({
           cue: impactCue(change),
           delay: (timing.impact + i * RESOURCE_IMPACT_STAGGER_MS) / 1000,
-          pan: -0.65,
+          pan: impactPan(change),
         });
     });
   }
@@ -93,7 +86,7 @@ export function voyageCues(
       impactVoices.push({
         cue: impactCue(change),
         delay: settlementTiming(index).impact / 1000,
-        pan: -0.65,
+        pan: impactPan(change),
       });
     });
   }

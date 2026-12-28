@@ -156,6 +156,25 @@ export function publicPlayTiming(
   };
 }
 
+/** Local plays have no approach. Count only arriving remote sailors
+ * when staggering flips, voices and instrument feedback. */
+export function publicArrivals(previous: GameView, now: GameView) {
+  let remote = 0;
+  return now.plays
+    .filter((p) => newPublicPlay(previous, now, p))
+    .map((play) => {
+      const local = play.actor === now.me;
+      return {
+        play,
+        timing: publicPlayTiming(
+          local ? 0 : remote++,
+          local,
+          Boolean(play.card),
+        ),
+      };
+    });
+}
+
 /** A confirmed course strikes the seal, then its resources reach the rail. */
 export function settlementTiming(index: number) {
   const flow = 140 + index * RESOURCE_IMPACT_STAGGER_MS;

@@ -20,6 +20,7 @@ import { playPreview } from "../web/game/play-preview.ts";
 import { buoyClueCue, voyageCues } from "../web/game/audio-plan.ts";
 import {
   newPublicPlay,
+  publicArrivals,
   resourceImpact,
   publicPlayTiming,
 } from "../web/game/motion-plan.ts";
@@ -28,6 +29,7 @@ import {
   decisionPlaces,
   lockedCoursePlaces,
   playSeatX,
+  playReceiptPlace,
   rosterY,
   insidePlayArea,
   dragGrip,
@@ -328,7 +330,7 @@ await test("motion feedback reveals only new public plays and uses confirmed res
   }
   assert.deepEqual(
     resourceImpact({ sailor: null, resource: "hull", amount: -1 }),
-    { destination: { x: 1078, y: 404 }, favorable: false },
+    { destination: { x: 1100, y: 435 }, favorable: false },
   );
   assert.deepEqual(
     resourceImpact({ sailor: 2, resource: "cold", amount: -2 }),
@@ -342,6 +344,26 @@ await test("motion feedback reveals only new public plays and uses confirmed res
     resourceImpact({ sailor: null, resource: "brace", amount: 2 })?.favorable,
     true,
   );
+});
+
+await test("crew results clear the highest course and both horizon controls from every seat", () => {
+  for (const local of [0, 1, 2])
+    for (const cover of [false, true]) {
+      const slots = [0, 1, 2]
+        .map((actor) => playReceiptPlace(local, actor, cover))
+        .toSorted((a, b) => a.x - b.x);
+      let right = 272;
+      for (const { x, y, w, h } of slots) {
+        assert.ok(x - w / 2 >= right);
+        assert.ok(x - w / 2 - 20 >= 272);
+        right = x + w / 2;
+        assert.ok(right < (cover ? 1207 : WIDTH));
+        for (const count of [2, 3, 4]) {
+          for (const route of decisionPlaces(count))
+            assert.ok(y + h / 2 < route.y - 13 - (route.h * 1.035) / 2);
+        }
+      }
+    }
 });
 
 await test("new seat-specific foley distinguishes cards and actions and includes confirmed net-zero exchanges", () => {
@@ -377,6 +399,19 @@ await test("new seat-specific foley distinguishes cards and actions and includes
       },
     ],
   } satisfies typeof cards;
+  const arrivalBatch = publicArrivals(cards, next);
+  assert.equal(arrivalBatch.length, 2);
+  assert.deepEqual(publicArrivals(next, next), []);
+  const partial = { ...cards, plays: next.plays.slice(0, 1) };
+  assert.deepEqual(
+    publicArrivals(partial, next).map((a) => a.timing),
+    [publicPlayTiming(0, false, true)],
+  );
+  const localFirst = { ...next, me: 1 };
+  assert.deepEqual(
+    publicArrivals({ ...cards, me: 1 }, localFirst).map((a) => a.timing),
+    [publicPlayTiming(0, true, false), publicPlayTiming(0, false, true)],
+  );
   const planned = voyageCues(cards, next);
   assert.deepEqual(
     planned.slice(0, 2).map(({ cue, pan }) => ({ cue, pan })),
@@ -397,6 +432,8 @@ await test("new seat-specific foley distinguishes cards and actions and includes
     planned.find((p) => p.cue === "warmth")?.delay,
     (publicPlayTiming(1, false, true).impact + 65) / 1000,
   );
+  assert.ok((planned.find((p) => p.cue === "repair")?.pan ?? 0) > 0);
+  assert.ok((planned.find((p) => p.cue === "warmth")?.pan ?? 0) < 0);
   assert.deepEqual(voyageCues(next, next), []);
 });
 
