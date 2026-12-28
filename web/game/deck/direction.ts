@@ -49,12 +49,17 @@ export class Director {
   }
   world(v: GameView) {
     const t = this.table;
-    const atSea = ["cards", "event", "board", "chart", "recover"].includes(
-      v.mode,
-    );
+    const atSea = [
+      "salvage",
+      "cards",
+      "event",
+      "board",
+      "chart",
+      "recover",
+    ].includes(v.mode);
     if (!atSea) return;
     const weather = weatherProfile(v);
-    const atHand = v.mode !== "recover" && !v.practice?.complete;
+    const atHand = !v.practice?.complete;
     const reaction = this.reaction;
     // Leave the left of the painting in shadow for the current objective.
     // The lip of the physical deck is below this layer, at y = 320.

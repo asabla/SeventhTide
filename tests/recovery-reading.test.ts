@@ -10,6 +10,7 @@ import {
 import { projectGame } from "../web/game/model.ts";
 import {
   recoveryReading,
+  recoveryFaces,
   recoveryOrder,
   recoveryCardMove,
   cutSlotReading,
@@ -155,4 +156,57 @@ await test("a later locker swap cannot restore a hand slot lost earlier in the s
       handPreview(play(state, move.id).deck, 0).map((c) => c.name),
     );
   }
+});
+
+await test("recovery faces distinguish the public find, held copies and the pending cost", () => {
+  const v = view(locker);
+  const reading = recoveryReading(v);
+  assert.ok(reading?.found);
+  const faces = recoveryFaces(reading);
+  assert.deepEqual(
+    faces.map((f) => f.label),
+    ["RECOVERED", "HELD", "HELD"],
+  );
+  assert.equal(faces[0]?.move, undefined);
+  for (const move of v.moves) {
+    const order = recoveryOrder(v, move);
+    assert.ok(order);
+    const preview = recoveryFaces(reading, order);
+    if (order.removed) {
+      assert.deepEqual(
+        preview.filter((f) => f.active).map((f) => [f.move?.id, f.label]),
+        [[move.id, "REPLACE"]],
+      );
+    } else {
+      assert.equal(
+        preview[0]?.label,
+        order.cost ? "USE FOR RIG" : "LEAVE BEHIND",
+      );
+      assert.ok(preview.every((f) => !f.active));
+    }
+  }
+  for (const state of [locker, cut]) {
+    const guest = { ...view(state), me: 1 };
+    const waiting = recoveryReading(guest);
+    assert.ok(waiting);
+    assert.deepEqual(
+      recoveryFaces(waiting).map((f) => f.label),
+      state === locker ? ["RECOVERED"] : [],
+    );
+    assert.equal(recoveryOrder(guest, guest.moves[0]), undefined);
+  }
+  const twin = structuredClone(cut);
+  assert.ok(twin.deck);
+  twin.deck.hands[0] = ["hook", "hook"];
+  const duplicate = view(twin);
+  const d = recoveryReading(duplicate);
+  assert.ok(d);
+  const cards = recoveryFaces(d, recoveryOrder(duplicate, duplicate.moves[0]));
+  assert.deepEqual(
+    cards.map((f) => [f.label, f.move?.id]),
+    [
+      ["CUT LOOSE", "sever-hook"],
+      ["SECOND COPY", undefined],
+    ],
+  );
 });

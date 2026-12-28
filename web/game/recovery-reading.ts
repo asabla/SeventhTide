@@ -65,10 +65,10 @@ export function recoveryOrder(v: RecoveryView, move: Move | undefined) {
   } else if (!r.cut && removed && r.found) {
     after[slot] = r.found.name;
     name = `Replace ${removed.name}`;
-    consequence = `Discard ${removed.name}; stow ${r.found.name}.`;
+    consequence = `Stow ${r.found.name} in place of ${removed.name}.`;
   } else if (fitting && r.found) {
     name = `Fit ${fitting.name}`;
-    consequence = `Use ${r.found.name} for the raft; keep your hand.`;
+    consequence = fitting.detail;
   } else if (move.id === "keep-hand" && !r.cut) {
     name = "Leave the find";
     consequence = "Keep your current hand and rations.";
@@ -97,6 +97,26 @@ export function recoveryCardMove(hand: Card[], index: number) {
       .some((card) => card.moves.some((m) => m.id === move.id))
     ? move
     : undefined;
+}
+
+/** Map each physical copy to the one decision it can make, if any. */
+export function recoveryFaces(r: RecoveryReading, order?: RecoveryOrder) {
+  const held = r.hand.map((card, i) => {
+    const move = recoveryCardMove(r.hand, i);
+    const active = order?.removed === card;
+    let label = "HELD";
+    if (active) label = r.cut ? "CUT LOOSE" : "REPLACE";
+    else if (!move)
+      label = card.key === r.found?.key ? "ALREADY HELD" : "SECOND COPY";
+    return { card, move, active, label };
+  });
+  if (r.found) {
+    let label = "RECOVERED";
+    if (order?.cost) label = "USE FOR RIG";
+    else if (order && !order.removed) label = "LEAVE BEHIND";
+    held.unshift({ card: r.found, move: undefined, active: false, label });
+  }
+  return held;
 }
 
 export function cutSlotReading(pursuit: string) {

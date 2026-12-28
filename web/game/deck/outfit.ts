@@ -1,7 +1,13 @@
-import { horizon, ship, decisionRail, decisionOrder } from "./watch.ts";
-import { isRig, rigs } from "@seventh-tide/rules";
+import {
+  waitingSailor,
+  horizon,
+  ship,
+  decisionRail,
+  decisionOrder,
+} from "./watch.ts";
+import { decisionPlaces } from "../layout.ts";
 import { bearingReadings, bearingCharterWarning } from "../bearing-reading.ts";
-import { recoveryReading, recoveryOrder } from "../recovery-reading.ts";
+
 import type { Card } from "../model.ts";
 import { across } from "./table.ts";
 import {
@@ -33,46 +39,28 @@ export function equipment(
   frame(g, w, h, active, true);
   text(g, card.name, w / 2, 29, w - 35, 28, ink);
   const tall = Boolean(card.positions),
-    bottom = tall ? h - 166 : h - 120;
+    bottom = tall ? h - 178 : h - 120;
   picture(g, card.art, 12, 52, w - 24, bottom - 52, 5);
-  if (card.salvageReadings) {
-    text(
-      g,
-      card.salvageReadings
-        .map((r) => r.label + " " + r.before + "→" + r.after)
-        .join(" · "),
-      w / 2,
-      bottom + 20,
-      w - 26,
-      20,
-      ink,
-      "small",
-    );
-  }
   if (card.positions) {
-    const supply = card.salvageReadings !== undefined;
-    if (supply)
-      text(g, card.positions.name, w / 2, bottom + 46, w - 24, 24, ink);
-    wrap(
-      g,
-      "Raft · " + card.positions.raft,
-      w / 2,
-      bottom + (supply ? 83 : 43),
-      w - 35,
-      19,
-      ink,
-      supply ? 2 : 3,
-    );
-    wrap(
-      g,
-      "Water · " + card.positions.water,
-      w / 2,
-      bottom + (supply ? 128 : 112),
-      w - 35,
-      19,
-      ink,
-      supply ? 2 : 3,
-    );
+    for (const [offset, role, effect] of [
+      [43, "Raft", card.positions.raft],
+      [125, "Water", card.positions.water],
+    ] as const) {
+      wrap(
+        g,
+        role + " · " + effect,
+        w / 2,
+        bottom + offset,
+        w - 34,
+        23,
+        ink,
+        3,
+        "center",
+        "small",
+      );
+    }
+    g.fillStyle = "#71472d88";
+    g.fillRect(32, bottom + 84, w - 64, 1.5);
   } else {
     wrap(g, printedEffect(card), w / 2, bottom + 43, w - 29, 22, ink, 3);
     const rule = g.createLinearGradient(19, 0, w - 19, 0);
@@ -99,7 +87,9 @@ export function chart(c: Controller) {
   const bearing = bearings.find((b) => b.id === c.selected);
   const warning = bearingCharterWarning(v, c.selected);
   horizon(c, {
-    title: bearing?.name ?? "Plot your course",
+    title:
+      bearing?.name ??
+      (v.moves.length ? "Plot your course" : "The voyage chart"),
     detail:
       warning ??
       v.practice?.hint ??
@@ -186,122 +176,112 @@ export function chart(c: Controller) {
     decisionRail(
       c,
       v.moves.length ? "Choose a bearing" : "Waiting for the helm",
-      "Select a landmark to see what hunts you.",
+      v.moves.length
+        ? "Select a landmark to see what hunts you."
+        : (v.crew[v.helm]?.name ?? "The helm") + " is choosing the bearing.",
       gold,
     );
   }
 }
-export function outfit(c: Controller) {
-  const { t, v } = c;
-  const recovery = recoveryReading(v);
-  const current = v.moves.find((m) => m.id === c.selected);
-  const n = v.decisions.length;
-  v.decisions.forEach((card, i) => {
-    const width = n === 2 ? 350 : 292;
-    const move = card.moves[0],
-      active = Boolean(move && move.id === c.selected);
-    const x = across(i, n, n === 2 ? 390 : 325);
+
+// Salvage changes the launch now and adds equipment to the shared deck.
+// Keep those effects apart so a player cannot mistake a card for a free play.
+function supply(g: Brush, card: Card, w: number, h: number, active: boolean) {
+  frame(g, w, h, active, true);
+  text(g, card.name, w / 2, 36, w - 44, 35, ink);
+  picture(g, card.art, 13, 64, w - 26, 150, 5);
+  const readings = card.salvageReadings;
+  if (!readings) {
+    wrap(g, card.effect, w / 2, 287, w - 42, 22, ink, 6);
+    return;
+  }
+  readings.forEach((r, i) => {
+    const y = 246 + i * 43;
+    picture(g, "marker-ink-" + r.resource + ".webp", 28, y - 18, 36, 36);
+    text(g, r.label, 76, y, 125, 25, ink, "small", "left");
+    text(
+      g,
+      r.before === r.after ? String(r.after) : r.before + " → " + r.after,
+      w - 36,
+      y,
+      93,
+      29,
+      ink,
+      "small",
+      "right",
+    );
+  });
+}
+
+export function salvage(c: Controller) {
+  const { v, t } = c;
+  const selected = v.decisions.find((card) => card.moves[0]?.id === c.selected);
+  const tool = selected?.positions;
+  const helm = v.crew[v.helm];
+  if (!v.moves.length && helm) {
+    horizon(c, {
+      title: "The ship is sinking",
+      detail: "The helm can save one supply before the ship goes under.",
+    });
+    waitingSailor(c, helm, "Choosing supplies for the crew");
+    ship(c);
+    return;
+  }
+  horizon(c, {
+    title: selected?.name ?? v.title,
+    detail: tool
+      ? "Add " + tool.name + " ×2 to the crew deck."
+      : (selected?.effect ?? v.practice?.hint ?? v.forecast),
+  });
+  t.back = () => c.select("");
+  decisionPlaces(v.decisions.length).forEach(({ x, y, w, h, angle }, i) => {
+    const card = v.decisions[i];
+    const move = card?.moves[0];
+    if (!card || !move) return;
+    const active = selected === card;
     t.add({
       id: "supply" + i,
       x,
-      y: active ? 353 : 372,
-      w: width,
-      h: 391,
-      angle: (i - (n - 1) / 2) * 0.07,
+      y: active ? y - 18 : y,
+      w,
+      h,
       depth: true,
-      ...(move ? { action: () => c.select(move.id) } : {}),
-      paint: (g) => equipment(g, card, width, 391, active),
+      angle: active ? 0 : angle,
+      action: () => c.select(active ? "" : move.id),
+      paint: (g) => supply(g, card, w, h, active),
     });
-    if (recovery)
-      t.label(
-        "location" + i,
-        i === 0 && recovery.found ? "RECOVERED" : "HELD",
-        x,
-        150,
-        240,
-        20,
-        gold,
-        true,
-      );
   });
-  if (recovery) {
-    const extra = v.moves.filter(
-      (m) => !v.decisions.some((d) => d.moves.some((a) => a.id === m.id)),
+  if (!selected) {
+    ship(c);
+    decisionRail(
+      c,
+      "Choose a supply",
+      v.decisions.some((card) => card.positions)
+        ? "Inspect the tool it adds to the crew deck."
+        : "Review the cost before you take it.",
+      gold,
     );
-    extra.forEach((m, i) =>
-      t.button(
-        m.id,
-        m.name,
-        across(i, extra.length, 300),
-        617,
-        280,
-        () => c.select(m.id),
-        c.selected === m.id,
-      ),
-    );
-    const order = recoveryOrder(v, current);
-    if (order && current) {
-      const rig = current.id.slice(4);
-      const description =
-        order.cost && isRig(rig)
-          ? rigs[rig].detail +
-            " · Rations " +
-            order.rationBefore +
-            " → " +
-            order.rationAfter
-          : order.consequence;
-      t.label(
-        "cost",
-        description,
-        720,
-        677,
-        1120,
-        23,
-        order.cost ? gold : ivory,
-      );
-    } else if (recovery.active)
-      t.label(
-        "explain",
-        recovery.cut
-          ? "Choose a tool to lose permanently."
-          : "Select a held card to replace it." +
-              (recovery.fittingReason
-                ? " · " + recovery.fittingReason
-                : " Or spend 1 ration to fit a rig."),
-        720,
-        677,
-        1050,
-        23,
-        gold,
-      );
-  } else if (current)
-    t.label("supplyEffect", current.detail, 720, 631, 950, 25);
-  if (current)
-    t.button(
-      "confirm",
-      recovery
-        ? (recoveryOrder(v, current)?.name ?? current.name)
-        : "Take " + current.name,
-      720,
-      742,
-      424,
-      () => c.act(current.id),
-      true,
-      74,
-    );
-  else
-    t.label(
-      "wait",
-      v.moves.length
-        ? recovery
-          ? "Select a recovery order"
-          : "Choose one supply"
-        : recovery
-          ? recovery.owner.name + " is choosing equipment"
-          : "Waiting for the helm",
-      720,
-      740,
-      700,
-      34,
-    );
+    return;
+  }
+  if (tool) {
+    t.add({
+      id: "launchTool",
+      x: 1195,
+      y: 501,
+      w: 342,
+      h: 312,
+      paint: (g) => {
+        text(g, tool.name, 171, 31, 324, 33, gold);
+        for (const [index, role, effect] of [
+          [0, "On the raft", tool.raft],
+          [1, "In the water", tool.water],
+        ] as const) {
+          const y = 88 + index * 115;
+          text(g, role, 171, y, 300, 25, teal, "small");
+          wrap(g, effect, 171, y + 51, 321, 23, ivory, 3);
+        }
+      },
+    });
+  } else ship(c);
+  decisionOrder(c, "Take " + selected.name, () => c.act(selected.key));
 }
