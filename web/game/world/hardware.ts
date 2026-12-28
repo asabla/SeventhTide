@@ -1,8 +1,8 @@
 import { contactShadow, shadowPose } from "./shadow.ts";
+import { contour, thickness, edgeInk } from "./thickness.ts";
 import {
-  BufferGeometry,
-  Material,
-  BoxGeometry,
+  ExtrudeGeometry,
+  Shape,
   CanvasTexture,
   Group,
   Mesh,
@@ -11,14 +11,28 @@ import {
   OrthographicCamera,
   Scene,
   SRGBColorSpace,
-  Texture,
   WebGLRenderer,
-  Sprite,
 } from "three";
-import { buildWorld } from "./launch.ts";
+
 import type { Face, Surface } from "./surface.ts";
 
-function piece(image: HTMLCanvasElement, mask: CanvasTexture) {
+function sheetEdge() {
+  const shape = new Shape();
+  const [first, ...points] = contour;
+  shape.moveTo(first[0], -first[1]);
+  for (const [x, y] of points) shape.lineTo(x, -y);
+  shape.closePath();
+  return new ExtrudeGeometry(shape, {
+    depth: thickness / 90,
+    bevelEnabled: false,
+  });
+}
+
+function piece(
+  image: HTMLCanvasElement,
+  mask: CanvasTexture,
+  stock: ExtrudeGeometry,
+) {
   const map = new CanvasTexture(image);
   let version = -1;
   map.colorSpace = SRGBColorSpace;
@@ -27,9 +41,9 @@ function piece(image: HTMLCanvasElement, mask: CanvasTexture) {
     new MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
   );
   const edges = new Mesh(
-    new BoxGeometry(0.976, 0.976, 0.034),
+    stock,
     new MeshBasicMaterial({
-      color: 0x8c653d,
+      color: edgeInk,
       transparent: true,
       depthWrite: false,
     }),
@@ -44,7 +58,7 @@ function piece(image: HTMLCanvasElement, mask: CanvasTexture) {
     }),
   );
   const group = new Group();
-  edges.position.z = -0.018;
+  edges.position.z = -thickness / 90;
   group.add(edges, face);
   const layer = new Group();
   layer.add(shadow, group);
@@ -65,7 +79,8 @@ function piece(image: HTMLCanvasElement, mask: CanvasTexture) {
       face.renderOrder = 2;
       layer.renderOrder = index * 3 + 1;
       shadow.renderOrder = 0;
-      shadow.visible = edges.visible = f.depth;
+      shadow.visible = f.depth;
+      edges.visible = f.depth && f.tilt > 0.01;
       if (f.depth) {
         const shade = shadowPose(f);
         shadow.position.set(x + shade.x / 90, y - shade.y / 90, 2);
@@ -77,7 +92,8 @@ function piece(image: HTMLCanvasElement, mask: CanvasTexture) {
     },
     dispose() {
       layer.removeFromParent();
-      for (const mesh of [edges, shadow, face]) {
+      edges.material.dispose();
+      for (const mesh of [shadow, face]) {
         mesh.material.dispose();
         mesh.geometry.dispose();
       }
@@ -86,22 +102,19 @@ function piece(image: HTMLCanvasElement, mask: CanvasTexture) {
   };
 }
 
-export async function hardwareSurface(
+export function hardwareSurface(
   canvas: HTMLCanvasElement,
   context: WebGL2RenderingContext,
-): Promise<Surface> {
+): Surface {
   const renderer = new WebGLRenderer({ canvas, context });
   const camera = new OrthographicCamera(-8, 8, 4.5, -4.5, 0.1, 80);
   camera.position.z = 30;
   const scene = new Scene();
-  const world = await buildWorld();
-  scene.add(world.world);
+  const stock = sheetEdge();
   const mask = new CanvasTexture(contactShadow());
   const pieces = new Map<HTMLCanvasElement, ReturnType<typeof piece>>();
   return {
-    sync: world.sync.bind(world),
     resize(w, h, ratio, scale) {
-      world.resize(w / scale, h / scale);
       camera.right = w / (scale * 180);
       camera.left = -camera.right;
       camera.top = h / (scale * 180);
@@ -110,8 +123,7 @@ export async function hardwareSurface(
       renderer.setPixelRatio(ratio);
       renderer.setSize(w, h, false);
     },
-    draw(faces, dt, reduced) {
-      world.tick(dt, reduced);
+    draw(faces) {
       const active = new Set(faces.map((f) => f.image));
       for (const [image, node] of pieces)
         if (!active.has(image)) {
@@ -121,7 +133,7 @@ export async function hardwareSurface(
       faces.forEach((f, i) => {
         let node = pieces.get(f.image);
         if (!node) {
-          node = piece(f.image, mask);
+          node = piece(f.image, mask, stock);
           pieces.set(f.image, node);
           scene.add(node.layer);
         }
@@ -131,19 +143,8 @@ export async function hardwareSurface(
     },
     dispose() {
       mask.dispose();
-      world.dispose();
+      stock.dispose();
       for (const node of pieces.values()) node.dispose();
-      scene.traverse((o) => {
-        if (o instanceof Mesh || o instanceof Sprite) {
-          if (o instanceof Mesh && o.geometry instanceof BufferGeometry)
-            o.geometry.dispose();
-          for (const m of [o.material].flat()) {
-            if (!(m instanceof Material)) continue;
-            if ("map" in m && m.map instanceof Texture) m.map.dispose();
-            m.dispose();
-          }
-        }
-      });
       renderer.dispose();
     },
   };

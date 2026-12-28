@@ -1,3 +1,4 @@
+import { contour } from "./thickness.ts";
 import { brush, type Face } from "./surface.ts";
 
 // Paint once per renderer. The box occupies the middle 80% of the mask,
@@ -7,12 +8,13 @@ export function contactShadow() {
   mask.width = mask.height = 240;
   const g = brush(mask);
   // Only the shadow falls on the canvas. A solid rectangle behind the
-  // face would leave square corners on the rounded card.
+  // face would leave square corners beside the punched tag.
   g.shadowOffsetX = 240;
   g.shadowBlur = 14;
   g.shadowColor = "#000";
   g.beginPath();
-  g.roundRect(-216, 24, 192, 192, 10);
+  for (const [x, y] of contour) g.lineTo(-120 + 192 * x, 120 + 192 * y);
+  g.closePath();
   g.fill();
   return mask;
 }

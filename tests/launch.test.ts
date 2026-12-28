@@ -12,7 +12,7 @@ import {
 
 await test("each deck board has full-width relief and maps its strip of the oak painting", async () => {
   const data = await readFile(
-    new URL("../web/assets/launch.glb", import.meta.url),
+    new URL("../art/world/launch.glb", import.meta.url),
   );
   const { scene } = await new GLTFLoader().parseAsync(
     new Uint8Array(data).buffer,

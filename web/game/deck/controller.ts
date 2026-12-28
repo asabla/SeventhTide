@@ -167,7 +167,6 @@ export class Controller {
       }
     }
     this.v = v;
-    this.stage.sync(v);
     this.director.sync(prior, v);
     setSeaAtmosphere(seaState(v));
     setPursuitAmbiance(

@@ -4,8 +4,8 @@ export async function createStage(root: HTMLElement) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("webgl2", { antialias: true, alpha: false });
   const surface = ctx
-    ? await (await import("./hardware.ts")).hardwareSurface(canvas, ctx)
-    : await (await import("./painted.ts")).paintedSurface(canvas);
+    ? (await import("./hardware.ts")).hardwareSurface(canvas, ctx)
+    : (await import("./painted.ts")).paintedSurface(canvas);
   canvas.tabIndex = 0;
   root.appendChild(canvas);
   let scale = 1;
@@ -26,8 +26,8 @@ export async function createStage(root: HTMLElement) {
     function animate(now: number) {
       const dt = Math.max(0, Math.min(0.06, (now - time) / 1000));
       time = now;
-      const { faces, reduced } = tick(dt);
-      surface.draw(faces, dt, reduced);
+      const { faces } = tick(dt);
+      surface.draw(faces);
       frame = requestAnimationFrame(animate);
     }
     frame = requestAnimationFrame(animate);
@@ -45,6 +45,6 @@ export async function createStage(root: HTMLElement) {
     surface.dispose();
     canvas.remove();
   }
-  return { canvas, pointer, run, dispose, sync: surface.sync.bind(surface) };
+  return { canvas, pointer, run, dispose };
 }
 export type Stage = Awaited<ReturnType<typeof createStage>>;

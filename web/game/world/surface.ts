@@ -1,4 +1,3 @@
-import type { GameView } from "../model.ts";
 export interface Face {
   version: number;
   image: HTMLCanvasElement;
@@ -13,9 +12,8 @@ export interface Face {
   depth: boolean;
 }
 export interface Surface {
-  sync(v: GameView): void;
   resize(w: number, h: number, ratio: number, scale: number): void;
-  draw(faces: Face[], dt: number, reduced: boolean): void;
+  draw(faces: Face[]): void;
   dispose(): void;
 }
 export function brush(canvas: HTMLCanvasElement, alpha = true) {
