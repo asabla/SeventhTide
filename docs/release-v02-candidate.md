@@ -1,9 +1,7 @@
 # Seventh Tide v0.2 release candidate
 
-**Draft — not a published release.** The milestone is not complete until the
-remaining separate-screen human sessions, physical-phone checks and listening
-review are recorded and the stacked changes are merged. The rules version is
-34; the release version is a product version, not a rules version.
+The v0.2 candidate uses rules version 34. The human playtest, physical phone
+and listening reviews are pending.
 
 ## Player-facing changes
 
@@ -37,19 +35,28 @@ boundaries and 102 reachable terminal alternatives.
 The matched balance audit and human session protocol are in
 [balance-v02.md](balance-v02.md) and [playtest-v02.md](playtest-v02.md).
 The sound review is in [audio-review-v02.md](audio-review-v02.md).
-The numerical audits are not observations of player enjoyment.
+The implementation stack landed on main at `6961aec`. Local `check:ci`
+passed 213 unit tests, 35 PostgreSQL integration tests, the voyage simulations
+and all balance audits. Independent Bend verification and both GitHub jobs
+passed on that revision. See the [merged candidate CI][candidate-ci].
 
-Before publishing:
+### Before publication
 
 - [ ] Complete #105 and #111 with actual new-player and experienced-player
       cooperation records and address observed blockers.
 - [ ] Complete #109 with subjective headphone and phone speaker review.
 - [ ] Complete the physical landscape-phone checks in #120.
-- [ ] Merge the complete stack from the bottom up using Rebase and merge;
-      verify the v0.2 milestone has no remaining issues.
-- [ ] On the exact merged candidate, run the repository checks, PostgreSQL
-      integration suite, full simulation audits and independent Bend verification.
-      Confirm required GitHub checks are green and the archived histories still
-      replay.
-- [ ] Prepare the release tag and publish these notes only when the milestone
-      is complete. Do not tag or publish the draft.
+- [ ] Merge any fixes from these sessions and close their validated issues.
+      The milestone should then contain only the release task (#112) and its
+      parent (#71).
+- [ ] Verify the final release commit. Confirm that GitHub checks, PostgreSQL
+      integration tests, simulation audits, Bend proofs and archived replay
+      checks passed on that commit. Rerun verification after any changes.
+
+### Publication and closure
+
+1. Tag the verified commit and publish the v0.2 release with the final notes.
+2. Link the release in #112 and close the issue.
+3. Close #71 and the v0.2 milestone after all its issues are complete.
+
+[candidate-ci]: https://github.com/asabla/SeventhTide/actions/runs/48248073712
