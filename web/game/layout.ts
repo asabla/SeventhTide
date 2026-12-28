@@ -6,8 +6,8 @@ export const TABLEAU_HEIGHT = 204;
 export const TABLEAU_WIDTH = 462;
 export const DROP_MARGIN = 10;
 export const RAIL = {
-  hull: { x: 1078, y: 404 },
-  brace: { x: 1078, y: 455 },
+  hull: { x: 1100, y: 435 },
+  brace: { x: 1290, y: 435 },
 };
 export function landscapePresentation(requested: string | null) {
   return requested === "ledger" ? "ledger" : "game";
@@ -96,6 +96,18 @@ export function playSeatX(local: number, seat: number) {
   if (seat === local) return BOARD_CENTER;
   const first = local === 0 ? 1 : 0;
   return BOARD_CENTER + (seat === first ? -315 : 315);
+}
+
+// The reveal has a short entrance from the left. Keep it between Watch
+// notes and Crew cover, above the highest raised course.
+export function playReceiptPlace(local: number, actor: number, cover: boolean) {
+  const lane = (playSeatX(local, actor) - BOARD_CENTER) / 315;
+  return {
+    x: cover ? 750 + lane * 296 : 820 + lane * 350,
+    y: 284,
+    w: cover ? 292 : 344,
+    h: 94,
+  };
 }
 
 export function crewActionPlaces(count: number) {

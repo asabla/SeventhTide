@@ -261,8 +261,8 @@ export function waitingSailor(c: Controller, sailor: Player, task: string) {
 export function ship({ v, t }: Controller) {
   t.add({
     id: "ship",
-    x: 1195,
-    y: RAIL.hull.y + 38,
+    x: (RAIL.hull.x + RAIL.brace.x) / 2,
+    y: RAIL.hull.y + 7,
     w: 328,
     h: 136,
     paint: (g) => {

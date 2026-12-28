@@ -1,24 +1,19 @@
 import { newEnding } from "../ending-plan.ts";
 import { creatureReaction, type CreatureReaction } from "../encounter-view.ts";
-import {
-  newPublicPlay,
-  newTideResult,
-  publicPlayTiming,
-  settlementTiming,
-} from "../motion-plan.ts";
-import { changeText, equipmentKey, toolKey, type GameView } from "../model.ts";
+import { publicArrivals, newTideResult } from "../motion-plan.ts";
+import type { GameView } from "../model.ts";
 import { weatherProfile } from "../weather-plan.ts";
-import { frame, gold, ink, ivory, picture, teal, text, wrap } from "./ink.ts";
+import { picture } from "./ink.ts";
 import type { Table } from "./table.ts";
-import { across } from "./table.ts";
+import { revealPlays, watchResult, type Reveal } from "./feedback.ts";
 
 // All times are offsets from a confirmed revision. No animation can authorize
 // a move, hold a room poll or advance the voyage.
 export class Director {
   private changedAt = 0;
   private reaction: CreatureReaction | undefined;
-  private arrival = 0;
-  private settlement = 0;
+  private reveal: Reveal | undefined;
+  private settlement: number | undefined;
   endingAt: number | undefined;
   private table: Table;
   constructor(table: Table) {
@@ -30,8 +25,8 @@ export class Director {
     else if (!before || before.mode !== v.mode) this.endingAt = undefined;
     if (!before) {
       this.reaction = undefined;
-      this.arrival = 0;
-      this.settlement = 0;
+      this.reveal = undefined;
+      this.settlement = undefined;
       return;
     }
     const r = creatureReaction(before, v);
@@ -39,13 +34,13 @@ export class Director {
       this.changedAt = t.clock;
       this.reaction = r;
     }
-    if (newTideResult(before, v)) this.settlement = t.clock + 0.001;
-    if (
-      v.mode === "event" &&
-      before.mode === "cards" &&
-      v.plays.some((p) => newPublicPlay(before, v, p))
-    )
-      this.arrival = t.clock + 0.001;
+    if (v.mode !== "board") this.settlement = undefined;
+    else if (newTideResult(before, v)) this.settlement = t.clock;
+    if (v.mode !== "event") this.reveal = undefined;
+    else if (before.mode === "cards") {
+      const arrivals = publicArrivals(before, v);
+      this.reveal = arrivals.length ? { start: t.clock, arrivals } : undefined;
+    }
   }
   world(v: GameView) {
     const t = this.table;
@@ -223,90 +218,9 @@ export class Director {
     }
   }
   feedback(v: GameView) {
-    const t = this.table;
-    if (v.mode === "event" && this.arrival && t.clock - this.arrival < 2100) {
-      const start = this.arrival;
-      v.plays.forEach((p, i) => {
-        const timing = publicPlayTiming(i, p.actor === v.me, Boolean(p.card));
-        const art = p.card
-          ? equipmentKey(p.card, p.actor === v.swimmer)
-          : toolKey(p.id);
-        const changes = p.changes.map((delta) => changeText(v, delta));
-        t.add({
-          id: "impact" + p.actor,
-          x: across(i, v.plays.length, 315, 535),
-          y: 421,
-          w: 306,
-          h: 128,
-          paint: (g) => {
-            frame(g, 306, 128, false, Boolean(p.card));
-            picture(g, art, 10, 12, 93, 104, p.card ? 4 : 46);
-            text(g, p.name, 198, 29, 181, 22, p.card ? ink : gold);
-            wrap(
-              g,
-              changes.join(" · ") || "Played",
-              198,
-              79,
-              177,
-              17,
-              p.card ? ink : ivory,
-              3,
-            );
-          },
-          animate: (f, time) => {
-            const elapsed = time - start - timing.delay;
-            f.opacity *= time
-              ? Math.max(0, Math.min(1, elapsed / 135, (1850 - elapsed) / 335))
-              : 0;
-            const travel = Math.max(0, 1 - elapsed / 325);
-            f.y -= travel * 40;
-            f.angle = 0.13 * travel;
-          },
-        });
-      });
-    }
-    if (
-      this.settlement &&
-      t.clock - this.settlement < 2250 &&
-      v.receipt &&
-      !v.offerSeats.length &&
-      v.mode === "board"
-    ) {
-      const start = this.settlement;
-      const bill = v.receipt;
-      const lines = [
-        v.result?.choice ?? "Watch settled",
-        "Hull " + bill.opening.hull + " → " + bill.after.hull,
-        ...v.crew.map(
-          (p, i) =>
-            p.name +
-            "  " +
-            bill.opening.crew[i]?.cold +
-            " → " +
-            bill.after.crew[i]?.cold +
-            " cold",
-        ),
-      ];
-      t.add({
-        id: "summary",
-        x: 535,
-        y: 388,
-        w: 828,
-        h: 62,
-        paint: (g) => {
-          frame(g, 828, 62);
-          text(g, lines.join("     ·     "), 414, 31, 796, 26, teal, "small");
-        },
-        animate: (f, time) => {
-          const age = time - start;
-          f.opacity *= time
-            ? Math.max(
-                0,
-                Math.min(1, age / settlementTiming(0).flow, (2150 - age) / 300),
-              )
-            : 0;
-        },
-      });
-    }
+    if (v.mode === "event" && this.reveal)
+      revealPlays(this.table, v, this.reveal);
+    if (v.mode === "board" && this.settlement !== undefined)
+      watchResult(this.table, v, this.settlement);
   }
 }
