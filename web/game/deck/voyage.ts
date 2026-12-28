@@ -66,7 +66,7 @@ function render(c: Controller) {
   } else if (v.mode === "won" || v.mode === "lost") {
     ending(c);
     if (v.receipt)
-      t.button("last", "Final watch", 130, 60, 225, () => c.open("watch"));
+      t.button("last", "Final watch", 201, 257, 306, () => c.open("watch"));
   } else if (v.mode === "cards") plays(c);
   else if (v.mode === "board") boarding(c);
   else if (v.mode === "event") crossing(c);

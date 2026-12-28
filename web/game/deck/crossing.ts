@@ -10,7 +10,7 @@ import {
 import { endingPlan } from "../ending-plan.ts";
 import { routeDanger } from "../model.ts";
 import { orderOnSky, horizon, slip } from "./watch.ts";
-import { across } from "./table.ts";
+
 import {
   picture,
   text,
@@ -21,7 +21,6 @@ import {
   ivory,
   gold,
   danger,
-  teal,
 } from "./ink.ts";
 import type { Controller } from "./controller.ts";
 
@@ -118,9 +117,7 @@ export function crossing(c: Controller) {
       "Hull " +
       f.hull +
       (change ? " (" + (change > 0 ? "+" : "") + change + ")" : "");
-    const cold = v.crew
-      .map((p) => (p === swimmer ? "≈ " : "") + p.name + " " + f.cold[p.seat])
-      .join("   ");
+    const cold = v.crew.map((p) => p.name + " " + f.cold[p.seat]).join("   ");
     const price = [
       hull,
       supply ? supply + " ration" : "",
@@ -269,7 +266,14 @@ export function ending(c: Controller) {
     v.crew.map((p) => p.cold),
   );
   const start = c.director.endingAt;
-  t.label("end", end.title, 720, 62, 870, 60, end.color);
+  const summary = [
+    v.practice ? "Drill · " + (v.result?.choice ?? "Final watch") : v.forecast,
+    v.hull + " hull",
+    v.report?.challengeStatus ? "Contract " + v.report.challengeStatus : "",
+  ]
+    .filter(Boolean)
+    .join("  /  ")
+    .toUpperCase();
   t.add({
     id: "ending",
     animate: (face, time) => {
@@ -278,50 +282,33 @@ export function ending(c: Controller) {
       face.opacity *= progress;
       face.y += end.lift * (1 - progress) ** 2;
     },
-    x: 720,
-    y: 330,
-    w: 890,
-    h: 412,
-    depth: true,
-    paint: (g) => {
-      frame(g, 890, 412);
-      picture(g, end.art, 9, 9, 872, 394, 6);
-      const shadow = g.createLinearGradient(0, 202, 0, 407);
-      shadow.addColorStop(0, "#02090800");
-      shadow.addColorStop(1, "#020908");
-      g.fillStyle = shadow;
-      g.fillRect(9, 203, 872, 200);
-      text(
+    x: 351,
+    y: 109,
+    w: 613,
+    h: 218,
+    paint(g) {
+      text(g, summary, 5, 39, 605, 27, redInk, "small", "left");
+      text(g, end.title, 2, 94, 608, 66, ink, "title", "left");
+      wrap(
         g,
         v.practice && v.mode === "won"
           ? (v.practice.lesson ?? end.subtitle)
           : end.subtitle,
-        445,
-        354,
-        826,
-        25,
-      );
-      text(
-        g,
-        (v.practice
-          ? "Drill · " + (v.result?.choice ?? "Final watch")
-          : v.forecast) +
-          " · " +
-          v.hull +
-          " hull" +
-          (v.report?.challengeStatus
-            ? " · Contract " + v.report.challengeStatus
-            : ""),
-        445,
-        384,
-        810,
-        21,
-        gold,
+        5,
+        163,
+        590,
+        28,
+        ink,
+        3,
+        "left",
         "small",
       );
     },
   });
-  v.crew.forEach((p, i) => {
+  ordersAtSea(v.crew.length).forEach(({ x, y, w, h }, i) => {
+    const p = v.crew[i];
+    if (!p) return;
+    const fatal = p.cold >= coldLimit;
     t.add({
       id: "rescued" + i,
       animate: (face, time) => {
@@ -336,41 +323,58 @@ export function ending(c: Controller) {
         face.opacity *= progress;
         face.y += (1 - progress) ** 2 * 24;
       },
-      x: across(i, 3, 300),
-      y: 586,
-      w: 279,
-      h: 92,
-      paint: (g) => {
-        picture(g, p.id + "-badge.webp", 3, 3, 86, 86, 43);
-        text(g, p.name, 174, 29, 157, 31);
+      x,
+      y,
+      w,
+      h,
+      paint(g) {
+        slip(g, w, h, false, false);
+        picture(g, p.id + "-badge.webp", 11, 10, 110, 110);
+        text(g, p.name, 139, 42, 197, 42, ink, "title", "left");
+        text(
+          g,
+          fatal
+            ? "FATAL COLD"
+            : v.mode === "won"
+              ? "RESCUED"
+              : p.job.toUpperCase(),
+          w - 28,
+          42,
+          208,
+          26,
+          fatal ? redInk : ink,
+          "small",
+          "right",
+        );
         text(
           g,
           p.cold +
-            " cold · " +
+            " cold  /  " +
             p.ration +
             (p.ration === 1 ? " ration" : " rations"),
-          174,
-          65,
-          158,
-          22,
-          p.cold >= coldLimit ? danger : teal,
+          139,
+          91,
+          w - 190,
+          30,
+          fatal ? redInk : ink,
           "small",
+          "left",
         );
       },
     });
   });
   if (v.practice) {
-    t.button("retry", "Try again", 537, 719, 313, () => s.retryPractice());
-    t.button("done", "Harbour", 903, 719, 313, () => s.endPractice(), true);
+    t.button("retry", "Try again", 209, 712, 313, () => s.retryPractice());
+    t.button("done", "Harbour", 549, 712, 313, () => s.endPractice(), true);
     return;
   }
-  t.button("return", "Harbour", 720, 719, 272, () => s.restart());
+  t.button("return", "Harbour", 196, 712, 296, () => s.restart());
   if (v.rematchPending)
     t.button(
       "join",
       "Join next voyage",
-      384,
-      719,
+      536,
+      712,
       304,
       () => void s.rematch(),
       true,
@@ -380,11 +384,12 @@ export function ending(c: Controller) {
       t.button(
         mode,
         i ? "Fresh deal" : "Same deal",
-        384 + i * 672,
-        719,
+        196 + i * 340,
+        608,
         304,
         () => (v.online ? void s.rematch(mode) : s.retryDeal(mode)),
-        true,
+        !i,
+        86,
       ),
     );
   }

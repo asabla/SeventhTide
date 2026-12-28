@@ -75,9 +75,11 @@ export function harbour(c: Controller) {
   const { s, v, t } = c,
     lobby = v.mode === "lobby";
   port(c);
+  const positions = ordersAtSea(v.crew.length);
   v.crew.forEach((p, i) => {
-    const x = across(i, 3, 292),
-      y = i === 1 ? 374 : 393;
+    const pos = positions[i];
+    if (!pos) return;
+    const { x, y, w, h } = pos;
     const editable =
       !lobby ||
       (v.departureMode !== "retry" &&
@@ -93,32 +95,35 @@ export function harbour(c: Controller) {
       : i === 0
         ? "YOU"
         : "CREW";
-    const banner =
-      role +
-      "   ·   " +
-      specialties(p.id, v.rulesVersion).join(" + ").toUpperCase();
+    const specialtiesLine = specialties(p.id, v.rulesVersion).join("  +  ");
+    const invite = lobby && v.invites.includes(i);
     t.add({
       id: "sailor" + i,
-      deal: i,
       x,
       y,
-      w: 276,
-      h: 392,
-      angle: (i - 1) * 0.072,
-      depth: true,
+      w,
+      h,
+      cache: JSON.stringify([p.id, role, editable, specialtiesLine]),
       ...(editable ? { action: () => c.open("crew", i) } : {}),
-      paint: (g) => portrait(g, p, 276, 392, banner, false),
+      paint(g) {
+        slip(g, w, h, false, editable);
+        picture(g, p.id + "-badge.webp", 11, 10, 110, 110);
+        text(g, p.name, 140, 38, 195, 43, ink, "title", "left");
+        text(g, role, w - 59, 34, 168, 26, redInk, "small", "right");
+        text(g, p.job, 140, 75, w - 195, 26, ink, "small", "left");
+        text(g, specialtiesLine, 140, 104, w - 195, 24, ink, "small", "left");
+      },
     });
-    if (lobby && v.invites.includes(i))
+    if (invite)
       t.button(
         "invite" + i,
         "Copy " + p.name + "’s invite",
-        x,
-        645,
-        276,
+        228,
+        454 + i * 103,
+        362,
         () => void s.invite(i),
         false,
-        82,
+        86,
       );
   });
   if (lobby) {
@@ -129,9 +134,9 @@ export function harbour(c: Controller) {
       t.button(
         "launch",
         v.joinedSeats.length >= v.humans ? "Cast off" : "Begin with open seats",
-        720,
-        738,
-        355,
+        253,
+        252,
+        410,
         () => void s.launch(),
         true,
         85,
@@ -142,44 +147,14 @@ export function harbour(c: Controller) {
         v.me === 0
           ? "Waiting for your crew to join"
           : "Waiting for the helm to cast off",
-        720,
-        710,
-        840,
-        31,
+        337,
+        250,
+        578,
+        32,
+        ink,
       );
     return;
   }
-  t.label(
-    "choose",
-    "SELECT A PORTRAIT TO CHANGE YOUR CREW",
-    720,
-    619,
-    700,
-    21,
-    gold,
-    true,
-  );
-  t.button("solo", "Solo voyage", 406, 678, 301, () => s.solo(), true, 84);
-  t.button(
-    "one",
-    "Invite one friend",
-    720,
-    678,
-    301,
-    () => void s.host(2),
-    false,
-    84,
-  );
-  t.button(
-    "two",
-    "Invite two friends",
-    1034,
-    678,
-    301,
-    () => void s.host(3),
-    false,
-    84,
-  );
   harbourTools(c);
 }
 
@@ -353,9 +328,7 @@ export function boarding(c: Controller) {
       h,
       ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
       paint(g) {
-        slip(g, w, h, active);
-        if (!allowed) g.fillStyle = ink;
-        if (!allowed) g.fillRect(w - 48, 12, 37, h - 24);
+        slip(g, w, h, active, allowed);
         picture(g, p.id + "-badge.webp", 11, 10, 110, 110);
         text(g, p.name, 137, 28, 139, 38, ink, "title", "left");
         text(
