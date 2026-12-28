@@ -1,0 +1,805 @@
+@font-face {
+  font-family: Story;
+  src: url(../../node_modules/@fontsource/alegreya/files/alegreya-latin-700-normal.woff2);
+  font-weight: 700;
+}
+@font-face {
+  font-family: Story;
+  src: url(../../node_modules/@fontsource/alegreya/files/alegreya-latin-400-italic.woff2);
+  font-style: italic;
+}
+@font-face {
+  font-family: Mark;
+  src: url(../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2);
+}
+:root {
+  --white: #fff4d8;
+  --mist: #c8eee3;
+  --rust: #ff8a6e;
+  --ink: #091719;
+  --seal: #933821;
+  --brush: polygon(
+    2% 5%,
+    10% 1%,
+    12% 3%,
+    31% 1%,
+    67% 4%,
+    98% 0,
+    97% 5%,
+    100% 6%,
+    98% 47%,
+    99% 54%,
+    97% 87%,
+    98% 98%,
+    76% 96%,
+    74% 100%,
+    58% 97%,
+    6% 99%,
+    4% 96%,
+    0 98%,
+    1% 64%,
+    0 26%,
+    2% 31%
+  );
+  font-size: min(0.06944444vw, 0.12345679vh);
+  background: #061016;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--white);
+  font:
+    normal 30rem/1.12 Mark,
+    sans-serif;
+  text-shadow:
+    0 2rem 5rem #000,
+    0 0 24rem #02090a;
+  user-select: none;
+  overflow: hidden;
+}
+#sea,
+#sea i,
+#sea canvas,
+#stage,
+main {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#sea {
+  overflow: hidden;
+  pointer-events: none;
+}
+#sea i {
+  background-size: cover;
+  background-repeat: no-repeat;
+  transition: opacity 0.55s;
+}
+.wreck {
+  background: url(../../web/assets/creature-maw.webp) 77% center;
+  filter: contrast(1.09) saturate(0.68);
+}
+.grip {
+  transform: translateX(6%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 20%);
+  background: url(../../web/assets/under-raft.webp) center 87%;
+  filter: contrast(1.08) saturate(0.72) brightness(1.14);
+}
+[data-view="intro"] .grip,
+[data-view="board"] .grip,
+[data-view="result"] .grip {
+  opacity: 0;
+}
+[data-view="loss"] .grip {
+  filter: grayscale(0.85) brightness(0.53);
+}
+.light {
+  background:
+    linear-gradient(150deg, #123b46aa, #0f364143 48%, #0522289e),
+    radial-gradient(ellipse at 38% 100%, #e9683444, transparent 58%);
+  mix-blend-mode: color;
+}
+.veil {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 11, 16, 1),
+      rgba(3, 14, 18, 0.59) 24%,
+      transparent 44%
+    ),
+    linear-gradient(0deg, #02080dd9, transparent 43%),
+    radial-gradient(ellipse at 53% 35%, transparent 39%, #041019a6);
+}
+[data-view="courses"] .veil,
+[data-view="fatal"] .veil {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 11, 16, 1),
+      rgba(3, 14, 18, 0.59) 25%,
+      transparent 47%
+    ),
+    linear-gradient(
+      0deg,
+      #02090b 0%,
+      #030f13ec 23%,
+      #051316ce 38%,
+      transparent 58%
+    );
+}
+#stage {
+  left: 50%;
+  top: 50%;
+  width: 1440rem;
+  height: 810rem;
+  transform: translate(-50%, -50%);
+}
+button {
+  border: 0;
+  padding: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  touch-action: manipulation;
+  transition:
+    color 0.16s,
+    opacity 0.16s,
+    transform 0.22s;
+}
+button:focus-visible {
+  outline: 4rem solid #fff;
+  outline-offset: 6rem;
+}
+button:active {
+  transform: translateY(3rem);
+}
+#still {
+  position: absolute;
+  right: 48rem;
+  top: 24rem;
+  z-index: 6;
+  font-size: 24rem;
+  letter-spacing: 1rem;
+  padding: 15rem;
+  min-height: 74rem;
+  min-width: 132rem;
+  text-shadow:
+    0 0 8rem #000,
+    0 1rem 4rem #000;
+  color: #f5f7ea;
+}
+#still::before {
+  content: "";
+  display: inline-block;
+  width: 6rem;
+  height: 16rem;
+  border-inline: 4rem solid currentColor;
+  margin-right: 12rem;
+}
+#still[aria-pressed="true"]::before {
+  width: 0;
+  height: 0;
+  border: 9rem solid transparent;
+  border-left: 15rem solid currentColor;
+  margin-right: 3rem;
+}
+#still:hover,
+.back:hover,
+.detail:hover {
+  color: #fff;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font:
+    700 72rem/0.98 Story,
+    Georgia,
+    serif;
+  letter-spacing: -2.1rem;
+}
+h2 {
+  font-size: 45rem;
+  letter-spacing: -0.7rem;
+}
+.lead {
+  position: absolute;
+  top: 57rem;
+  left: 79rem;
+  width: 620rem;
+  animation: appear 0.38s both;
+}
+.lead h1 {
+  margin: 14rem 0 20rem;
+}
+.lead p {
+  width: 540rem;
+  font-size: 32rem;
+  line-height: 1.16;
+  color: #f5f6ea;
+}
+.lead p + p {
+  margin-top: 9rem;
+}
+.footnote {
+  font-size: 26rem !important;
+  color: var(--mist) !important;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 15rem;
+  font:
+    normal 23rem/1.2 Mark,
+    sans-serif;
+  letter-spacing: 4.5rem;
+  color: var(--mist);
+  text-transform: uppercase;
+}
+.tally {
+  width: 68rem;
+  height: 32rem;
+  fill: none;
+  stroke: var(--rust);
+  stroke-linecap: square;
+  stroke-width: 3;
+}
+[data-view="intro"] .lead,
+[data-view="result"] .lead,
+[data-view="loss"] .lead {
+  top: 192rem;
+}
+[data-view="intro"] h1 {
+  font-size: 113rem;
+  letter-spacing: -5rem;
+  margin: 23rem 0 28rem;
+}
+[data-view="intro"] .lead p,
+[data-view="loss"] .lead p,
+[data-view="result"] .lead p {
+  font:
+    italic 40rem/1.12 Story,
+    Georgia,
+    serif;
+}
+[data-view="intro"] .lead p {
+  width: 544rem;
+}
+.salt {
+  color: var(--mist);
+}
+.danger {
+  color: var(--rust);
+}
+.order {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  min-width: 285rem;
+  min-height: 84rem;
+  padding: 16rem 40rem;
+  color: var(--ink);
+  font:
+    700 34rem/1 Story,
+    Georgia,
+    serif;
+  text-shadow: none;
+}
+.order::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  inset: 4rem 0;
+  clip-path: var(--brush);
+  background:
+    linear-gradient(108deg, #f3e7c2ef, #fff6ddd6),
+    url(../../web/assets/net-raft.webp) 0 center/cover;
+}
+.order:hover::before,
+.order:focus-visible::before {
+  filter: brightness(1.24);
+}
+.order:hover {
+  transform: translateY(-4rem) rotate(-1deg);
+}
+.order.red {
+  color: #fff7dd;
+}
+.order.red::before {
+  background:
+    linear-gradient(112deg, #9c2815ef, #b23219eb),
+    url(../../web/assets/net-raft.webp) center/cover;
+}
+.lead .order {
+  margin-top: 54rem;
+}
+.back {
+  min-height: 82rem;
+  padding: 14rem 17rem;
+  color: #c7e2da;
+  font-size: 30rem;
+  text-decoration: underline;
+  text-underline-offset: 7rem;
+  text-decoration-thickness: 1rem;
+}
+.crew {
+  position: absolute;
+  left: 75rem;
+  bottom: 117rem;
+  display: flex;
+  flex-direction: column;
+  gap: 9rem;
+  width: 565rem;
+}
+.sailor {
+  display: flex;
+  gap: 20rem;
+  align-items: center;
+  text-align: left;
+  position: relative;
+  padding: 4rem 0;
+}
+.sailor img {
+  width: 105rem;
+  height: 105rem;
+  object-fit: cover;
+  filter: saturate(0.6);
+  clip-path: var(--brush);
+}
+.sailor b {
+  font:
+    700 40rem/1 Story,
+    Georgia,
+    serif;
+  display: block;
+  margin-bottom: 6rem;
+}
+.sailor small {
+  font-size: 26rem;
+  color: #d1e4dc;
+}
+.sailor .mark {
+  font-size: 45rem;
+  position: absolute;
+  left: -47rem;
+  opacity: 0;
+}
+.sailor.active .mark {
+  opacity: 1;
+  color: var(--rust);
+}
+.sailor.active img {
+  filter: none;
+  transform: rotate(-4deg);
+}
+.sailor:hover {
+  transform: translateX(6rem);
+}
+.wake {
+  position: absolute;
+  left: 754rem;
+  bottom: 72rem;
+  max-width: 620rem;
+  animation: appear 0.25s both;
+}
+.wake h2 {
+  margin-bottom: 13rem;
+}
+.wake p {
+  font-size: 30rem;
+  margin-bottom: 14rem;
+}
+[data-view="board"] .wake {
+  bottom: 55rem;
+  background: radial-gradient(ellipse at center, #031011f2, transparent 72%);
+  text-shadow:
+    0 1rem 3rem #000,
+    0 1rem 7rem #000,
+    0 1rem 20rem #000;
+}
+.swimmer {
+  position: absolute;
+  top: 12%;
+  left: 63%;
+  font-size: 28rem;
+  line-height: 1.2;
+  color: #fff;
+  isolation: isolate;
+  text-shadow:
+    0 2rem 5rem #000,
+    0 0 10rem #000;
+}
+.swimmer::before {
+  content: "";
+  position: absolute;
+  inset: -57rem -121rem;
+  z-index: -1;
+  background: radial-gradient(ellipse, #041013ed, transparent 72%);
+}
+.swimmer::after {
+  content: "";
+  position: absolute;
+  left: -75rem;
+  top: 100%;
+  width: 77rem;
+  height: 65rem;
+  border-right: 2rem solid #e8ecdbbe;
+  border-top: 2rem solid #e8ecdbbe;
+  transform: skewX(-38deg) scaleX(-1);
+  transform-origin: top;
+}
+/* Shorten the leader as the wide crop brings the face up to the label. */
+@media (min-aspect-ratio: 5/3) {
+  .swimmer::after {
+    height: 32rem;
+  }
+}
+@media (min-aspect-ratio: 19/10) {
+  .swimmer {
+    left: 66%;
+  }
+  .swimmer::after {
+    height: 0;
+    width: 68rem;
+    left: -82rem;
+    top: 51%;
+    transform: none;
+  }
+}
+.swimmer b {
+  font:
+    700 40rem/0.95 Story,
+    Georgia,
+    serif;
+}
+.swimmer span {
+  display: block;
+  color: var(--mist);
+  padding: 4rem 0 7rem;
+}
+#hand {
+  position: absolute;
+  left: 34rem;
+  bottom: 32rem;
+  transform: scale(0.92);
+  transform-origin: 0 100%;
+  width: 650rem;
+  height: 442rem;
+  perspective: 1500rem;
+}
+.card {
+  position: absolute;
+  display: block;
+  width: 301rem;
+  height: 419rem;
+  bottom: 0;
+  isolation: isolate;
+  color: #211d19;
+  text-shadow: none;
+  transform-origin: 50% 88%;
+  transform: rotate(var(--turn));
+  filter: drop-shadow(3rem 10rem 8rem #010506b0);
+  transition:
+    transform 0.28s cubic-bezier(0.15, 0.83, 0.32, 1.26),
+    filter 0.3s;
+}
+.card.net {
+  left: 72rem;
+  --turn: -11deg;
+}
+.card.line {
+  left: 332rem;
+  --turn: 6deg;
+}
+.print {
+  position: absolute;
+  display: block;
+  inset: 0;
+  clip-path: polygon(
+    1% 0,
+    51% 0.7%,
+    68% 0.2%,
+    98.8% 0.2%,
+    100% 3%,
+    99.5% 48%,
+    100% 53%,
+    99% 98%,
+    98% 100%,
+    35% 99.3%,
+    2% 100%,
+    0 99%,
+    0 67%,
+    0.8% 52%,
+    0 4%
+  );
+  background:
+    linear-gradient(130deg, #efe4c6df, #fff1d2ea 53%, #cec3a4da),
+    url(../../web/assets/net-raft.webp) center/cover;
+  box-shadow: inset 0 0 22rem #8a6136b3;
+}
+.print::after {
+  content: "";
+  position: absolute;
+  inset: 8rem;
+  border: 1.8rem solid #36261a94;
+  pointer-events: none;
+}
+.print strong {
+  height: 69rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    700 39rem/1 Story,
+    Georgia,
+    serif;
+  letter-spacing: -1.3rem;
+}
+.print img {
+  width: 268rem;
+  height: 177rem;
+  display: block;
+  object-fit: cover;
+  margin: auto;
+  filter: contrast(1.22) saturate(0.48);
+  mix-blend-mode: multiply;
+  clip-path: var(--brush);
+}
+.line .print img {
+  object-position: 50% 32%;
+}
+.print .effect {
+  height: 90rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 31rem;
+  line-height: 1.07;
+  padding: 0 18rem;
+}
+.print em {
+  position: relative;
+  display: inline-block;
+  font:
+    normal 28rem/1.1 Mark,
+    sans-serif;
+  color: #7e261b;
+  text-transform: uppercase;
+  letter-spacing: 2rem;
+  border-top: 2rem solid;
+  border-bottom: 2rem solid;
+  padding: 5rem 12rem;
+  transform: rotate(-2deg);
+}
+.card.active {
+  transform: rotate(-1deg) translateY(-38rem) scale(1.067);
+  z-index: 4;
+  filter: drop-shadow(0 4rem 5rem #fde5a95e)
+    drop-shadow(4rem 16rem 15rem #010606);
+}
+.card:focus-visible {
+  z-index: 5;
+}
+@media (hover: hover) {
+  .card:not(.active):hover {
+    transform: rotate(calc(var(--turn) * 0.6)) translateY(-24rem) scale(1.02);
+    z-index: 3;
+  }
+}
+#hand.deal .print {
+  animation: deal 0.45s cubic-bezier(0.13, 0.74, 0.36, 1.1) backwards;
+}
+#hand.deal .line .print {
+  animation-delay: 0.105s;
+}
+[data-view="line"] .lead h1,
+[data-view="net"] .lead h1,
+[data-view="keep"] .lead h1 {
+  font-size: 64rem;
+  margin-bottom: 13rem;
+}
+[data-view="keep"] .card.line {
+  transform: translateX(-130rem) rotate(-5deg) scale(1.06);
+}
+[data-view="keep"] .wake {
+  bottom: 73rem;
+  width: 592rem;
+}
+.wake .order {
+  margin-right: 14rem;
+}
+.price {
+  display: flex;
+  align-items: center;
+  gap: 13rem;
+  margin-top: 8rem;
+}
+.price .order {
+  min-width: 322rem;
+  font-size: 31rem;
+  padding-inline: 27rem;
+}
+.price span {
+  font-size: 27rem;
+}
+[data-view="courses"] .lead h1,
+[data-view="fatal"] .lead h1 {
+  font-size: 65rem;
+}
+.choices {
+  position: absolute;
+  left: 76rem;
+  right: 76rem;
+  bottom: 155rem;
+  display: flex;
+  gap: 29rem;
+  align-items: stretch;
+}
+.course {
+  flex: 1;
+  position: relative;
+  text-align: left;
+  padding: 31rem 0 9rem;
+  animation: rise 0.37s backwards;
+}
+.course:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.course:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.course::before {
+  position: absolute;
+  content: "";
+  width: 98%;
+  height: 3rem;
+  top: 9rem;
+  left: 0;
+  clip-path: var(--brush);
+  background: #d9ebe393;
+}
+.course::after {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  left: 3rem;
+  width: 15rem;
+  height: 15rem;
+  transform: rotate(45deg);
+  background: #d9ebe3;
+}
+.course.active::before,
+.course.active::after {
+  background: var(--rust);
+  box-shadow: 0 0 12rem #ff896a;
+}
+.course.active::after {
+  width: 20rem;
+  height: 20rem;
+  top: -1rem;
+}
+.course strong {
+  font:
+    700 37rem/1 Story,
+    Georgia,
+    serif;
+  display: block;
+  margin-bottom: 12rem;
+  letter-spacing: -0.75rem;
+}
+.course span {
+  display: block;
+  color: var(--mist);
+  font-size: 27rem;
+  line-height: 1.2;
+}
+.course b {
+  display: block;
+  font:
+    normal 28rem/1.3 Mark,
+    sans-serif;
+  margin-top: 5rem;
+}
+.course:hover strong,
+.course.active strong {
+  color: #fff;
+}
+.course:hover {
+  transform: translateY(-4rem);
+}
+.course-action {
+  position: absolute;
+  bottom: 43rem;
+  left: 76rem;
+  right: 76rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 28rem;
+  min-height: 84rem;
+}
+.course-action .order {
+  font-size: 31rem;
+}
+.resultline {
+  font-size: 29rem !important;
+  line-height: 1.25 !important;
+  font-family: Mark, sans-serif !important;
+  font-style: normal !important;
+  margin-top: 28rem !important;
+}
+@keyframes rise {
+  from {
+    transform: translateY(19rem);
+    opacity: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes deal {
+  from {
+    transform: translateY(350rem) rotate(15deg);
+  }
+}
+[data-still="true"] * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (max-aspect-ratio: 4/3) {
+  #sea i {
+    background-position: 49% 55%;
+  }
+}
+[data-view="fatal"] .course-action > div {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 40rem;
+}
+[data-view="fatal"] .course-action .back {
+  min-width: 315rem;
+}
+/* Keep each hand decision in its lane. Only deal the courses on arrival. */
+[data-previous="board"][data-view="board"] .lead,
+:is([data-previous="courses"], [data-previous="fatal"]) :is(.lead, .course) {
+  animation: none;
+}
+#hand:not(.deal) .card.active {
+  animation: lift 0.25s cubic-bezier(0.15, 0.83, 0.32, 1.22);
+}
+[data-previous="keep"] #hand .card.line {
+  animation: release 0.23s;
+}
+[data-previous="line"][data-view="keep"] #hand .card.line,
+[data-previous="line"] #hand .card.line:not(.active),
+[data-previous="net"] #hand .card.net:not(.active) {
+  animation: return 0.23s;
+}
+@keyframes lift {
+  from {
+    transform: rotate(var(--turn));
+  }
+}
+@keyframes release {
+  from {
+    transform: translateX(-130rem) rotate(-5deg) scale(1.06);
+  }
+}
+@keyframes return {
+  from {
+    transform: rotate(-1deg) translateY(-38rem) scale(1.067);
+  }
+}

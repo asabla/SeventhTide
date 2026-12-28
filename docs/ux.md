@@ -4,75 +4,30 @@ Seventh Tide is a game for friends playing from separate screens and for one pla
 
 Design one game for a computer monitor and a phone held horizontally. Keep the same decisions, visual materials and controls on both. Put optional information in the Logbook and Watch notes instead of trying to fit every detail on the table. The separate ledger is the explicit portrait and accessible alternative. Do not reproduce the ledger’s layout in the game scene.
 
-## The launch
+## Read the table
 
-The game is an original illustrated card table on a lamp-lit raft in the North Atlantic. Use the deep ink sea, worn parchment, verdigris metal, and burnished copper. Do not put a perspective photograph of a wooden table behind a web layout. Use the chart, printed parchment, and etched metal as physical materials. Brass line-art markers identify hull, brace, cold, rations, water, helm, and flags; use the ink variant on parchment. Keep labels next to symbols, not symbols alone. Use Alegreya for narrative and card titles, and Barlow Condensed for instruments, costs, and compact readings. Keep art and type readable at actual card size. Preserve Seventh Tide’s maritime horror identity rather than copying another game’s assets or interface.
+Before drawing, identify the sailor who owns the decision, the object in reach, the consequence and the order that commits it. Draw the scene without text. At thumbnail size, point to the threat and the playable object. Restore the labels and check the smallest price at the actual phone size. A new recruit should be able to explain what a second tap will do.
 
-### Read the table
+The [sixth tide studies](../exploration/README.md) document why the previous composition failed. Use the prior captures for comparison only. The camera, object locations and materials must serve the decision. A new background, metallic frame or highlight cannot make a row of readings into a scene.
 
-Start with a player verb. For example, a sailor chooses whether to keep a tool. Put one tool on the table. Give each order its own price and show the ration stock that will remain. A second picture of the same tool suggests that the player owns two.
-
-![One tool with two payment choices](images/storm-refit.jpg)
-
-1. **Check the silhouette.** Reduce a capture until the text disappears. The creature or wreck establishes the threat above the rail. The brightest detailed object on the planks should be the piece in reach. Clear space around it before adding any trim.
-2. **Give each material a job.** Deal cards with a dark engraved crown, an illustration and ink on paper. Keep the same print when the card changes hands or enters the public play. Use circular gauges for ship readings, a chart for bearings and metal plates for orders. Pair each icon with a live label. Reserve the strongest enamel for the primary decision. Keep inspection and return controls quieter.
-3. **Show weight and ownership.** Deal each new card once. Select it with a lift and a lit edge in its original lane. The next tap in that lane must still reach it. Keep the cost visible and the final order outside the card. Only the player who owns the decision gets that order. With reduced motion, show the face immediately and retain the selection edge.
-4. **Review the sequence.** Inspect the first frame, rest, selection, cancellation and result. Test with touch and keyboard at actual size. Verify that long effects fit the paper, faces clear the title and no art seam crosses the sea. Compare the current build with the intended change. Replace a rejected design reference when the new direction is ready for review.
+1. Give the threat a shape and a position relative to the crew. Leave enough quiet space to recognise a tool and its cost.
+2. Give the hand, public plays, ship condition and orders distinct silhouettes. Keep a tool recognisable while it changes hands. Use live type and pair a symbol with a reading. The brightest mark should help the player act or notice danger.
+3. Distinguish the effect of a play from the projected outcome of a course. Keep a permanent way to inspect the last watch. Never obscure an active target during an entrance, recap or effect.
+4. Keep targets stable after a lift. A tap and a drag must reach the same decision. Use a separate confirmation for irreversible loss. Test motion off, mute, keyboard, touch and play from the other seat.
 
 ### At the harbour
 
-Frame the three printed cards between the ship and the lighthouse. Keep the beam below the Logbook label throughout its sweep. Give the voyage orders the strongest contrast. Check that the player can still find Practice, Contracts, Journal and Return to crew below them.
-
-![Crew cards and voyage orders at the night harbour](images/beacon-harbour.jpg)
-
-Open a portrait to [compare the twelve sailors on a landscape phone](images/beacon-crew-phone.jpg). Check the face, trade and skills together. After a swap, the new sailor must appear in the same seat.
-
-### The card decision
-
-Start with the three questions the player needs to answer. What is happening? What can I do? Who is at risk? Give the encounter the horizon, keep the playable cards in the light at the centre, and keep the crew and hull on opposite sides of the hand. A new prop must contribute to the decision or the sense of place without obscuring any of those readings.
-
-![The Iron Maw at the sixth tide, with the warning beside the hand](images/beacon-hand.jpg)
-
-- **Horizon.** Give the player one immediate objective. Preserve the bell order, the channel clue and the current rigging state when they matter. Open Watch notes for the full forecast, counters and route requirements. Review the last watch through the Logbook.
-- **Crew.** Put the local sailor first. Show each public plan or committed action beside its owner. Keep the other hands private. After commitment, give the centre to the revealed plays until the crew is ready.
-- **Hand.** Lift the selected card. Show the drop area only during selection or a drag. A tap and a drop lead to the same decision. Return invalid drops. Show the effect, cost and legal choices before commitment.
-- **Raft.** Keep current hull, brace and the installed fitting separate from the forecast. Show a no-survival warning even when the notes are closed. Show the effect of pending plays on the certainty of that warning.
-- **Crew actions.** Open a single list. Keep the order stable. Show the effect for each action and why a blocked action is unavailable. Skip blocked actions during keyboard navigation. Open the sailor choice directly when a ration needs a recipient.
-- **Course.** Compare illustrated plates with the hull, swimmer cold, raft shelter, supplies, loss warnings and recommendations. Keep the commitment control clear during the transition.
-
-Check the shadow as a card lifts. It should separate from the paper while the card stays in reach. Keep the spray and rain behind the text. Check the same decision at phone size. A finger must be able to cancel a selection, read the cost and choose a recipient without dragging. Test keyboard focus on the same path.
-
-![The same watch in an 852 by 393 landscape viewport](images/storm-hand-phone.jpg)
-
-The review criteria draw on the Xbox Accessibility Guidelines for [objective clarity](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-109-objective-clarity), [contrast](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-102-contrast), [focus](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-113-ui-focus-handling), [context](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-114-ui-context) and [motion](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-117-visual-distractions-motion). Inspect text against the brightest part of the moving art. Aim for 4.5:1 contrast for standard text and 3:1 for large text. Confirm that the action stays clear with sound and motion off.
-
-### From play to course
-
-Show each sailor’s portrait, play and effect above the courses. Keep all three illustrations clear from the first frame that accepts input. Check this on a [monitor](images/beacon-plays.jpg) and a [landscape phone](images/beacon-plays-phone.jpg). Select a course immediately to check that Course details takes the place of the reveal.
-
-Time the light on the hull or brace dial to the sound of each confirmed change. If two plays cancel each other, the player should still hear both. With reduced motion, keep the readings and omit the expanding rings.
-
-![The last watch shows the change in hull and cold above the next swimmer choice](images/beacon-result.jpg)
+The player must recognise the goal, the crew they control, and how to sail solo or with friends. Show the difference between selecting a sailor and starting a voyage. Keep the roster legible at landscape phone size. Secondary tools must remain discoverable without competing with departure.
 
 ### Decisions on the deck
 
-Keep the question on the left of the painted horizon. Set the options on the planks. The lower right corner holds the order. Select an option to preview it. Select it again or press Escape to cancel. A separate order confirms the decision. Keep this arrangement when the player rotates the phone back to landscape.
+Keep the immediate objective and danger visible. Preserve the bell order, channel clue, charter and rigging state when they matter. Check the brightest background for [contrast](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/102), ensure [context](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/114) survives selection and review [motion](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/117) with stationary text.
 
 - **Salvage.** Print the immediate hull, cold and ration changes on the supplies. Use the same ink markers as the equipment cards. Put the selected tool and its two roles above the order. Only the helm can choose a supply.
 - **Bearing.** Write the benefit and risk on the chart. Circle the selected landmark in ink. Show the pursuer, counter and crossing cost before the helm sets the bearing.
 - **Boarding.** Show current cold, baseline cold after exposure, warmth needed or margin, and held rations on each portrait. Mark the selected swimmer with the water symbol. A volunteer offer and a tentative water plan do not assign the swimmer. Keep skills, raft plans and local equipment available without clearing the selection.
 - **Course.** Keep every legal course visible. The water mark identifies the swimmer. Keep the final cold, hull, ration changes and loss visible while the public plays clear. Open Course details for the full cost breakdown. A flag only recommends a course to the named chooser. Keep the fatal order behind a separate question.
 - **Recovery.** Put the public find to the left of the swimmer’s held cards. Show the resulting hand and ration stock before commitment. Keep Leave the find clear of the confirmation target so that a double tap cannot commit it. The swimmer can change the tool to cut loose, but cannot undo the course.
-
-![Selecting canvas reveals the tool without hiding the launch cost](images/storm-canvas.jpg)
-
-![The selected swimmer on the sixth tide](images/storm-boarding.jpg)
-
-![The course preview on a landscape phone](images/storm-course-phone.jpg)
-
-![Replacing a tool on a landscape phone](images/storm-swap-phone.jpg)
-
-![Choose the recipient by checking their cold and the donor’s payment](images/storm-recipient-phone.jpg)
 
 ### The rest of the voyage
 
@@ -100,10 +55,6 @@ Use short, purposeful animations. Keep sea mist and creature wakes below the pla
 
 Compare the forecasts before choosing a course. Include locked alternatives and their requirements. Show the exact result in the final crossing drill as well as a saved voyage.
 
-![A prepared tow cable offers a surviving course](images/atlantic-crossing.jpg)
-
-![The failed drill reports both causes and the final readings](images/atlantic-loss.jpg)
-
 ## Verify in the running game
 
 1. Capture the starting state when correcting an existing interaction. Save enough of the board to show the surrounding layout.
@@ -126,7 +77,7 @@ The harbour's Contracts and Journal tools open physical charters and the illustr
 
 The sea changes with the current public watch. The opening chart retains its candlelight; the storm dims it with cold edge haze, faster rain and broken wave crests. The breakers and final crossing increase that pressure. At rescue, the sea calms and dawn replaces the cold light; at loss, the lantern goes out. The soundscape follows the same watch, with creature pursuit as a separate cue. Weather remains behind every playing surface, never moves the camera or changes an instrument. Reduced motion keeps the static lighting without moving rain, wakes or foam.
 
-During an encounter, selecting a course keeps its forecast visible when the pointer leaves the plate. The engraved order on the right sets the course. Other seats use that position to raise or lower a flag. The draft is local to the player and is cleared when the watch or course owner changes. A known fatal course still requires the separate warning prompt. A confirmed course, not the draft or a repeated room poll, strikes the seal and sends its resource glints and foley to the rail on one clock.
+During an encounter, selecting a course keeps its forecast visible when the pointer leaves the plate. The owner sets the course. Other seats can raise or lower a flag. The draft is local to the player and is cleared when the watch or course owner changes. A known fatal course still requires the separate warning prompt. A confirmed course, not the draft or a repeated room poll, strikes the seal and sends its resource glints and foley to the rail on one clock.
 
 Before the crew commits a play, show urgent warnings on the table. The hull course is a conditional reference, not a recommendation. Use Watch notes for pressure and shelter details. A selected card can change the conditional reading but not the live instruments. Keep the reference separate from the final course. A critical cold or hull reading before settlement indicates the resource required to survive, not a death or wreck.
 
