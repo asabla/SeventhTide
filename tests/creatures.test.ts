@@ -1,3 +1,4 @@
+import { mawMotion } from "../web/game/raft/maw-motion.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -391,4 +392,40 @@ await test("missed coordination warns once without predicting an attack; warding
   state.guard = 2;
   const warded = project(state);
   assert.equal(creatureReaction(exposed, warded)?.kind, "ward");
+});
+
+await test("the Maw keeps its grip until release and withdraws with the confirmed cue", () => {
+  const cue = {
+    id: "maw",
+    kind: "release",
+    cue: "maw-release",
+    delay: 140,
+    duration: 900,
+  } as const;
+  const resting = mawMotion("gripping", undefined, 0, false);
+  assert.deepEqual(mawMotion("diverted", cue, 139, false), resting);
+  const mid = mawMotion("diverted", cue, 590, false);
+  assert.ok(mid.reach > resting.reach);
+  assert.equal(mid.light, 0.5);
+  const gone = mawMotion("diverted", cue, 1040, false);
+  assert.equal(gone.light, 0);
+  assert.deepEqual(mawMotion("diverted", cue, 0, true), gone);
+  for (const kind of ["prepare", "miss", "attack"] as const) {
+    const reaction = { ...cue, kind };
+    const movement = mawMotion("gripping", reaction, 590, false);
+    assert.notEqual(movement.twist, 0);
+    assert.equal(movement.light, 1);
+    assert.deepEqual(mawMotion("gripping", reaction, 1040, false), resting);
+    assert.deepEqual(mawMotion("gripping", reaction, 590, true), resting);
+    assert.deepEqual(
+      mawMotion("gripping", { ...reaction, id: "choir" }, 590, false),
+      resting,
+    );
+  }
+  const closing = mawMotion("closing", undefined, 0, false);
+  const held = mawMotion("held", undefined, 0, false);
+  assert.ok(closing.reach > resting.reach && held.reach > closing.reach);
+  const ward = { ...cue, kind: "ward" } as const;
+  assert.equal(mawMotion("held", ward, 0, false).reach, closing.reach);
+  assert.deepEqual(mawMotion("held", ward, 1040, false), held);
 });

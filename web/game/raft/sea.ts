@@ -1,3 +1,4 @@
+import { ironMaw } from "./maw.ts";
 import { illustration, picture, type Brush } from "../deck/ink.ts";
 import type { Table } from "../deck/table.ts";
 import type { GameView } from "../model.ts";
@@ -124,46 +125,7 @@ export function atSea(
     },
   });
   const sight = v.sighting;
-  const retreat = reaction?.kind === "release" || reaction?.kind === "attack";
-  const maw = sight?.id === "maw" && sight.state !== "diverted";
-  if (
-    maw ||
-    (retreat &&
-      reaction.id === "maw" &&
-      t.clock - start < reaction.duration + reaction.delay)
-  ) {
-    t.add({
-      id: "maw",
-      x: 720,
-      y: 87,
-      w: 626,
-      h: 208,
-      cache: "maw",
-      paint(g) {
-        g.shadowBlur = 18;
-        g.shadowColor = "#01070c";
-        g.shadowOffsetY = 12;
-        picture(g, "watch-maw.webp", 0, 0, 626, 208, 0, 0.5, true);
-      },
-      animate(f, time) {
-        const r = reaction?.id === "maw" ? reaction : undefined;
-        const progress =
-          r && time
-            ? Math.min(1, Math.max(0, (time - start - r.delay) / r.duration))
-            : 1;
-        const strike = Math.sin(progress * Math.PI);
-        f.y +=
-          Math.sin(time * 0.002) * 5 +
-          (r?.kind === "attack" ? 70 : r?.kind === "approach" ? 42 : -20) *
-            strike;
-        f.angle = Math.sin(time * 0.0015) * 0.012;
-        if (!maw) {
-          f.y -= progress ** 2 * 245;
-          f.opacity *= 1 - progress ** 3;
-        }
-      },
-    });
-  } else if (sight?.state !== "diverted") {
+  if (sight?.id !== "maw" && sight?.state !== "diverted") {
     const art = sight ? "creature-" + sight.id + ".webp" : v.art;
     t.add({
       id: "surf",
@@ -200,6 +162,7 @@ export function atSea(
       },
     });
   }
+  ironMaw(t, sight, reaction, start);
   // Two staggered sheets of spray. Translate cached textures instead of
   // regenerating particles on each frame of the Canvas fallback.
   for (let layer = 0; layer < 2; layer++)
