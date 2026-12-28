@@ -70,3 +70,7 @@ On deal 43, compare the next watch after [prying loose](../docs/images/raft-rele
 The old grip choices repeated one shelter message across three small equipment crops. The timber cut used the ordinary hull illustration. Compare the [new course cards](../docs/images/raft-decision.jpg) at phone size. Identify the rope, axe and swimmer before reading the titles. The two bindings on the arms indicate that both tools are set. The Maw still holds the raft.
 
 On the [final warning](../docs/images/raft-warning.jpg), the selected course and the name of the chooser stay visible. A second tap in the original review position cannot accept the loss. Reconsider returns to the selected card. Check the [four-course crossing](../docs/images/raft-crossing.jpg) too. There the shelter differs between routes and must stay on the affected cards.
+
+## The deck at night
+
+On deal 43 the three pale blocks drew more attention than their illustrations. The small pictures also gave the axe and the rope the same outline. Compare a wide row with a close fan at phone size. The close fan leaves room at both sides for the arms and puts the axe head, the coiled arm and the reaching fist against separate fields of colour. Check the [boarding fan](../docs/images/raft-boarding.jpg) and the [courses](../docs/images/raft-orders.jpg) at the same scale. The characters and tools keep their original art under an engraved impression. The courses carry the same live numbers through selection and final review.
