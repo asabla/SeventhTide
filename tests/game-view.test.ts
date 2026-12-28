@@ -19,23 +19,24 @@ import {
 } from "../web/game/model.ts";
 import { objective } from "../web/game/table-reading.ts";
 import { playPreview } from "../web/game/play-preview.ts";
-import { buoyClueCue, voyageCues } from "../web/game/audio-plan.ts";
+import {
+  buoyClueCue,
+  panAt,
+  selectionCue,
+  voyageCues,
+} from "../web/game/audio-plan.ts";
 import {
   newPublicPlay,
   publicArrivals,
-  resourceImpact,
   publicPlayTiming,
 } from "../web/game/motion-plan.ts";
 import {
   handPlaces,
   decisionPlaces,
-  playSeatX,
   playReceiptPlace,
-  rosterY,
   insidePlayArea,
   dragGrip,
   dragPosition,
-  BOARD_CENTER,
   TIDE_ROW,
   PLAY_X,
   HAND_LIFT,
@@ -207,13 +208,11 @@ await test("an equipment face retains dynamic effects, costs, and target variant
   assert.equal(card.cost, "Take 1 cold.");
   assert.deepEqual(card.moves, [move]);
 });
-await test("the center play slot belongs to the viewing sailor and layouts remain inside the scene", () => {
+await test("the middle receipt belongs to the viewing sailor and layouts remain inside the scene", () => {
   for (let local = 0; local < 3; local++) {
-    assert.equal(playSeatX(local, local), BOARD_CENTER);
-    assert.equal(
-      new Set([0, 1, 2].map((seat) => playSeatX(local, seat))).size,
-      3,
-    );
+    const seats = [0, 1, 2].map((seat) => playReceiptPlace(local, seat).x);
+    assert.equal(seats[local], seats.toSorted((a, b) => a - b)[1]);
+    assert.equal(new Set(seats).size, 3);
   }
   for (const place of [...handPlaces(2), ...decisionPlaces(3)]) {
     assert.ok(place.x - place.w / 2 > 65);
@@ -309,7 +308,7 @@ await test("sound reacts once to a confirmed public change, not polling or reloa
   assert.deepEqual(voyageCues(lost, lost), []);
 });
 
-await test("motion feedback reveals only new public plays and uses confirmed resource destinations", () => {
+await test("motion feedback reveals only new public plays", () => {
   const first = start(0);
   const board = playWithBots(
     playWithBots(first, "spar", 1).state,
@@ -336,22 +335,6 @@ await test("motion feedback reveals only new public plays and uses confirmed res
       false,
     );
   }
-  assert.deepEqual(
-    resourceImpact({ sailor: null, resource: "hull", amount: -1 }),
-    { destination: { x: 1100, y: 435 }, favorable: false },
-  );
-  assert.deepEqual(
-    resourceImpact({ sailor: 2, resource: "cold", amount: -2 }),
-    { destination: { x: 192, y: 702 }, favorable: true },
-  );
-  assert.equal(
-    resourceImpact({ sailor: 1, resource: "ration", amount: 0 }),
-    undefined,
-  );
-  assert.equal(
-    resourceImpact({ sailor: null, resource: "brace", amount: 2 })?.favorable,
-    true,
-  );
 });
 
 await test("public receipts and their full motion clear the inspection controls and all live slips", () => {
@@ -375,6 +358,34 @@ await test("public receipts and their full motion clear the inspection controls 
       }
     }
   }
+});
+
+await test("the hanging hand plays one cue per lift, switch or return", () => {
+  const hand = view(
+    "spar course-refuge swim-0"
+      .split(" ")
+      .reduce(commitMove, start(1401181143, 32)),
+  );
+  const [first, second] = hand.hand;
+  assert.ok(first && second);
+  const lift = selectionCue(hand, "", first.key);
+  const swap = selectionCue(hand, first.key, second.key);
+  const back = selectionCue(hand, second.key, "");
+  assert.ok(panAt(PLAY_X) < 0 && panAt(PLAY_X) > -1);
+  assert.equal(lift?.cue, "tag-lift");
+  assert.equal(swap?.cue, "tag-lift");
+  assert.equal(back?.cue, "tag-return");
+  assert.ok(
+    lift?.pan &&
+      swap?.pan &&
+      lift.pan > 0 &&
+      lift.pan < swap.pan &&
+      swap.pan < 1,
+  );
+  assert.equal(swap?.pan, back?.pan);
+  assert.equal(selectionCue(hand, first.key, first.key), undefined);
+  assert.equal(selectionCue(hand, "", ""), undefined);
+  assert.equal(selectionCue(hand, first.key, "lash-0")?.cue, "lift");
 });
 
 await test("new seat-specific foley distinguishes cards and actions and includes confirmed net-zero exchanges", () => {
@@ -423,12 +434,15 @@ await test("new seat-specific foley distinguishes cards and actions and includes
     publicArrivals({ ...cards, me: 1 }, localFirst).map((a) => a.timing),
     [publicPlayTiming(0, true, false), publicPlayTiming(0, false, true)],
   );
-  const planned = voyageCues(cards, next);
+  const event = { ...next, mode: "event" as const, requirements: [] };
+  const planned = voyageCues(cards, event);
+  const left = playReceiptPlace(event.me, 1);
+  const right = playReceiptPlace(event.me, 2);
   assert.deepEqual(
     planned.slice(0, 2).map(({ cue, pan }) => ({ cue, pan })),
     [
-      { cue: "medallion", pan: -0.5 },
-      { cue: "flip", pan: 0.5 },
+      { cue: "medallion", pan: panAt(left.x) },
+      { cue: "flip", pan: panAt(right.x) },
     ],
   );
   assert.equal(
@@ -443,8 +457,27 @@ await test("new seat-specific foley distinguishes cards and actions and includes
     planned.find((p) => p.cue === "warmth")?.delay,
     (publicPlayTiming(1, false, true).impact + 65) / 1000,
   );
-  assert.ok((planned.find((p) => p.cue === "repair")?.pan ?? 0) > 0);
-  assert.ok((planned.find((p) => p.cue === "warmth")?.pan ?? 0) < 0);
+  assert.equal(planned.find((p) => p.cue === "repair")?.pan, panAt(left.x));
+  assert.equal(planned.find((p) => p.cue === "warmth")?.pan, panAt(right.x));
+  const waiting = voyageCues(cards, { ...next, moves: [] });
+  assert.deepEqual(
+    waiting.slice(0, 2).map((p) => p.pan),
+    handPlaces(2).map((slot) => panAt(slot.x)),
+  );
+  const hidden = voyageCues(cards, {
+    ...event,
+    requirements: [
+      {
+        id: "pry",
+        route: true,
+        state: "locked",
+        name: "Pry",
+        detail: "",
+        timing: "",
+      },
+    ],
+  });
+  assert.equal(hidden.find((p) => p.cue === "repair")?.pan, 0);
   assert.deepEqual(voyageCues(next, next), []);
 });
 
@@ -580,7 +613,7 @@ await test("locked course notices reserve separate space without covering legal 
   }
 });
 
-await test("landscape stage maps card drag, rail marks and route placements to the same visible table", async () => {
+await test("landscape stage maps card drag and route placements to the same visible table", async () => {
   const { landscapePresentation } = await import("../web/game/layout.ts");
   assert.equal(WIDTH / HEIGHT, 16 / 9);
   assert.equal(landscapePresentation(null), "game");
@@ -590,15 +623,6 @@ await test("landscape stage maps card drag, rail marks and route placements to t
   for (const place of [...handPlaces(2), ...decisionPlaces(3)]) {
     assert.ok(place.y + place.h / 2 < HEIGHT);
     assert.ok(place.y - place.h / 2 > 82);
-  }
-  for (let seat = 0; seat < 3; seat++) {
-    const impact = resourceImpact({
-      sailor: seat,
-      resource: "cold",
-      amount: 1,
-    });
-    assert.equal(impact?.destination.y, rosterY(0, seat) + 8);
-    assert.ok((impact?.destination.y ?? Infinity) < HEIGHT);
   }
 });
 

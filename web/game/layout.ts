@@ -81,20 +81,12 @@ export function dragPosition(
   };
 }
 
-export function rosterY(local: number, seat: number) {
-  return 432 + (seat === local ? 0 : seat < local ? seat + 1 : seat) * 131;
-}
-
-// The public play animation and its stereo cue use the same order.
-export function playSeatX(local: number, seat: number) {
-  if (seat === local) return BOARD_CENTER;
-  const first = local === 0 ? 1 : 0;
-  return BOARD_CENTER + (seat === first ? -315 : 315);
-}
+export const WATCH_RESULT_X = 365;
 
 // A receipt and its contact movement stay above the inspection controls.
 export function playReceiptPlace(local: number, actor: number) {
-  const lane = (playSeatX(local, actor) - BOARD_CENTER) / 315;
+  const firstRemote = local === 0 ? 1 : 0;
+  const lane = actor === local ? 0 : actor === firstRemote ? -1 : 1;
   return { x: 368 + lane * 224, y: 630, w: 222, h: 96 };
 }
 

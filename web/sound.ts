@@ -86,7 +86,7 @@ export function setAudioLevel(
   settings = { ...settings, [bus]: level(value, settings[bus]) };
   persist();
   mix();
-  if (bus === "effects" && settings.effects === 0) releaseForeground();
+  if (bus === "effects" && settings.effects === 0) discardCues();
 }
 export function resetAudioLevels() {
   settings = { ...defaults, enabled: settings.enabled };
@@ -283,6 +283,7 @@ export function soundToggle(
 export function playCue(cue: Cue, delay = 0, pan = 0) {
   if (
     !settings.enabled ||
+    settings.effects === 0 ||
     !audio ||
     !effects ||
     audio.state !== "running" ||
@@ -318,6 +319,7 @@ export function playCue(cue: Cue, delay = 0, pan = 0) {
 export function playVoyageCues(cues: readonly TimedCue[]) {
   if (
     !settings.enabled ||
+    settings.effects === 0 ||
     !audio ||
     !mixer ||
     audio.state !== "running" ||

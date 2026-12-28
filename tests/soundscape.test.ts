@@ -33,7 +33,8 @@ await test("the original score has a bounded stereo waveform and a smooth phrase
 
 await test("confirmed impacts create a bounded foreground, not UI clicks or muted effects", async () => {
   const { foregroundWindow } = await import("../web/audio-mix.ts");
-  assert.equal(foregroundWindow([{ cue: "lift", delay: 0 }], 1), undefined);
+  for (const cue of ["lift", "tag-lift", "tag-return"] as const)
+    assert.equal(foregroundWindow([{ cue, delay: 0 }], 1), undefined);
   assert.equal(
     foregroundWindow([{ cue: "hull-hit", delay: 0.3 }], 0),
     undefined,

@@ -99,14 +99,24 @@ await test("guest flags never commit a course, and a confirmed flag can be lower
   assert.equal(retainCourse({ ...raised, courseSeat: 1 }, draft), undefined);
 });
 
-await test("the confirmed settlement sound reaches the rail at the same time as its glint", () => {
+await test("watch impacts follow the summary when shown and center for an ending", () => {
+  const event = "spar course-refuge swim-0 patch-0 hook-1 block-2"
+    .split(" ")
+    .reduce(play, start(1401181143, 32));
+  const before = view(event);
+  const board = view(play(event, "hull"));
+  assert.equal(board.mode, "board");
+  const sounds = voyageCues(before, board);
+  assert.ok((sounds.find((p) => p.cue === "rope")?.pan ?? 0) < 0);
+  assert.ok((sounds.find((p) => p.cue === "cold")?.pan ?? 0) < 0);
+
   const safe = crossing.routes.find((r) => r.forecast.outcome === "won");
   assert.ok(safe);
   const after = view(play(s, safe.id));
   assert.ok(newTideResult(crossing, after));
   const changes = settlementImpacts(crossing, after);
   const cues = voyageCues(crossing, after);
-  assert.ok(cues.some((c) => c.cue === "rope" && c.delay === 0));
+  assert.ok(cues.some((c) => c.cue === "rope" && c.delay === 0 && c.pan === 0));
   changes.forEach((change, index) => {
     const cue =
       change.resource === "hull"

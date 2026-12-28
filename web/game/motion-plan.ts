@@ -1,5 +1,4 @@
 import type { CrewPlay, ResourceChange } from "@seventh-tide/rules";
-import { RAIL, rosterY } from "./layout.ts";
 import type { GameView } from "./model.ts";
 
 /** Only new, public plays from the same tide receive an arrival animation. */
@@ -16,19 +15,16 @@ export function newPublicPlay(
   );
 }
 
-/** Resource feedback lands on the public instrument affected by the play. */
-export function resourceImpact(change: ResourceChange, local = 0) {
-  if (!change.amount) return undefined;
-  const y = rosterY(local, change.sailor ?? local);
-  const destination =
-    change.resource === "hull"
-      ? { x: RAIL.hull.x, y: RAIL.hull.y }
-      : change.resource === "brace"
-        ? { x: RAIL.brace.x, y: RAIL.brace.y }
-        : { x: change.resource === "cold" ? 192 : 305, y: y + 8 };
-  const favorable =
-    change.resource === "cold" ? change.amount < 0 : change.amount > 0;
-  return { destination, favorable };
+/** Locked routes occupy the space for the public play receipts. */
+export function showPlayReceipts(v: GameView) {
+  return (
+    v.mode === "event" &&
+    !v.requirements.some((r) => r.route && r.state === "locked")
+  );
+}
+
+export function showWatchResult(v: GameView) {
+  return v.mode === "board" && !!v.receipt && !v.offerSeats.length;
 }
 
 /** Settlement is emitted only once when a confirmed event becomes its result. */
@@ -157,7 +153,7 @@ export function publicPlayTiming(
 }
 
 /** Local plays have no approach. Count only arriving remote sailors
- * when staggering flips, voices and instrument feedback. */
+ * when staggering flips, voices and receipt feedback. */
 export function publicArrivals(previous: GameView, now: GameView) {
   let remote = 0;
   return now.plays
@@ -175,7 +171,7 @@ export function publicArrivals(previous: GameView, now: GameView) {
     });
 }
 
-/** A confirmed course strikes the seal, then its resources reach the rail. */
+/** Stagger confirmed resource impacts after the course settles. */
 export function settlementTiming(index: number) {
   const flow = 140 + index * RESOURCE_IMPACT_STAGGER_MS;
   return { flow, impact: flow + RESOURCE_FLOW_MS };

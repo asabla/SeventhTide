@@ -348,7 +348,7 @@ await test("real counter and attack histories emit their own confirmed reaction 
     );
     assert.equal(audio.length, 1, key);
     assert.equal(audio[0]?.delay, reaction.delay / 1000, key);
-    assert.equal(audio[0]?.pan, 0.7, key);
+    assert.ok((audio[0]?.pan ?? 0) < 0, key);
     assert.equal(creatureReaction(current, current), undefined, key);
     assert.equal(creatureReaction(undefined, current), undefined, key);
     assert.equal(

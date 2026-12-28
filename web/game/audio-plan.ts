@@ -4,7 +4,8 @@ import type { Cue } from "../sound.ts";
 import type { GameView } from "./model.ts";
 import {
   publicArrivals,
-  resourceImpact,
+  showPlayReceipts,
+  showWatchResult,
   newTideResult,
   settlementImpacts,
   settlementTiming,
@@ -12,7 +13,12 @@ import {
 } from "./motion-plan.ts";
 import { creatureReaction, confirmedCreatureImpact } from "./encounter-view.ts";
 import { stormStage } from "./survival-view.ts";
-import { playSeatX, BOARD_CENTER } from "./layout.ts";
+import {
+  handPlaces,
+  playReceiptPlace,
+  WATCH_RESULT_X,
+  BOARD_CENTER,
+} from "./layout.ts";
 
 export interface PlannedCue {
   cue: Cue;
@@ -36,9 +42,40 @@ function impactCue(change: ResourceChange): Cue {
   }
 }
 
-function impactPan(change: ResourceChange) {
-  const x = resourceImpact(change)?.destination.x ?? BOARD_CENTER;
+// Keep some sound in both ears, even for the outermost tag.
+export function panAt(x = BOARD_CENTER) {
   return (x - BOARD_CENTER) / (BOARD_CENTER * 1.2);
+}
+
+/** A drag can start on an already lifted tag. Only a change of grip sounds. */
+export function selectionCue(
+  v: GameView,
+  previous: string,
+  next: string,
+): PlannedCue | undefined {
+  if (previous === next) return undefined;
+  if (v.mode === "cards") {
+    const index = v.hand.findIndex((card) => card.key === (next || previous));
+    const place = handPlaces(v.hand.length)[index];
+    if (place)
+      return {
+        cue: next ? "tag-lift" : "tag-return",
+        delay: 0,
+        pan: panAt(place.x),
+      };
+  }
+  return next ? { cue: "lift", delay: 0 } : undefined;
+}
+
+// Public plays hang on the right while waiting. At course selection their
+// receipts move left. Keep cues centered when no receipt is displayed.
+function playPan(v: GameView, actor: number) {
+  if (showPlayReceipts(v)) return panAt(playReceiptPlace(v.me, actor).x);
+  if (v.mode === "cards" && !v.moves.length) {
+    const index = v.plays.findIndex((p) => p.actor === actor);
+    return panAt(handPlaces(v.plays.length)[index]?.x);
+  }
+  return 0;
 }
 
 /** The two printed bell orders have distinct audible counterparts. */
@@ -62,8 +99,8 @@ export function voyageCues(
   const arrivals = batch.map(({ play }) => play);
   const impactVoices: PlannedCue[] = [];
   for (const { play: arrival, timing } of batch) {
+    const pan = playPan(now, arrival.actor);
     if (arrival.actor !== now.me) {
-      const pan = (playSeatX(now.me, arrival.actor) - BOARD_CENTER) / 630;
       heard.push({
         cue: arrival.card ? "flip" : "medallion",
         delay: timing.contact / 1000,
@@ -75,18 +112,19 @@ export function voyageCues(
         impactVoices.push({
           cue: impactCue(change),
           delay: (timing.impact + i * RESOURCE_IMPACT_STAGGER_MS) / 1000,
-          pan: impactPan(change),
+          pan,
         });
     });
   }
   const settled = newTideResult(previous, now);
   if (settled) {
-    heard.push({ cue: "rope", delay: 0 });
+    const pan = showWatchResult(now) ? panAt(WATCH_RESULT_X) : 0;
+    heard.push({ cue: "rope", delay: 0, pan });
     settlementImpacts(previous, now).forEach((change, index) => {
       impactVoices.push({
         cue: impactCue(change),
         delay: settlementTiming(index).impact / 1000,
-        pan: impactPan(change),
+        pan,
       });
     });
   }
@@ -180,9 +218,14 @@ export function voyageCues(
       }
     }
   }
+  // The creature cut occupies the left side of the waterline.
   const reaction = creatureReaction(previous, now);
   if (reaction)
-    heard.push({ cue: reaction.cue, delay: reaction.delay / 1000, pan: 0.7 });
+    heard.push({
+      cue: reaction.cue,
+      delay: reaction.delay / 1000,
+      pan: panAt(380),
+    });
   if (!now.creature && previous.pursuit !== now.pursuit) {
     if (now.pursuit === "closing") cues.push("undertow");
     else if (now.pursuit === "following") cues.push("wake");
