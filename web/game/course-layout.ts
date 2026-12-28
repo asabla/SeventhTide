@@ -10,16 +10,19 @@ export function ordersAtSea(count: number) {
   }));
 }
 
-// Route cards and locked requirements occupy separate ranks on the raft.
-export function routePlace(i: number, count: number, active = false) {
-  const step = Math.min(342, 1290 / count);
+// Leave room for two lines below the decision. A raised card also
+// moves up 13 units and grows 3.5% under the pointer.
+export const DECISION_BOTTOM = 200;
+
+export function decisionPlace(i: number, count: number, active = false) {
+  const step = Math.min(328, 1260 / count);
   const off = i - (count - 1) / 2;
   return {
     x: 720 + off * step,
-    y: 450 + (active ? -11 : Math.abs(off) * 5),
-    w: step - 27,
-    h: 348,
-    angle: active ? 0 : off * 0.029,
+    y: 436 + (active ? -9 : Math.abs(off) * (count <= 3 ? 12 : 6)),
+    w: Math.min(286, step - 32),
+    h: count > 4 ? 380 : 408,
+    angle: active ? 0 : off * (count <= 3 ? 0.078 : 0.034),
   };
 }
 

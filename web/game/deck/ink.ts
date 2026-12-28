@@ -23,6 +23,10 @@ export function illustration(name: string) {
   return undefined;
 }
 
+export function pictureSource(key: string) {
+  return illustration(key.startsWith("salvage:") ? "storm-salvage.webp" : key);
+}
+
 export function picture(
   g: Brush,
   key: string,
@@ -35,7 +39,7 @@ export function picture(
   original = false,
 ) {
   const salvage = key.startsWith("salvage:");
-  const img = illustration(salvage ? "storm-salvage.webp" : key);
+  const img = pictureSource(key);
   if (!img) return;
   const sw = img.naturalWidth;
   const row = salvage
@@ -88,7 +92,7 @@ export function print(
 }
 
 type Style = "title" | "small" | "body";
-function font(size: number, style: Style) {
+export function font(size: number, style: Style) {
   return (
     (style === "body" ? "400 " : "700 ") +
     size +

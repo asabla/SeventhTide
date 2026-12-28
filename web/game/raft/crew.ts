@@ -1,3 +1,5 @@
+import { decisionPlace } from "../course-layout.ts";
+import { heading, seaGlass, vermilion, rule } from "./print.ts";
 import { finales } from "@seventh-tide/rules";
 import { crossingPayment } from "../../finale-reading.ts";
 import { botPlanLabel } from "../crew-planning.ts";
@@ -98,14 +100,10 @@ export function boarding(c: Controller) {
               v.sighting.name + " grips the raft.",
             )
           : v.forecast);
-  line(
+  heading(
     c,
-    "decision",
     owner ? "Choose a swimmer" : v.crew[v.helm]?.name + " chooses the swimmer",
-    205,
     detail,
-    false,
-    1070,
   );
   t.back = () => c.select("");
   v.crew.forEach((p, i) => {
@@ -124,29 +122,26 @@ export function boarding(c: Controller) {
           ? "You · no offer"
           : "No offer"
         : p.role;
-    const w = 267,
-      h = 376;
+    const place = decisionPlace(i, v.crew.length, active);
+    const { w, h } = place;
     t.add({
       id: "crew" + p.seat,
-      x: 720 + (i - 1) * 309,
-      y: 470 + Math.abs(i - 1) * 11 - (active ? 15 : 0),
-      angle: active ? 0 : (i - 1) * 0.063,
-      w,
-      h,
+      ...place,
       depth: true,
       ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
       paint(g) {
         crewFace(g, p, w, h, p.name + " · " + status);
-        supplies(g, p, w, 223);
+        supplies(g, p, w, h * 0.59);
+        rule(g, w / 2, h * 0.65, w * 0.74);
         text(
           g,
           "Swim   " + p.cold + " → " + f.projected + " cold",
           w / 2,
-          261,
+          h * 0.708,
           w * 0.78,
           28,
-          f.warmth ? danger : ivory,
-          "small",
+          f.warmth ? vermilion : ivory,
+          "title",
         );
         text(
           g,
@@ -154,20 +149,20 @@ export function boarding(c: Controller) {
             ? "Need " + f.warmth + " warmth"
             : f.margin + " cold to spare",
           w / 2,
-          293,
+          h * 0.79,
           w * 0.77,
           25,
-          f.warmth ? danger : ivory,
-          "small",
+          f.warmth ? vermilion : ivory,
+          "title",
         );
         text(
           g,
           v.channelScouts.includes(p.seat) ? "Mark channel" : plan,
           w / 2,
-          326,
+          h * 0.875,
           w * 0.805,
           24,
-          teal,
+          seaGlass,
           "small",
         );
         edge(g, w, h, active);

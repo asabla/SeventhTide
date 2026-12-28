@@ -136,8 +136,9 @@ export class Controller {
         for (const name of [
           "watch-raft",
           "watch-crew",
-          "marker-ink-cold",
-          "storm-card",
+          "watch-order",
+          "marker-cold",
+          "marker-ration",
           "abyss-back",
           "abyss-face",
         ])

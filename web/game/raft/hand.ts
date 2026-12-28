@@ -1,6 +1,6 @@
-import { gripToolNames } from "@seventh-tide/rules";
+import { broadside, rule, vermilion, seaGlass } from "./print.ts";
 import { objective } from "../table-reading.ts";
-import { handReading, tagEffect } from "../hand-reading.ts";
+import { handReading, rigOrders, tagEffect } from "../hand-reading.ts";
 import {
   handPlaces,
   HAND_LIFT,
@@ -12,27 +12,9 @@ import {
 import { type Card, equipmentKey, toolKey, changeText } from "../model.ts";
 import { chosen, choose } from "../deck/play.ts";
 import type { Controller } from "../deck/controller.ts";
-import {
-  wrap,
-  text,
-  ink,
-  redInk,
-  ivory,
-  gold,
-  danger,
-  type Brush,
-} from "../deck/ink.ts";
+import { wrap, text, ivory, gold, danger, type Brush } from "../deck/ink.ts";
 import { sailors } from "./crew.ts";
-import {
-  edge,
-  prop,
-  orderButton,
-  cancel,
-  cardFrame,
-  image,
-  line,
-  shade,
-} from "./pieces.ts";
+import { edge, prop, orderButton, cancel, line, shade } from "./pieces.ts";
 
 function tool(
   g: Brush,
@@ -45,33 +27,41 @@ function tool(
   active = false,
   hint = "",
 ) {
-  cardFrame(g, w, h, name);
-  image(g, art, w * 0.108, h * 0.17, w * 0.784, h * 0.343, 4);
+  g.save();
+  g.beginPath();
+  g.roundRect(0, 0, w, h, 9);
+  g.clip();
+  broadside(g, w, h, art);
+  const mid = w / 2;
+  text(g, name, mid, h * 0.536, w - 30, 31, gold);
+  rule(g, mid, h * 0.605, w * 0.8);
+  const dense = hint || effect.length > 42;
   wrap(
     g,
     effect,
-    w / 2,
-    h * (hint ? 0.61 : 0.633),
-    w * 0.78,
-    effect.length > 37 ? 22 : 26,
-    ink,
-    effect.length > 42 ? 3 : 2,
+    mid,
+    h * (dense ? 0.68 : 0.7),
+    w - 32,
+    dense ? 22 : 25,
+    ivory,
+    2,
     "center",
     "small",
   );
   wrap(
     g,
     cost,
-    w / 2,
-    h * (hint ? 0.74 : 0.798),
-    w * 0.734,
-    24,
-    redInk,
+    mid,
+    h * (hint ? 0.816 : 0.862),
+    w - 32,
+    hint ? 21 : 24,
+    vermilion,
     2,
     "center",
     "small",
   );
-  if (hint) text(g, hint, w / 2, h * 0.845, w * 0.72, 21, ink, "small");
+  if (hint) text(g, hint, mid, h * 0.924, w - 31, 21, seaGlass, "small");
+  g.restore();
   edge(g, w, h, active);
 }
 
@@ -108,7 +98,7 @@ function refit(c: Controller, card: Card) {
     orderButton(
       c,
       move.id,
-      move.retain ? "Keep · Pay 1 more ration" : "Draw replacement",
+      move.retain ? "Keep for 1 more ration" : "Draw replacement",
       move.retain ? 1004 : 436,
       y,
       () => c.act(move.id),
@@ -189,35 +179,36 @@ function playArea(c: Controller, card?: Card) {
   const grip = idle && !v.practice ? v.sighting?.tackle : undefined;
   const caption =
     grip && v.sighting ? v.sighting.name + " · " + objective(v) : r.detail;
-  const water = v.me === v.swimmer;
-  const tools = gripToolNames(v.rulesVersion);
-  const rig =
-    grip && !(grip.line && grip.hook)
-      ? grip.hook || (water && !grip.line)
-        ? "Water · " + tools.water
-        : "Raft · " + tools.raft
-      : "";
+  const jobs = grip ? rigOrders(v) : [];
   const heading = fatal ? r.mark : r.caution;
   t.add({
     id: "choice",
     x: 720,
-    y: 214,
+    y: jobs.length ? 188 : 214,
     w: 680,
     h: 139,
     paint(g) {
       shade(g, 680, 139);
-      if (heading)
-        text(g, heading, 340, rig ? 31 : 41, 597, 28, danger, "small");
-      if (rig) text(g, rig, 340, heading ? 97 : 88, 585, 25, gold, "small");
+      if (jobs.length) {
+        const first = 70 - 15 * (jobs.length + Number(!!heading));
+        const start = first + (heading ? 30 : 0);
+        if (heading) text(g, heading, 340, first, 597, 28, danger, "small");
+        text(g, caption, 340, start, 594, 27, ivory, "small");
+        jobs.forEach((job, i) =>
+          text(g, job, 340, start + 31 + i * 29, 585, 25, gold, "small"),
+        );
+        return;
+      }
+      if (heading) text(g, heading, 340, 41, 597, 28, danger, "small");
       wrap(
         g,
         caption,
         340,
-        rig ? (heading ? 65 : 54) : heading ? 86 : 70,
+        heading ? 86 : 70,
         594,
         27,
         ivory,
-        rig ? 1 : 2,
+        2,
         "center",
         "small",
       );

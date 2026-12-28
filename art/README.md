@@ -2,7 +2,7 @@
 
 ## Raft watch
 
-The [watch artwork](raft/README.md) supplies a shared deck plate, a dark brass sailor frame and three moving layers for the Iron Maw. Keep the centre of the whirlpool in the water. Anchor the arms on opposite sides and let them reach over the gunwale during a grip. The [raft scene](../web/game/raft/sea.ts) uses the deck during boarding, hand play and the course decision. Use full-colour character and equipment art there. Keep names and costs as live text. The [UX guide](../docs/ux.md) describes the play area and phone checks.
+The [watch artwork](raft/README.md) supplies a shared deck plate, a brass order plate, a sailor frame, three grip course prints and three moving layers for the Iron Maw. Keep the centre of the whirlpool in the water. Anchor the arms on opposite sides and let them reach over the gunwale during a grip. The [raft scene](../web/game/raft/sea.ts) uses the deck during boarding, hand play and the course decision. Overprint the full-colour portraits and equipment with their engraved impressions on the raft. The ledger keeps the original paintings. Keep names and costs as live text. The [UX guide](../docs/ux.md) describes the play area and phone checks.
 
 ## Living woodcut
 
