@@ -156,7 +156,7 @@ const encounterIdentities: Readonly<
   "The glass sea": {
     hull: "Glide across the glass",
     dive: "Retrieve the floating tin",
-    clue: "The swimmer can sound the channel with Sounding line.",
+    clue: "A marked channel opens another route at the final crossing.",
   },
 } as const;
 

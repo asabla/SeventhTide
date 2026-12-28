@@ -755,6 +755,8 @@ function encounterEvent(voyage: Voyage): TideEvent {
           : "The line is taut. The hook is under its fingers.";
   }
   if (voyage.channelMarked !== undefined && channelWindow(voyage)) {
+    if (identity && event[0] === "The glass sea" && voyage.channelMarked)
+      return event;
     const line = "The swimmer can mark the channel with Sounding line.";
     const sighting = voyage.channelMarked
       ? "The swimmer has marked the channel to the rescue cutter."
