@@ -1,9 +1,9 @@
 import { port, harbourTools } from "./harbour.ts";
 import { dial, engravedCard } from "./engraving.ts";
 import { crossingPayment } from "../../finale-reading.ts";
-import { decisionPlaces } from "../layout.ts";
+import { ordersAtSea } from "../course-layout.ts";
 import { botPlanLabel } from "../crew-planning.ts";
-import { horizon, ship, decisionRail, decisionOrder } from "./watch.ts";
+import { horizon, orderOnSky, slip } from "./watch.ts";
 import { characterIds, characters, finales } from "@seventh-tide/rules";
 import { boardingForecast } from "../survival-view.ts";
 import { specialties } from "../harbour.ts";
@@ -15,6 +15,7 @@ import {
   frame,
   wrap,
   ink,
+  redInk,
   ivory,
   gold,
   teal,
@@ -303,7 +304,8 @@ export function boarding(c: Controller) {
   );
   const baseline = boardingForecast(v, 0);
   horizon(c, {
-    title: v.title,
+    title: swimmer ? "Send " + swimmer.name + " over?" : v.title,
+    kicker: (v.crew[v.helm]?.name ?? "Crew") + " at helm",
     detail:
       v.practice?.hint ??
       (cost
@@ -321,137 +323,116 @@ export function boarding(c: Controller) {
     ],
   });
   t.back = () => c.select("");
-  decisionPlaces(v.crew.length).forEach(({ x, y, w, h, angle }, i) => {
+
+  ordersAtSea(v.crew.length).forEach(({ x, y, w, h }, i) => {
     const p = v.crew[i];
     if (!p) return;
-    const id = "swim-" + p.seat;
+    const id = "swim-" + p.seat,
+      active = p === swimmer;
     const allowed = v.moves.some((m) => m.id === id);
-    const active = p === swimmer;
     const offered = v.volunteers.includes(p.seat);
-    const forecast = boardingForecast(v, p.cold);
+    const f = boardingForecast(v, p.cold);
     const plan =
-      p.signal ||
-      (p.botRoles
-        ? "Water plan · " + botPlanLabel(p.botRoles.water, v.crew)
-        : p.job);
+      p.signal || (p.botRoles ? botPlanLabel(p.botRoles.water, v.crew) : p.job);
+    const status =
+      !allowed && v.me === v.helm
+        ? "Has not volunteered"
+        : offered
+          ? "Offered"
+          : p.role;
+    const hint = v.channelScouts.includes(p.seat)
+      ? "Mark channel"
+      : cost
+        ? "Need " + Math.max(0, f.warmth - cost.relief) + " with relief"
+        : "";
     t.add({
       id: "sailor" + i,
-      deal: i,
-      x,
-      y: active ? y - 18 : y,
+      x: active ? x - 15 : x,
+      y,
       w,
       h,
-      angle: active ? 0 : angle,
-      depth: true,
       ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
-      paint: (g) => {
-        engravedCard(g, w, h, p.name, p.id + ".webp", 193, active, 0);
-        if (active) {
-          g.fillStyle = "#071c20ee";
-          g.beginPath();
-          g.arc(w - 49, 82, 24, 0, Math.PI * 2);
-          g.fill();
-          g.strokeStyle = gold;
-          g.lineWidth = 2;
-          g.stroke();
-          picture(g, "marker-water.webp", w - 68, 63, 38, 38);
-        }
-        const shade = g.createLinearGradient(0, 128, 0, 176);
-        shade.addColorStop(0, "#03131500");
-        shade.addColorStop(1, "#031315fa");
-        g.fillStyle = shade;
-        g.fillRect(17, 128, w - 34, 48);
+      paint(g) {
+        slip(g, w, h, active);
+        if (!allowed) g.fillStyle = ink;
+        if (!allowed) g.fillRect(w - 48, 12, 37, h - 24);
+        picture(g, p.id + "-badge.webp", 11, 10, 110, 110);
+        text(g, p.name, 137, 28, 139, 38, ink, "title", "left");
         text(
           g,
-          offered ? "OFFERED" : p.role,
-          w / 2,
-          158,
-          138,
-          22,
-          offered ? teal : ivory,
-          "small",
-        );
-        picture(g, "marker-ink-cold.webp", 32, 187, 37, 37);
-        text(
-          g,
-          p.cold + " → " + forecast.projected,
-          74,
-          206,
-          92,
+          status +
+            "  /  " +
+            p.ration +
+            (p.ration === 1 ? " ration" : " rations"),
+          w - 51,
           29,
+          239,
+          24,
+          ink,
+          "small",
+          "right",
+        );
+        text(
+          g,
+          p.cold +
+            " → " +
+            f.projected +
+            " cold  ·  " +
+            (f.warmth
+              ? "Need " + f.warmth + " warmth"
+              : f.margin + " cold to spare"),
+          137,
+          68,
+          w - 190,
+          29,
+          f.warmth ? redInk : ink,
+          "small",
+          "left",
+        );
+        text(
+          g,
+          [plan, hint].filter(Boolean).join("  /  "),
+          137,
+          102,
+          w - 190,
+          24,
           ink,
           "small",
           "left",
         );
-        picture(g, "marker-ink-ration.webp", 173, 187, 37, 37);
-        text(g, String(p.ration), 218, 206, 34, 29, ink, "small", "left");
-        const need = forecast.warmth;
-        if (need) picture(g, "marker-ink-warning.webp", 30, 232, 30, 30);
-        text(
-          g,
-          need
-            ? "Need " + need + " warmth"
-            : forecast.margin + " cold to spare",
-          w / 2 + (need ? 13 : 0),
-          247,
-          w - 74,
-          26,
-          ink,
-        );
-        g.fillStyle = "#54301866";
-        g.fillRect(33, 270, w - 66, 1.5);
-        text(g, plan, w / 2, 291, w - 54, 24, ink, "small");
-        const hint =
-          !allowed && v.me === v.helm
-            ? "Has not volunteered"
-            : v.channelScouts.includes(p.seat)
-              ? "Can mark channel"
-              : cost
-                ? "With relief · need " +
-                  Math.max(0, need - cost.relief) +
-                  " warmth"
-                : p.botRoles || p.signal
-                  ? p.job
-                  : "";
-        if (hint) text(g, hint, w / 2, 322, w - 54, 22, ink, "small");
       },
     });
   });
-  ship(c);
-  decisionRail(
-    c,
-    "Swim · +" + baseline.exposure + " cold",
-    v.me !== v.helm
-      ? v.volunteers.includes(v.me)
-        ? "You offered to swim. The helm chooses."
-        : "The helm chooses. Volunteer to take the line."
-      : v.online && !swimmer
-        ? "Choose a portrait or offer to swim yourself."
-        : "Before plays and course effects. 5 cold is fatal.",
-    gold,
-  );
   if (swimmer)
-    decisionOrder(c, "Send " + swimmer.name + " into the water", () =>
+    orderOnSky(c, "Send " + swimmer.name + " into the water", () =>
       c.act("swim-" + swimmer.seat),
     );
   else if (v.offerSeats.includes(v.me))
-    t.button(
-      "offer",
+    orderOnSky(
+      c,
       v.volunteers.includes(v.me) ? "Withdraw offer" : "Volunteer",
-      1195,
-      708,
-      294,
       () => void s.volunteer(v.me, v.order),
       false,
-      86,
     );
   else
-    t.label(
-      "swimPrompt",
-      v.me === v.helm ? "Choose a swimmer" : "The helm chooses",
-      1195,
-      703,
-      318,
-      30,
-    );
+    t.add({
+      id: "swimPrompt",
+      x: 344,
+      y: 254,
+      w: 600,
+      h: 72,
+      paint(g) {
+        text(
+          g,
+          "Swim +" + baseline.exposure + " cold before plays. Five is fatal.",
+          6,
+          36,
+          583,
+          28,
+          redInk,
+          "small",
+          "left",
+        );
+      },
+    });
 }

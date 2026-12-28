@@ -1,6 +1,7 @@
+import { preparePicture } from "./ink.ts";
 import { practiceScenarios } from "../practice.ts";
 import { manualPage } from "../../playing-guide.ts";
-import { preparePicture } from "./ink.ts";
+
 import { Director } from "./direction.ts";
 import type { CrewIntent } from "../../../shared/crew-signals.ts";
 import { VoyageSession } from "../session.ts";
@@ -54,8 +55,6 @@ export class Controller {
   private stage: Stage;
   private render: (c: Controller) => void;
   constructor(stage: Stage, render: (c: Controller) => void) {
-    for (const art of ["storm-card.webp", "binnacle.webp", "abyss-back.webp"])
-      preparePicture(art);
     this.stage = stage;
     this.render = render;
     this.t = new Table(stage);
@@ -133,8 +132,6 @@ export class Controller {
           "storm-salvage.webp",
           ...practiceScenarios.map((scenario) => scenario.art),
           "voyage-book.webp",
-          "abyss-copper.webp",
-          "abyss-verdigris.webp",
         ])
           preparePicture(art);
       if (v.mode === "salvage") {
@@ -165,11 +162,7 @@ export class Controller {
           preparePicture(sailor.id + "-badge.webp");
           preparePicture(sailor.id + ".webp");
         }
-        for (const art of [
-          "abyss-back.webp",
-          "marker-cold.webp",
-          "marker-ration.webp",
-        ])
+        for (const art of ["marker-cold.webp", "marker-ration.webp"])
           preparePicture(art);
       }
     }

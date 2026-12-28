@@ -1,15 +1,16 @@
+import { cut, impression } from "./stock.ts";
 import { brush } from "../world/surface.ts";
 import { assets } from "../art.ts";
 const names = new Map(assets.map((a) => [a.name, a.url]));
 const ready = new Set<string>();
 const pictures = new Map<string, HTMLImageElement>();
 const failed = new Set<string>();
-export const ivory = "#f8eaca",
-  gold = "#e3b87c",
-  teal = "#91dfce",
-  danger = "#ff977f",
-  ink = "#2b1d16",
-  redInk = "#812415",
+export const ivory = "#efdfbb",
+  gold = "#f4dfb9",
+  teal = "#acd5ca",
+  danger = "#ff9781",
+  ink = "#0b2227",
+  redInk = "#a32617",
   greenInk = "#104944";
 export type Brush = CanvasRenderingContext2D;
 
@@ -47,12 +48,14 @@ export function picture(
   g.beginPath();
   g.roundRect(x, y, w, h, round);
   g.clip();
+  const printed = impression(img);
+  const ratio = printed.width / sw;
   g.drawImage(
-    img,
-    (sw - w / scale) / 2,
-    step * row + inset + (sh - h / scale) * anchorY,
-    w / scale,
-    h / scale,
+    printed,
+    ((sw - w / scale) / 2) * ratio,
+    (step * row + inset + (sh - h / scale) * anchorY) * ratio,
+    (w / scale) * ratio,
+    (h / scale) * ratio,
     x,
     y,
     w,
@@ -108,7 +111,7 @@ export function text(
   g.textBaseline = "middle";
   if (color !== ink && color !== redInk && color !== greenInk) {
     g.shadowColor = "#02090b";
-    g.shadowBlur = 6;
+    g.shadowBlur = 2;
     g.shadowOffsetY = 2;
   }
   g.fillStyle = color;
@@ -163,54 +166,10 @@ export function frame(
   active = false,
   paper = false,
 ) {
-  const radius = paper ? 11 : 8;
-  g.beginPath();
-  g.roundRect(1, 1, w - 2, h - 2, radius);
-  g.fillStyle = paper ? "#e0c596" : active ? "#6a3018" : "#102526";
-  g.fill();
-  g.save();
-  g.clip();
-  if (paper) picture(g, "abyss-face.webp", 0, 0, w, h);
-  else {
-    picture(
-      g,
-      active ? "abyss-copper.webp" : "abyss-verdigris.webp",
-      0,
-      0,
-      w,
-      h,
-    );
-    const shade = g.createLinearGradient(0, 0, 0, h);
-    shade.addColorStop(0, "#ffdf922d");
-    shade.addColorStop(0.08, "#090d1222");
-    shade.addColorStop(1, "#070a0a91");
-    g.fillStyle = shade;
-    g.fillRect(0, 0, w, h);
-  }
-  g.restore();
-  const rim = g.createLinearGradient(0, 0, w, h);
-  rim.addColorStop(0, "#f0ca82");
-  rim.addColorStop(0.3, "#815635");
-  rim.addColorStop(0.7, active ? "#ffe09b" : "#c89b5b");
-  rim.addColorStop(1, "#704735");
-  g.strokeStyle = rim;
-  g.lineWidth = active ? 4 : 2;
-  g.beginPath();
-  g.roundRect(2, 2, w - 4, h - 4, radius);
+  cut(g, w, h, paper ? ivory : active ? "#9e3022" : "#0b2227");
+  g.strokeStyle = paper ? ink : active ? ivory : "#b2baa578";
+  g.lineWidth = active ? 4 : 1.75;
   g.stroke();
-  g.strokeStyle = paper ? "#452a19" : "#e7c68a77";
-  g.lineWidth = 1;
-  g.beginPath();
-  g.roundRect(6, 6, w - 12, h - 12, radius - 3);
-  g.stroke();
-  if (!paper)
-    for (const x of [11, w - 11])
-      for (const y of [11, h - 11]) {
-        g.beginPath();
-        g.arc(x, y, 2.4, 0, 7);
-        g.fillStyle = "#c59e63";
-        g.fill();
-      }
 }
 
 export function preparePicture(name: string) {

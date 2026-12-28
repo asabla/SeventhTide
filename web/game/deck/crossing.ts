@@ -1,5 +1,5 @@
 import { coldLimit } from "@seventh-tide/rules";
-import { decisionPlaces, lockedCoursePlaces } from "../layout.ts";
+import { ordersAtSea } from "../course-layout.ts";
 import {
   confirmFatalCourse,
   lockedRequirementDetail,
@@ -8,14 +8,16 @@ import {
   draftCourse,
 } from "../course-decision.ts";
 import { endingPlan } from "../ending-plan.ts";
-import { routeArt, routeDanger } from "../model.ts";
-import { decisionOrder, decisionRail, horizon, ship } from "./watch.ts";
+import { routeDanger } from "../model.ts";
+import { orderOnSky, horizon, slip } from "./watch.ts";
 import { across } from "./table.ts";
 import {
   picture,
   text,
   frame,
   wrap,
+  ink,
+  redInk,
   ivory,
   gold,
   danger,
@@ -36,66 +38,55 @@ export function crossing(c: Controller) {
   horizon(c, {
     title,
     detail,
+    critical: selected
+      ? !!routeDanger(v, selected)
+      : v.routes.every((r) => r.forecast.outcome === "lost"),
+    kicker: (v.crew[v.courseSeat]?.name ?? "The helm") + " chooses",
     links: current
       ? [["breakdown", "Course details", () => c.open("breakdown")]]
       : [],
   });
   t.back = () => c.select("");
-  if (locked.length < 2) ship(c);
-  else
-    t.label(
-      "live",
-      "Hull " + v.hull + " / 5     ·     Brace " + v.brace,
-      1195,
-      363,
-      320,
-      25,
-      ivory,
-      true,
-    );
-  lockedCoursePlaces(locked.length).forEach(({ x, y, w, h }, i) => {
+  const swimmer = v.crew.find((p) => p.seat === v.swimmer);
+  ordersAtSea(locked.length, true).forEach(({ x, y, w, h }, i) => {
     const r = locked[i];
     if (!r) return;
-    const compact = locked.length >= 2;
+
     t.add({
       id: "locked" + r.id,
       x,
       y,
       w,
       h,
-      paint: (g) => {
+      paint(g) {
+        frame(g, w, h);
         text(
           g,
-          "LOCKED · " + r.name,
-          w / 2,
-          compact ? 16 : 21,
-          w - 15,
+          "Locked  /  " + r.name,
+          23,
           24,
+          w - 40,
+          25,
           gold,
-          "small",
+          "title",
+          "left",
         );
         wrap(
           g,
           lockedRequirementDetail(r, v.sighting).replaceAll("\n", " · "),
-          w / 2,
-          h / 2 + 14,
-          w - 13,
-          compact ? 20 : 23,
+          23,
+          h / 2 + 17,
+          w - 46,
+          23,
           ivory,
-          compact ? 3 : 4,
+          2,
+          "left",
+          "small",
         );
       },
     });
   });
-  const swimmer = v.crew.find((p) => p.seat === v.swimmer);
-  if (!locked.length)
-    decisionRail(
-      c,
-      (swimmer?.name ?? "Swimmer") + " in the water",
-      "After the course, 5 cold or 0 hull ends the voyage.",
-      gold,
-    );
-  decisionPlaces(v.routes.length).forEach(({ x, y, w, h, angle }, i) => {
+  ordersAtSea(v.routes.length).forEach(({ x, y, w, h }, i) => {
     const route = v.routes[i];
     if (!route) return;
     const active = selected === route;
@@ -122,102 +113,86 @@ export function crossing(c: Controller) {
             : route.breakdown.channelMarked
               ? "Mark safe channel"
               : "All three survive");
+    const change = f.hull - v.hull;
+    const hull =
+      "Hull " +
+      f.hull +
+      (change ? " (" + (change > 0 ? "+" : "") + change + ")" : "");
+    const cold = v.crew
+      .map((p) => (p === swimmer ? "≈ " : "") + p.name + " " + f.cold[p.seat])
+      .join("   ");
+    const price = [
+      hull,
+      supply ? supply + " ration" : "",
+      f.braceUsed ? f.braceUsed + " brace spent" : "",
+    ]
+      .filter(Boolean)
+      .join("  ·  ");
+    const marker = flags.length
+      ? "Flag · " + flags.map((p) => p.name).join(" + ")
+      : "";
+    const dense = h < 110;
     t.add({
       id: route.id,
-      x,
-      y: active ? y - 18 : y,
+      x: active ? x - 15 : x,
+      y,
       w,
       h,
-      angle: active ? 0 : angle,
-      depth: true,
       action: () => c.select(active ? "" : route.id),
-      paint: (g) => {
-        frame(g, w, h, active);
-        const stacked = w < 260 && route.name.length > 19;
-        const bottom = stacked ? 109 : 135;
-        picture(
-          g,
-          routeArt(route.id, v.title, v.plays, v.swimmer, v.rulesVersion),
-          10,
-          10,
-          w - 20,
-          bottom - 10,
-          5,
-        );
-        if (flags.length) {
-          g.fillStyle = "#07171be0";
-          g.fillRect(10, bottom - 37, w - 20, 37);
-          text(
-            g,
-            "Flag · " + flags.map((p) => p.name).join(" + "),
-            w / 2,
-            bottom - 19,
-            w - 29,
-            23,
-            teal,
-            "small",
-          );
-        }
-        if (stacked)
-          wrap(
-            g,
-            route.name,
-            w / 2,
-            144,
-            w - 24,
-            25,
-            ivory,
-            2,
-            "center",
-            "title",
-          );
-        else text(g, route.name, w / 2, 160, w - 30, 29);
-        const mid = supply ? w * 0.36 : w / 2;
-        const span = Math.min(w * 0.32, 88);
-        picture(g, "marker-hull.webp", mid - span / 2 - 24, 181, 34, 34);
+      paint(g) {
+        slip(g, w, h, active);
+        const middle = h / 2;
         text(
           g,
-          v.hull + " → " + f.hull,
-          mid + 16,
-          199,
-          span,
-          26,
-          f.hull ? gold : danger,
-          "small",
+          route.name,
+          23,
+          h * 0.22,
+          marker ? 336 : w - 75,
+          dense ? 27 : 34,
+          ink,
+          "title",
+          "left",
         );
-        if (supply) {
-          picture(g, "marker-ration.webp", w * 0.65 - 9, 181, 34, 34);
-          text(g, supply, w * 0.83, 199, w * 0.21, 26, gold, "small");
-        }
-        const pad = w * (w < 260 ? 0.085 : 0.12);
-        v.crew.forEach((p, j) => {
-          const cold = f.cold[p.seat] ?? p.cold;
-          const color =
-            cold >= coldLimit ? danger : p === swimmer ? teal : ivory;
-          const line = 236 + 30 * j;
-          text(g, p.name, pad, line, w * 0.3, 25, color, "small", "left");
-          if (p === swimmer)
-            picture(g, "marker-water.webp", w * 0.39, line - 12, 24, 24);
-          text(
-            g,
-            p.cold + " → " + cold + " cold",
-            w - pad,
-            line,
-            w * 0.38,
-            24,
-            color,
-            "small",
-            "right",
-          );
-        });
-        g.fillStyle = "#ceab7377";
-        g.fillRect(pad, 316, w - pad * 2, 1.5);
-        text(g, outcome, w / 2, 341, w - 28, 24, risk ? danger : teal);
+        if (marker)
+          text(g, marker, w - 44, h * 0.22, 173, 22, redInk, "small", "right");
+        text(
+          g,
+          price,
+          23,
+          middle + 2,
+          w - 76,
+          dense ? 21 : 25,
+          ink,
+          "small",
+          "left",
+        );
+        text(
+          g,
+          "Cold   " + cold,
+          23,
+          h * 0.78,
+          282,
+          dense ? 20 : 25,
+          ink,
+          "small",
+          "left",
+        );
+        text(
+          g,
+          outcome,
+          w - 49,
+          h * 0.78,
+          232,
+          dense ? 21 : 25,
+          risk ? redInk : ink,
+          "small",
+          "right",
+        );
       },
     });
   });
   if (current)
-    decisionOrder(
+    orderOnSky(
       c,
       current.kind === "raise" ? instruction : current.label,
       () => {
@@ -226,7 +201,30 @@ export function crossing(c: Controller) {
         else void s.recommend(current.route.id, v.order);
       },
     );
-  else t.label("routePrompt", instruction, 1195, 706, 310, 30);
+  else
+    t.add({
+      id: "routePrompt",
+      x: 345,
+      y: 249,
+      w: 600,
+      h: 70,
+      paint(g) {
+        text(
+          g,
+          instruction +
+            "   /   " +
+            (swimmer?.name ?? "Swimmer") +
+            " in the water",
+          5,
+          35,
+          578,
+          29,
+          redInk,
+          "small",
+          "left",
+        );
+      },
+    });
 }
 export function fatal(c: Controller) {
   const a = order(c);

@@ -1,5 +1,4 @@
-import { engravedCard, plaque } from "./engraving.ts";
-import { objective } from "../table-reading.ts";
+import { engravedCard } from "./engraving.ts";
 import {
   moveRecipient,
   changeText,
@@ -7,14 +6,14 @@ import {
   toolKey,
   type Card,
 } from "../model.ts";
-import { playPreview } from "../play-preview.ts";
-import { horizon, company, condition } from "./watch.ts";
+import { handSky, handFooter, printTool, cord } from "./rigging.ts";
 import { playCue } from "../../sound.ts";
-import { equipment, printedEffect } from "./outfit.ts";
 import {
   handPlaces,
   crewActionPlaces,
   insidePlayArea,
+  PLAY_X,
+  HAND_LIFT,
   TIDE_ROW,
   TABLEAU_WIDTH,
   TABLEAU_HEIGHT,
@@ -44,89 +43,118 @@ function choose(c: Controller, card: Card) {
   else if (card.moves[0]) c.act(card.moves[0].id);
 }
 
+// Keep the held tool on its own cord while its two costs are compared.
 function refit(c: Controller, card: Card) {
   const { t, v } = c;
   const draw = card.moves.find((m) => !m.retain);
   if (!draw || !card.refit) return;
-  const x = 919;
-  t.add({
-    id: "refitTool",
-    x: 475,
-    y: 394,
-    w: 324,
-    h: 430,
-    depth: true,
-    angle: -0.058,
-    paint: (g) => equipment(g, card, 324, 430, false),
-  });
-  t.label(
-    "titlePick",
-    card.moves.length > 1 ? "Keep the tool?" : "Use this tool",
-    x,
-    197,
-    465,
-    46,
-  );
-  // Both orders play the same tool. Only the keep order spends the extra ration.
+  const owner = v.crew[v.me];
   const changes = v.actionPreviews[draw.id] ?? [];
+  const reading =
+    changes.map((d) => changeText(v, d)).join(" · ") || draw.detail;
   t.add({
-    id: "effect",
-    x,
-    y: 272,
-    w: 478,
-    h: 96,
-    paint: (g) =>
-      wrap(
+    id: "refit",
+    x: 350,
+    y: 106,
+    w: 600,
+    h: 212,
+    paint(g) {
+      text(
         g,
-        changes.map((d) => changeText(v, d)).join(" · ") || draw.detail,
-        239,
-        48,
-        468,
-        29,
-        ivory,
-        3,
-        "center",
+        (
+          (owner?.name ?? "Crew") +
+          " / " +
+          (owner?.ration ?? 0) +
+          " held rations"
+        ).toUpperCase(),
+        0,
+        44,
+        586,
+        28,
+        redInk,
         "small",
-      ),
-  });
-  card.moves.forEach((move, i) => {
-    const y = 365 + i * 150;
-    const after = move.retain ? card.refit?.rationAfter : card.rationAfter;
-    t.button(
-      move.id,
-      move.retain ? "Keep for 1 extra ration" : "Draw replacement",
-      x,
-      y,
-      420,
-      () => c.act(move.id),
-      true,
-      94,
-    );
-    if (after !== undefined)
-      t.label(
-        "remaining" + i,
-        after + (after === 1 ? " ration left" : " rations left"),
-        x,
-        y + 65,
-        398,
-        27,
-        gold,
-        true,
+        "left",
       );
+      text(
+        g,
+        card.moves.length > 1 ? "Keep the tool?" : "Use this tool",
+        0,
+        95,
+        580,
+        66,
+        ink,
+        "title",
+        "left",
+      );
+      wrap(g, reading, 0, 162, 570, 29, ink, 3, "left", "small");
+    },
+  });
+  t.back = () => c.close();
+  t.button("putBack", "Go back", 165, 257, 220, t.back, false, 84);
+  const id = "hand" + card.key;
+  t.add({
+    id,
+    x: 962,
+    y: 543,
+    w: 235,
+    h: 365,
+    angle: -0.04,
+    depth: true,
+    paint: (g) => printTool(g, v, card, 235, 365, false),
+  });
+  cord(t, id, 962);
+  card.moves.forEach((move, i) => {
+    const after = move.retain ? card.refit?.rationAfter : card.rationAfter;
+    t.add({
+      id: move.id,
+      x: 1244,
+      y: 452 + i * 181,
+      w: 278,
+      h: 161,
+      action: () => c.act(move.id),
+      paint(g) {
+        frame(g, 278, 161, false, true);
+        wrap(
+          g,
+          move.retain ? "Keep for 1 extra ration" : "Draw replacement",
+          139,
+          58,
+          214,
+          34,
+          ink,
+          2,
+          "center",
+          "title",
+        );
+        text(
+          g,
+          after === undefined
+            ? "Use tool"
+            : after + (after === 1 ? " ration left" : " rations left"),
+          139,
+          122,
+          246,
+          28,
+          redInk,
+          "small",
+        );
+      },
+    });
   });
   const reason = card.refit.reason;
   if (reason)
     t.add({
-      id: "refit",
-      x,
-      y: 522,
-      w: 440,
-      h: 100,
-      paint: (g) =>
-        wrap(g, "To keep it · " + reason, 220, 50, 424, 27, gold, 3),
+      id: "refitReason",
+      x: 1244,
+      y: 635,
+      w: 280,
+      h: 164,
+      paint(g) {
+        frame(g, 280, 164);
+        wrap(g, reason, 140, 82, 246, 26, ivory, 5, "center", "small");
+      },
     });
 }
-
 export function choices(c: Controller) {
   const { t, v } = c;
   const card = chosen(c);
@@ -265,140 +293,119 @@ export function orders(c: Controller) {
   });
 }
 
-function playTarget(c: Controller, card: Card) {
-  const { v, t } = c;
-  const preview = playPreview(v, card);
-  const w = TABLEAU_WIDTH,
-    h = TABLEAU_HEIGHT;
-  const readings = preview?.kind === "readings" ? preview.readings : [];
-  const details = readings.map(
-    (r) => r.label + " " + r.before + " → " + r.after,
-  );
-  const cost = readings.some((r) => !r.favorable);
+function playTarget(c: Controller, card: Card, order: string) {
+  const { t } = c;
+  if (order)
+    t.button(
+      "play",
+      order,
+      PLAY_X,
+      TIDE_ROW,
+      TABLEAU_WIDTH,
+      () => choose(c, card),
+      true,
+      TABLEAU_HEIGHT,
+    );
   t.add({
-    id: "play",
-    x: 720,
+    id: "putBack",
+    x: 556,
     y: TIDE_ROW,
-    w,
-    h,
-    ...(card.moves.length ? { action: () => choose(c, card) } : {}),
-    paint: (g) => {
-      const reading = details.join(" · ") || card.pairHint || card.cost;
-      g.save();
-      g.scale(1, h / w);
-      const shade = g.createRadialGradient(
-        w / 2,
-        w / 2,
-        0,
-        w / 2,
-        w / 2,
-        w / 2,
-      );
-      shade.addColorStop(0, "#020b10fc");
-      shade.addColorStop(0.64, "#031215dc");
-      shade.addColorStop(1, "#03121500");
-      g.fillStyle = shade;
-      g.fillRect(0, 0, w, w);
-      g.restore();
-      text(g, card.name, w / 2, 32, w - 42, 33, gold);
-      wrap(
-        g,
-        reading || printedEffect(card),
-        w / 2,
-        83,
-        w - 68,
-        26,
-        cost ? danger : details.length ? teal : ivory,
-        2,
-        "center",
-        "small",
-      );
-      g.save();
-      g.translate(30, 119);
-      plaque(g, w - 60, 82, Boolean(card.moves.length));
-      text(
-        g,
-        card.restriction ??
-          (preview?.kind === "choice" ? preview.prompt : "Play now"),
-        w / 2 - 30,
-        40,
-        w - 152,
-        30,
-        card.moves.length ? ivory : danger,
-      );
-      g.restore();
+    w: 194,
+    h: TABLEAU_HEIGHT,
+    action: () => c.select(""),
+    paint(g) {
+      text(g, "Cancel", 97, 42, 170, 34, ink, "small");
+      g.fillStyle = ink;
+      g.fillRect(20, 66, 154, 3);
     },
   });
-
-  t.button("putBack", "Cancel", 720, 44, 221, () => c.select(""), false, 68);
 }
 
 function waiting(c: Controller) {
   const { t, v } = c;
-  t.label("waiting", "Waiting for the crew", 720, 397, 480, 32, gold);
-  v.plays.forEach((play, i) => {
-    const x = across(i, v.plays.length, 246);
+  handPlaces(v.plays.length).forEach(({ x, y, w, h, angle }, i) => {
+    const play = v.plays[i];
+    if (!play) return;
+    const id = "played" + play.actor;
     t.add({
-      id: "played" + play.actor,
+      id,
       x,
-      y: 581,
-      w: 226,
-      h: 282,
-      angle: i ? 0.045 : -0.045,
+      y,
+      w,
+      h,
+      angle,
       depth: Boolean(play.card),
       paint: (g) => {
         if (play.card) {
           engravedCard(
             g,
-            226,
-            282,
+            w,
+            h,
             play.name,
             equipmentKey(play.card, v.swimmer === play.actor),
-            112,
+            121,
             false,
           );
         } else {
-          picture(g, toolKey(play.id), 55, 56, 116, 116, 58);
-          text(g, play.name, 113, 31, 194, 25, gold);
+          g.fillStyle = ink;
+          g.beginPath();
+          g.roundRect(2, 2, w - 4, h - 4, 9);
+          g.fill();
+          picture(g, toolKey(play.id), (w - 130) / 2, 66, 130, 130, 65);
+          text(g, play.name, w / 2, 32, w - 20, 27, ivory);
         }
+        const color = play.card ? ink : ivory;
+        text(
+          g,
+          v.crew[play.actor]?.name ?? "Crew",
+          w / 2,
+          243,
+          w - 24,
+          26,
+          color,
+          "small",
+        );
         wrap(
           g,
           play.changes.map((d) => changeText(v, d)).join(" · ") || "Played",
-          113,
-          214,
-          180,
-          21,
-          play.card ? ink : ivory,
+          w / 2,
+          290,
+          w - 28,
+          22,
+          color,
           3,
+          "center",
+          "small",
         );
       },
     });
+    if (play.card) cord(t, id, x);
   });
 }
 
 export function plays(c: Controller) {
   const { v, t } = c;
   const selected = chosen(c);
-  horizon(c, {
-    title: v.sighting?.state === "gripping" ? v.sighting.name : v.title,
-    detail: objective(v),
-    compact: Boolean(selected),
-  });
-  company(c);
-  condition(c, selected);
-  if (!v.moves.length) return waiting(c);
-  if (selected && c.panel !== "choices") playTarget(c, selected);
+  if (c.panel === "choices" && selected?.refit) return refit(c, selected);
+  const order = handSky(c, selected);
+  if (!v.moves.length) {
+    waiting(c);
+    handFooter(c);
+    return;
+  }
+  if (selected && c.panel !== "choices") playTarget(c, selected, order);
   handPlaces(v.hand.length).forEach(({ x, y, w, h, angle }, i) => {
     const card = v.hand[i];
     if (!card) return;
     const select = () => c.select(card.key),
       active = selected === card;
 
+    const id = "hand" + card.key;
     t.add({
-      id: "hand" + card.key,
+      id,
       deal: i,
       x,
-      y: active ? y - 21 : y,
+      y: active ? y - HAND_LIFT : y,
       w,
       h,
       depth: true,
@@ -414,9 +421,11 @@ export function plays(c: Controller) {
           }
         },
       },
-      paint: (g) => equipment(g, card, w, h, active),
+      paint: (g) => printTool(g, v, card, w, h, active),
     });
+    cord(t, id, x);
   });
 
+  handFooter(c);
   t.back = () => c.select("");
 }
