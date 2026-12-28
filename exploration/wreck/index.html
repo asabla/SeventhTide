@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#061113" />
+    <title>Seventh Tide · Overhead Wreck</title>
+    <link rel="stylesheet" href="wreck.css" />
+  </head>
+  <body>
+    <main id="stage" aria-label="The Iron Maw, tide six">
+      <div id="water" aria-hidden="true"></div>
+      <canvas id="jaw" width="2160" height="1215" aria-hidden="true"></canvas>
+      <canvas id="wreck" width="2160" height="1215" aria-hidden="true"></canvas>
+      <svg id="cable" viewBox="0 0 1440 810" aria-hidden="true">
+        <path
+          d="M651 280Q929 130 1068 283Q1123 332 1198 304"
+          stroke="#120e0a"
+          stroke-width="14"
+          fill="none"
+        />
+        <path
+          d="M651 280Q929 130 1068 283Q1123 332 1198 304"
+          stroke="#ae412c"
+          stroke-width="9"
+          fill="none"
+        />
+        <path
+          d="M651 280Q929 130 1068 283Q1123 332 1198 304"
+          stroke="#f59d6a"
+          stroke-width="4"
+          stroke-dasharray="3 7"
+          fill="none"
+        />
+        <circle
+          cx="650"
+          cy="280"
+          r="13"
+          stroke="#1b110d"
+          stroke-width="6"
+          fill="#c65537"
+        />
+      </svg>
+      <div id="shade" aria-hidden="true"></div>
+      <section id="story" aria-live="polite"></section>
+      <button id="still" aria-pressed="false">Pause motion</button>
+    </main>
+    <script type="module" src="wreck.js"></script>
+  </body>
+</html>
