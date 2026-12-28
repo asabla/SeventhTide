@@ -64,7 +64,14 @@ export class Director {
       w: 1880,
       h: 466,
       paint: (g) => {
-        picture(g, v.art, 150, 0, 1430, 466);
+        // The choir's faces and the mimic's light sit near the top edge.
+        // Frame these paintings inside the 16:9 safe area, even on a phone.
+        const high =
+          v.art === "creature-choir.webp" || v.art === "creature-mimic.webp";
+        const left = high ? 438 : 150;
+        const top = high ? 165 : 0;
+        const width = high ? 912 : 1430;
+        picture(g, v.art, left, top, width, 466 - top);
         g.globalCompositeOperation = "source-atop";
         const shade = g.createLinearGradient(150, 0, 1580, 0);
         shade.addColorStop(0, "#031215fd");
@@ -80,16 +87,16 @@ export class Director {
         g.fillStyle = dusk;
         g.fillRect(0, 0, 1880, 466);
         g.globalCompositeOperation = "destination-in";
-        const edges = g.createLinearGradient(150, 0, 1580, 0);
+        const edges = g.createLinearGradient(left, 0, left + width, 0);
         edges.addColorStop(0, "#0000");
-        edges.addColorStop(0.09, "#000");
-        edges.addColorStop(0.9, "#000");
+        edges.addColorStop(high ? 0.23 : 0.09, "#000");
+        edges.addColorStop(high ? 0.83 : 0.9, "#000");
         edges.addColorStop(1, "#0000");
         g.fillStyle = edges;
         g.fillRect(0, 0, 1880, 466);
-        const fade = g.createLinearGradient(0, 0, 0, 466);
+        const fade = g.createLinearGradient(0, top, 0, 466);
         fade.addColorStop(0, "#0000");
-        fade.addColorStop(0.21, "#000");
+        fade.addColorStop(high ? 0.11 : 0.21, "#000");
         fade.addColorStop(0.86, "#000");
         fade.addColorStop(1, "#0000");
         g.fillStyle = fade;
