@@ -1,3 +1,4 @@
+import { contactShadow, shadowPose } from "./shadow.ts";
 import {
   BufferGeometry,
   Material,
@@ -17,7 +18,7 @@ import {
 import { buildWorld } from "./launch.ts";
 import type { Face, Surface } from "./surface.ts";
 
-function piece(image: HTMLCanvasElement) {
+function piece(image: HTMLCanvasElement, mask: CanvasTexture) {
   const map = new CanvasTexture(image);
   let version = -1;
   map.colorSpace = SRGBColorSpace;
@@ -39,6 +40,7 @@ function piece(image: HTMLCanvasElement) {
       transparent: true,
       depthWrite: false,
       color: 0x020202,
+      map: mask,
     }),
   );
   const group = new Group();
@@ -64,10 +66,13 @@ function piece(image: HTMLCanvasElement) {
       layer.renderOrder = index * 3 + 1;
       shadow.renderOrder = 0;
       shadow.visible = edges.visible = f.depth;
-      shadow.position.set(x, y - (6 + f.lift * 0.46) / 90, 2);
-      shadow.rotation.z = -f.angle;
-      shadow.scale.set((f.w / 90) * Math.cos(f.tilt), f.h / 90, 1);
-      shadow.material.opacity = f.opacity * 0.45;
+      if (f.depth) {
+        const shade = shadowPose(f);
+        shadow.position.set(x + shade.x / 90, y - shade.y / 90, 2);
+        shadow.rotation.z = -f.angle;
+        shadow.scale.set(shade.w / 90, shade.h / 90, 1);
+        shadow.material.opacity = shade.opacity;
+      }
       edges.material.opacity = face.material.opacity = f.opacity;
     },
     dispose() {
@@ -91,6 +96,7 @@ export async function hardwareSurface(
   const scene = new Scene();
   const world = await buildWorld();
   scene.add(world.world);
+  const mask = new CanvasTexture(contactShadow());
   const pieces = new Map<HTMLCanvasElement, ReturnType<typeof piece>>();
   return {
     sync: world.sync.bind(world),
@@ -115,7 +121,7 @@ export async function hardwareSurface(
       faces.forEach((f, i) => {
         let node = pieces.get(f.image);
         if (!node) {
-          node = piece(f.image);
+          node = piece(f.image, mask);
           pieces.set(f.image, node);
           scene.add(node.layer);
         }
@@ -124,6 +130,7 @@ export async function hardwareSurface(
       renderer.render(scene, camera);
     },
     dispose() {
+      mask.dispose();
       world.dispose();
       for (const node of pieces.values()) node.dispose();
       scene.traverse((o) => {

@@ -133,7 +133,7 @@ export class Director {
     });
     t.add({
       id: "lamplight",
-      cache: "lamp",
+      cache: "lamp" + weather.shadow,
       x: 720,
       y: 578,
       w: 2050,
@@ -146,6 +146,7 @@ export class Director {
         wash.addColorStop(1, "#010708e8");
         g.fillStyle = wash;
         g.fillRect(0, 0, 2050, 650);
+        g.globalAlpha = 1 - weather.shadow * 0.56;
         const pool = g.createRadialGradient(910, 315, 0, 910, 315, 460);
         pool.addColorStop(0, "#ffaf522b");
         pool.addColorStop(1, "#ed9a4600");
@@ -153,35 +154,72 @@ export class Director {
         g.fillRect(0, 0, 2050, 650);
       },
     });
+    // A low band of spray separates the horizon from the card faces.
+    t.add({
+      id: "spray",
+      cache: "spray",
+      x: 720,
+      y: 302,
+      w: 2000,
+      h: 264,
+      paint(g) {
+        g.scale(1, 0.38);
+        for (let i = 0; i < 24; i++) {
+          const x = 75 + i * 79;
+          const y = 320 + Math.sin(i * 31) * 83;
+          const mist = g.createRadialGradient(x, y, 0, x, y, 220);
+          mist.addColorStop(0, "#93c4be32");
+          mist.addColorStop(1, "#51798b00");
+          g.fillStyle = mist;
+          g.fillRect(x - 220, y - 220, 440, 440);
+        }
+      },
+      animate(f, time) {
+        f.x += Math.sin(time * 0.00039) * weather.drift * 64;
+        f.y += Math.sin(time * 0.00072) * weather.surge * 18;
+        f.opacity *= weather.mist * 0.65;
+      },
+    });
     if (weather.rain > 0.3) {
-      t.add({
-        id: "rain",
-        cache: "rain",
-        x: 720,
-        y: 405,
-        w: 1750,
-        h: 1460,
-        paint: (g) => {
-          g.lineWidth = 1.6;
-          g.strokeStyle = "#c5e0e6";
-          g.beginPath();
-          for (let i = 0; i < 420; i++) {
-            const x = (i * 751.33) % 1750,
-              y = (i * i * 127.69) % 1460;
-            g.moveTo(x, y);
-            g.lineTo(x - 9, y + 19);
-          }
-          g.stroke();
-        },
-        animate: (f, time) => {
-          const offset = (time * 0.002) % 1;
-          f.opacity *= time
-            ? weather.rain * 0.115 * Math.sin(offset * Math.PI)
-            : 0;
-          f.y += offset * 522 - 261;
-          f.x -= offset * 203 - 101;
-        },
-      });
+      // Interleave two showers so the storm never blinks off at the loop.
+      for (const layer of [0, 1])
+        t.add({
+          id: "rain" + layer,
+          cache: "rain" + layer,
+          x: 720,
+          y: 405,
+          // A half-size rain texture keeps both layers below 7 MiB each.
+          w: 980,
+          h: 650,
+          loop: true,
+          paint(g) {
+            g.scale(0.5, 0.5);
+            g.lineWidth = layer ? 1.6 : 1;
+            g.strokeStyle = "#c5e0e6";
+            g.beginPath();
+            const length = layer ? 22 : 14;
+            for (let i = 0; i < 340; i++) {
+              const x = (i * 751.33 + layer * 208) % 1960;
+              const y = (i * i * 127.69 + layer * 237) % 1300;
+              g.moveTo(x, y);
+              g.lineTo(x - length * 0.39, y + length);
+            }
+            g.stroke();
+          },
+          animate(f, time) {
+            f.w *= 2;
+            f.h *= 2;
+            const offset = (time * 0.002 + layer * 0.5) % 1;
+            f.opacity *= time
+              ? weather.rain *
+                (layer ? 0.14 : 0.11) *
+                Math.sin(offset * Math.PI) ** 2
+              : 0;
+            const fall = (offset - 0.5) * (layer ? 460 : 356);
+            f.y += fall;
+            f.x -= fall * 0.39;
+          },
+        });
     }
   }
   feedback(v: GameView) {

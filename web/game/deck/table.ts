@@ -18,6 +18,7 @@ interface Piece extends Point {
   depth?: boolean;
   deal?: number;
   cache?: string;
+  loop?: boolean;
   animate?: (face: Face, time: number) => void;
   action?: () => void;
   paint: (g: Brush) => void;
@@ -446,7 +447,8 @@ export class Table {
       if (p.animate) {
         const copy = { ...f };
         p.animate(copy, reduced ? 0 : this.clock);
-        if (copy.opacity > 0.002) faces.push(copy);
+        // Keep looping textures resident between pulses.
+        if (copy.opacity > 0.002 || (p.loop && !reduced)) faces.push(copy);
       } else if (hover || dragging) top = f;
       else faces.push(f);
     }

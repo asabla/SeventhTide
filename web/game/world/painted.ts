@@ -1,3 +1,4 @@
+import { contactShadow, shadowPose } from "./shadow.ts";
 import { brush } from "./surface.ts";
 import { deckPose } from "./deck-pose.ts";
 import ocean from "../../assets/abyss-table.webp";
@@ -20,6 +21,7 @@ export async function paintedSurface(
   const [sea, deck] = await Promise.all([load(ocean), load(boards)]);
   const pose = deckPose(),
     g = brush(canvas, false);
+  const mask = contactShadow();
   let scale = 1;
   return {
     sync: pose.sync.bind(pose),
@@ -58,6 +60,15 @@ export async function paintedSurface(
       g.restore();
       g.translate(-720, -405);
       for (const f of faces) {
+        if (f.depth) {
+          const shade = shadowPose(f);
+          g.save();
+          g.translate(f.x + shade.x, f.y + shade.y);
+          g.rotate(f.angle);
+          g.globalAlpha = shade.opacity;
+          g.drawImage(mask, -shade.w / 2, -shade.h / 2, shade.w, shade.h);
+          g.restore();
+        }
         g.save();
         g.translate(f.x, f.y);
         g.rotate(f.angle);
@@ -65,13 +76,9 @@ export async function paintedSurface(
         g.globalAlpha = f.opacity;
         if (f.depth) {
           g.fillStyle = "#6a4225";
-          g.shadowBlur = scale * (7 + f.lift * 0.46);
-          g.shadowColor = "#000e";
-          g.shadowOffsetY = scale * (5 + f.lift * 0.45);
           g.beginPath();
           g.roundRect(-f.w * 0.5, -f.h * 0.5 + 3, f.w, f.h, 10);
           g.fill();
-          g.shadowColor = "transparent";
         }
         g.drawImage(f.image, -f.w * 0.5, -f.h * 0.5, f.w, f.h);
         g.restore();
