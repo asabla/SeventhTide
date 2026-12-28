@@ -5,7 +5,7 @@ import { playCue } from "../../sound.ts";
 import { printTag, tagOutline } from "./tag.ts";
 import { cordTurn, dealPose } from "../deal.ts";
 import { plaque } from "./engraving.ts";
-import { print, text, gold, ivory, type Brush } from "./ink.ts";
+import { picture, print, text, gold, ivory, type Brush } from "./ink.ts";
 
 interface Point {
   x: number;
@@ -18,6 +18,7 @@ interface Piece extends Point {
   angle?: number;
   depth?: boolean;
   deal?: number;
+  playingCard?: boolean;
   cache?: string;
   loop?: boolean;
   animate?: (face: Face, time: number) => void;
@@ -39,6 +40,8 @@ interface Body {
   back: boolean;
 }
 function cardBack(g: Brush, p: Piece) {
+  if (p.playingCard)
+    return picture(g, "abyss-back.webp", 0, 0, p.w, p.h, 10, 0.5, true);
   printTag(g, p.w, p.h, p.h * 0.36, false, true);
   g.save();
   g.translate(p.w / 2, p.h / 2);
@@ -280,8 +283,6 @@ export class Table {
         p.h,
         p.deal === undefined ? p.paint : (g) => cardBack(g, p),
       );
-      // Deal each tag down its own cord. A deal from the middle would
-      // sweep across the swimmer and start below the crew strip.
       const restingAngle = p.angle ?? 0;
       body = {
         piece: p,
@@ -289,7 +290,15 @@ export class Table {
           version: 0,
           image: sheet,
           x: p.x,
-          y: p.y + (p.deal !== undefined ? -34 : p.depth ? 42 : 0),
+          y:
+            p.y +
+            (p.playingCard
+              ? 90
+              : p.deal !== undefined
+                ? -34
+                : p.depth
+                  ? 42
+                  : 0),
           angle: restingAngle,
           w: p.w,
           h: p.h,
@@ -423,7 +432,7 @@ export class Table {
             p.paint(g);
             if (!outlined) return;
             g.globalAlpha = 1;
-            if (p.deal !== undefined) {
+            if (p.deal !== undefined && !p.playingCard) {
               g.lineJoin = "round";
               tagOutline(g, p.w, p.h, 7, Math.min(p.w / 221, p.h / 348));
             } else {

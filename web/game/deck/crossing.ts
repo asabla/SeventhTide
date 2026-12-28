@@ -1,236 +1,20 @@
+import { orderButton } from "../raft/pieces.ts";
 import { coldLimit } from "@seventh-tide/rules";
 import { ordersAtSea } from "../course-layout.ts";
 import {
   confirmFatalCourse,
-  lockedRequirementDetail,
   courseAction,
-  coursePrompt,
   draftCourse,
 } from "../course-decision.ts";
 import { endingPlan } from "../ending-plan.ts";
 import { routeDanger } from "../model.ts";
-import { orderOnSky, horizon, slip } from "./watch.ts";
+import { slip } from "./watch.ts";
 
-import {
-  picture,
-  text,
-  frame,
-  wrap,
-  ink,
-  redInk,
-  ivory,
-  gold,
-  danger,
-} from "./ink.ts";
+import { picture, text, wrap, ink, redInk, gold, danger } from "./ink.ts";
 import type { Controller } from "./controller.ts";
 
 export function order(c: Controller) {
   return courseAction(c.v, draftCourse(c.v, c.selected));
-}
-export function crossing(c: Controller) {
-  const { v, t, s } = c;
-  const current = order(c);
-
-  const locked = v.requirements.filter((r) => r.route && r.state === "locked");
-  const selected = current?.route;
-  const { title, detail, instruction } = coursePrompt(v, selected);
-  horizon(c, {
-    title,
-    detail,
-    critical: selected
-      ? !!routeDanger(v, selected)
-      : v.routes.every((r) => r.forecast.outcome === "lost"),
-    kicker: (v.crew[v.courseSeat]?.name ?? "The helm") + " chooses",
-    links: current
-      ? [["breakdown", "Course details", () => c.open("breakdown")]]
-      : [],
-  });
-  t.back = () => c.select("");
-  const swimmer = v.crew.find((p) => p.seat === v.swimmer);
-  ordersAtSea(locked.length, true).forEach(({ x, y, w, h }, i) => {
-    const r = locked[i];
-    if (!r) return;
-
-    t.add({
-      id: "locked" + r.id,
-      x,
-      y,
-      w,
-      h,
-      paint(g) {
-        frame(g, w, h);
-        text(
-          g,
-          "Locked  /  " + r.name,
-          23,
-          24,
-          w - 40,
-          25,
-          gold,
-          "title",
-          "left",
-        );
-        wrap(
-          g,
-          lockedRequirementDetail(r, v.sighting).replaceAll("\n", " · "),
-          23,
-          h / 2 + 17,
-          w - 46,
-          23,
-          ivory,
-          2,
-          "left",
-          "small",
-        );
-      },
-    });
-  });
-  ordersAtSea(v.routes.length).forEach(({ x, y, w, h }, i) => {
-    const route = v.routes[i];
-    if (!route) return;
-    const active = selected === route;
-    const f = route.forecast;
-    const risk = routeDanger(v, route);
-    const flags = v.crew.filter((p) => v.recommendations[p.seat] === route.id);
-    const supply = [
-      f.ration ? "+" + f.ration : "",
-      f.rationSpent ? "−" + f.rationSpent : "",
-      f.pursuitRation ? "−" + f.pursuitRation : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    const outcome =
-      risk ||
-      (f.outcome === "recover"
-        ? route.id === "cut-gear"
-          ? "Lose a hand slot"
-          : "Equipment decision"
-        : f.outcome === "won"
-          ? "Rescue"
-          : f.finalePrepared
-            ? "Crossing prepared"
-            : route.breakdown.channelMarked
-              ? "Mark safe channel"
-              : "All three survive");
-    const change = f.hull - v.hull;
-    const hull =
-      "Hull " +
-      f.hull +
-      (change ? " (" + (change > 0 ? "+" : "") + change + ")" : "");
-    const cold = v.crew.map((p) => p.name + " " + f.cold[p.seat]).join("   ");
-    const price = [
-      hull,
-      supply ? supply + " ration" : "",
-      f.braceUsed ? f.braceUsed + " brace spent" : "",
-    ]
-      .filter(Boolean)
-      .join("  ·  ");
-    const marker = flags.length
-      ? "Flag · " + flags.map((p) => p.name).join(" + ")
-      : "";
-    const dense = h < 110;
-    t.add({
-      id: route.id,
-      cache: JSON.stringify([
-        route.name,
-        active,
-        marker,
-        price,
-        cold,
-        outcome,
-        !!risk,
-      ]),
-      x: active ? x - 15 : x,
-      y,
-      w,
-      h,
-      action: () => c.select(active ? "" : route.id),
-      paint(g) {
-        slip(g, w, h, active);
-        const middle = h / 2;
-        text(
-          g,
-          route.name,
-          23,
-          h * 0.22,
-          marker ? 336 : w - 75,
-          dense ? 27 : 34,
-          ink,
-          "title",
-          "left",
-        );
-        if (marker)
-          text(g, marker, w - 44, h * 0.22, 173, 22, redInk, "small", "right");
-        text(
-          g,
-          price,
-          23,
-          middle + 2,
-          w - 76,
-          dense ? 21 : 25,
-          ink,
-          "small",
-          "left",
-        );
-        text(
-          g,
-          "Cold   " + cold,
-          23,
-          h * 0.78,
-          282,
-          dense ? 20 : 25,
-          ink,
-          "small",
-          "left",
-        );
-        text(
-          g,
-          outcome,
-          w - 49,
-          h * 0.78,
-          232,
-          dense ? 21 : 25,
-          risk ? redInk : ink,
-          "small",
-          "right",
-        );
-      },
-    });
-  });
-  if (current)
-    orderOnSky(
-      c,
-      current.kind === "raise" ? instruction : current.label,
-      () => {
-        if (current.kind === "review") c.open("fatal");
-        else if (current.kind === "commit") c.act(current.route.id);
-        else void s.recommend(current.route.id, v.order);
-      },
-    );
-  else
-    t.add({
-      id: "routePrompt",
-      x: 345,
-      y: 249,
-      w: 600,
-      h: 70,
-      paint(g) {
-        text(
-          g,
-          instruction +
-            "   /   " +
-            (swimmer?.name ?? "Swimmer") +
-            " in the water",
-          5,
-          35,
-          578,
-          29,
-          redInk,
-          "small",
-          "left",
-        );
-      },
-    });
 }
 export function fatal(c: Controller) {
   const a = order(c);
@@ -256,16 +40,25 @@ export function fatal(c: Controller) {
     27,
     gold,
   );
-  t.button("review", "Reconsider", 535, 516, 314, () => c.close(), true);
-  t.button("accept", "Accept this loss", 905, 516, 314, () => {
-    const route = confirmFatalCourse(
-      c.v,
-      draftCourse(c.v, c.selected),
-      a.route.id,
-      a.inevitable,
-    );
-    if (route) c.act(route.id);
-  });
+  orderButton(c, "review", "Reconsider", 535, 516, () => c.close(), 314);
+  orderButton(
+    c,
+    "accept",
+    "Accept this loss",
+    905,
+    516,
+    () => {
+      const route = confirmFatalCourse(
+        c.v,
+        draftCourse(c.v, c.selected),
+        a.route.id,
+        a.inevitable,
+      );
+      if (route) c.act(route.id);
+    },
+    314,
+    true,
+  );
 }
 export function ending(c: Controller) {
   const { t, v, s } = c;

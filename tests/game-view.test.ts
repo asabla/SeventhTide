@@ -1,5 +1,5 @@
 import { handReading, tagEffect } from "../web/game/hand-reading.ts";
-import { ordersAtSea } from "../web/game/course-layout.ts";
+import { routePlace, requirementPlace } from "../web/game/course-layout.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -227,17 +227,18 @@ await test("the middle receipt belongs to the viewing sailor and layouts remain 
   assert.ok(!insidePlayArea(541, TIDE_ROW));
   assert.ok(!insidePlayArea(1035, TIDE_ROW));
 });
-await test("hanging tools clear the swimmer, crew strip and each other at rest and on lift", () => {
+await test("the fanned hand clears the portraits, play area and lower edge on lift", () => {
   for (const count of [1, 2]) {
-    let right = 900;
+    let right = 433;
     for (const place of handPlaces(count)) {
       const angle = Math.abs(place.angle);
       const dx = (place.w * Math.cos(angle) + place.h * Math.sin(angle)) / 2;
       const dy = (place.h * Math.cos(angle) + place.w * Math.sin(angle)) / 2;
       const halfWidth = Math.max(dx, (place.w * 1.035) / 2);
-      assert.ok(place.x - halfWidth > right);
+      // The decorative corners can overlap. Keep the faces readable.
+      assert.ok(place.x - halfWidth > right - 27);
       right = place.x + halfWidth;
-      assert.ok(right < WIDTH);
+      assert.ok(right < WIDTH - 420);
       assert.ok(place.y + dy < HAND_EDGE);
       assert.ok(place.y - (place.h * 1.035) / 2 - HAND_LIFT - 13 > 290);
       assert.ok(!insidePlayArea(place.x, place.y - dy - HAND_LIFT));
@@ -337,30 +338,27 @@ await test("motion feedback reveals only new public plays", () => {
   }
 });
 
-await test("public receipts and their full motion clear the inspection controls and all live slips", () => {
+await test("the three plays settle below all legal course cards", () => {
   for (const local of [0, 1, 2]) {
-    let right = 15;
+    let right = 0;
     for (const { x, y, w, h } of [0, 1, 2]
       .map((a) => playReceiptPlace(local, a))
       .toSorted((a, b) => a.x - b.x)) {
       assert.ok(x - w / 2 >= right);
       right = x + w / 2;
-      assert.ok(y + 18 + h / 2 < 714);
-    }
-    for (const n of [1, 2, 3, 4, 5]) {
-      let bottom = 292;
-      for (const { x, w, y, h } of ordersAtSea(n)) {
-        assert.ok(x - w * 0.518 - 15 > right);
-        assert.ok(x + w * 0.518 < WIDTH);
-        assert.ok(y - h * 0.518 - 6 > bottom);
-        bottom = y + h * 0.518;
-        assert.ok(bottom < HEIGHT);
-      }
+      assert.ok(y + h / 2 < HEIGHT);
+      for (let count = 1; count <= 5; count++)
+        for (let i = 0; i < count; i++) {
+          const plate = routePlace(i, count);
+          assert.ok(
+            plate.y + plate.h / 2 + (plate.w * Math.abs(plate.angle)) / 2 <
+              y - h / 2 - 7,
+          );
+        }
     }
   }
 });
-
-await test("the hanging hand plays one cue per lift, switch or return", () => {
+await test("the fanned hand plays one cue per lift, switch or return", () => {
   const hand = view(
     "spar course-refuge swim-0"
       .split(" ")
@@ -371,14 +369,15 @@ await test("the hanging hand plays one cue per lift, switch or return", () => {
   const lift = selectionCue(hand, "", first.key);
   const swap = selectionCue(hand, first.key, second.key);
   const back = selectionCue(hand, second.key, "");
-  assert.ok(panAt(PLAY_X) < 0 && panAt(PLAY_X) > -1);
+  assert.equal(panAt(PLAY_X), 0);
   assert.equal(lift?.cue, "tag-lift");
   assert.equal(swap?.cue, "tag-lift");
   assert.equal(back?.cue, "tag-return");
   assert.ok(
     lift?.pan &&
       swap?.pan &&
-      lift.pan > 0 &&
+      lift.pan < 0 &&
+      swap.pan > 0 &&
       lift.pan < swap.pan &&
       swap.pan < 1,
   );
@@ -595,24 +594,29 @@ await test("selected card forecasts show only immediate authorized changes and l
   assert.ok(checked > 60 && choices > 0);
 });
 
-await test("locked course notices reserve separate space without covering legal plates", () => {
-  for (let locked = 1; locked <= 3; locked++) {
-    const notices = ordersAtSea(locked, true);
-    const edge = Math.max(...notices.map((p) => p.x + p.w / 2));
-    for (const n of notices) {
-      assert.ok(n.x + n.w / 2 < WIDTH);
-      assert.ok(n.y + n.h / 2 < 704);
-    }
-    for (let legal = 2; legal <= 5 - locked; legal++) {
-      const plates = ordersAtSea(legal);
-      for (const p of plates) {
-        assert.ok(p.x - p.w / 2 > 60);
-        assert.ok(p.x - p.w * 0.518 - 15 > edge);
-      }
+await test("route illustrations, raised cards and locked notices have distinct places", () => {
+  for (let count = 1; count <= 5; count++) {
+    let edge = 0;
+    for (let i = 0; i < count; i++) {
+      const p = routePlace(i, count);
+      const extent = (p.w + Math.abs(p.angle) * p.h) / 2;
+      assert.ok(p.x - extent > edge);
+      edge = p.x + extent;
+      assert.ok(edge < WIDTH);
+      const active = routePlace(i, count, true);
+      assert.ok(active.y - active.h * 0.518 - 6 > 250);
+      for (let locked = 1; locked <= 3; locked++)
+        for (let j = 0; j < locked; j++) {
+          const n = requirementPlace(j, locked);
+          assert.ok(n.x - n.w / 2 >= 0 && n.x + n.w / 2 <= WIDTH);
+          assert.ok(n.y + n.h / 2 < HEIGHT);
+          assert.ok(
+            n.y - n.h / 2 > p.y + p.h / 2 + (Math.abs(p.angle) * p.w) / 2,
+          );
+        }
     }
   }
 });
-
 await test("landscape stage maps card drag and route placements to the same visible table", async () => {
   const { landscapePresentation } = await import("../web/game/layout.ts");
   assert.equal(WIDTH / HEIGHT, 16 / 9);

@@ -1,3 +1,4 @@
+import { atSea } from "../raft/sea.ts";
 import { newEnding } from "../ending-plan.ts";
 import { creatureReaction, type CreatureReaction } from "../encounter-view.ts";
 import { publicArrivals, newTideResult } from "../motion-plan.ts";
@@ -9,6 +10,7 @@ import { revealPlays, watchResult, type Reveal } from "./feedback.ts";
 // All times are offsets from a confirmed revision. No animation can authorize
 // a move, hold a room poll or advance the voyage.
 export class Director {
+  private impact: number | undefined;
   private changedAt = 0;
   private reaction: CreatureReaction | undefined;
   private reveal: Reveal | undefined;
@@ -22,6 +24,8 @@ export class Director {
     const t = this.table;
     if (newEnding(before, v)) this.endingAt = t.clock;
     else if (!before || before.mode !== v.mode) this.endingAt = undefined;
+    if (!before || v.hull !== before.hull)
+      this.impact = before && v.hull < before.hull ? t.clock : undefined;
     if (!before) {
       this.reaction = undefined;
       this.reveal = undefined;
@@ -41,7 +45,9 @@ export class Director {
       this.reveal = arrivals.length ? { start: t.clock, arrivals } : undefined;
     }
   }
-  world(v: GameView) {
+  world(v: GameView, afloat: boolean) {
+    if (afloat)
+      return atSea(this.table, v, this.reaction, this.changedAt, this.impact);
     printWorld(this.table, v, this.reaction, this.changedAt);
   }
   feedback(v: GameView) {

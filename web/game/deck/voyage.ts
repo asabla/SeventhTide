@@ -1,8 +1,12 @@
+import { boarding } from "../raft/crew.ts";
+import { crossing } from "../raft/course.ts";
+import { plays } from "../raft/hand.ts";
+import { belongings } from "../raft/pieces.ts";
 import { Controller } from "./controller.ts";
-import { harbour, boarding } from "./portraits.ts";
+import { harbour } from "./portraits.ts";
 import { chart, salvage } from "./outfit.ts";
-import { plays, chosen } from "./play.ts";
-import { crossing, ending } from "./crossing.ts";
+import { chosen } from "./play.ts";
+import { ending } from "./crossing.ts";
 import { book } from "./book.ts";
 import { audioSettings, toggleAudio } from "../../sound.ts";
 import { gold, danger, ink, ivory, text, wrap, redInk } from "./ink.ts";
@@ -10,10 +14,11 @@ import { recover } from "./recover.ts";
 
 function render(c: Controller) {
   const { t, v, s } = c;
-  c.director.world(v);
   const payment =
     v.mode === "cards" && c.panel === "choices" && chosen(c)?.refit;
   const drill = v.practice?.complete && v.mode !== "won" && v.mode !== "lost";
+  const afloat = !drill && ["board", "cards", "event"].includes(v.mode);
+  c.director.world(v, afloat);
   if (drill || v.mode === "join") {
     const practice = drill ? v.practice : undefined;
     const title = practice
@@ -112,35 +117,37 @@ function render(c: Controller) {
   else if (v.mode === "chart") chart(c);
   else if (v.mode === "salvage") salvage(c);
   else if (v.mode === "recover") recover(c);
-  t.add({
-    id: "logbook",
-    cache: "log",
-    x: 1310,
-    y: 52,
-    w: 208,
-    h: 80,
-    action: () => c.open("log"),
-    paint(g) {
-      g.fillStyle = ink;
-      g.fillRect(8, 5, 193, 70);
-      g.fillStyle = ivory;
-      g.beginPath();
-      g.moveTo(24, 22);
-      g.lineTo(45, 28);
-      g.lineTo(45, 62);
-      g.lineTo(24, 56);
-      g.closePath();
-      g.moveTo(48, 28);
-      g.lineTo(69, 22);
-      g.lineTo(69, 56);
-      g.lineTo(48, 62);
-      g.closePath();
-      g.fill();
-      g.fillStyle = "#c43423";
-      g.fillRect(55, 24, 6, 25);
-      text(g, "Logbook", 132, 40, 107, 27, ivory, "small");
-    },
-  });
+  if (afloat && !payment) belongings(c);
+  else if (!afloat)
+    t.add({
+      id: "logbook",
+      cache: "log",
+      x: 1310,
+      y: 52,
+      w: 208,
+      h: 80,
+      action: () => c.open("log"),
+      paint(g) {
+        g.fillStyle = ink;
+        g.fillRect(8, 5, 193, 70);
+        g.fillStyle = ivory;
+        g.beginPath();
+        g.moveTo(24, 22);
+        g.lineTo(45, 28);
+        g.lineTo(45, 62);
+        g.lineTo(24, 56);
+        g.closePath();
+        g.moveTo(48, 28);
+        g.lineTo(69, 22);
+        g.lineTo(69, 56);
+        g.lineTo(48, 62);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#c43423";
+        g.fillRect(55, 24, 6, 25);
+        text(g, "Logbook", 132, 40, 107, 27, ivory, "small");
+      },
+    });
   if (v.mode === "setup" || v.mode === "lobby") {
     const on = audioSettings().enabled;
     t.button("bell", on ? "Sound on" : "Sound off", 1311, 137, 198, () => {

@@ -5,9 +5,10 @@ import {
   showWatchResult,
   type publicArrivals,
 } from "../motion-plan.ts";
-import { changeText, type GameView } from "../model.ts";
-import { gold, ivory, text, wrap } from "./ink.ts";
-import { cut } from "./stock.ts";
+import { image, stretch } from "../raft/pieces.ts";
+import { equipmentKey, toolKey, changeText, type GameView } from "../model.ts";
+import { gold, ivory, text, wrap, ink } from "./ink.ts";
+
 import type { Table } from "./table.ts";
 
 export interface Reveal {
@@ -34,25 +35,39 @@ export function revealPlays(
       id: "impact" + p.actor,
       ...place,
       paint(g) {
-        cut(g, w, h, "#0b2227f0");
+        stretch(g, "abyss-face.webp", w, h);
+        image(
+          g,
+          p.card ? equipmentKey(p.card, v.swimmer === p.actor) : toolKey(p.id),
+          12,
+          13,
+          74,
+          h - 26,
+          3,
+        );
+        const mid = (w + 76) / 2;
         text(
           g,
-          actor.name + " · " + p.name,
-          w / 2,
-          23,
-          w - 20,
-          24,
-          gold,
+          actor.name +
+            " · " +
+            p.name +
+            (p.retained ? " · kept" : "") +
+            (p.pair ? " · pair" : ""),
+          mid,
+          38,
+          w - 111,
+          26,
+          ink,
           "small",
         );
         wrap(
           g,
           p.changes.map((d) => changeText(v, d)).join(" · ") || "Played",
-          w / 2,
-          61,
-          w - 24,
-          21,
-          ivory,
+          mid,
+          84,
+          w - 108,
+          24,
+          ink,
           2,
           "center",
           "small",
@@ -71,7 +86,9 @@ export function revealPlays(
         const strike = Math.max(0, age - (timing?.impact ?? 0));
         f.opacity *= Math.max(0, Math.min(appear, (revealTime - age) / 400));
         f.y +=
-          18 * (1 - appear) - Math.sin(Math.PI * Math.min(1, strike / 220)) * 7;
+          155 * (1 - appear) +
+          99 * (1 - Math.min(1, (revealTime - age) / 380)) -
+          Math.sin(Math.PI * Math.min(1, strike / 220)) * 7;
       },
     });
   }
@@ -83,11 +100,12 @@ export function watchResult(t: Table, v: GameView, start: number) {
   t.add({
     id: "summary",
     x: WATCH_RESULT_X,
-    y: 640,
+    y: 734,
     w: 650,
     h: 98,
     paint(g) {
-      cut(g, 650, 98, "#0b2227f0");
+      g.fillStyle = "#020c10";
+      g.fillRect(0, 0, 650, 98);
       text(
         g,
         [

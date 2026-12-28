@@ -218,13 +218,13 @@ export function voyageCues(
       }
     }
   }
-  // The creature cut occupies the left side of the waterline.
+  // The creature breaks the surface directly across from the player.
   const reaction = creatureReaction(previous, now);
   if (reaction)
     heard.push({
       cue: reaction.cue,
       delay: reaction.delay / 1000,
-      pan: panAt(380),
+      pan: 0,
     });
   if (!now.creature && previous.pursuit !== now.pursuit) {
     if (now.pursuit === "closing") cues.push("undertow");

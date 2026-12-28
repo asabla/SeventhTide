@@ -59,6 +59,7 @@ export function handReading(v: GameView, card?: Card) {
           " is fatal."
         : objective(v);
     return {
+      fatal: false,
       mark,
       title,
       detail,
@@ -91,6 +92,7 @@ export function handReading(v: GameView, card?: Card) {
       ? "Warm " + sailor + " before the watch ends."
       : card.effect || card.cost);
   return {
+    fatal: Boolean(fatal && sailor),
     mark:
       fatal && sailor
         ? sailor +
