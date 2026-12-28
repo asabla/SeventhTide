@@ -16,6 +16,12 @@ import {
 } from "./ink.ts";
 import type { Controller } from "./controller.ts";
 
+export function printedEffect(card: Card) {
+  return card.effect.startsWith("They ")
+    ? card.flavor + " " + card.effect
+    : card.effect;
+}
+
 export function equipment(
   g: Brush,
   card: Card,
@@ -67,17 +73,20 @@ export function equipment(
       supply ? 2 : 3,
     );
   } else {
-    const effect = card.effect.startsWith("They ")
-      ? card.flavor + " " + card.effect
-      : card.effect;
-    wrap(g, effect, w / 2, bottom + 43, w - 29, 21, ink, 3);
+    wrap(g, printedEffect(card), w / 2, bottom + 43, w - 29, 22, ink, 3);
+    const rule = g.createLinearGradient(19, 0, w - 19, 0);
+    rule.addColorStop(0, "#71472d00");
+    rule.addColorStop(0.5, "#71472dea");
+    rule.addColorStop(1, "#71472d00");
+    g.fillStyle = rule;
+    g.fillRect(19, h - 52, w - 38, 1.5);
     text(
       g,
       card.restriction ?? (card.cost || card.pairHint || card.flavor),
       w / 2,
-      h - 32,
-      w - 23,
-      19,
+      h - 30,
+      w - 28,
+      21,
       ink,
       "small",
     );

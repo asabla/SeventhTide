@@ -113,13 +113,13 @@ await test("a manual raft knock uses a turn and cold, and does not claim hidden 
   assert.equal(knocked.creatureFollowing, current.creatureFollowing);
 });
 
-await test("the extra rigging order fits the spacious crew action tray", () => {
+await test("crew actions leave room for the heading and return control, including the rigging order", () => {
   for (let n = 1; n <= 5; n++) {
     const rows = crewActionPlaces(n);
     assert.equal(rows.length, n);
     for (const [i, row] of rows.entries()) {
-      assert.ok(row.y - row.h / 2 > 500 && row.y + row.h / 2 <= 810);
-      assert.ok(row.left ? row.x + row.w / 2 < 455 : row.x - row.w / 2 > 985);
+      assert.ok(row.y - row.h / 2 > 96 && row.y + row.h / 2 <= 665);
+      assert.equal(row.x, 720);
       for (const other of rows.slice(i + 1)) {
         assert.ok(
           Math.abs(other.x - row.x) > (row.w + other.w) / 2 ||

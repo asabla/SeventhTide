@@ -22,7 +22,7 @@ import {
 import { buoyClueCue } from "../audio-plan.ts";
 import { tableWatch } from "../table-reading.ts";
 import { across } from "./table.ts";
-import { chosen, choices } from "./play.ts";
+import { chosen, choices, orders } from "./play.ts";
 import { equipment } from "./outfit.ts";
 import { fatal } from "./crossing.ts";
 import { roster } from "./portraits.ts";
@@ -371,7 +371,15 @@ export function book(c: Controller) {
       g.fillRect(0, 0, 2800, 1600);
     },
   });
-  t.back = () => c.close();
+  t.back = () => {
+    if (
+      c.panel === "choices" &&
+      v.tools.some((card) => card.key === c.selected)
+    ) {
+      c.selected = "";
+      c.open("orders");
+    } else c.close();
+  };
   switch (c.panel) {
     case "crew":
       roster(c);
@@ -443,6 +451,9 @@ export function book(c: Controller) {
         });
       break;
     }
+    case "orders":
+      orders(c);
+      break;
     case "choices":
       choices(c);
       break;
@@ -546,5 +557,5 @@ export function book(c: Controller) {
       t.button("return", "Return to harbour", 925, 429, 341, () => s.restart());
       break;
   }
-  t.button("close", "Return", 720, 720, 257, () => c.close());
+  t.button("close", "Return", 720, 720, 257, t.back);
 }

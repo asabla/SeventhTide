@@ -1,13 +1,13 @@
 export const WIDTH = 1440;
 export const HEIGHT = 810;
 export const BOARD_CENTER = WIDTH / 2;
-export const TIDE_ROW = 353;
-export const TABLEAU_HEIGHT = 211;
-export const TABLEAU_WIDTH = 306;
+export const TIDE_ROW = 188;
+export const TABLEAU_HEIGHT = 204;
+export const TABLEAU_WIDTH = 462;
 export const DROP_MARGIN = 10;
 export const RAIL = {
-  hull: { x: 67, y: 116 },
-  brace: { x: 190, y: 116 },
+  hull: { x: 1078, y: 404 },
+  brace: { x: 1078, y: 455 },
 };
 export function landscapePresentation(requested: string | null) {
   return requested === "ledger" ? "ledger" : "game";
@@ -17,10 +17,10 @@ export function handPlaces(count: number) {
   return Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
     return {
-      x: BOARD_CENTER + offset * 245,
-      y: 663,
-      w: 224,
-      h: 264,
+      x: BOARD_CENTER + offset * 256,
+      y: 586,
+      w: 242,
+      h: 332,
       angle: offset * 0.13,
     };
   });
@@ -83,25 +83,23 @@ export function dragPosition(
   };
 }
 
+export function rosterY(local: number, seat: number) {
+  return 432 + (seat === local ? 0 : seat < local ? seat + 1 : seat) * 131;
+}
+
+// The public play animation and its stereo cue use the same order.
 export function playSeatX(local: number, seat: number) {
   if (seat === local) return BOARD_CENTER;
   const first = local === 0 ? 1 : 0;
   return BOARD_CENTER + (seat === first ? -315 : 315);
 }
 
-// Keep the first four orders in fixed pairs, and give extra rigging orders
-// the third row. A new legal order never covers a card or another control.
 export function crewActionPlaces(count: number) {
-  const rows = Math.max(2, Math.ceil(count / 2));
-  const step = Math.min(111, 298 / rows);
-  return Array.from({ length: count }, (_, i) => {
-    const left = i < 2 || (i >= 4 && i % 2 === 0);
-    return {
-      left,
-      x: left ? 326 : 1114,
-      y: 650 + ((i < 4 ? i % 2 : Math.floor(i / 2)) - (rows - 1) / 2) * step,
-      w: 257,
-      h: Math.min(102, step - 7),
-    };
-  });
+  const step = Math.min(115, 550 / Math.max(1, count));
+  return Array.from({ length: count }, (_, i) => ({
+    x: BOARD_CENTER,
+    y: 380 + (i - (count - 1) / 2) * step,
+    w: 768,
+    h: step - 8,
+  }));
 }

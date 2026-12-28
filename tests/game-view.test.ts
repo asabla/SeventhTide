@@ -15,6 +15,7 @@ import {
   equipmentCard,
   salvageReadings,
 } from "../web/game/model.ts";
+import { objective } from "../web/game/table-reading.ts";
 import { playPreview } from "../web/game/play-preview.ts";
 import { buoyClueCue, voyageCues } from "../web/game/audio-plan.ts";
 import {
@@ -27,6 +28,7 @@ import {
   routePlaces,
   lockedCoursePlaces,
   playSeatX,
+  rosterY,
   insidePlayArea,
   dragGrip,
   dragPosition,
@@ -212,14 +214,14 @@ await test("the center play slot belongs to the viewing sailor and layouts remai
     assert.ok(place.y - place.h / 2 > 0);
     assert.ok(place.y + place.h / 2 < HEIGHT);
   }
-  assert.ok(insidePlayArea(720, 353));
+  assert.ok(insidePlayArea(720, TIDE_ROW));
   assert.ok(!insidePlayArea(790, 798));
   assert.ok(!insidePlayArea(1070, 446));
   assert.ok(!insidePlayArea(940, 610));
-  assert.ok(!insidePlayArea(405, 353));
-  assert.ok(!insidePlayArea(1035, 353));
+  assert.ok(!insidePlayArea(405, TIDE_ROW));
+  assert.ok(!insidePlayArea(1035, TIDE_ROW));
 });
-await test("the fanned hand leaves space for the action rail and bottom edge", () => {
+await test("the fanned hand leaves space for the crew, forecast and bottom edge", () => {
   for (const count of [1, 2]) {
     for (const place of handPlaces(count)) {
       const angle = Math.abs(place.angle);
@@ -228,6 +230,8 @@ await test("the fanned hand leaves space for the action rail and bottom edge", (
       assert.ok(place.x - dx > 455);
       assert.ok(place.x + dx < 985);
       assert.ok(place.y + dy < HEIGHT);
+      assert.ok(place.y - dy - 21 > 320);
+      assert.ok(!insidePlayArea(place.x, place.y - dy - 21));
     }
   }
   for (const count of [2, 3]) {
@@ -310,11 +314,11 @@ await test("motion feedback reveals only new public plays and uses confirmed res
   }
   assert.deepEqual(
     resourceImpact({ sailor: null, resource: "hull", amount: -1 }),
-    { destination: { x: 67, y: 116 }, favorable: false },
+    { destination: { x: 1078, y: 404 }, favorable: false },
   );
   assert.deepEqual(
     resourceImpact({ sailor: 2, resource: "cold", amount: -2 }),
-    { destination: { x: 1013, y: 219 }, favorable: true },
+    { destination: { x: 192, y: 702 }, favorable: true },
   );
   assert.equal(
     resourceImpact({ sailor: 1, resource: "ration", amount: 0 }),
@@ -391,6 +395,7 @@ await test("the audible buoy clue plays once when the card phase begins and not 
     title: "The bell buoy",
     clue,
   };
+  assert.equal(objective(cards), clue);
   assert.equal(buoyClueCue(clue), "buoy-echo");
   assert.equal(buoyClueCue("Two chain knocks → Bell rings"), "buoy-chain");
   assert.equal(buoyClueCue("Safe channel marked"), undefined);
@@ -524,7 +529,7 @@ await test("landscape stage maps card drag, rail marks and route placements to t
       resource: "cold",
       amount: 1,
     });
-    assert.equal(impact?.destination.x, playSeatX(0, seat) - 22);
+    assert.equal(impact?.destination.y, rosterY(0, seat) + 8);
     assert.ok((impact?.destination.y ?? Infinity) < HEIGHT);
   }
 });
@@ -540,4 +545,33 @@ await test("food and targeted equipment identify the exact recipient, including 
   for (const id of ["line-0-keep", "hook-1", "feed-1-3", "swim-1", ""]) {
     assert.equal(moveRecipient(id, crew), undefined);
   }
+});
+
+await test("the horizon keeps the channel clue and reacts to each public rig", () => {
+  const v = view(start(123));
+  const sighting = {
+    id: "maw",
+    state: "gripping",
+    name: "The Iron Maw",
+    marker: "warning",
+    counter: "Boathook",
+    detail: "Grips the raft",
+    adverse: true,
+  } as const;
+  const cue = (line: boolean, hook: boolean) =>
+    objective({ ...v, sighting: { ...sighting, tackle: { line, hook } } });
+  assert.match(cue(false, false), /both tools/);
+  assert.match(cue(true, false), /raft tackle/);
+  assert.match(cue(false, true), /water line/);
+  assert.match(cue(true, true), /Both tools are set/);
+  const forecast = "The swimmer can mark the channel with Sounding line.";
+  assert.equal(
+    objective({
+      ...v,
+      title: "The glass sea",
+      forecast,
+      sighting: { ...sighting, state: "following" },
+    }),
+    forecast,
+  );
 });

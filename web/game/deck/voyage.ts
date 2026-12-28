@@ -44,12 +44,9 @@ function instruments(c: Controller) {
       if (v.rig) text(g, rigs[v.rig].name, 122, 134, 212, 20, teal, "small");
     },
   });
-  if (v.mode === "board" || v.mode === "cards" || v.mode === "event") {
+  if (v.mode === "board" || v.mode === "event") {
     t.button("notes", "Watch notes", 1320, 139, 208, () => c.open("notes"));
-    if (
-      v.online &&
-      (v.mode === "board" || (v.mode === "cards" && !v.acted.includes(v.me)))
-    )
+    if (v.online && v.mode === "board")
       t.button("signals", "Signals", 1334, 319, 173, () => c.open("signals"));
     if (v.sighting || v.clue) {
       const label = [
@@ -66,8 +63,6 @@ function instruments(c: Controller) {
     t.button("help", "Crew cover", 111, 354, 189, () => c.open("assist"));
   if (v.practice)
     t.button("exit", "Exit drill", 126, 304, 189, () => c.s.endPractice());
-  if (v.receipt)
-    t.button("last", "Last watch", 111, 460, 189, () => c.open("watch"));
 }
 function render(c: Controller) {
   const { t, v, s } = c;
@@ -110,7 +105,8 @@ function render(c: Controller) {
     ending(c);
     if (v.receipt)
       t.button("last", "Final watch", 130, 60, 225, () => c.open("watch"));
-  } else {
+  } else if (v.mode === "cards") plays(c);
+  else {
     const title =
       v.mode === "chart"
         ? "Plot your course"
@@ -130,7 +126,6 @@ function render(c: Controller) {
     });
     instruments(c);
     if (v.mode === "board") boarding(c);
-    else if (v.mode === "cards") plays(c);
     else if (v.mode === "event") crossing(c);
     else outfit(c);
   }
