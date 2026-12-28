@@ -1,12 +1,12 @@
 export const WIDTH = 1440;
 export const HEIGHT = 810;
 export const BOARD_CENTER = WIDTH / 2;
-export const PLAY_X = 245;
-export const TIDE_ROW = 245;
-export const TABLEAU_HEIGHT = 84;
-export const TABLEAU_WIDTH = 384;
-export const HAND_LIFT = 29;
-export const HAND_EDGE = 708;
+export const PLAY_X = BOARD_CENTER;
+export const TIDE_ROW = 333;
+export const TABLEAU_HEIGHT = 92;
+export const TABLEAU_WIDTH = 304;
+export const HAND_LIFT = 35;
+export const HAND_EDGE = HEIGHT;
 export const DROP_MARGIN = 10;
 export function landscapePresentation(requested: string | null) {
   return requested === "ledger" ? "ledger" : "game";
@@ -16,11 +16,11 @@ export function handPlaces(count: number) {
   return Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
     return {
-      x: 1152 + offset * 244,
-      y: 522 - offset * 8,
-      w: 221,
-      h: 348,
-      angle: -offset * 0.064,
+      x: BOARD_CENTER + offset * 242,
+      y: 613,
+      w: 232,
+      h: 334,
+      angle: offset * 0.22,
     };
   });
 }
@@ -77,13 +77,13 @@ export function dragPosition(
   };
 }
 
-export const WATCH_RESULT_X = 365;
+export const WATCH_RESULT_X = BOARD_CENTER;
 
 // A receipt and its contact movement stay above the inspection controls.
 export function playReceiptPlace(local: number, actor: number) {
   const firstRemote = local === 0 ? 1 : 0;
   const lane = actor === local ? 0 : actor === firstRemote ? -1 : 1;
-  return { x: 368 + lane * 224, y: 630, w: 222, h: 96 };
+  return { x: BOARD_CENTER + lane * 310, y: 729, w: 302, h: 126 };
 }
 
 export function crewActionPlaces(count: number) {

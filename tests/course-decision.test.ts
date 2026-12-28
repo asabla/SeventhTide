@@ -107,8 +107,8 @@ await test("watch impacts follow the summary when shown and center for an ending
   const board = view(play(event, "hull"));
   assert.equal(board.mode, "board");
   const sounds = voyageCues(before, board);
-  assert.ok((sounds.find((p) => p.cue === "rope")?.pan ?? 0) < 0);
-  assert.ok((sounds.find((p) => p.cue === "cold")?.pan ?? 0) < 0);
+  assert.equal(sounds.find((p) => p.cue === "rope")?.pan, 0);
+  assert.equal(sounds.find((p) => p.cue === "cold")?.pan, 0);
 
   const safe = crossing.routes.find((r) => r.forecast.outcome === "won");
   assert.ok(safe);

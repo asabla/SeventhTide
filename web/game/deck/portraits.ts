@@ -1,11 +1,10 @@
+import { image, stretch, shade as shadow } from "../raft/pieces.ts";
 import { port, harbourTools } from "./harbour.ts";
-import { dial, engravedCard } from "./engraving.ts";
-import { crossingPayment } from "../../finale-reading.ts";
+import { dial } from "./engraving.ts";
 import { ordersAtSea } from "../course-layout.ts";
 import { botPlanLabel } from "../crew-planning.ts";
-import { horizon, orderOnSky, slip } from "./watch.ts";
-import { characterIds, characters, finales } from "@seventh-tide/rules";
-import { boardingForecast } from "../survival-view.ts";
+import { slip } from "./watch.ts";
+import { characterIds, characters } from "@seventh-tide/rules";
 import { specialties } from "../harbour.ts";
 import type { Player } from "../model.ts";
 import { across } from "./table.ts";
@@ -23,15 +22,11 @@ import {
 } from "./ink.ts";
 import type { Controller } from "./controller.ts";
 
-function portrait(
-  g: Brush,
-  p: Player,
-  w: number,
-  h: number,
-  banner: string,
-  selected: boolean,
-) {
-  const base = engravedCard(g, w, h, p.name, p.id + ".webp", 210, selected, 0);
+function portrait(g: Brush, p: Player, w: number, h: number, banner: string) {
+  const base = h - 210;
+  stretch(g, "abyss-face.webp", w, h);
+  text(g, p.name, w / 2, 44, w - 48, 36, ink);
+  image(g, p.id + ".webp", 23, 72, w - 46, base - 72, 4, 0.12);
   const shade = g.createLinearGradient(0, base - 54, 0, base - 3);
   shade.addColorStop(0, "#03131500");
   shade.addColorStop(1, "#031315ff");
@@ -237,7 +232,6 @@ export function skills(c: Controller) {
             " COLD · " +
             p.ration +
             (p.ration === 1 ? " RATION" : " RATIONS"),
-          false,
         ),
     });
     if (p.botRoles || p.signal)
@@ -247,7 +241,7 @@ export function skills(c: Controller) {
         y: 609,
         w: 392,
         h: 96,
-        paint: (g) => frame(g, 392, 96),
+        paint: (g) => shadow(g, 392, 96),
       });
     if (p.botRoles) {
       t.label(
@@ -273,148 +267,4 @@ export function skills(c: Controller) {
     } else if (p.signal)
       t.label("flag" + i, p.signal, x, 590, 359, 23, gold, true);
   });
-}
-
-export function boarding(c: Controller) {
-  const { v, t, s } = c;
-  const cost =
-    v.tide === 8 && v.finalePrepared && v.course
-      ? finales[v.course].cost
-      : undefined;
-  const swimmer = v.crew.find(
-    (p) =>
-      c.selected === "swim-" + p.seat &&
-      v.moves.some((m) => m.id === c.selected),
-  );
-  const baseline = boardingForecast(v, 0);
-  horizon(c, {
-    title: swimmer ? "Send " + swimmer.name + " over?" : v.title,
-    kicker: (v.crew[v.helm]?.name ?? "Crew") + " at helm",
-    detail:
-      v.practice?.hint ??
-      (cost
-        ? "Prepared crossing · " +
-          crossingPayment(cost) +
-          " to shed " +
-          cost.relief +
-          " cold."
-        : v.clue.includes("→")
-          ? v.clue
-          : v.forecast),
-    links: [
-      ["skills", "Crew skills", () => c.open("skills")],
-      ["equipment", "Equipment", () => c.open("equipment")],
-    ],
-  });
-  t.back = () => c.select("");
-
-  ordersAtSea(v.crew.length).forEach(({ x, y, w, h }, i) => {
-    const p = v.crew[i];
-    if (!p) return;
-    const id = "swim-" + p.seat,
-      active = p === swimmer;
-    const allowed = v.moves.some((m) => m.id === id);
-    const offered = v.volunteers.includes(p.seat);
-    const f = boardingForecast(v, p.cold);
-    const plan =
-      p.signal || (p.botRoles ? botPlanLabel(p.botRoles.water, v.crew) : p.job);
-    const status =
-      !allowed && v.me === v.helm
-        ? "Has not volunteered"
-        : offered
-          ? "Offered"
-          : p.role;
-    const hint = v.channelScouts.includes(p.seat)
-      ? "Mark channel"
-      : cost
-        ? "Need " + Math.max(0, f.warmth - cost.relief) + " with relief"
-        : "";
-    t.add({
-      id: "sailor" + i,
-      x: active ? x - 15 : x,
-      y,
-      w,
-      h,
-      ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
-      paint(g) {
-        slip(g, w, h, active, allowed);
-        picture(g, p.id + "-badge.webp", 11, 10, 110, 110);
-        text(g, p.name, 137, 28, 139, 38, ink, "title", "left");
-        text(
-          g,
-          status +
-            "  /  " +
-            p.ration +
-            (p.ration === 1 ? " ration" : " rations"),
-          w - 51,
-          29,
-          239,
-          24,
-          ink,
-          "small",
-          "right",
-        );
-        text(
-          g,
-          p.cold +
-            " → " +
-            f.projected +
-            " cold  ·  " +
-            (f.warmth
-              ? "Need " + f.warmth + " warmth"
-              : f.margin + " cold to spare"),
-          137,
-          68,
-          w - 190,
-          29,
-          f.warmth ? redInk : ink,
-          "small",
-          "left",
-        );
-        text(
-          g,
-          [plan, hint].filter(Boolean).join("  /  "),
-          137,
-          102,
-          w - 190,
-          24,
-          ink,
-          "small",
-          "left",
-        );
-      },
-    });
-  });
-  if (swimmer)
-    orderOnSky(c, "Send " + swimmer.name + " into the water", () =>
-      c.act("swim-" + swimmer.seat),
-    );
-  else if (v.offerSeats.includes(v.me))
-    orderOnSky(
-      c,
-      v.volunteers.includes(v.me) ? "Withdraw offer" : "Volunteer",
-      () => void s.volunteer(v.me, v.order),
-      false,
-    );
-  else
-    t.add({
-      id: "swimPrompt",
-      x: 344,
-      y: 254,
-      w: 600,
-      h: 72,
-      paint(g) {
-        text(
-          g,
-          "Swim +" + baseline.exposure + " cold at settlement. Five is fatal.",
-          6,
-          36,
-          583,
-          28,
-          redInk,
-          "small",
-          "left",
-        );
-      },
-    });
 }

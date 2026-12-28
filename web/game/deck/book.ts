@@ -1,3 +1,4 @@
+import { orderButton } from "../raft/pieces.ts";
 import { courseReadings } from "../../course-reading.ts";
 import { changeText, routeLines } from "../model.ts";
 import { challenges } from "@seventh-tide/rules";
@@ -671,7 +672,7 @@ export function book(c: Controller) {
           w: 344,
           h: 447,
           depth: true,
-          paint: (g) => equipment(g, card, 344, 447, false),
+          paint: (g) => equipment(g, card, 344, 447, false, true),
         }),
       );
       break;
@@ -830,5 +831,7 @@ export function book(c: Controller) {
       );
       break;
   }
-  t.button("close", "Return", 720, 729, 257, t.back, false, 82);
+  if (["board", "cards", "event"].includes(v.mode))
+    orderButton(c, "close", "Return", 720, 729, t.back, 257);
+  else t.button("close", "Return", 720, 729, 257, t.back, false, 82);
 }

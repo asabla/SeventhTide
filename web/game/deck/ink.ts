@@ -32,6 +32,7 @@ export function picture(
   h: number,
   round = 0,
   anchorY = 0.5,
+  original = false,
 ) {
   const salvage = key.startsWith("salvage:");
   const img = illustration(salvage ? "storm-salvage.webp" : key);
@@ -49,7 +50,7 @@ export function picture(
   g.beginPath();
   g.roundRect(x, y, w, h, round);
   g.clip();
-  const printed = impression(img);
+  const printed = original ? img : impression(img);
   const ratio = printed.width / sw;
   g.drawImage(
     printed,

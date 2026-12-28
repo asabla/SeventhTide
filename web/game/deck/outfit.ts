@@ -1,3 +1,4 @@
+import { image, stretch } from "../raft/pieces.ts";
 import { salvagePlaces } from "../deal.ts";
 import { engravedCard } from "./engraving.ts";
 import { bearingReadings, bearingCharterWarning } from "../bearing-reading.ts";
@@ -37,16 +38,24 @@ export function equipment(
   w: number,
   h: number,
   active: boolean,
+  inspection = false,
 ) {
-  const bottom = engravedCard(
-    g,
-    w,
-    h,
-    card.name,
-    card.art,
-    card.positions ? 181 : card.pairHint ? 164 : 138,
-    active,
-  );
+  const bottom = inspection
+    ? h - (card.positions ? 181 : card.pairHint ? 164 : 138)
+    : engravedCard(
+        g,
+        w,
+        h,
+        card.name,
+        card.art,
+        card.positions ? 181 : card.pairHint ? 164 : 138,
+        active,
+      );
+  if (inspection) {
+    stretch(g, "abyss-face.webp", w, h);
+    text(g, card.name, w / 2, 48, w - 48, 36, ink);
+    image(g, card.art, 20, 78, w - 40, bottom - 80, 4);
+  }
   if (card.positions) {
     for (const [offset, role, effect] of [
       [40, "Raft", card.positions.raft],

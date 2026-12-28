@@ -69,20 +69,15 @@ export function horizon(
     },
   });
   const links: Link[] = [...(heading.links ?? [])];
-  if (v.mode === "board" || v.mode === "event")
-    links.unshift(["watchNotes", "Watch notes", () => c.open("notes")]);
-  if (v.online && v.mode === "board")
-    links.push(["signals", "Signals", () => c.open("signals")]);
   if (v.assistSeats.length || v.helmAway)
     links.push(["help", "Crew cover", () => c.open("assist")]);
-  const lower = v.mode === "board" || v.mode === "event";
   const step = Math.min(202, 692 / Math.max(1, links.length));
   links.forEach(([id, label, action], i) =>
     t.button(
       id,
       label,
       45 + step * (i + 0.5),
-      lower ? 754 : 254,
+      254,
       step - 7,
       action,
       false,

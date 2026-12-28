@@ -126,10 +126,17 @@ export class Controller {
         this.panel = undefined;
     }
     if (!prior || prior.mode !== v.mode) {
-      // Tools, supplies and charts print from vector blocks. Only warm
-      // portraits that can appear in the next crew decision.
-      if (v.mode === "chart" || v.mode === "board" || v.mode === "cards")
-        for (const sailor of v.crew) preparePicture(sailor.id + "-badge.webp");
+      // Warm the next watch while the crew prepares to board.
+      if (v.mode === "chart" || v.mode === "board" || v.mode === "cards") {
+        for (const sailor of v.crew) preparePicture(sailor.id + ".webp");
+        for (const name of [
+          "watch-raft",
+          "storm-card",
+          "abyss-back",
+          "abyss-face",
+        ])
+          preparePicture(name + ".webp");
+      }
     }
     this.v = v;
     this.director.sync(prior, v);
