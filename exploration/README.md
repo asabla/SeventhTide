@@ -49,6 +49,14 @@ Each author reviewed another study. These are judgements from the first still fr
 | Overhead wreck |       18 |      19 |         12 |       13 |     7 |               7 |    76 |
 | Waterline      |       18 |      20 |         14 |       10 |     7 |               7 |    76 |
 
-Select the living woodcut. Even when the type disappears the viewer can follow the red line from the boat down to the swimmer and jaw. The tools hang in a separate space. Keep the sky clear for the current order. The first hand omitted Ivo’s cold. The revised hand names his cold and the selection warns that Mara reaches five before resolution. Preserve the wreck’s explicit changes and the waterline’s uninterrupted view of the swimmer. Vary silhouettes with each encounter.
+The first implementation used the living woodcut. Even when the type disappears the viewer can follow the red line from the boat down to the swimmer and jaw. The tools hang in a separate space. Keep the sky clear for the current order. The first hand omitted Ivo’s cold. The revised hand names his cold and the selection warns that Mara reaches five before resolution. Preserve the wreck’s explicit changes and the waterline’s uninterrupted view of the swimmer. Vary silhouettes with each encounter.
 
 The wreck places a portrait in a circular jaw. At small scale it looks like another gauge. The waterline had the strongest sense of exposure but hid the swimmer behind a selected card in the first crop. After adjusting the crop, its courses still read like captions. Check both issues again before accepting a new composition.
+
+## Raft watch review
+
+In the side view the decision, held tools and public readings were in separate parts of the frame. The first-person study put the hand at the near edge and left the middle timbers clear. Compare [the old view](../docs/images/woodcut-iron-maw.jpg) with [the hand on the raft](../docs/images/raft-watch.jpg) on deal 43.
+
+The [monitor](../docs/images/raft-orders.jpg) shows why the swimmer survives one course and dies on another. Spare brace warms the raft crew. The [landscape phone](../docs/images/raft-payment.jpg) shows the separate payment targets. A second tap where the first order appeared cannot pay for the tool.
+
+For the next review, start with the actual [watch artwork](../art/raft/README.md) and check the same legal replay on both screens.

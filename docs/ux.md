@@ -6,11 +6,11 @@ Design for one player with bots and for friends on separate screens. Each player
 
 Before drawing, identify the sailor who owns the decision, the object in reach, the consequence and the order that commits it. Draw the scene without text. At thumbnail size, point to the threat and the playable object. Restore the labels and check the smallest price at the actual phone size. A new recruit should be able to explain what a second tap will do.
 
-Use the [living woodcut](../art/README.md#living-woodcut). The [sixth tide studies](../exploration/README.md) compare three compositions with the same decision. Use earlier captures to identify problems. For a new direction, compare distinct compositions with the same legal replay.
+Use the [raft](../art/raft/README.md) for a watch. The harbour and voyage preparations still use the [living woodcut](../art/README.md#living-woodcut). The [sixth tide studies](../exploration/README.md) compare three compositions with the same decision. Use earlier captures to identify problems. For a new direction, compare distinct compositions with the same legal replay.
 
-- Keep the waterline near y = 320 on the 1440 × 810 stage. Leave the upper left clear for the question, consequence and order. The Logbook needs quiet space in the upper right. Let the sea and paper continue into wide margins.
-- Show danger in relation to the crew. The line connects the raft to the swimmer above the teeth. A damaged raft sits lower and the hull splits as damage increases. Keep the actual readings visible.
-- Hang the local hand from the rigging on the right. The tool, name, effect and price must remain distinct when the hand lifts. Print crew actions as orders. Keep the crew’s public readings below the hand.
+- Keep the centre of the raft clear for the current decision. A creature approaches from the far edge. Put the hull and brace readings near the lantern and the books in the upper right.
+- Keep the sailor portraits on the raft as the hand arrives. Mark the swimmer. Frost on a portrait and split timber show damage. Keep the numbers legible without these effects.
+- Fan the local hand towards the compass. Keep names, effects and prices clear of the gilded corners and adjacent cards. Use the same illustrations for confirmed plays. Leave space for the receipt below the courses.
 - Keep cues legible without colour, hover, motion or sound. Check [contrast](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/102) against the brightest part of the art. Preserve [context](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/114) while reading details. Limit [motion](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/117) near stationary text.
 
 ### Decision density
@@ -40,13 +40,13 @@ Practice is optional. The opening drill uses the selected crew. The crossing dri
 
 **Boarding.** Separate current cold from the baseline after exposure. Show the warmth required to stay below five or the remaining margin. A critical baseline still permits a legal assignment. Keep skills, plans and the local hand available for inspection. Distinguish the sailor’s signature from profession charges, including position, cost and uses left.
 
-**Play.** A tap selects a tag. Tapping the same tag cancels it. The named order and a valid drop lead to the same decision. Keep the grip offset until the tag enters the drop area. Return invalid drops. Show the complementary role and bonus for a pair. Keep crew actions in a stable order. Give blocked actions a reason and skip them in keyboard navigation.
+**Play.** A tap selects a card. Tapping the same card cancels it. The named order and a valid drop lead to the same decision. Keep the grip offset until the card enters the drop area. Return invalid drops. Show the complementary role and bonus for a pair. Keep crew actions in a stable order. Give blocked actions a reason and skip them in keyboard navigation.
 
 Show the recipient or payment before commitment. A refit compares drawing a replacement with retaining the tool. Show each actual ration cost and the remaining stock. A blocked retention shows the missing requirement. Keep the replacement private until drawn. Show the confirmed cost, retention and completed pair in public play.
 
 **Pressure.** Identify gripping, following, closing, held, crossing and diverted states in Watch notes. Preserve the bell order, channel clue, position, brace requirement and raft counter. A preparedness cue never proves survival. Distinguish a warning with plays outstanding from the exact last legal play. State when another authorised play might keep a course open. Never reveal a private tool or an undiscovered find.
 
-**Course.** Put each legal order on the right. Give locked alternatives their own space on the left with the unmet requirement. They have no selectable target or invented forecast. Keep the named chooser, final hull, cold for all three sailors, swimmer, supplies and danger readable throughout the reveal. Preserve the selected course when the pointer leaves it. Course details must explain hull pressure, protection, brace used and spare, exposure, shelter and supplies. Restore the comparison after inspection.
+**Course.** Lay out the legal courses side by side. Give locked alternatives their own space below the cards with the unmet requirement. They have no selectable target or invented forecast. Keep the named chooser, final hull, cold for all three sailors, swimmer, supplies and danger readable throughout the reveal. Preserve the selected course when the pointer leaves it. Course details must explain hull pressure, protection, brace used and spare, exposure, shelter and supplies. Restore the comparison after inspection.
 
 A lethal course requires a separate prompt with reconsideration as the safe action. If no course saves the crew, keep every legal option and show its specific loss. Check the latest authoritative state before accepting a fatal order. A warning cannot remove a legal choice.
 

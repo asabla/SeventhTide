@@ -1,8 +1,12 @@
 # Art direction
 
+## Raft watch
+
+The [watch artwork](raft/README.md) supplies a shared deck plate and an independently moving Iron Maw. The [raft scene](../web/game/raft/sea.ts) uses the deck during boarding, hand play and the course decision. Use full-colour character and equipment art there. Keep names and costs as live text. The [UX guide](../docs/ux.md) describes the play area and phone checks.
+
 ## Living woodcut
 
-The playable scene is an original side view through the water. Use coal `#0b2227`, bone `#efdfbb` and vermilion `#bb3121` for the print. Preserve the silhouette when the red ink disappears. A raised edge, a name and a written consequence must still identify the choice. See the [interactive study](../exploration/woodcut/) for the composition and the [UX guide](../docs/ux.md#read-the-table) for the actual game checks.
+The harbour, preparations, recovery and voyage endings use a side view through the water. Use coal `#0b2227`, bone `#efdfbb` and vermilion `#bb3121` for the print. Preserve the silhouette when the red ink disappears. A raised edge, a name and a written consequence must still identify the choice. See the [interactive study](../exploration/woodcut/) for the composition and the [UX guide](../docs/ux.md#read-the-table) for the actual game checks.
 
 ### Author a print
 
@@ -25,7 +29,7 @@ The [WebGL renderer](../web/game/world/hardware.ts) uses an orthographic Three.j
 
 ### Source archive
 
-The remaining sections record source paintings, original prompts, ledger imagery and earlier studies. Some filenames still identify encounters in the game model. Check the print mapping before changing a bitmap. The production sky, sea and creatures come from the paths above.
+The remaining sections record source paintings, original prompts, ledger imagery and earlier studies. Some filenames still identify encounters in the game model. Check the print mapping before changing a bitmap. Check the raft scene and the woodcut before changing a shared asset.
 
 ## The launch and the abyss
 
