@@ -1,97 +1,48 @@
-export const WIDTH = 1600;
-/** Authored landscape stage; decision objects retain their original proportions. */
-export const HEIGHT = 900;
-export const DESIGN_HEIGHT = 1000;
-export const TABLE_SHIFT = DESIGN_HEIGHT - HEIGHT;
-export const tableY = (y: number) => y - TABLE_SHIFT;
-export const decisionY = (y: number) => y + TABLE_SHIFT;
+export const WIDTH = 1440;
+export const HEIGHT = 810;
+export const BOARD_CENTER = WIDTH / 2;
+export const TIDE_ROW = 353;
+export const TABLEAU_HEIGHT = 211;
+export const TABLEAU_WIDTH = 306;
+export const DROP_MARGIN = 10;
 export const RAIL = {
-  hull: { x: 159, y: 185, bounds: [47, 124, 224, 121] as const },
-  brace: { x: 223, y: 283, bounds: [47, 255, 222, 61] as const },
-  crewY: (seat: number) => 372 + seat * 140,
+  hull: { x: 67, y: 116 },
+  brace: { x: 190, y: 116 },
 };
 export function landscapePresentation(requested: string | null) {
   return requested === "ledger" ? "ledger" : "game";
 }
 
-export const BOARD_LEFT = 310;
-export const BOARD_RIGHT = 1570;
-export const BOARD_CENTER = 940;
-export const TIDE_ROW = 446;
-export const HAND_ROW = 805;
-export const HAND_WIDTH = 280;
-export const HAND_HEIGHT = 340;
-export const TABLEAU_HEIGHT = 229;
-export const TABLEAU_WIDTH = 191;
-export const DROP_MARGIN = 18;
-export const PLAY_CENTERS = [550, 940, 1330] as const;
-export interface Place {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  angle: number;
-}
-
-// All placements use world coordinates, not HTML layout. The slight fan is
-// bounded so a hand of two never obscures either card’s effect or cost.
-export function handPlaces(count: number): Place[] {
-  const w = Math.min(HAND_WIDTH, 590 / Math.max(1, count));
-  const gap = count > 2 ? 8 : 28;
+export function handPlaces(count: number) {
   return Array.from({ length: count }, (_, i) => {
     const offset = i - (count - 1) / 2;
     return {
-      x: BOARD_CENTER + offset * (w + gap),
-      y: HAND_ROW + Math.abs(offset) * 12,
-      w,
-      h: HAND_HEIGHT,
-      angle: offset * 9,
+      x: BOARD_CENTER + offset * 245,
+      y: 663,
+      w: 224,
+      h: 264,
+      angle: offset * 0.13,
     };
   });
 }
-export function spread(
-  count: number,
-  center: number,
-  y: number,
-  w: number,
-  h: number,
-  gap: number,
-): Place[] {
+export function routePlaces(count: number, locked = 0) {
+  const available = locked ? 960 : 1210;
+  const step = Math.min(320, available / Math.max(1, count));
+  const center = locked ? 705 : 720;
   return Array.from({ length: count }, (_, i) => ({
-    x: center + (i - (count - 1) / 2) * (w + gap),
-    y,
-    w,
-    h,
-    angle: 0,
+    x: center + (i - (count - 1) / 2) * step,
+    y: 410,
+    w: step - 16,
+    h: 366,
   }));
 }
-export function routePlaces(count: number, locked = 0): Place[] {
-  if (locked)
-    return spread(
-      count,
-      817,
-      512,
-      Math.min(450, 960 / Math.max(1, count) - 22),
-      372,
-      22,
-    );
-  return spread(
-    count,
-    BOARD_CENTER,
-    512,
-    Math.min(480, 1150 / Math.max(1, count) - 28),
-    372,
-    30,
-  );
-}
-export function lockedCoursePlaces(count: number): Place[] {
-  const h = Math.min(158, 330 / Math.max(1, count) - 9);
+export function lockedCoursePlaces(count: number) {
+  const step = Math.min(178, 378 / Math.max(1, count));
   return Array.from({ length: count }, (_, i) => ({
-    x: 1431,
-    y: 352 + h / 2 + i * (h + 9),
-    w: 230,
-    h,
-    angle: 0,
+    x: 1310,
+    y: 410 + (i - (count - 1) / 2) * step,
+    w: 218,
+    h: step - 10,
   }));
 }
 export function insidePlayArea(x: number, y: number) {
@@ -132,25 +83,25 @@ export function dragPosition(
   };
 }
 
-export function pageCount(count: number, limit: number) {
-  return Math.max(1, Math.ceil(count / limit));
-}
-
-// Local play always owns the center of the public tableau, regardless of seat.
 export function playSeatX(local: number, seat: number) {
   if (seat === local) return BOARD_CENTER;
-  const others = [0, 1, 2].filter((candidate) => candidate !== local);
-  return seat === others[0] ? 625 : 1255;
+  const first = local === 0 ? 1 : 0;
+  return BOARD_CENTER + (seat === first ? -315 : 315);
 }
 
-// Crew actions use a separate, spacious medallion tray. Keep the extra
-// rigging order and profession choices inside the same physical surface.
+// Keep the first four orders in fixed pairs, and give extra rigging orders
+// the third row. A new legal order never covers a card or another control.
 export function crewActionPlaces(count: number) {
-  const step = Math.min(204, 482 / Math.max(1, Math.ceil(count / 2)));
-  return Array.from({ length: count }, (_, i) => ({
-    x: 302 + (i % 2) * 505,
-    y: 330 + Math.floor(i / 2) * step,
-    w: 486,
-    h: step - 16,
-  }));
+  const rows = Math.max(2, Math.ceil(count / 2));
+  const step = Math.min(111, 298 / rows);
+  return Array.from({ length: count }, (_, i) => {
+    const left = i < 2 || (i >= 4 && i % 2 === 0);
+    return {
+      left,
+      x: left ? 326 : 1114,
+      y: 650 + ((i < 4 ? i % 2 : Math.floor(i / 2)) - (rows - 1) / 2) * step,
+      w: 257,
+      h: Math.min(102, step - 7),
+    };
+  });
 }

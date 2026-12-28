@@ -253,6 +253,12 @@ export function equipmentCard(
     moves,
   };
 }
+// Targeted equipment and ration orders both encode the recipient after
+// the actor. A tool retention suffix must never resolve to a sailor.
+export function moveRecipient(id: string, crew: Player[]) {
+  const recipient = /^[^-]+-[0-2]-([0-2])$/.exec(id)?.[1];
+  return recipient === undefined ? undefined : crew[Number(recipient)];
+}
 export function actionCards(moves: Move[]): Card[] {
   const groups = new Map<string, Move[]>();
   for (const move of moves) {
@@ -271,7 +277,9 @@ export function actionCards(moves: Move[]): Card[] {
         art: first.card ? equipmentKey(first.card) : toolKey(first.id),
         flavor: "",
         effect:
-          key === "ration" ? "Choose a sailor to shed 2 cold." : first.detail,
+          key === "ration"
+            ? "Spend 1 ration to shed up to 2 cold."
+            : first.detail,
         cost: key === "ration" ? "Spend 1 ration." : "",
         moves: choices,
       },
@@ -700,7 +708,7 @@ export function projectGame(input: Projection): GameView {
       signal: intention
         ? intentLabel(intention, s.crew, true)
         : currentPlan
-          ? "Bot may " + botPlanLabel(currentPlan, s.crew)
+          ? "Plan · " + botPlanLabel(currentPlan, s.crew)
           : signal
             ? signalLabels[signal]
             : auto,

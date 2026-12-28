@@ -95,7 +95,7 @@ await test("old voyages do not acquire profession charges or new moves", () => {
   assert.equal(view.crew[0]?.professionLeft, null);
 });
 
-await test("Phaser exposes the current profession charges and actual action", () => {
+await test("The table exposes the current profession charges and actual action", () => {
   const state = cards(["nell", "mara", "ivo"], 1);
   const view = projectGame({
     state,

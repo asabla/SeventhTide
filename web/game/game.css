@@ -34,10 +34,10 @@ body {
   position: fixed;
   inset: 45% 0 auto;
   text-align: center;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
-/* Rotation keeps the Phaser session alive. The ledger remains an explicit
+/* Rotation keeps the game session alive. The ledger remains an explicit
    alternative, not a redirect that destroys a local decision. */
 #orientation {
   display: none;

@@ -1,8 +1,21 @@
 # Art direction
 
+## The launch and the abyss
+
+Use Blender 4.3.2 from the repository root to reproduce the models and transparent passes. The Python scripts are the source. Normal game builds use the checked-in exports.
+
+```sh
+blender -b --factory-startup --python art/world/raft.py
+blender -b --factory-startup --python art/world/abyss.py
+```
+
+[The launch](world/raft.py) builds the oak planks, iron fasteners, twisted lashings, compass and caged lamp. Keep `Plank00` through `Plank10`, `Needle` and `Lantern` as separate named parts in `launch.glb`. The hull damage, bearing and swing use those pivots. Check the names and bounds with `mise exec -- node --test tests/launch.test.ts`. Check the scale and alignment of `oak-launch.webp` and `storm-lamp.webp` against the illuminated model. Leave live type and instrument readings out of every render.
+
+[The abyss](world/abyss.py) renders a jaw, a lure and a chorister to transparent WebP. The [director](../web/game/deck/direction.ts) positions the two jaws, moving light or group of singers at the edge of the play area. Check the silhouettes during the approach, counter and retreat. Keep the space around each component transparent so the sea shows through.
+
 ## The abyss table
 
-The new Phaser table uses three original generated source plates. Runtime WebPs are in `web/assets/`. The card face and card back share a single source plate cut at the exact half. The metal surfaces are separate crops of a second atlas. All typography, rules, gauges, borders and animation are rendered by Phaser.
+The illustrated table uses three original generated source plates. Runtime WebPs are in `web/assets/`. The card face and card back share a single source plate cut at the exact half. The metal surfaces are separate crops of a second atlas. All typography, rules, gauges, borders and animation use the shared deck renderer.
 
 - [Abyss table](abyss-table.png). Prompt: “Original production game background for Seventh Tide, a gritty late Victorian maritime occult horror card game. Wide 16:10, a single uninterrupted top-down impossible ocean, not a literal wooden raft. Almost-black Prussian blue and bottle-green Atlantic currents, hand-painted copperplate linework and grain, subtle spiraling swells at the upper and right outer edges, an ominous submerged leviathan silhouette, and quiet dark center for card readability. No cards, words, panels, UI or border.”
 - [Card plate](abyss-card-plate.png). Prompt: “Exactly two separate portrait panels, hard seam at halfway. Left: blank ivory bone-colored coarse vintage rag paper, salt-worn edges and a fine double-line ink perimeter. Right: dark petrol teal antique playing-card back with oxidized gold symmetric frame, central compass rosette and eye-like whirlpool, sea-wave scroll marks and tiny abstract stars. Authentic nineteenth-century copperplate lithography. No text, numbers, logos or objects outside the panels.”
@@ -98,7 +111,7 @@ The deck tool rail uses circular crops of the action illustrations. Route choice
 
 ## The second wake
 
-The original [second-wake.png](second-wake.png) supplies the [sea banner](../web/assets/second-wake.webp). Phaser frames the swimmer and the wake. The animation places a moving shadow and a trace of foam over the engraving.
+The original [second-wake.png](second-wake.png) supplies the [sea banner](../web/assets/second-wake.webp). The encounter frames the swimmer and the wake. The animation places a moving shadow and a trace of foam over the engraving.
 
 > Create a wide 3:2 landscape title-free scene for Seventh Tide, a late Victorian maritime folk-horror tabletop game. Museum-print antique copperplate engraving and aquatint, realistic anatomy, carbon-black etched lines, desaturated petrol green, worn bone, a trace of lantern amber. First-person view from a very low drifting timber raft at night. No deck in the foreground, only water and the thick taut tether leaving the bottom left edge of the frame and entering the water toward a tiny, fully clothed oilskin swimmer. The swimmer's dark cap and face just above water and the end of the taut hemp tether are in the middle of the image just RIGHT of its center (horizontal 58%, vertical 50%). Behind the swimmer an unnaturally distinct bright crescent wake moves against the softer parallel swell, starting at open water in the upper center and curling around toward the right side of the swimmer. Just beneath the foaming curl a gigantic dark shadow curves through the translucent water, an almost geological shape with a suggestion of ridges. No obvious eyes, mouth, recognizable animal, claws, tentacles above water, or gore. The silhouette of a half-sunk 1890 steamship remains tiny and far off on the hazy horizon. Use a quiet dark left third that can take a title over it in the game. Place the swimmer and uncanny leading part of the wake close in the middle so they can both be seen when cropped down to the middle third on a phone or to a shallow desktop banner. Chiaroscuro, wet hatch marks, tactile engraving and oppressively cold water. Full bleed. No lettering, numerals, letters, border, logos, panels, or interface.
 
@@ -172,7 +185,7 @@ The originals were created with the built-in image generator. Keep each full-siz
 
 ## First water
 
-The initial page and the Phaser scene use the same 1200 × 800 export. [Original PNG](first-water.png) · [Game JPEG](../web/assets/first-water.jpg)
+The ledger and opening drill use the same 1200 × 800 export. [Original PNG](first-water.png) · [Game JPEG](../web/assets/first-water.jpg)
 
 > Create a single wide landscape illustration for Seventh Tide, a maritime folk-horror tabletop card game. An antique copperplate engraving printed with carbon-black ink, pale bone and desaturated sea-green on worn paper. A tiny awkward lashed timber raft with two exhausted oilskin-clad figures and a single small amber lantern, a third sailor swimming tethered alongside reaching for a sealed ration tin bobbing in foam. A distant sinking steamship almost swallowed by a pale fog bank; inky curling crosshatched swells in foreground. Readable bold silhouettes, generous pale sky, intricate hand-engraved linework. Museum print quality, gritty and restrained, no typography, no lettering, no borders, no UI. Landscape 3:2, frame the raft and swimmer together near the center to allow a wide crop.
 
@@ -296,7 +309,7 @@ The survival forecast adds two hand-authored brass line engravings: [shelter](ma
 
 ## Voyage chart
 
-[Voyage chart](voyage-chart.png). Original late Victorian North Atlantic chart printed on salt-worn rag paper. Prompt: “A single wide 1.9:1 top-down physical folded antique North Atlantic maritime navigation chart from 1898, with three distinct engraved landmark vignettes at 18%, 50%, and 82% width: a broken hulk, a lantern shoal with a lighthouse, and an open sea stormfront. Compass rose upper left, rescue cutter at upper centre, tiny wreck at lower centre. Hand-tinted copperplate atlas print with faded blue-green and rust-red watercolour, weathered parchment, organic wear, no typography, no UI or route lines.” Phaser draws the bearing lines, live labels, and controls over the runtime WebP. The illustration does not contain game rules.
+[Voyage chart](voyage-chart.png). Original late Victorian North Atlantic chart printed on salt-worn rag paper. Prompt: “A single wide 1.9:1 top-down physical folded antique North Atlantic maritime navigation chart from 1898, with three distinct engraved landmark vignettes at 18%, 50%, and 82% width: a broken hulk, a lantern shoal with a lighthouse, and an open sea stormfront. Compass rose upper left, rescue cutter at upper centre, tiny wreck at lower centre. Hand-tinted copperplate atlas print with faded blue-green and rust-red watercolour, weathered parchment, organic wear, no typography, no UI or route lines.” The table draws the bearing marks, live labels, and controls over the runtime WebP. The illustration does not contain game rules.
 The header compass medallion is a square crop of the upper-left compass rose in this chart, exported as `mast-chart.webp`.
 
 The six branch encounters use two original three-panel source plates. [First encounters](chart-first-encounters.png) show the broken hulk, sheltered shoal, and glass sea. [Second encounters](chart-second-encounters.png) show the iron graveyard, abandoned station, and Atlantic squall. Prompt: “Three independent maritime illustrations with equal-width hard seams, mature hand-painted Victorian book illustration, muted bottle-green, rust, salt, mist, and dramatic lighting. Distinct readable foreground and sea silhouettes, no typography or interface.” The first plate depicts a ruined iron hulk with a ration tin, a lantern lighthouse above calm rocky lee, and a sailor sounding the glass sea over a deep reef. The second depicts wrecks crowding a narrow channel, an empty signal station with a broken pier, and a black squall over a tiny raft. Each runtime WebP uses exactly one panel.
