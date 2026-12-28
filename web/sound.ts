@@ -1,3 +1,4 @@
+import { Recordings } from "./recordings.ts";
 import type { CreatureId } from "@seventh-tide/rules";
 import { synthesizeCue, type Cue } from "./audio-foley.ts";
 import {
@@ -9,6 +10,7 @@ import {
 import { Soundscape, type SeaState } from "./soundscape.ts";
 export type { Cue } from "./audio-foley.ts";
 
+let recordings: Recordings | undefined;
 let audio: AudioContext | undefined;
 let output: GainNode | undefined;
 const preferenceKey = "seventh-tide-audio-v1";
@@ -110,10 +112,12 @@ function activateAudio() {
   if (!settings.enabled || !window.AudioContext || document.hidden) return;
   if (!audio) {
     audio = new AudioContext();
+    recordings = new Recordings(audio);
     mixer = createVoyageMixer(audio);
     ({ master: output, effects, atmosphere, music } = mixer);
     mix();
   }
+  recordings?.load(updateSea);
   void audio.resume().then(
     () => {
       mix();
@@ -128,7 +132,22 @@ if (typeof window !== "undefined") {
   const unlock = () => {
     if (settings.enabled && audio?.state !== "running") activateAudio();
   };
-  window.addEventListener("pointerdown", unlock, { passive: true });
+  // Touch and pen receive user activation on release. Capture it before
+  // the table commits the play and asks for its first cue.
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType === "mouse") unlock();
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.pointerType !== "mouse") unlock();
+    },
+    { passive: true, capture: true },
+  );
   window.addEventListener("keydown", unlock);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -148,11 +167,12 @@ function updateSea() {
   if (!audio || !atmosphere || !music) return;
   if (!settings.enabled) {
     sea?.stop();
+    recordings?.stop();
     sea = undefined;
     return;
   }
   sea ??= new Soundscape(audio, atmosphere, music);
-  sea.setState(seaState);
+  sea.setState(seaState, recordings?.mix(seaState, atmosphere, music));
 }
 let pursuit: "following" | "closing" | "drawn-off" | undefined;
 let pursuitCreature: CreatureId | undefined;
@@ -284,6 +304,7 @@ export function playCue(cue: Cue, delay = 0, pan = 0) {
   spatial.connect(effects);
   pending.add(spatial);
   synthesizeCue(audio, spatial, cue, delay);
+  recordings?.play(cue, spatial, startsAt);
   // Muting or hiding the tab disconnects the scheduled sounds immediately.
   window.setTimeout(
     () => {

@@ -75,9 +75,11 @@ The verification compares the Bend model with the TypeScript rules at hull and c
 
 ### Verify sound
 
-The desktop game uses Web Audio for original procedural foley and a separate evolving sea atmosphere. The sound settings are local to the device. The cue planner in `web/game/audio-plan.ts` responds to confirmed public state changes. It does not play cues when a room poll returns the same state.
+The game uses Web Audio. After the player enables sound, [the recording player](../web/recordings.ts) loads three original Sound-generated recordings. The harbour strings in `adrift.mp3` fade into the procedural score on first boarding. The stereo water loop in `swell.mp3` follows the same surf profile as the synthesized sea. `shipboard.mp3` holds separate takes of taps, slides and hull knocks. Its offsets are in seconds. Check those cuts when replacing the recording. Keep the attack and release ramps to prevent clicks.
 
-To render each cue offline and check sample energy and peak amplitude, run `mise exec -- npm exec -- vite --port 4174` from the repository root. Open [the audio review](http://127.0.0.1:4174/verification/audio/). This is a development diagnostic, not part of the game build. It does not replace listening to the game with the sound console enabled.
+The procedural voices continue if a recording fails to load. Check mute and resume during loading. Test the transition from the chart to boarding, then a confirmed impact and a return to the harbour. The sound settings are local to the device. The cue planner in `web/game/audio-plan.ts` responds to confirmed public state changes. It does not play cues when a room poll returns the same state.
+
+To render each procedural cue offline and check sample energy and peak amplitude, run `mise exec -- npm exec -- vite --port 4174` from the repository root. Open [the audio review](http://127.0.0.1:4174/verification/audio/). This is a development diagnostic, not part of the game build. It does not replace listening to the game with the sound console enabled.
 
 ### Compare chart courses
 
