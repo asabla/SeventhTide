@@ -2,16 +2,20 @@
 
 ## The launch and the abyss
 
-Use Blender 4.3.2 from the repository root to reproduce the models and transparent passes. The Python scripts are the source. Normal game builds use the checked-in exports.
+Use Blender 4.3.2 from the repository root. The game loads the checked-in exports. A game build does not require Blender.
 
 ```sh
-blender -b --factory-startup --python art/world/raft.py
-blender -b --factory-startup --python art/world/abyss.py
+blender -b --factory-startup --python-exit-code 1 --python art/world/raft.py
+mise exec -- node --test tests/launch.test.ts
 ```
 
-[The launch](world/raft.py) builds the oak planks, iron fasteners, twisted lashings, compass and caged lamp. Keep `Plank00` through `Plank10`, `Needle` and `Lantern` as separate named parts in `launch.glb`. The hull damage, bearing and swing use those pivots. Check the names and bounds with `mise exec -- node --test tests/launch.test.ts`. Check the scale and alignment of `oak-launch.webp` and `storm-lamp.webp` against the illuminated model. Leave live type and instrument readings out of every render.
+[The launch](world/raft.py) models three uneven boards with rolled edges and iron studs. The camera looks along the negative Z axis. Each board uses a strip of the same [oak painting](tarred-oak.png). The rope and cleat stay in the margins of the painting. Keep the texture aligned with the seams. Export the painting as `web/assets/tarred-oak.webp` at quality 91 for the Three.js material. The script writes `launch.glb` and the matching orthographic `oak-launch.webp` for Canvas.
 
-[The abyss](world/abyss.py) renders a jaw, a lure and a chorister to transparent WebP. The [director](../web/game/deck/direction.ts) positions the two jaws, moving light or group of singers at the edge of the play area. Check the silhouettes during the approach, counter and retreat. Keep the space around each component transparent so the sea shows through.
+The [deck pose](../web/game/world/deck-pose.ts) sets the size, roll and light for both paths. Check the timber lip at scene Y 320. Keep the upper surface clear for the crew, hand and hull readings. The [director](../web/game/deck/direction.ts) frames the encounter painting beyond the timber. Keep the creature, crew and wreck at the same scale within that painting. Check a wide screen and a taller window before changing the crop.
+
+The original oak plate used this prompt.
+
+> Create a single ultra wide 2:1 full-bleed high detail texture plate for an original gritty 1890s North Atlantic nautical survival game. This will become the foreground playing surface texture of a 3D wooden raft. Fill the image entirely with ancient, battered, nearly black, sea-soaked heavy English oak planks running horizontally in subtle perspective. Close up looking steeply down at only the deck. A few deep slim irregular worn seams divide the large long planks, rough fibers, patchy wet highlights, cold turquoise reflected skylight grazing just the top edge of the boards and faint amber reflected lantern light far left. In the extreme left and right margins ONLY, partially cropped details of tarred heavy fraying hemp ropes, a few rusty dark iron nail heads and the chipped black forged iron of an old cleat cut off by the extreme right margin. Keep middle 80 percent uncluttered, dark, muted and quiet with tactile painterly detail and plenty of uninterrupted wood, it will sit behind cards. Strongly atmospheric fine art, antique copperplate marine illustration combined with painterly cinema realism, expressive scumbling, dark desaturated walnut, moss, ink greens, dramatic black vignetting at corners. No visible sky, no horizon, no water outside the raft. No light sources, no lanterns, no writing, no compass, absolutely no cards, no symbols, no people, no graphics, no border, no UI. Landscape wide.
 
 ## The abyss table
 
