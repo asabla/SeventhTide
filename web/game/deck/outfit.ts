@@ -1,25 +1,26 @@
-import {
-  waitingSailor,
-  horizon,
-  ship,
-  decisionRail,
-  decisionOrder,
-} from "./watch.ts";
 import { salvagePlaces } from "../deal.ts";
 import { engravedCard } from "./engraving.ts";
 import { bearingReadings, bearingCharterWarning } from "../bearing-reading.ts";
 
 import type { Card } from "../model.ts";
-import { across } from "./table.ts";
+import { horizon, orderOnSky, waitingSailor } from "./watch.ts";
+import { cord } from "./rigging.ts";
 import {
-  picture,
+  chartWidth,
+  chartHeight,
+  bearingWidth,
+  mapInset,
+  foldedChart,
+  landmark,
+} from "./landmarks.ts";
+import {
+  frame,
   text,
   wrap,
-  greenInk,
+  redInk,
   ink,
   ivory,
-  gold,
-  teal,
+  danger,
   type Brush,
 } from "./ink.ts";
 import type { Controller } from "./controller.ts";
@@ -64,7 +65,7 @@ export function equipment(
         "small",
       );
     }
-    g.fillStyle = "#71472d88";
+    g.fillStyle = ink;
     g.fillRect(32, bottom + 79, w - 64, 1.5);
   } else {
     wrap(
@@ -79,14 +80,10 @@ export function equipment(
       "center",
       "title",
     );
-    const rule = g.createLinearGradient(19, 0, w - 19, 0);
-    rule.addColorStop(0, "#71472d00");
-    rule.addColorStop(0.5, "#71472dea");
-    rule.addColorStop(1, "#71472d00");
-    g.fillStyle = rule;
-    g.fillRect(19, bottom + 80, w - 38, 1.5);
+    g.fillStyle = ink;
+    g.fillRect(22, bottom + 78, w - 44, 2);
     if (card.pairHint)
-      text(g, card.pairHint, w / 2, h - 40, w - 48, 22, greenInk, "small");
+      text(g, card.pairHint, w / 2, h - 40, w - 48, 22, ink, "small");
     text(
       g,
       card.restriction ?? (card.cost || card.flavor),
@@ -99,138 +96,161 @@ export function equipment(
     );
   }
 }
+
+// An absent helm can bring a Crew cover control into the sky at any point.
+// Give it the left lane and preserve the current order on the right.
+export function confirmOutfit(c: Controller, label: string, act: () => void) {
+  if (!c.v.helmAway && !c.v.assistSeats.length)
+    return orderOnSky(c, label, act);
+  c.t.button("decision", label, 396, 254, 294, act, true, 86);
+  c.t.button("clear", "Cancel", 622, 254, 140, () => c.select(""), false, 78);
+}
+
 export function chart(c: Controller) {
   const { v, t } = c;
   const bearings = bearingReadings(v.rulesVersion);
   const bearing = bearings.find((b) => b.id === c.selected);
   const warning = bearingCharterWarning(v, c.selected);
+  const waiting = !v.moves.length;
+  const helm = v.crew[v.helm]?.name ?? "The helm";
   horizon(c, {
-    title:
-      bearing?.name ??
-      (v.moves.length ? "Plot your course" : "The voyage chart"),
+    title: bearing?.name ?? (waiting ? "The voyage chart" : "Plot your course"),
+    kicker: helm + " at helm",
     detail:
       warning ??
       v.practice?.hint ??
       (bearing?.preparation
         ? "At the breakers · " + bearing.preparation
         : v.forecast),
-    links: [["bearings", "Bearing notes", () => c.open("chart")]],
+    critical: Boolean(warning),
   });
   t.back = () => c.select("");
+  const left = (1440 - chartWidth) / 2;
   t.add({
     id: "chart",
-    cache: "chart",
-    x: 535,
+    x: 720,
     y: 550,
-    w: 934,
-    h: 442,
-    angle: -0.01,
-    depth: true,
-    paint: (g) => {
-      picture(g, "voyage-chart.webp", 0, 0, 934, 442, 14);
-      const wash = g.createLinearGradient(0, 230, 0, 432);
-      wash.addColorStop(0, "#edd3a100");
-      wash.addColorStop(0.47, "#edd3a1ee");
-      wash.addColorStop(1, "#e1ba7d77");
-      g.fillStyle = wash;
-      g.fillRect(22, 230, 890, 201);
+    w: chartWidth,
+    h: chartHeight,
+    cache: String(bearing?.id),
+    paint(g) {
+      foldedChart(g, bearing ? bearings.indexOf(bearing) : -1);
     },
   });
   bearings.forEach((b, i) => {
     const active = b === bearing;
+    const w = bearingWidth - 16;
     t.add({
       id: b.id,
-      x: across(i, 3, 292, 535),
-      y: 568,
-      w: 286,
-      h: 362,
+      x: left + mapInset + (i + 0.5) * bearingWidth,
+      y: 582,
+      w,
+      h: 360,
       ...(v.moves.some((m) => m.id === b.id)
         ? { action: () => c.select(active ? "" : b.id) }
         : {}),
-      paint: (g) => {
-        if (active) {
-          g.strokeStyle = "#812c16";
-          for (const line of [0, 1]) {
-            g.beginPath();
-            g.ellipse(
-              143 + 4 * line,
-              146 + line * 2,
-              125 - 3 * line,
-              60 - line * 5,
-              -0.1 - line * 0.02,
-              0,
-              Math.PI * 2,
-            );
-            g.lineWidth = line ? 2 : 5;
-            g.stroke();
-          }
-        }
-        text(g, b.name, 143, 259, 266, 30, ink);
-        text(g, b.benefit, 143, 303, 261, 25, ink, "small");
-        text(g, b.risk, 143, 337, 261, 24, ink, "small");
+      paint(g) {
+        g.save();
+        g.translate(w / 2 - 145, 26);
+        landmark(g, b.id, active);
+        g.restore();
+        text(
+          g,
+          b.bearing.toUpperCase(),
+          w / 2,
+          229,
+          w - 20,
+          25,
+          redInk,
+          "small",
+        );
+        text(g, b.name, w / 2, 267, w - 15, 34, ink);
+        text(g, b.benefit, w / 2, 307, w - 12, 26, ink, "small");
+        text(g, b.risk, w / 2, 337, w - 12, 26, redInk, "small");
       },
     });
   });
-  if (bearing) {
-    t.label("pursuer", bearing.creature?.name ?? "Pursuer", 1195, 403, 312, 34);
-    t.add({
-      id: "counter",
-      x: 1195,
-      y: 462,
-      w: 324,
-      h: 88,
-      paint: (g) => wrap(g, bearing.counter, 162, 44, 312, 26, teal),
-    });
-    if (bearing.payment)
-      decisionRail(
-        c,
-        "At the crossing",
-        bearing.payment + " · " + bearing.relief,
-        gold,
-      );
-    decisionOrder(c, "Set bearing", () => c.act(bearing.id));
-  } else {
-    ship(c);
-    decisionRail(
-      c,
-      v.moves.length ? "Choose a bearing" : "Waiting for the helm",
-      v.moves.length
-        ? "Select a landmark to see what hunts you."
-        : (v.crew[v.helm]?.name ?? "The helm") + " is choosing the bearing.",
-      gold,
-    );
-  }
+  t.add({
+    id: "annotations",
+    x: 1195,
+    y: 503,
+    w: 350,
+    h: 316,
+    paint(g) {
+      if (!bearing) {
+        text(
+          g,
+          waiting ? "Waiting for " + helm : "Choose a landmark",
+          175,
+          110,
+          332,
+          37,
+          ink,
+        );
+        wrap(
+          g,
+          waiting
+            ? helm + " will set the bearing."
+            : "Select a bearing to see what hunts you.",
+          175,
+          182,
+          302,
+          30,
+          ink,
+          3,
+          "center",
+          "small",
+        );
+        return;
+      }
+      text(g, "IN PURSUIT", 175, 42, 314, 26, redInk, "small");
+      text(g, bearing.creature?.name ?? "Pursuer", 175, 86, 328, 36, ink);
+      wrap(g, bearing.counter, 175, 134, 313, 27, ink, 2, "center", "small");
+      if (bearing.payment) {
+        g.fillStyle = ink;
+        g.fillRect(60, 179, 230, 2);
+        text(g, "AT THE CROSSING", 175, 214, 318, 26, redInk, "small");
+        text(g, bearing.payment, 175, 256, 320, 28, ink, "small");
+        text(g, bearing.relief ?? "", 175, 289, 320, 28, ink, "small");
+      }
+    },
+  });
+  t.button(
+    "bearings",
+    "Bearing notes",
+    1195,
+    700,
+    272,
+    () => c.open("chart"),
+    false,
+    78,
+  );
+  if (bearing) confirmOutfit(c, "Set bearing", () => c.act(bearing.id));
 }
 
-// Salvage changes the launch now and adds equipment to the shared deck.
-// Keep those effects apart so a player cannot mistake a card for a free play.
+// Supplies show immediate changes. The selected supply reveals the tool
+// added to the crew deck, with both roles on a single impression.
 function supply(g: Brush, card: Card, w: number, h: number, active: boolean) {
-  const base = engravedCard(
-    g,
-    w,
-    h,
-    card.name,
-    "supply:" + card.key,
-    176,
-    active,
-  );
+  const y = engravedCard(g, w, h, card.name, "supply:" + card.key, 160, active);
   const readings = card.salvageReadings;
   if (!readings) {
-    wrap(g, card.effect, w / 2, base + 76, w - 64, 22, ink, 6);
+    wrap(g, card.effect, w / 2, y + 71, w - 46, 23, ink, 6, "center", "small");
     return;
   }
   readings.forEach((r, i) => {
-    const y = base + 32 + i * 44;
-    picture(g, "marker-ink-" + r.resource + ".webp", 39, y - 18, 36, 36);
-    text(g, r.label, 79, y, 108, 26, ink, "small", "left");
+    const line = y + 22 + i * 45;
+    const changed = r.before !== r.after;
+    const cost =
+      r.resource === "cold" ? r.after > r.before : r.after < r.before;
+    text(g, r.label, 32, line, w - 158, 29, ink, "small", "left");
     text(
       g,
-      r.before === r.after ? String(r.after) : r.before + " → " + r.after,
-      w - 38,
-      y,
-      86,
-      30,
-      ink,
+      changed ? r.before + " → " + r.after : String(r.after),
+      w - 32,
+      line,
+      99,
+      31,
+      cost ? redInk : ink,
       "small",
       "right",
     );
@@ -242,60 +262,63 @@ export function salvage(c: Controller) {
   const selected = v.decisions.find((card) => card.moves[0]?.id === c.selected);
   const tool = selected?.positions;
   const helm = v.crew[v.helm];
-  if (!v.moves.length && helm) {
-    horizon(c, {
-      title: "The ship is sinking",
-      detail: "The helm can save one supply before the ship goes under.",
-    });
-    waitingSailor(c, helm, "Choosing supplies for the crew");
-    ship(c);
+  const waiting = !v.moves.length && helm;
+  horizon(c, {
+    title: waiting ? "The ship is sinking" : (selected?.name ?? v.title),
+    kicker: helm ? helm.name + " at helm" : "",
+    detail: waiting
+      ? "The helm can save one supply before the ship goes under."
+      : tool
+        ? "Add " + tool.name + " ×2 to the crew deck."
+        : (selected?.effect ?? v.practice?.hint ?? v.forecast),
+  });
+  if (waiting) {
+    waitingSailor(c, waiting, "Choosing supplies for the crew");
     return;
   }
-  horizon(c, {
-    title: selected?.name ?? v.title,
-    detail: tool
-      ? "Add " + tool.name + " ×2 to the crew deck."
-      : (selected?.effect ?? v.practice?.hint ?? v.forecast),
-  });
   t.back = () => c.select("");
   salvagePlaces(v.decisions.length).forEach(({ x, y, w, h, angle }, i) => {
     const card = v.decisions[i];
     const move = card?.moves[0];
     if (!card || !move) return;
     const active = selected === card;
+    const id = "supply" + i;
+    const center = x + 390;
     t.add({
-      id: "supply" + i,
-      x,
-      y: active ? y - 35 : y,
+      id,
+      x: center,
+      y: y + (active ? -10 : 22),
       w,
       h,
       depth: true,
-      angle: active ? 0 : angle,
+      angle: active ? 0 : angle * 0.42,
       deal: i,
       action: () => c.select(active ? "" : move.id),
       paint: (g) => supply(g, card, w, h, active),
     });
+    cord(t, id, center);
   });
   if (!selected) return;
   if (tool) {
     t.add({
       id: "launchTool",
-      x: 1195,
-      y: 501,
-      w: 342,
-      h: 312,
-      paint: (g) => {
-        text(g, tool.name, 171, 31, 324, 33, gold);
-        for (const [index, role, effect] of [
-          [0, "On the raft", tool.raft],
-          [1, "In the water", tool.water],
+      x: 343,
+      y: 553,
+      w: 563,
+      h: 302,
+      angle: -0.018,
+      paint(g) {
+        frame(g, 563, 302);
+        text(g, tool.name, 30, 43, 498, 40, ivory, "title", "left");
+        for (const [label, effect, y] of [
+          ["ON THE RAFT", tool.raft, 97],
+          ["IN THE WATER", tool.water, 195],
         ] as const) {
-          const y = 88 + index * 115;
-          text(g, role, 171, y, 300, 25, teal, "small");
-          wrap(g, effect, 171, y + 51, 321, 23, ivory, 3);
+          text(g, label, 30, y, 490, 24, danger, "small", "left");
+          wrap(g, effect, 30, y + 47, 493, 26, ivory, 2, "left", "small");
         }
       },
     });
-  } else ship(c);
-  decisionOrder(c, "Take " + selected.name, () => c.act(selected.key));
+  }
+  confirmOutfit(c, "Take " + selected.name, () => c.act(selected.key));
 }
