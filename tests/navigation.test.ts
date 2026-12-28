@@ -138,8 +138,23 @@ await test("the glass sea allows the swimmer to mark the channel early, not a ra
     const scout = scouts[0];
     assert.ok(scout !== undefined);
     const water = play({ ...board, tide }, "swim-" + scout);
-    assert.ok(currentEvent(water)[1].includes("channel"));
-    assert.equal(play(water, "line-" + scout).channelMarked, true);
+    const clue = currentEvent(water)[1];
+    assert.match(clue, /final crossing/);
+    assert.equal(clue.match(/Sounding line/g)?.length, 1);
+    const marked = play(water, "line-" + scout);
+    assert.equal(marked.channelMarked, true);
+    const markedView = projectGame({
+      state: marked,
+      setup: false,
+      online: false,
+      resume: false,
+      busy: false,
+      notice: "",
+      error: "",
+    });
+    assert.equal(markedView.clue, "Safe channel marked");
+    assert.match(markedView.forecast, /final crossing/);
+    assert.doesNotMatch(currentEvent(marked)[1], /Sounding line/);
     const raft = play({ ...board, tide }, "swim-" + ((scout + 1) % 3));
     assert.equal(play(raft, "line-" + scout).channelMarked, false);
     return;
