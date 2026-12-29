@@ -2,6 +2,7 @@ import {
   challengeSeed,
   isCrewRoster,
   rulesVersion,
+  fourSailorVersion,
   moves,
   type ChallengeId,
   type CrewRoster,
@@ -25,17 +26,18 @@ export function createRoom(
   seed: number,
   challenge?: ChallengeId,
 ): Row {
+  const version = players === 4 ? fourSailorVersion : rulesVersion;
   requireOrder(
     Number.isInteger(players) &&
       players >= 2 &&
       players <= roster.length &&
-      isCrewRoster(roster, rulesVersion),
+      isCrewRoster(roster, version),
   );
   return {
     id,
     guests: players - 1,
-    seed: String(challengeSeed(challenge, rulesVersion) ?? seed),
-    rules_version: rulesVersion,
+    seed: String(challengeSeed(challenge, version) ?? seed),
+    rules_version: version,
     roster,
     challenge_id: challenge ?? null,
     moves: [],
@@ -122,7 +124,8 @@ export function reduceRoom(room: Row, seat: number, action: Order): Row {
         action.tide === state.tide &&
         (!action.phase || action.phase === state.phase) &&
         (!intent ||
-          (isCrewIntent(intent) &&
+          (isCrewIntent(intent, room.roster.length) &&
+            (intent.target === null || intent.target < state.crew.length) &&
             visibleIntent(
               intent,
               state.phase,

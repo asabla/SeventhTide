@@ -370,6 +370,7 @@ export class VoyageSession {
       });
     if (!this.setup || seat < 0 || seat > 2) return undefined;
     const selected = this.roster;
+    if (selected.length !== 3) return undefined;
     const lineup: [CharacterId, CharacterId, CharacterId] = [...selected];
     const occupied = lineup.indexOf(character);
     if (occupied >= 0) lineup[occupied] = characterIdAt(selected, seat);

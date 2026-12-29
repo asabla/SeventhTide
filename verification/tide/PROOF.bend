@@ -113,6 +113,10 @@ def Laws.each_stage_has_a_move(stage):
       {==}
     case Progress.Boarding{}:
       {==}
+    case Progress.FullBoarding{}:
+      {==}
+    case Progress.FourPlays{}:
+      {==}
     case Progress.ThreePlays{}:
       {==}
     case Progress.TwoPlays{}:
@@ -155,6 +159,10 @@ def Laws.accepted_move_spends_one(stage, later, verdict):
     case Progress.Chart{}:
       {==}
     case Progress.Boarding{}:
+      {==}
+    case Progress.FullBoarding{}:
+      {==}
+    case Progress.FourPlays{}:
       {==}
     case Progress.ThreePlays{}:
       {==}
@@ -863,4 +871,22 @@ def Laws.settled_safe_crew_at_cold_boundary_continues(timber):
   {==}
 
 def Laws.settled_safe_crew_at_cold_boundary_lands(timber):
+  {==}
+
+def Laws.full_watch_deals_four_actions(later):
+  {==}
+
+def Laws.fourth_sailor_is_required(hull, a, b, c, excess, last):
+  {==}
+
+def Laws.four_safe_sailors_land(wood):
+  {==}
+
+def Laws.one_spare_does_not_shelter_four():
+  {==}
+
+def Laws.two_spares_shelter_four(tide, extra):
+  {==}
+
+def Laws.full_crew_storm_peak(later):
   {==}

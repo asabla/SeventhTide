@@ -20,7 +20,7 @@ const endings: Record<EndingKind, EndingPresentation> = {
     title: "All hands ashore",
     art: "ending-rescue.webp",
     subtitle:
-      "The cutter has all three sailors safely aboard. The long night is over.",
+      "The cutter has the entire crew safely aboard. The long night is over.",
     color: "#f0d5a1",
     cue: "victory",
     duration: 950,
@@ -31,7 +31,7 @@ const endings: Record<EndingKind, EndingPresentation> = {
     title: "A narrow rescue",
     art: "ending-narrow.webp",
     subtitle:
-      "The cutter took all three sailors aboard, with little margin left.",
+      "The cutter took the entire crew aboard, with little margin left.",
     color: "#dfd4b8",
     cue: "narrow-rescue",
     duration: 780,

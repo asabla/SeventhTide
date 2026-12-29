@@ -1,5 +1,6 @@
 import {
   baseExposure,
+  fourSailorVersion,
   challengeInfo,
   courseInfo,
   creatureRulesVersion,
@@ -80,21 +81,27 @@ export function playingGuide(
       {
         title: "Survive together",
         notes: [
-          modern
-            ? "Reach the cutter with all three sailors. Seven tides, eight watches: the outer breakers and final crossing are separate watches. Supplies and equipment carry forward."
-            : "Reach the cutter with all three sailors. This archived voyage has seven watches, one per tide.",
+          version === fourSailorVersion
+            ? "All four must survive eight watches. One swims and three stay aboard. Each plays once per watch."
+            : modern
+              ? "Reach the cutter with all three sailors. Seven tides, eight watches: the outer breakers and final crossing are separate watches. Supplies and equipment carry forward."
+              : "Reach the cutter with all three sailors. This archived voyage has seven watches, one per tide.",
           "Zero hull or 5 or more cold on any sailor ends the voyage when the watch settles. Critical cold during card play is not yet fatal; the crew can still repair or warm before settlement.",
         ],
       },
       {
         title: "Brace & exposure",
         notes: [
-          modern
-            ? `Swimmer baseline: 2 cold before tide ${storm === 4 ? "IV" : "V"}, 3 from tide ${storm === 4 ? "IV" : "V"}, ${baseExposure({ ...v, tide: 8 })} on the crossing. Routes and plays change this. Rations come from specific risky routes and equipment, not every watch.`
-            : "Normal swimmer exposure is 2 cold and 1 ration; the raft sailors each shed 1 cold. Encounter effects can change these readings.",
-          modern
-            ? "Brace blocks ordinary hull damage, not cuts. After damage and course payments, 1 spare brace warms both raft sailors by 1. Without it, cold holds until the storm, then rises by 1 unless sheltered. Creature pressure has its own brace threshold."
-            : "Each brace blocks 1 ordinary hull damage. Special cuts and attacks can bypass brace. Brace resets at settlement; raft warmth does not require spare brace in this voyage.",
+          version === fourSailorVersion
+            ? "The swimmer takes 2 cold on tides I–III, 3 on IV–V and 4 from VI through the crossing. Routes and tools can change this."
+            : modern
+              ? `Swimmer baseline: 2 cold before tide ${storm === 4 ? "IV" : "V"}, 3 from tide ${storm === 4 ? "IV" : "V"}, ${baseExposure({ ...v, tide: 8 })} on the crossing. Routes and plays change this. Rations come from specific risky routes and equipment, not every watch.`
+              : "Normal swimmer exposure is 2 cold and 1 ration; the raft sailors each shed 1 cold. Encounter effects can change these readings.",
+          version === fourSailorVersion
+            ? "After damage and course payments, 2 spare brace warm all three raft sailors by 1. Without shelter the raft gains 1 cold each from tide IV."
+            : modern
+              ? "Brace blocks ordinary hull damage, not cuts. After damage and course payments, 1 spare brace warms both raft sailors by 1. Without it, cold holds until the storm, then rises by 1 unless sheltered. Creature pressure has its own brace threshold."
+              : "Each brace blocks 1 ordinary hull damage. Special cuts and attacks can bypass brace. Brace resets at settlement; raft warmth does not require spare brace in this voyage.",
         ],
       },
     ),

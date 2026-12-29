@@ -38,8 +38,8 @@ export function fatal(c: Controller) {
   t.label(
     "alternatives",
     a.inevitable
-      ? "No remaining course can save all three."
-      : "Another course can save all three.",
+      ? "No remaining course can save everyone."
+      : "Another course can save everyone.",
     892,
     391,
     553,
@@ -137,7 +137,7 @@ export function ending(c: Controller) {
       h,
       paint(g) {
         slip(g, w, h, false, false);
-        picture(g, p.id + "-badge.webp", 11, 10, 110, 110);
+        picture(g, p.id + "-badge.webp", 11, 10, h - 20, h - 20);
         text(g, p.name, 139, 42, 197, 42, ink, "title", "left");
         text(
           g,
@@ -161,7 +161,7 @@ export function ending(c: Controller) {
             p.ration +
             (p.ration === 1 ? " ration" : " rations"),
           139,
-          91,
+          h * 0.7,
           w - 190,
           30,
           fatalCold ? redInk : ink,

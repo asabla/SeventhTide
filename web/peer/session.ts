@@ -3,7 +3,11 @@ import { exchange, manualMode } from "./manual.ts";
 import type { RoomSnapshot } from "../../shared/authority.ts";
 import { TurnConflict, type Order } from "../../shared/orders.ts";
 import { createRoom } from "../../shared/room-engine.ts";
-import type { ChallengeId, CrewRoster } from "@seventh-tide/rules";
+import {
+  withFourth,
+  type ChallengeId,
+  type CrewRoster,
+} from "@seventh-tide/rules";
 import type { Room } from "../room.ts";
 import { Captain, type Logbook } from "./captain.ts";
 import { secret, discovery, introduce } from "./signals.ts";
@@ -27,7 +31,7 @@ export async function host(
   const room = createRoom(
     id,
     players,
-    roster,
+    players === 4 ? withFourth(roster) : roster,
     crypto.getRandomValues(new Uint32Array(1))[0] ?? 0,
     challenge,
   );

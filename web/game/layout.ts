@@ -15,6 +15,16 @@ export function landscapePresentation(requested: string | null) {
 const HAND_ROW = 602;
 export const WATCH_STEP = 348;
 
+// Pair two visitors to port and keep the order compass free in the centre.
+export function fourSeatPlace(index: number) {
+  return {
+    x: [134, 332, 1180][index] ?? 1180,
+    y: 291,
+    w: 179,
+    h: 249,
+    angle: 0,
+  };
+}
 export function sailorPlace(
   position: "local" | "left" | "right",
   compact: boolean,

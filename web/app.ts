@@ -52,6 +52,7 @@ import {
 } from "./watch-reading.ts";
 import {
   hostRoom,
+  peerMode,
   prepareRematch,
   readRoom,
   readTurn,
@@ -1006,11 +1007,11 @@ function routeOption(
         "span",
         forecast.raftCold < 0
           ? forecast.leeShelter
-            ? "The lee shelters both raft sailors; each sheds 1 cold."
+            ? "The lee shelters the raft crew. each sheds 1 cold."
             : "Raft sheltered: each raft sailor sheds 1 cold."
           : forecast.raftCold > 0
             ? "Exposed raft: each raft sailor takes 1 cold."
-            : "No spare brace: no raft recovery.",
+            : "Too little spare brace for raft recovery.",
       ),
     );
   if (id === "keep-gear" && sailor)
@@ -1151,7 +1152,7 @@ function renderCourseOrder() {
         ? "No safe passage"
         : "A fatal course";
       select("fatal-course-message").textContent =
-        `${selected.route.name} · ${routeDanger(latest, selected.route)}. ${selected.inevitable ? "No course saves all three. Choose how the voyage ends." : "The voyage ends if you commit this course."}`;
+        `${selected.route.name} · ${routeDanger(latest, selected.route)}. ${selected.inevitable ? "No course saves everyone. Choose how the voyage ends." : "The voyage ends if you commit this course."}`;
       select("fatal-course-return").textContent = selected.inevitable
         ? "Return to courses"
         : "Reconsider";
@@ -2059,8 +2060,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
       : options.length
         ? "Choose an available replacement or fitting, or leave the find."
         : `${s.crew[s.swimmer ?? -1]?.name} is choosing what to stow.`,
-    won:
-      landing === "reef" ? "" : "All three sailors survived the seventh tide.",
+    won: landing === "reef" ? "" : "The entire crew survived the seventh tide.",
     lost:
       s.hull === 0
         ? s.crew.some((p) => p.cold >= coldLimit)
@@ -2113,7 +2113,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
     previous?.phase === "cards" && phase === "event",
   );
   let instruction = showLobby
-    ? "Guide three sailors through seven tides."
+    ? "Guide the crew through seven tides."
     : instructions[phase];
   if (turn?.rematchMode && (phase === "won" || phase === "lost"))
     instruction = [instruction, retryJoinDetail(turn.rematchMode)]
@@ -2210,7 +2210,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
       choiceArea.append(
         element(
           "p",
-          "No course saves all three. Choose how the voyage ends.",
+          "No course saves everyone. Choose how the voyage ends.",
           "route-omen",
         ),
       );
@@ -2418,6 +2418,7 @@ function renderSetupCrew() {
             rulesVersion,
             true,
             async (next) => {
+              if (roster.length !== 3) return;
               const lineup: [CharacterId, CharacterId, CharacterId] = [
                 ...roster,
               ];
@@ -2776,8 +2777,13 @@ if (room) {
   for (const [id, players] of [
     ["host-two", 2],
     ["host-three", 3],
+    ["host-four", 4],
   ] as const) {
     const button = select(id);
+    if (players === 4) {
+      if (!peerMode) continue;
+      button.parentElement?.removeAttribute("hidden");
+    }
     button.addEventListener("click", () => {
       modePanel.inert = true;
       select("room-status").textContent = "Opening a crew room…";

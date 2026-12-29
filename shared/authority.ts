@@ -92,7 +92,7 @@ export function projectSeat(row: Row, state: Voyage, invites: string[] = []) {
   const choices = crewChoices(row, state);
   const intentions = state.crew.map((_, i) =>
     visibleIntent(
-      readCrewIntent(row.crew_signals[i]),
+      readCrewIntent(row.crew_signals[i], state.crew.length),
       state.phase,
       state.swimmer,
       state.acted,

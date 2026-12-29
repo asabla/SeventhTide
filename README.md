@@ -1,8 +1,8 @@
 # Seventh Tide
 
-Seventh Tide is a cooperative maritime horror card game for computer monitors and landscape phones. Salvage what you can from a sinking ship, then keep three sailors alive for seven tides. Each watch, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose. The final tide has two watches, and spare brace and risky supply routes are essential to survival.
+Seventh Tide is a cooperative maritime horror card game for computer monitors and landscape phones. Salvage what you can from a sinking ship, then keep the crew alive for seven tides. Each watch, choose who swims, play equipment or a crew action, and decide how much hull or warmth you can afford to lose. The final tide has two watches, and spare brace and risky supply routes are essential to survival.
 
-Play solo with two bots or invite one or two friends to join from their own devices.
+Play solo with two bots or invite up to three friends in the [browser-hosted edition](docs/peer/README.md). Each sailor has a private hand and a turn every watch.
 
 ![The Iron Maw approaches as Mara chooses between her equipment and crew actions](docs/images/woodcut-iron-maw.jpg)
 

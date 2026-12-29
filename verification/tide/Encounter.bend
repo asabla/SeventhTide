@@ -986,3 +986,20 @@ def manual_station_signal(version: Nat, hazard: LocalHazard, water: Bool, marked
       True{}
     case _ _ _ _ _:
       False{}
+
+# Four sailors split the same raft shelter. A spare pair warms all three on deck.
+def four_weather(tide: Nat, brace: Nat, blocked: Nat) -> RaftWeather:
+  weather_spare(Nat.sub(Nat.sub(brace, blocked), 1n), 1n+tide)
+
+def four_finish(hull: Nat, a: Nat, b: Nat, c: Nat, d: Nat, last: Bool) -> Tide.Outcome:
+  match d:
+    case 5n+_:
+      Tide.VoyageLost{}
+    case _:
+      Tide.finish(hull, Bool.or(fatal(a), Bool.or(fatal(b), fatal(c))), last)
+
+def full_exposure(tide: Nat) -> Nat:
+  match tide:
+    case 6n+_: 4n
+    case 4n+_: 3n
+    case _: 2n

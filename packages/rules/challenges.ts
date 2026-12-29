@@ -20,7 +20,7 @@ export const challenges = [
     counterSeed: 2697598659,
     identitySeed: 1366259934,
     course: "course-refuge",
-    objective: "Rescue all three with at most 3 cold each.",
+    objective: "Rescue the crew with at most 3 cold each.",
     description:
       "The lantern shoal offers shelter, but ration stocks are precious.",
   },

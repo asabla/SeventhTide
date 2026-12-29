@@ -448,9 +448,9 @@ function signal(c: Controller) {
       t.button(
         "target" + i,
         p.name,
-        across(i, 3, 169, starboard),
+        across(i, v.crew.length, 507 / v.crew.length, starboard),
         450,
-        160,
+        507 / v.crew.length - 9,
         () => {
           c.intent = {
             ...intent,

@@ -128,8 +128,8 @@ const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null;
 const integer = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
-const triple = (v: unknown): v is number[] =>
-  Array.isArray(v) && v.length === 3 && v.every((x) => integer(x, 0, 1000));
+const crewCounts = (v: unknown, count: number): v is number[] =>
+  Array.isArray(v) && v.length === count && v.every((x) => integer(x, 0, 1000));
 const shortText = (v: unknown): v is string =>
   typeof v === "string" && v.length <= 1000;
 export function parseJournal(raw: string): JournalEntry[] {
@@ -152,8 +152,8 @@ export function parseJournal(raw: string): JournalEntry[] {
           v.outcome !== "both") ||
         !integer(v.hull, 0, 5) ||
         !integer(v.watch, 1, 8) ||
-        !triple(v.cold) ||
-        !triple(v.ration) ||
+        !crewCounts(v.cold, v.roster.length) ||
+        !crewCounts(v.ration, v.roster.length) ||
         typeof v.channel !== "boolean" ||
         typeof v.prepared !== "boolean" ||
         !shortText(v.event) ||
@@ -277,7 +277,7 @@ export function journalSections(
           title: reportTitle(report),
           notes: [
             `${report.event} · ${report.choice}`,
-            `Hull ${report.hull}/5 · ${report.outcome === "rescued" ? "All three rescued" : "No sailor rescued"}.`,
+            `Hull ${report.hull}/5 · ${report.outcome === "rescued" ? (report.roster.length === 4 ? "All four rescued" : "All three rescued") : "No sailor rescued"}.`,
             ...(charter
               ? [
                   `${charter.name}: ${charter.status.toLowerCase()}. ${charter.detail}`,

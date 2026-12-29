@@ -70,7 +70,9 @@ export function courseReading(v: GameView, route: TideRoute) {
           ? "Crossing prepared"
           : route.breakdown.channelMarked
             ? "Mark safe channel"
-            : "All three survive");
+            : v.crew.length === 4
+              ? "All four survive"
+              : "All three survive");
   const price = [
     v.hull === f.hull
       ? (swimmer && supply ? "Hull " : "Hull holds at ") + f.hull

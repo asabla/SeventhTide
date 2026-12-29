@@ -148,7 +148,7 @@ export function debrief(
       ? ""
       : survivingCourses.length
         ? `A surviving course was available at settlement: ${survivingCourses.join(" / ")}.`
-        : "No legal course could save all three after the crew played.",
+        : "No legal course could save everyone after the crew played.",
     related: rescued
       ? preparation.slice(-3)
       : [...previous.slice(-2), ...relevant].slice(-3),

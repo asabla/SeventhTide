@@ -1,5 +1,6 @@
 import { mimicWarning } from "../mimic-reading.ts";
 import {
+  fourSeatPlace,
   BOARD_CENTER,
   WATCH_STEP,
   WATCH_FOOTER_Y,
@@ -224,10 +225,13 @@ export function sailors(c: Controller) {
   const comparing = c.panel === "choices";
   for (const p of v.crew) {
     const local = p.seat === v.me;
-    const place = sailorPlace(
-      local ? "local" : crew.indexOf(p) === 0 ? "left" : "right",
-      comparing || (!v.moves.length && v.plays.length > 2),
-    );
+    const place =
+      v.crew.length === 4 && !local
+        ? fourSeatPlace(crew.indexOf(p))
+        : sailorPlace(
+            local ? "local" : crew.indexOf(p) === 0 ? "left" : "right",
+            comparing || (!v.moves.length && v.plays.length > 2),
+          );
     const { w, h } = place;
     const plan =
       v.plays.find((play) => play.actor === p.seat)?.name ?? p.signal;

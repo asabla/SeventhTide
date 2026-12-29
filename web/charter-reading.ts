@@ -67,7 +67,9 @@ function resultDetail(
         : id === "warm-hands"
           ? result.cold.some((cold) => cold > 3)
             ? `${result.cold.flatMap((cold, i) => (cold > 3 ? [`${crew[i]?.name ?? "Sailor"} ${cold}`] : [])).join(", ")} cold · maximum 3 each.`
-            : "All three at 3 cold or less."
+            : crew.length === 4
+              ? "All four at 3 cold or less."
+              : "All three at 3 cold or less."
           : result.watch < 7
             ? "Voyage ended before the breakers."
             : !result.prepared

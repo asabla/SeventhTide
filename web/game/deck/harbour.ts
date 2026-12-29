@@ -1,3 +1,4 @@
+import { peerMode } from "../../room.ts";
 import { challengeInfo } from "@seventh-tide/rules";
 import type { Controller } from "./controller.ts";
 import { text, ink, redInk } from "./ink.ts";
@@ -13,12 +14,15 @@ export function port({ v, t }: Controller) {
     y: 102,
     w: 626,
     h: 204,
-    cache: JSON.stringify([title, charter?.name]),
+    cache: JSON.stringify([title, charter?.name, v.crew.length]),
     paint(g) {
       text(g, title, 0, 60, 619, 101, ink, "title", "left");
       text(
         g,
-        charter?.name ?? "Bring all three sailors through the final crossing.",
+        charter?.name ??
+          (v.crew.length === 4
+            ? "All four must survive. Keep 2 spare brace for warmth."
+            : "Bring all three sailors through the final crossing."),
         6,
         126,
         609,
@@ -55,26 +59,40 @@ export function harbourTools(c: Controller) {
     false,
     86,
   );
-  t.button(
-    "one",
-    "Invite one friend",
-    204,
-    626,
-    320,
-    () => void s.host(2),
-    false,
-    88,
-  );
-  t.button(
-    "two",
-    "Invite two friends",
-    541,
-    626,
-    321,
-    () => void s.host(3),
-    false,
-    88,
-  );
+  if (peerMode) {
+    for (let i = 0; i < 3; i++)
+      t.button(
+        "inviteCount" + i,
+        "Invite " + (i + 1) + (i === 0 ? " friend" : " friends"),
+        across(i, 3, 226, 373),
+        626,
+        218,
+        () => void s.host(i + 2),
+        false,
+        88,
+      );
+  } else {
+    t.button(
+      "one",
+      "Invite one friend",
+      204,
+      626,
+      320,
+      () => void s.host(2),
+      false,
+      88,
+    );
+    t.button(
+      "two",
+      "Invite two friends",
+      541,
+      626,
+      321,
+      () => void s.host(3),
+      false,
+      88,
+    );
+  }
   const items: [string, () => void][] = [
     ["Contracts", () => c.open("contracts")],
     ["Journal", () => c.open("history")],

@@ -118,7 +118,9 @@ interface RunOptions {
 
 export function sail(
   seed: number,
-  profile: Profile,
+  profile:
+    | Profile
+    | { name: string; players: 4; absent: number | undefined; helm: number },
   policy: Policy,
   options: RunOptions = {},
 ) {
@@ -141,11 +143,14 @@ export function sail(
 function sailFrom(
   seed: number,
   startState: Voyage,
-  profile: Profile,
+  profile:
+    | Profile
+    | { name: string; players: 4; absent: number | undefined; helm: number },
   policy: Policy,
   position: SailingPosition,
   { opening, course, decisions }: RunOptions = {},
 ): FinishedVoyage {
+  const bound = maxMoves + (profile.players === 4 ? 8 : 0);
   const { players, absent, name, helm } = profile;
   let { state, random, assisted } = position;
   const { history } = position;
@@ -162,7 +167,7 @@ function sailFrom(
         tide: state.tide,
         phase: state.phase,
       });
-    assert.ok(history.length < maxMoves, checkpoint());
+    assert.ok(history.length < bound, checkpoint());
     let seat: number = helm;
     let volunteers: number[] = [];
     if (state.phase === "cards") {
@@ -250,7 +255,7 @@ function sailFrom(
     history.push(...next.history);
     state = next.state;
   }
-  assert.ok(history.length <= maxMoves);
+  assert.ok(history.length <= bound);
   assert.equal(moves(state).length, 0);
   assert.deepEqual(history.reduce(play, startState), state);
   assert.equal(

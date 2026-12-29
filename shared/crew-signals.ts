@@ -41,7 +41,7 @@ export interface CrewIntent {
 export function canTarget(signal: CrewSignal) {
   return signal === "warm" || signal === "ration";
 }
-export function isCrewIntent(value: unknown): value is CrewIntent {
+export function isCrewIntent(value: unknown, size = 3): value is CrewIntent {
   if (
     typeof value !== "object" ||
     value === null ||
@@ -59,11 +59,11 @@ export function isCrewIntent(value: unknown): value is CrewIntent {
         typeof intent.target === "number" &&
         Number.isInteger(intent.target) &&
         intent.target >= 0 &&
-        intent.target <= 2))
+        intent.target < size))
   );
 }
-export function readCrewIntent(value: unknown): CrewIntent | null {
-  return isCrewIntent(value)
+export function readCrewIntent(value: unknown, size = 3): CrewIntent | null {
+  return isCrewIntent(value, size)
     ? value
     : isCrewSignal(value)
       ? { signal: value, position: "either", target: null }

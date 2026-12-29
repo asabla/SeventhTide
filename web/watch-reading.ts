@@ -76,7 +76,9 @@ export function watchDangerReading(
     detail: remaining
       ? `${remaining} ${remaining === 1 ? "play remains" : "plays remain"}.`
       : projection
-        ? "No course would save all three."
+        ? watch.warmthNeeded.length === 4
+          ? "No course would save all four."
+          : "No course would save all three."
         : "Every available course is fatal.",
     alternative: alternative
       ? remaining

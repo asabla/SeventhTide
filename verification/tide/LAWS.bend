@@ -998,3 +998,32 @@ law settled_safe_crew_at_cold_boundary_continues:
 law settled_safe_crew_at_cold_boundary_lands:
   for timber: Nat
   { Encounter.resolve_pair(Encounter.Effects{0n, 0n, 0n, 0n}, 1n+timber, 4n, 4n, 4n, True{}) == Encounter.Resolution{1n+timber, 4n, 4n, 4n, 0n, Tide.VoyageRescued{}} : Encounter.Resolution }
+
+law full_watch_deals_four_actions:
+  for later: Nat
+  { Progress.advance(Progress.FullBoarding{}, later, Tide.VoyageAdrift{}) == Progress.Continue{Progress.FourPlays{}, later} : Progress.Step }
+
+law fourth_sailor_is_required:
+  for hull: Nat
+  for a: Nat
+  for b: Nat
+  for c: Nat
+  for excess: Nat
+  for last: Bool
+  { Encounter.four_finish(hull, a, b, c, 5n+excess, last) == Tide.VoyageLost{} : Tide.Outcome }
+
+law four_safe_sailors_land:
+  for wood: Nat
+  { Encounter.four_finish(1n+wood, 4n, 4n, 4n, 4n, True{}) == Tide.VoyageRescued{} : Tide.Outcome }
+
+law one_spare_does_not_shelter_four:
+  { Encounter.four_weather(4n, 1n, 0n) == Encounter.Exposed{} : Encounter.RaftWeather }
+
+law two_spares_shelter_four:
+  for tide: Nat
+  for extra: Nat
+  { Encounter.four_weather(tide, 2n+extra, 0n) == Encounter.Sheltered{} : Encounter.RaftWeather }
+
+law full_crew_storm_peak:
+  for later: Nat
+  { Encounter.full_exposure(6n+later) == 4n : Nat }

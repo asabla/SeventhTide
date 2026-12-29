@@ -68,7 +68,9 @@ export function coursePrompt(v: GameView, route?: GameView["routes"][number]) {
   const title =
     route?.name ?? (choosing ? "Choose a course" : "Recommend to " + owner);
   const warning = noSurvivingCourse(v.routes)
-    ? "No course saves all three"
+    ? v.crew.length === 4
+      ? "No course saves all four"
+      : "No course saves all three"
     : "";
   const instruction = choosing
     ? v.me === v.helm

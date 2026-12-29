@@ -1,12 +1,14 @@
 import Base
 import ./Tide.bend as Tide
 
-# The crew has three seats. Each pending seat has a basic action.
+# Each pending seat has a basic action. The four-seat watch enters at FullBoarding.
 type Stage is Data:
   Salvage{}
   ChartSalvage{}
   Chart{}
   Boarding{}
+  FullBoarding{}
+  FourPlays{}
   ThreePlays{}
   TwoPlays{}
   OnePlay{}
@@ -83,6 +85,10 @@ def accepts(stage: Stage, action: Action) -> Bool:
       True{}
     case Boarding{} TakeLine{}:
       True{}
+    case FullBoarding{} TakeLine{}:
+      True{}
+    case FourPlays{} CrewAction{}:
+      True{}
     case ThreePlays{} CrewAction{}:
       True{}
     case TwoPlays{} CrewAction{}:
@@ -111,6 +117,10 @@ def fallback(stage: Stage) -> Action:
       SetCourse{}
     case Boarding{}:
       TakeLine{}
+    case FullBoarding{}:
+      TakeLine{}
+    case FourPlays{}:
+      CrewAction{}
     case ThreePlays{}:
       CrewAction{}
     case TwoPlays{}:
@@ -142,6 +152,10 @@ def remaining(stage: Stage, later: Nat) -> Nat:
     case Chart{}:
       6n+later_budget(later)
     case Boarding{}:
+      5n+later_budget(later)
+    case FullBoarding{}:
+      6n+later_budget(later)
+    case FourPlays{}:
       5n+later_budget(later)
     case ThreePlays{}:
       4n+later_budget(later)
@@ -190,6 +204,10 @@ def advance(stage: Stage, later: Nat, verdict: Tide.Outcome) -> Step:
     case Chart{}:
       Continue{Boarding{}, later}
     case Boarding{}:
+      Continue{ThreePlays{}, later}
+    case FullBoarding{}:
+      Continue{FourPlays{}, later}
+    case FourPlays{}:
       Continue{ThreePlays{}, later}
     case ThreePlays{}:
       Continue{TwoPlays{}, later}

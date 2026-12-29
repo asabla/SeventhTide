@@ -65,6 +65,7 @@ await test("intention flags are independent from volunteer and play state, and h
     isCrewIntent({ signal: "warm", position: "raft", target: 3 }),
     false,
   );
+  assert.ok(isCrewIntent({ signal: "warm", position: "raft", target: 3 }, 4));
   assert.equal(
     isCrewIntent({ signal: "warm", position: "bridge", target: 0 }),
     false,

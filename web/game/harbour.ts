@@ -4,19 +4,25 @@ import {
   professionRulesVersion,
   survivalRules,
   coldLimit,
+  fourSailorVersion,
   type CharacterId,
 } from "@seventh-tide/rules";
 
 export function rescueObjective(rulesVersion: number) {
   return {
-    destination: survivalRules({ rulesVersion })
-      ? "Reach the rescue cutter with all three sailors · Tide VII: breakers, then crossing"
-      : "Reach rescue with all three sailors · Seven tides",
+    destination:
+      rulesVersion === fourSailorVersion
+        ? "Bring all four sailors to the cutter · Tide VII: breakers, then crossing"
+        : survivalRules({ rulesVersion })
+          ? "Reach the rescue cutter with all three sailors · Tide VII: breakers, then crossing"
+          : "Reach rescue with all three sailors · Seven tides",
     failure: `At the end of each watch: 0 hull or any sailor at ${coldLimit}+ cold ends the voyage.`,
     action:
-      rulesVersion >= professionRulesVersion
-        ? "1 swimmer · 2 on raft · 1 play each per watch · Signature: 1 use · Profession: 2 uses per voyage"
-        : "1 swimmer · 2 on raft · 1 play each per watch · Signature: 1 use per voyage",
+      rulesVersion === fourSailorVersion
+        ? "1 swimmer · 3 on raft · 1 play each · 2 spare brace for warmth"
+        : rulesVersion >= professionRulesVersion
+          ? "1 swimmer · 2 on raft · 1 play each per watch · Signature: 1 use · Profession: 2 uses per voyage"
+          : "1 swimmer · 2 on raft · 1 play each per watch · Signature: 1 use per voyage",
   };
 }
 

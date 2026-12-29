@@ -191,9 +191,17 @@ export const characters: Readonly<Record<CharacterId, Character>> = {
 };
 
 export type { CharacterId };
-export type CrewRoster = readonly [CharacterId, CharacterId, CharacterId];
+export const fourSailorVersion = 35;
+export type Trio = readonly [CharacterId, CharacterId, CharacterId];
+export type CrewRoster = Trio | readonly [...Trio, CharacterId];
+export function withFourth(roster: CrewRoster): CrewRoster {
+  if (roster.length === 4) return roster;
+  const next = characterIds.find((id) => !roster.includes(id));
+  if (!next) throw new Error("No sailor available.");
+  return [...roster, next];
+}
 
-export const defaultRoster: CrewRoster = ["mara", "ivo", "nell"];
+export const defaultRoster: Trio = ["mara", "ivo", "nell"];
 
 export function isCharacterId(value: unknown): value is CharacterId {
   return typeof value === "string" && Object.hasOwn(characters, value);
@@ -212,8 +220,8 @@ export function isCrewRoster(
 ): value is CrewRoster {
   return (
     Array.isArray(value) &&
-    value.length === defaultRoster.length &&
-    new Set(value).size === defaultRoster.length &&
+    value.length === (version === fourSailorVersion ? 4 : 3) &&
+    new Set(value).size === value.length &&
     Array.from(value).every(
       (id: unknown) => isCharacterId(id) && canChooseCharacter(id, version),
     )

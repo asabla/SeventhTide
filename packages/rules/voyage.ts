@@ -67,6 +67,7 @@ import {
   characters,
   defaultRoster,
   expandedCrewVersion,
+  fourSailorVersion,
   isCrewRoster,
   rosterRulesVersion,
   signatureId,
@@ -130,13 +131,14 @@ export type RulesVersion =
   | typeof stormRulesVersion
   | typeof scoutRulesVersion
   | typeof counterRulesVersion
-  | typeof encounterIdentityVersion;
+  | typeof encounterIdentityVersion
+  | typeof fourSailorVersion;
 export function isRulesVersion(value: unknown): value is RulesVersion {
   return (
     typeof value === "number" &&
     Number.isInteger(value) &&
     value >= 1 &&
-    value <= rulesVersion
+    value <= fourSailorVersion
   );
 }
 
@@ -276,6 +278,11 @@ export function stormWatch(state: Pick<Voyage, "rulesVersion">) {
 export function baseExposure(state: Pick<Voyage, "rulesVersion" | "tide">) {
   return (
     swimmerCold +
+    Number(
+      state.rulesVersion === fourSailorVersion &&
+        state.tide >= 6 &&
+        state.tide < 8,
+    ) +
     Number(survivalRules(state) && state.tide >= stormWatch(state)) +
     Number((state.rulesVersion ?? 1) >= stormRulesVersion && state.tide === 8)
   );
@@ -304,12 +311,15 @@ export function routeRations(
     return 1;
   return 0;
 }
+function shelterCost(state: Pick<Voyage, "rulesVersion">) {
+  return state.rulesVersion === fourSailorVersion ? 2 : 1;
+}
 function ordinaryRaftRecovery(
   state: Pick<Voyage, "rulesVersion" | "guard" | "tide">,
   blocked = 0,
 ) {
   return survivalRules(state)
-    ? state.guard - blocked >= 1
+    ? state.guard - blocked >= shelterCost(state)
       ? 1
       : state.tide >= stormWatch(state)
         ? -1
@@ -937,7 +947,10 @@ export function start(
   version: number = rulesVersion,
   roster: CrewRoster = defaultRoster,
 ): Voyage {
-  if (!isRulesVersion(version))
+  if (
+    !isRulesVersion(version) ||
+    (version === fourSailorVersion && roster.length !== 4)
+  )
     throw new Error("Unsupported voyage rules version.");
   if (
     !isCrewRoster(roster, version) ||
@@ -979,7 +992,9 @@ export function start(
     ...(version >= 4 ? { rulesVersion: version } : {}),
     ...(version >= 3 ? { channelMarked: false } : {}),
     ...(version >= 19 ? { signaturesUsed: [] } : {}),
-    ...(version >= professionRulesVersion ? { professionUsed: [0, 0, 0] } : {}),
+    ...(version >= professionRulesVersion
+      ? { professionUsed: roster.map(() => 0) }
+      : {}),
     ...(version >= rosterRulesVersion
       ? { roster: [...roster] as CrewRoster }
       : {}),
@@ -1016,7 +1031,11 @@ export function start(
       ...(version >= survivalRulesVersion ? [outerBreakers] : []),
       version >= 3 ? answeringLight : finalTide,
     ],
-    log: ["The ship is going down. Two seats remain on the raft."],
+    log: [
+      roster.length === 4
+        ? "The ship is going down. Three seats remain on the raft."
+        : "The ship is going down. Two seats remain on the raft.",
+    ],
   };
 }
 
@@ -1652,7 +1671,7 @@ export function moves(s: Voyage): Move[] {
           Math.max(0, incoming - s.guard) +
           " hull after bracing." +
           (event === "The sheltered shoal"
-            ? " The lee shelters both raft sailors."
+            ? " The lee shelters the raft crew."
             : "") +
           (hullBenefit.caughtRation ? " Catch 1 ration for the swimmer." : "") +
           (hullBenefit.signalChannel
@@ -2396,7 +2415,7 @@ export function watchForecast(state: Voyage, publishEvent = true) {
     pressure,
     shelterTarget:
       pressure && survivalRules(position) && event !== "The sheltered shoal"
-        ? (pressure.braceable ? pressure.incoming : 0) + 1
+        ? (pressure.braceable ? pressure.incoming : 0) + shelterCost(position)
         : null,
     exposure: boarding
       ? baseExposure(position)
@@ -2451,7 +2470,7 @@ export function play(state: Voyage, moveId: string): Voyage {
       if (action === "spar" && !secured) cold(i, 1);
     });
     s.log.push("Salvaged " + move.name.toLowerCase() + ".");
-    if (s.deck) deal(s.deck, move.id, s.rulesVersion ?? 2);
+    if (s.deck) deal(s.deck, move.id, s.rulesVersion ?? 2, s.crew.length);
     s.phase =
       (s.rulesVersion ?? 1) >= navigationRulesVersion ? "chart" : "board";
   } else if (s.phase === "chart") {
@@ -2629,7 +2648,9 @@ export function play(state: Voyage, moveId: string): Voyage {
             : "Spare brace sheltered the raft crew."
           : result.raftCold > 0
             ? "The exposed raft crew took 1 cold each."
-            : "No spare brace. The raft crew could not recover warmth.",
+            : s.crew.length === 4
+              ? "Insufficient spare brace. The raft crew could not recover warmth."
+              : "No spare brace. The raft crew could not recover warmth.",
       );
     if (result.rigUsed)
       s.log.push(
@@ -2691,7 +2712,11 @@ export function play(state: Voyage, moveId: string): Voyage {
         );
       s.log.push(reasons.join(" "));
     } else if (outcome === "won") {
-      s.log.push("All three reached the rescue vessel.");
+      s.log.push(
+        s.crew.length === 4
+          ? "All four reached the rescue vessel."
+          : "All three reached the rescue vessel.",
+      );
     } else if (outcome === "recover") {
       s.guard = 0;
     } else {

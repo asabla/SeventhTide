@@ -105,11 +105,22 @@ export function harbour(c: Controller) {
       ...(editable ? { action: () => c.open("crew", i) } : {}),
       paint(g) {
         slip(g, w, h, false, editable);
-        picture(g, p.id + "-badge.webp", 11, 10, 110, 110);
-        text(g, p.name, 140, 38, 195, 43, ink, "title", "left");
-        text(g, role, w - 59, 34, 168, 26, redInk, "small", "right");
-        text(g, p.job, 140, 75, w - 195, 26, ink, "small", "left");
-        text(g, specialtiesLine, 140, 104, w - 195, 24, ink, "small", "left");
+        const badge = h - 20;
+        picture(g, p.id + "-badge.webp", 11, 10, badge, badge);
+        text(g, p.name, 140, h * 0.29, 195, h * 0.33, ink, "title", "left");
+        text(g, role, w - 59, h * 0.26, 168, 26, redInk, "small", "right");
+        text(g, p.job, 140, h * 0.57, w - 195, 26, ink, "small", "left");
+        text(
+          g,
+          specialtiesLine,
+          140,
+          h * 0.8,
+          w - 195,
+          24,
+          ink,
+          "small",
+          "left",
+        );
       },
     });
     if (invite && (!peer || !v.joinedSeats.includes(i)))
@@ -117,7 +128,7 @@ export function harbour(c: Controller) {
         "invite" + i,
         "Copy " + p.name + "’s invite",
         228,
-        454 + i * 103,
+        v.humans === 4 ? 423 + i * 96 : 454 + i * 103,
         362,
         () => void s.invite(i),
         false,
@@ -227,19 +238,20 @@ export function skills(c: Controller) {
   const { v, t } = c;
   t.label("skillTitle", "Crew skills", 720, 56, 670, 52);
   v.crew.forEach((p, i) => {
-    const x = across(i, 3, 421);
+    const width = v.crew.length === 4 ? 310 : 394;
+    const x = across(i, v.crew.length, width + 27);
     t.add({
       id: "skills" + i,
       x,
       y: 330,
-      w: 394,
+      w: width,
       h: 444,
       depth: true,
       paint: (g) =>
         portrait(
           g,
           p,
-          394,
+          width,
           444,
           p.role +
             " · " +
@@ -254,9 +266,9 @@ export function skills(c: Controller) {
         id: "plan" + i,
         x,
         y: 609,
-        w: 392,
+        w: width,
         h: 96,
-        paint: (g) => shadow(g, 392, 96),
+        paint: (g) => shadow(g, width, 96),
       });
     if (p.botRoles) {
       t.label(
@@ -264,7 +276,7 @@ export function skills(c: Controller) {
         "Water · " + botPlanLabel(p.botRoles.water, v.crew),
         x,
         590,
-        359,
+        width - 30,
         26,
         teal,
         true,
@@ -274,12 +286,12 @@ export function skills(c: Controller) {
         "Raft · " + botPlanLabel(p.botRoles.raft, v.crew),
         x,
         628,
-        359,
+        width - 30,
         26,
         teal,
         true,
       );
     } else if (p.signal)
-      t.label("flag" + i, p.signal, x, 590, 359, 23, gold, true);
+      t.label("flag" + i, p.signal, x, 590, width - 30, 23, gold, true);
   });
 }

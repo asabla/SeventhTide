@@ -37,6 +37,8 @@ jobs:
         run: npm run audit:landfall -- 4
       - name: All ordered crew assignments
         run: npm run audit:crew -- 32
+      - name: Four equal sailors and crew cover
+        run: npm run audit:four -- 12
       - name: Matched chart courses
         run: npm run audit:courses -- 8
       - name: Equipment retention and combinations

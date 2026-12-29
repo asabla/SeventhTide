@@ -1,3 +1,4 @@
+import { fourSailorVersion } from "@seventh-tide/rules";
 import {
   baseExposure,
   finales,
@@ -83,8 +84,12 @@ export function weatherOutlook(position: WeatherPosition) {
   const next = { ...position, tide: position.tide + 1 };
   const storm = stormWatch(position);
   const final = lastWatch(position);
-  const atChange = position.tide === storm || position.tide === final;
-  const beforeChange = next.tide === storm || next.tide === final;
+  const changes = (tide: number) =>
+    tide === storm ||
+    tide === final ||
+    (position.rulesVersion === fourSailorVersion && tide === 6);
+  const atChange = changes(position.tide);
+  const beforeChange = changes(next.tide);
   if (!atChange && !beforeChange) return null;
   const target = beforeChange ? next : position;
   const exposure = baseExposure(target);

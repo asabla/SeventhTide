@@ -63,7 +63,7 @@ const cards: Record<CardId, Card> = {
   kettle: {
     name: "Galley kettle",
     raft: {
-      text: "Pass the hot broth. Both raft sailors shed 1 cold. Spend 1 ration.",
+      text: "Pass the hot broth. All raft sailors shed 1 cold. Spend 1 ration.",
       raftCold: -1,
       food: -1,
     },
@@ -81,7 +81,7 @@ const cards: Record<CardId, Card> = {
       cold: -1,
     },
     water: {
-      text: "Pass the mitts aboard. Both raft sailors shed 1 cold.",
+      text: "Pass the mitts aboard. All raft sailors shed 1 cold.",
       raftCold: -1,
     },
   },
@@ -116,7 +116,7 @@ const cards: Record<CardId, Card> = {
       food: -1,
     },
     water: {
-      text: "Cling to the glass. Shed 2 cold. Both raft sailors take 1 cold.",
+      text: "Cling to the glass. Shed 2 cold. All raft sailors take 1 cold.",
       cold: -2,
       raftCold: 1,
     },
@@ -308,7 +308,12 @@ function draw(deck: Deck) {
   return card;
 }
 
-export function deal(deck: Deck, salvage: string, version: number) {
+export function deal(
+  deck: Deck,
+  salvage: string,
+  version: number,
+  sailors = 3,
+) {
   const bonus = salvageCard(salvage);
   const pile: CardId[] = [
     "line",
@@ -337,7 +342,7 @@ export function deal(deck: Deck, salvage: string, version: number) {
       "comb",
     );
   deck.draw = shuffledPile(deck, pile);
-  deck.hands = Array.from({ length: 3 }, () => [draw(deck), draw(deck)]);
+  deck.hands = Array.from({ length: sailors }, () => [draw(deck), draw(deck)]);
 }
 
 function heldCard(deck: Deck, actor: number, card: CardId) {

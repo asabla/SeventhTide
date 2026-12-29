@@ -1,6 +1,7 @@
 import type { RetryMode } from "../shared/voyage-retry.ts";
 import {
   isCrewRoster,
+  fourSailorVersion,
   isChallenge,
   challengeSeed,
   type ChallengeId,
@@ -40,7 +41,10 @@ export function parseSavedRun(saved: string): SavedRun {
   }
   const run: SavedRun = { seed: value.seed, history: value.history };
   if ("rulesVersion" in value) {
-    if (!isRulesVersion(value.rulesVersion))
+    if (
+      value.rulesVersion === fourSailorVersion ||
+      !isRulesVersion(value.rulesVersion)
+    )
       throw new Error("Invalid saved voyage.");
     run.rulesVersion = value.rulesVersion;
   }
