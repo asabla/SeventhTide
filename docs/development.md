@@ -223,3 +223,9 @@ git push origin origin/main:refs/heads/gh-pages
 If the push would discard changes, stop and inspect the branch history. To repeat a deployment, run **Publish Seventh Tide** on `gh-pages`. A manual run on another branch builds the artifact without deploying it.
 
 Run `npm run build:pages` to check the static entry points and their local references. Serve the result under any project path with HTTPS or localhost. Solo voyages use browser storage. The database and Node server are only needed for API rooms.
+
+## Browser rooms
+
+Run `npm run dev -- --mode pages` on localhost or serve `npm run build:pages` output over HTTPS. Choose a friend count. Send each person only their own link. Each friend chooses a sailor and selects Ready to sail. The host can then cast off. Keep the host tab open. Treat the host as trusted because that browser runs the full simulation.
+
+The default peer build sends encrypted introductions through the public EMQX test broker. The broker sees topics, connection addresses and timing. It can drop messages. Replace it with a broker you control for production. For example, set `VITE_SIGNAL_URL=wss://broker.example.org/mqtt` when you build. Use a broker that permits anonymous publish and subscribe on the per-seat topics. Never put secrets in Vite environment variables.

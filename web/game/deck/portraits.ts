@@ -70,6 +70,7 @@ export function harbour(c: Controller) {
   const { s, v, t } = c,
     lobby = v.mode === "lobby";
   port(c);
+  const peer = s.room?.id.startsWith("p-");
   const positions = ordersAtSea(v.crew.length);
   v.crew.forEach((p, i) => {
     const pos = positions[i];
@@ -85,7 +86,9 @@ export function harbour(c: Controller) {
         : i === v.me
           ? "YOU"
           : v.joinedSeats.includes(i)
-            ? "JOINED"
+            ? peer
+              ? "READY"
+              : "JOINED"
             : "OPEN SEAT"
       : i === 0
         ? "YOU"
@@ -109,7 +112,7 @@ export function harbour(c: Controller) {
         text(g, specialtiesLine, 140, 104, w - 195, 24, ink, "small", "left");
       },
     });
-    if (invite)
+    if (invite && (!peer || !v.joinedSeats.includes(i)))
       t.button(
         "invite" + i,
         "Copy " + p.name + "’s invite",
@@ -122,7 +125,19 @@ export function harbour(c: Controller) {
       );
   });
   if (lobby) {
-    if (
+    if (peer && v.me !== 0 && !v.joinedSeats.includes(v.me))
+      t.button(
+        "ready",
+        "Ready to sail",
+        235,
+        252,
+        360,
+        () => void s.launch(),
+        true,
+        85,
+      );
+    else if (
+      (!peer || v.joinedSeats.length >= v.humans) &&
       (v.me === 0 || v.me === v.helm) &&
       (!v.departureMode || v.joinedSeats.length >= v.humans)
     )

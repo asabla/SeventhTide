@@ -167,6 +167,7 @@ export class VoyageSession {
   subscribe(listener: () => void) {
     this.listener = listener;
     if (this.room) {
+      window.addEventListener("voyage:update", this.onVisible);
       void this.refresh();
       this.timer = window.setInterval(() => void this.refresh(), 2300);
       document.addEventListener("visibilitychange", this.onVisible);
@@ -180,6 +181,7 @@ export class VoyageSession {
     if (/^#[\w-]{43}$/.test(location.hash)) location.reload();
   };
   dispose() {
+    window.removeEventListener("voyage:update", this.onVisible);
     window.clearInterval(this.timer);
     document.removeEventListener("visibilitychange", this.onVisible);
     window.removeEventListener("hashchange", this.onHash);
@@ -250,6 +252,7 @@ export class VoyageSession {
       this.apply(next);
       if (hadError) this.changed();
     } catch (error) {
+      if (error instanceof Error && error.name === "Joining") return;
       this.fail(error);
     } finally {
       this.updating = false;

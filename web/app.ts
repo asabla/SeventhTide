@@ -2539,6 +2539,7 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
               : "Invite pending";
     if (label && label.textContent !== text) label.textContent = text;
   }
+  const peer = snapshot.id.startsWith("p-");
   const waiting = snapshot.joinedSeats.length < snapshot.players;
   const prompt = select("instruction");
   const helm = snapshot.crew[snapshot.helmSeat]?.name;
@@ -2546,19 +2547,27 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
     ? waiting
       ? snapshot.sameCrew
         ? "Your friends can join from the last voyage."
-        : "Share a private link with each friend. Friends can join after you begin."
+        : peer
+          ? "Share each private link. Wait for every sailor to be ready."
+          : "Share a private link with each friend. Friends can join after you begin."
       : "Your crew is ready. You choose the salvage."
     : host
       ? `${helm} is at the helm and chooses salvage.`
       : `You’ll play ${snapshot.crew[snapshot.seat]?.name}. ${helm} is at the helm and chooses salvage.`;
   if (prompt.textContent !== text) prompt.textContent = text;
-  launchButton.hidden = !host && !atHelm;
-  launchButton.textContent = waiting
-    ? snapshot.departureMode
-      ? "Waiting for friends"
-      : "Begin with open seats"
-    : "Begin voyage";
-  if (snapshot.departureMode && waiting)
+  launchButton.hidden =
+    !host && !atHelm && (!peer || snapshot.joinedSeats.includes(snapshot.seat));
+  launchButton.textContent =
+    peer && !host
+      ? "Ready to sail"
+      : peer && waiting
+        ? "Waiting for friends"
+        : waiting
+          ? snapshot.departureMode
+            ? "Waiting for friends"
+            : "Begin with open seats"
+          : "Begin voyage";
+  if ((snapshot.departureMode || (peer && host)) && waiting && (!peer || host))
     launchButton.setAttribute("disabled", "");
   else if (!sending) launchButton.removeAttribute("disabled");
 }
@@ -2723,6 +2732,7 @@ if (room) {
   showPlayMode();
   select("heading").textContent = "Joining the crew";
   void refreshRoom();
+  window.addEventListener("voyage:update", () => void refreshRoom());
   window.setInterval(() => void refreshRoom(), 2500);
   document.addEventListener("visibilitychange", () => void refreshRoom());
   window.addEventListener("pageshow", (event) => {

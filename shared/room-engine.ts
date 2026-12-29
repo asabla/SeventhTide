@@ -71,7 +71,6 @@ export function reduceRoom(room: Row, seat: number, action: Order): Row {
       crew_revision: room.crew_revision + 1,
     };
   }
-  requireOrder(room.joined_mask & bit);
   if (action === "presence") return room;
   if (action === "launch") {
     requireOrder(
@@ -100,6 +99,7 @@ export function reduceRoom(room: Row, seat: number, action: Order): Row {
     requireOrder(isCrewRoster(roster, room.rules_version));
     return { ...room, roster, crew_revision: room.crew_revision + 1 };
   }
+  requireOrder(room.joined_mask & bit);
   requireOrder(room.crew_launched);
   const state = replay(room);
   requireOrder(state.phase !== "lost" && state.phase !== "won");
