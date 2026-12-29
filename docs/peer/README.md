@@ -38,6 +38,8 @@ Tap **Sound** or the ship’s bell to toggle audio. Press **M** while playing or
 - **Leave crew** takes a guest back to the harbour. The private link still works while the host has the voyage.
 - The browser host can select **Pause or end voyage**. **Pause and leave** keeps the save for **Return to crew**. **End for everyone** asks for confirmation before removing the save. Connected guests receive an end notice. A disconnected guest cannot receive that notice or rejoin an ended voyage.
 
+[Sound on the raft](voyage-sound.jpg) · [Muted on a landscape phone](voyage-muted.jpg) · [Solo exit confirmation](voyage-exit.jpg)
+
 ## Change hosts
 
 In an active online voyage, open **Menu → Pause or end voyage → Pass hosting**. Select a connected friend and confirm. Only do this with a trusted friend. Their browser receives the deal, all seat links and the full history. The friend takes the helm. Each player keeps their sailor, hand and original link. Keep both tabs open until the table returns. The new host can use crew cover if you leave.
