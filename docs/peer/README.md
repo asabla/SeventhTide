@@ -30,9 +30,17 @@ Open the static game once while online. Allow the game to finish downloading bef
 
 The offline copy contains only public game files. Saves stay in the current browser profile. Online introductions and relays still need a network. An installed copy can have a separate storage area from a regular tab.
 
+## Sound and leaving a voyage
+
+Tap **Sound** or the ship’s bell to toggle audio. Press **M** while playing or reading a book. **Menu → Sound & motion** adjusts the mix. **Esc** cancels a selection or closes an open page. With no selection, it opens the menu.
+
+- **End solo voyage** discards the current run after confirmation. The crew, charter and journal stay.
+- **Leave crew** takes a guest back to the harbour. The private link still works while the host has the voyage.
+- The browser host can select **Pause or end voyage**. **Pause and leave** keeps the save for **Return to crew**. **End for everyone** asks for confirmation before removing the save. Connected guests receive an end notice. A disconnected guest cannot receive that notice or rejoin an ended voyage.
+
 ## Change hosts
 
-In an active online voyage, open **Logbook → Return to harbour → Pass hosting**. Select a connected friend and confirm. Only do this with a trusted friend. Their browser receives the deal, all seat links and the full history. The friend takes the helm. Each player keeps their sailor, hand and original link. Keep both tabs open until the table returns. The new host can use crew cover if you leave.
+In an active online voyage, open **Menu → Pause or end voyage → Pass hosting**. Select a connected friend and confirm. Only do this with a trusted friend. Their browser receives the deal, all seat links and the full history. The friend takes the helm. Each player keeps their sailor, hand and original link. Keep both tabs open until the table returns. The new host can use crew cover if you leave.
 
 The receiving browser stores an inactive copy first. After it acknowledges that write, the original host replaces its saved game with a receipt and releases the copy. If activation is interrupted, reopen both seats in their original browser profiles. The matching receipt lets those two browsers finish the handoff. If the original host disappears before arranging a transfer, play pauses until that browser returns. Manual connections keep the original host.
 

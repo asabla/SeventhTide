@@ -9,7 +9,7 @@ import { chart, salvage } from "./outfit.ts";
 import { chosen } from "./play.ts";
 import { ending } from "./crossing.ts";
 import { book } from "./book.ts";
-import { audioSettings, toggleAudio } from "../../sound.ts";
+import { audioSettings } from "../../sound.ts";
 import { gold, danger, ink, ivory, text, wrap, redInk } from "./ink.ts";
 import { recover } from "./recover.ts";
 
@@ -24,9 +24,11 @@ function render(c: Controller) {
     const practice = drill ? v.practice : undefined;
     const title = practice
       ? (practice.verdict ?? "Watch complete")
-      : v.error
-        ? "Cannot join this crew"
-        : "Joining the crew…";
+      : s.crewEnded
+        ? "Voyage ended"
+        : v.error
+          ? "Cannot join this crew"
+          : "Joining the crew…";
     t.add({
       id: "reviewScreen",
       x: 355,
@@ -93,14 +95,17 @@ function render(c: Controller) {
         93,
       );
     } else {
-      if (v.error)
+      if (v.error && !s.crewEnded)
         t.button(
           "retry",
           "Try again",
           205,
           253,
           309,
-          () => void s.refresh(),
+          () => {
+            if (s.room?.id.startsWith("p-")) location.reload();
+            else void s.refresh();
+          },
           true,
           82,
         );
@@ -118,8 +123,8 @@ function render(c: Controller) {
   else if (v.mode === "chart") chart(c);
   else if (v.mode === "salvage") salvage(c);
   else if (v.mode === "recover") recover(c);
-  if (afloat && !payment) belongings(c);
-  else if (!afloat)
+  if (afloat) belongings(c, Boolean(payment));
+  else {
     t.add({
       id: "logbook",
       cache: "log",
@@ -146,22 +151,29 @@ function render(c: Controller) {
         g.fill();
         g.fillStyle = "#c43423";
         g.fillRect(55, 24, 6, 25);
-        text(g, "Logbook", 132, 40, 107, 27, ivory, "small");
+        text(g, "Menu", 132, 40, 107, 30, ivory, "small");
       },
     });
-  if (v.mode === "setup" || v.mode === "lobby") {
     const on = audioSettings().enabled;
-    t.button("bell", on ? "Sound on" : "Sound off", 1311, 137, 198, () => {
-      toggleAudio();
-      c.draw();
-    });
+    t.button(
+      "bell",
+      on ? "Sound on" : "Sound off",
+      1310,
+      143,
+      198,
+      () => c.toggleSound(),
+      false,
+      82,
+    );
   }
+  if (!c.panel && !c.selected && !v.busy) t.back = () => c.open("log");
   if (!c.selected && !c.panel) c.director.feedback(v);
   if (c.panel && !payment) book(c);
   if (v.busy) t.modal();
   if (
     !c.panel &&
     !v.busy &&
+    !s.crewEnded &&
     manualMode() &&
     (v.mode === "join" ||
       (v.mode === "lobby" && v.me === 0 && v.joinedSeats.length < v.humans))
@@ -192,7 +204,7 @@ function render(c: Controller) {
     t.add({
       id: "notice",
       x: 720,
-      y: 323,
+      y: c.panel ? 665 : 323,
       w: 1050,
       h: 46,
       paint: (g) => {

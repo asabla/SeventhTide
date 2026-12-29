@@ -1,3 +1,4 @@
+import { audioSettings } from "../../sound.ts";
 import { rigs } from "@seventh-tide/rules";
 import type { Controller } from "../deck/controller.ts";
 import {
@@ -302,16 +303,18 @@ export function prop(
   x: number,
   y: number,
   big = false,
+  action = () => c.open(id),
+  width = 134,
 ) {
   const d = big ? 136 : 72,
-    w = big ? 230 : 134;
+    w = big ? 230 : width;
   c.t.add({
     id,
     x,
     y,
     w,
     h: d + 44,
-    action: () => c.open(id),
+    action,
     paint(g) {
       g.shadowBlur = 9;
       g.shadowOffsetY = 6;
@@ -340,7 +343,7 @@ export function prop(
     },
   });
 }
-export function belongings(c: Controller) {
+export function belongings(c: Controller, payment: boolean) {
   const { v, t } = c;
   t.add({
     id: "condition",
@@ -377,13 +380,30 @@ export function belongings(c: Controller) {
         text(g, rigs[v.rig].name, 28, 111, 235, 23, gold, "body", "left");
     },
   });
-  prop(c, "log", "Logbook", "mast-entries.webp", 1328, 84);
-  prop(c, "notes", "Watch notes", "mast-rules.webp", 1180, 84);
+  // Keep the sound and menu slots fixed when signals appear or disappear.
+  const header = (
+    id: Parameters<Controller["open"]>[0],
+    label: string,
+    art: string,
+    slot: number,
+    action?: () => void,
+  ) => prop(c, id, label, art, 1356 - slot * 118, 80, false, action, 112);
+  const on = audioSettings().enabled;
+  header("log", "Menu", "mast-entries.webp", 0);
+  header(
+    "sound",
+    on ? "Sound on" : "Sound off",
+    on ? "mast-bell.webp" : "mast-bell-muted.webp",
+    1,
+    () => c.toggleSound(),
+  );
+  if (payment) return;
+  header("notes", "Watch notes", "mast-rules.webp", 2);
   if (
     v.online &&
     (v.mode === "board" || (v.mode === "cards" && !v.acted.includes(v.me)))
   )
-    prop(c, "signals", "Signals", "mast-pennant.webp", 1032, 84);
+    header("signals", "Signals", "mast-pennant.webp", 3);
   if (v.assistSeats.length || v.helmAway)
     prop(c, "assist", "Crew cover", "mast-invites.webp", 386, 84);
 }

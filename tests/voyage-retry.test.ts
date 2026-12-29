@@ -115,3 +115,47 @@ await test("early charter loss retries exactly and a fresh deal explicitly drops
     "lost",
   );
 });
+
+await test("ending an unfinished solo voyage returns to setup across reloads without scoring a loss", (t) => {
+  const prior: SavedRun = {
+    rulesVersion,
+    roster: ["ivo", "nell", "mara"],
+    seed: 1,
+    begun: true,
+    runId: crypto.randomUUID(),
+    history: ["spar", "course-refuge"],
+  };
+  const storage = new Map([
+    ["seventh-tide-v1", JSON.stringify(prior)],
+    ["seventh-tide-audio-v1", "preserve"],
+  ]);
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    },
+  });
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: { search: "" },
+  });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "localStorage");
+    Reflect.deleteProperty(globalThis, "location");
+  });
+  const session = new VoyageSession();
+  assert.equal(session.setup, false);
+  assert.equal(session.state.phase, "board");
+  session.restart();
+  assert.equal(session.setup, true);
+  const restored = new VoyageSession();
+  assert.equal(restored.setup, true);
+  assert.deepEqual(restored.roster, prior.roster);
+  assert.equal(restored.journal.length, 0);
+  assert.notEqual(
+    parseSavedRun(storage.get("seventh-tide-v1") ?? "").runId,
+    prior.runId,
+  );
+  assert.equal(storage.get("seventh-tide-audio-v1"), "preserve");
+});

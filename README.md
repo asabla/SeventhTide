@@ -18,7 +18,7 @@ mise exec -- npm run build
 mise exec -- env DATABASE_URL= npm start
 ```
 
-Open [127.0.0.1:4173](http://127.0.0.1:4173) and choose **Solo voyage**. Solo voyages save in the browser. Use landscape orientation on a phone. For the accessible ledger, press F2 or open it from the Logbook. The empty database variable ensures solo play works even if your shell has a previous multiplayer configuration. To invite friends, start the server with PostgreSQL. [Host a crew voyage](docs/hosting.md)
+Open [127.0.0.1:4173](http://127.0.0.1:4173) and choose **Solo voyage**. Solo voyages save in the browser. Use landscape orientation on a phone. For the accessible ledger, press F2 or open it from **Menu**. The empty database variable ensures solo play works even if your shell has a previous multiplayer configuration. To invite friends, start the server with PostgreSQL. [Host a crew voyage](docs/hosting.md)
 
 ## Guides
 

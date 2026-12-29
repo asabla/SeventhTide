@@ -11,6 +11,8 @@ import { seaState } from "../weather-plan.ts";
 import { selectionCue, voyageCues } from "../audio-plan.ts";
 import {
   playCue,
+  toggleAudio,
+  type Cue,
   playVoyageCues,
   setSeaAtmosphere,
   setPursuitAmbiance,
@@ -34,6 +36,7 @@ type Panel =
   | "fatal"
   | "watch"
   | "restart"
+  | "endCrew"
   | "handoff"
   | "assist"
   | "rules"
@@ -58,7 +61,7 @@ export class Controller {
   constructor(stage: Stage, render: (c: Controller) => void) {
     this.stage = stage;
     this.render = render;
-    this.t = new Table(stage);
+    this.t = new Table(stage, () => this.toggleSound());
     this.director = new Director(this.t);
     this.v = this.project();
     try {
@@ -178,6 +181,10 @@ export class Controller {
     this.t.begin();
     this.render(this);
     this.t.end();
+  }
+  toggleSound(cue?: Cue) {
+    toggleAudio(cue);
+    this.draw();
   }
   select(id: string) {
     const sound = selectionCue(this.v, this.selected, id);
