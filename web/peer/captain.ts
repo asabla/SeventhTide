@@ -34,7 +34,34 @@ export class Captain {
     return this.log.room.helm_seat;
   }
   private retired = false;
+  private onLastGuest?: () => void;
   private preparing?: { link: Link; ticket: string; ready: () => void };
+  // End in the same queue as orders and handoffs. A pending write must never
+  // recreate an abandoned room, and a failed deletion must leave it playable.
+  async end(remove: (id: string) => Promise<void>) {
+    await this.serialize(async () => {
+      if (this.retired) throw new TurnConflict("Hosting has moved.");
+      const { room } = this.log;
+      const phase = replay(room).phase;
+      if (phase === "won" || phase === "lost")
+        throw new TurnConflict("This voyage has finished.");
+      await remove(room.id);
+      this.retired = true;
+      for (const link of this.guests.values()) link.send({ ended: room.id });
+    });
+    // Guests close their channels on receipt. Wait outside the queue so leave()
+    // can run before navigation closes our end of the connection.
+    if (this.guests.size)
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          delete this.onLastGuest;
+          resolve();
+        };
+        const timer = setTimeout(finish, 1500);
+        this.onLastGuest = finish;
+      });
+  }
   transfer(
     seat: number,
     retire: (ticket: string, token: string) => Promise<void>,
@@ -105,6 +132,7 @@ export class Captain {
   leave(seat: number) {
     return this.serialize(async () => {
       this.guests.delete(seat);
+      if (!this.guests.size) this.onLastGuest?.();
       if (this.retired) return;
       const { room } = this.log;
       if (!room.crew_launched && room.joined_mask & (1 << seat))

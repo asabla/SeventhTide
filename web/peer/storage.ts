@@ -1,4 +1,4 @@
-import { get, set, createStore, update } from "idb-keyval";
+import { get, set, del, createStore, update } from "idb-keyval";
 import type { Room } from "../room.ts";
 import type { Logbook } from "./captain.ts";
 import {
@@ -11,6 +11,9 @@ import { isCrewRoster } from "@seventh-tide/rules";
 export const storageKey = (id: string) => "seventh-tide-peer-" + id;
 
 const store = createStore("seventh-tide-host", "voyages");
+export function removeVoyage(id: string) {
+  return del(storageKey(id), store);
+}
 export function save(log: Logbook) {
   return set(storageKey(log.room.id), log, store);
 }

@@ -17,6 +17,7 @@ import { isSnapshot } from "../snapshot.ts";
 import type { RetryMode } from "../../shared/voyage-retry.ts";
 import {
   save,
+  removeVoyage,
   restore,
   stage,
   activate,
@@ -77,6 +78,7 @@ async function join(room: Room) {
   const replies = new Map<string, (ok: boolean) => void>();
   let delivery: (() => void) | undefined;
   let closed = false;
+  let ended = false;
   const servers = manual ? [] : () => iceServers(import.meta.env.VITE_TURN_URL);
   // After a dropped commit, only the matching staged browser can activate.
   // This rendezvous carries the receipt alone, never the saved deal.
@@ -110,7 +112,16 @@ async function join(room: Room) {
     else delivery = stop;
   }
   function receive(link: Link, data: unknown) {
+    if (closed) return;
     if (data && typeof data === "object") {
+      if (link === guest && "ended" in data && data.ended === room.id) {
+        ended = true;
+        view = undefined;
+        for (const resolve of replies.values()) resolve(false);
+        disconnect();
+        update();
+        return;
+      }
       if (
         "prepare" in data &&
         typeof data.prepare === "string" &&
@@ -208,16 +219,15 @@ async function join(room: Room) {
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) location.reload();
   });
-  window.addEventListener(
-    "pagehide",
-    () => {
-      closed = true;
-      for (const stop of closes) stop();
-      broker.close();
-    },
-    { once: true },
-  );
+  function disconnect() {
+    if (closed) return;
+    closed = true;
+    for (const stop of closes) stop();
+    broker.close();
+  }
+  window.addEventListener("pagehide", disconnect, { once: true });
   return async (action?: Order) => {
+    if (ended) throw new CrewEnded();
     const read = !action || action === "presence" || action === "seat";
     if (captain)
       return read ? captain.view() : captain.run(captain.seat, action);
@@ -231,7 +241,9 @@ async function join(room: Room) {
     const timer = setTimeout(() => replies.get(id)?.(false), 9000);
     try {
       guest.send({ id, order: action === "launch" ? "seat" : action });
-      if (!(await promise) || !view)
+      const accepted = await promise;
+      if (ended) throw new CrewEnded();
+      if (!accepted || !view)
         throw new TurnConflict("Check the latest watch and choose again.");
       return view;
     } finally {
@@ -239,6 +251,12 @@ async function join(room: Room) {
       replies.delete(id);
     }
   };
+}
+class CrewEnded extends Error {
+  constructor() {
+    super("The host ended the voyage.");
+    this.name = "CrewEnded";
+  }
 }
 export class Joining extends Error {
   constructor() {
@@ -252,6 +270,11 @@ export async function turn(room: Room, action?: Order) {
   return (await active)(action);
 }
 let owner: Captain | undefined;
+export async function endVoyage(room: Room) {
+  if (!owner || owner.view().id !== room.id)
+    throw new Error("Only the current host can end this voyage.");
+  await owner.end(removeVoyage);
+}
 export async function transfer(seat: number) {
   if (!owner || manualMode())
     throw new Error("Only the connected host can pass this voyage.");
