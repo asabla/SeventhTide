@@ -104,3 +104,48 @@ await test("a failed release leaves one live host and a disconnected sailor cann
   await c.run(0, { moveId: "spar", expectedRevision: 0 });
   assert.equal(c.view().revision, 1);
 });
+
+await test("ending a crew serializes with orders and removes only its own save", async () => {
+  const { removeVoyage } = await import("../web/peer/storage.ts");
+  const { c, log, keys } = crew();
+  const host = { id: log.room.id, token: keys[0] };
+  const other = crew();
+  const sent: unknown[] = [];
+  c.connect(1, { close: () => assert.fail(), send: (m) => sent.push(m) });
+  await save(log);
+  await save(other.log);
+  await assert.rejects(c.end(fail), /quota/);
+  assert.deepEqual(await restore(host), log);
+  assert.equal(sent.length, 1);
+  const started = c.run(0, { moveId: "spar", expectedRevision: 0 });
+  const ending = c.end(removeVoyage);
+  const late = c.run(0, "presence");
+  await started;
+  await assert.rejects(late);
+  await assert.rejects(c.end(removeVoyage));
+  await c.leave(1);
+  await ending;
+  assert.deepEqual(sent.at(-1), { ended: host.id });
+  assert.equal(await restore(host), undefined);
+  assert.deepEqual(
+    await restore({ id: other.log.room.id, token: other.keys[0] }),
+    other.log,
+  );
+});
+
+await test("an unresponsive guest cannot hold the host in an ended voyage", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { c } = crew();
+  c.connect(1, { close: () => assert.fail(), send: () => {} });
+  let returned = false;
+  const ending = c
+    .end(() => Promise.resolve())
+    .then(() => {
+      returned = true;
+    });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(returned, false);
+  t.mock.timers.runAll();
+  await ending;
+  assert.equal(returned, true);
+});
