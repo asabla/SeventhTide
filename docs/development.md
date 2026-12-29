@@ -207,3 +207,19 @@ when the exact recorded position is required.
 This fixture loader is generated after the build and must not be deployed.
 A fresh build removes it. It contains only deterministic sample history,
 never a live shared room or another player's private cards.
+
+## Host on GitHub Pages
+
+Select **GitHub Actions** under **Settings → Pages**. Only `gh-pages` can deploy. The branch tracks released source commits. The workflow builds the game there and publishes only `web/dist`. A push to `main` does not publish a release.
+
+To publish a release, fetch `main`, check that its latest commit has passed CI, then advance `gh-pages` to that commit.
+
+```sh
+git fetch origin main
+gh run list --branch main --commit "$(git rev-parse origin/main)"
+git push origin origin/main:refs/heads/gh-pages
+```
+
+If the push would discard changes, stop and inspect the branch history. To repeat a deployment, run **Publish Seventh Tide** on `gh-pages`. A manual run on another branch builds the artifact without deploying it.
+
+Run `npm run build:pages` to check the static entry points and their local references. Serve the result under any project path with HTTPS or localhost. Solo voyages use browser storage. The database and Node server are only needed for API rooms.
