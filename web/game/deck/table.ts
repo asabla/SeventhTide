@@ -112,7 +112,7 @@ export class Table {
     | undefined;
   private events = new AbortController();
   back = () => {};
-  constructor(stage: Stage) {
+  constructor(stage: Stage, toggleSound: () => void) {
     const { canvas, pointer } = stage;
     const opts = { signal: this.events.signal };
     const hit = (p: Point) =>
@@ -201,6 +201,11 @@ export class Table {
         if (document.querySelector<HTMLElement>("#orientation")?.offsetHeight)
           return;
         if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+        if (e.key.toLowerCase() === "m" && !e.isComposing) {
+          e.preventDefault();
+          toggleSound();
+          return;
+        }
         if (e.key === "Escape") {
           this.grip = undefined;
           this.back();

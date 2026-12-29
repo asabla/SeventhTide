@@ -15,12 +15,7 @@ import {
   canTarget,
   type CrewIntent,
 } from "../../../shared/crew-signals.ts";
-import {
-  audioSettings,
-  toggleAudio,
-  setAudioLevel,
-  playCue,
-} from "../../sound.ts";
+import { audioSettings, setAudioLevel, playCue } from "../../sound.ts";
 import { buoyClueCue } from "../audio-plan.ts";
 import { tableWatch } from "../table-reading.ts";
 import { across } from "./table.ts";
@@ -140,13 +135,24 @@ function options(c: Controller) {
     ],
   ];
   if (v.mode !== "setup") {
-    items.push(["Voyage entries", () => c.open("archive")]);
+    if (v.practice) items.push(["Leave practice", () => s.endPractice()]);
+    else if (v.mode === "won" || v.mode === "lost" || v.mode === "join")
+      items.push(["Return to harbour", () => s.restart()]);
+    else
+      items.push([
+        s.hosting
+          ? "Pause or end voyage"
+          : v.online
+            ? "Leave crew"
+            : "End solo voyage",
+        () => c.open("restart"),
+      ]);
+    if (v.mode !== "join" && v.mode !== "lobby")
+      items.push(["Voyage entries", () => c.open("archive")]);
     if (v.course) items.push(["Chart", () => c.open("chart")]);
     if (v.receipt) items.push(["Last watch", () => c.open("watch")]);
     if (v.hand.length && v.mode !== "lobby" && v.mode !== "join")
       items.push(["Inspect equipment", () => c.open("equipment")]);
-    if (v.practice) items.push(["Leave practice", () => s.endPractice()]);
-    else items.push(["Return to harbour", () => c.open("restart")]);
     for (const seat of v.invites)
       items.push([
         "Copy " + v.crew[seat]?.name + "’s invite",
@@ -157,7 +163,12 @@ function options(c: Controller) {
   spread(
     t,
     ["Contents", "The ship’s log"],
-    atSea ? ["This voyage", "On watch"] : ["At the harbour", "Seventh Tide"],
+    atSea
+      ? [
+          "This voyage",
+          v.mode === "lobby" || v.mode === "join" ? "Crew room" : "On watch",
+        ]
+      : ["At the harbour", "Seventh Tide"],
     (g) => {
       if (!atSea) {
         vignette(g, starboard, 312, 455);
@@ -206,11 +217,9 @@ function mixer(c: Controller) {
   const settings = audioSettings();
   const channels = ["effects", "atmosphere", "music"] as const;
   spread(t, ["Settings", "Sound & motion"], ["Mixer", "Levels"], (g) => {
-    const bell = toolPrint("bell-raft.webp");
-    if (bell) printTool(g, bell, port - 139, 193, 278, 194);
     text(
       g,
-      settings.enabled ? "Sound on" : "Sound off",
+      settings.enabled ? "Sound on  ·  M to mute" : "Sound off  ·  M to enable",
       port,
       417,
       column,
@@ -259,16 +268,25 @@ function mixer(c: Controller) {
       }
     });
   });
+  t.add({
+    id: "mixerBell",
+    x: port,
+    y: 290,
+    w: 300,
+    h: 202,
+    action: () => c.toggleSound(),
+    paint(g) {
+      const bell = toolPrint("bell-raft.webp");
+      if (bell) printTool(g, bell, 11, 4, 278, 194);
+    },
+  });
   t.button(
     "sound",
     settings.enabled ? "Mute" : "Enable sound",
     port,
     477,
     369,
-    () => {
-      toggleAudio();
-      c.draw();
-    },
+    () => c.toggleSound(),
     !settings.enabled,
     76,
   );
@@ -369,9 +387,10 @@ export function notes(c: Controller) {
   pages(c, pagesOfNotes);
   const cue = buoyClueCue(v.clue);
   if (cue)
-    t.button("hear", "Hear clue", 489, 729, 174, () =>
-      audioSettings().enabled ? playCue(cue) : toggleAudio(cue),
-    );
+    t.button("hear", "Hear clue", 489, 729, 174, () => {
+      if (audioSettings().enabled) playCue(cue);
+      else c.toggleSound(cue);
+    });
 }
 function signal(c: Controller) {
   const { t, v, s } = c;
@@ -866,69 +885,109 @@ export function book(c: Controller) {
       break;
     }
     case "restart":
+    case "endCrew": {
+      const ending = c.panel === "endCrew";
+      const host = s.hosting;
+      const title = ending
+        ? "End for everyone?"
+        : host
+          ? "Leave the helm?"
+          : v.online
+            ? "Leave the crew?"
+            : "End solo voyage?";
+      const detail = ending
+        ? "This deletes the crew’s saved voyage. Nobody can resume with an invite."
+        : host
+          ? "Pause for everyone. Use Return to crew at the harbour to resume."
+          : v.online
+            ? "The crew keeps this voyage. Use your private link to rejoin."
+            : "Your progress on this voyage will be lost. Your crew and journal stay.";
       spread(
         t,
         ["This voyage", "Return to harbour"],
-        ["Orders", "Leave the ship?"],
+        ["Orders", title],
         (g) => {
-          vignette(g, port, 382, 423);
+          vignette(g, port, 365, 423);
           wrap(
             g,
-            v.online
-              ? s.room?.id.startsWith("p-") &&
-                v.me === v.helm &&
-                !["lost", "won"].includes(v.mode)
-                ? "Leaving pauses the voyage for everyone."
-                : "Leave the crew room?"
-              : "Abandon the current voyage?",
+            detail,
             starboard,
-            281,
+            258,
             column,
-            38,
+            32,
             ink,
-            2,
+            4,
+            "center",
+            "small",
           );
         },
       );
-      if (
-        s.room?.id.startsWith("p-") &&
-        v.me === v.helm &&
-        s.shared?.crewLaunched &&
-        !["lost", "won"].includes(v.mode) &&
-        !new URLSearchParams(location.search).has("manual")
-      ) {
-        t.button(
-          "passHost",
-          "Pass hosting",
-          port,
-          565,
-          394,
-          () => c.open("handoff", v.me),
-          false,
-          86,
-        );
-      }
       t.button(
         "stay",
         "Stay aboard",
         starboard,
-        408,
+        368,
         416,
         () => c.close(),
         true,
-        85,
+        84,
       );
-      t.button(
-        "return",
-        "Return to harbour",
-        starboard,
-        513,
-        416,
-        () => s.restart(),
-        false,
-        85,
-      );
-      break;
+      if (host && !ending) {
+        t.button(
+          "pause",
+          "Pause and leave",
+          starboard,
+          464,
+          416,
+          () => s.restart(),
+          false,
+          84,
+        );
+        t.button(
+          "endCrew",
+          "End for everyone…",
+          starboard,
+          560,
+          416,
+          () => c.open("endCrew"),
+          false,
+          84,
+        );
+        if (
+          s.shared?.crewLaunched &&
+          !new URLSearchParams(location.search).has("manual")
+        )
+          t.button(
+            "passHost",
+            "Pass hosting",
+            port,
+            548,
+            394,
+            () => c.open("handoff", v.me),
+            false,
+            86,
+          );
+      } else {
+        t.button(
+          "return",
+          ending
+            ? "End for everyone"
+            : v.online
+              ? "Leave crew"
+              : "End solo voyage",
+          starboard,
+          470,
+          416,
+          () => {
+            if (ending) void s.endCrew();
+            else s.restart();
+          },
+          false,
+          84,
+        );
+      }
+      return;
+    }
   }
   if (["board", "cards", "event"].includes(v.mode))
     orderButton(c, "close", "Return", 720, 729, t.back, 257);

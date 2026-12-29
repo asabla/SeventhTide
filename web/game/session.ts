@@ -92,6 +92,7 @@ export class VoyageSession {
   shared: RoomSnapshot | undefined;
   setup: boolean;
   busy = false;
+  crewEnded = false;
   error = "";
   notice = "";
   private updating = false;
@@ -164,6 +165,16 @@ export class VoyageSession {
   get roster(): CrewRoster {
     return this.shared?.roster ?? this.run.roster ?? defaultRoster;
   }
+  get hosting() {
+    const s = this.shared;
+    return Boolean(
+      this.room?.id.startsWith("p-") &&
+      s &&
+      s.seat === s.helmSeat &&
+      s.phase !== "lost" &&
+      s.phase !== "won",
+    );
+  }
   get resumeAvailable() {
     return Boolean(savedHostRoom());
   }
@@ -224,6 +235,13 @@ export class VoyageSession {
     this.changed();
   }
   private fail(error: unknown) {
+    if (error instanceof Error && error.name === "CrewEnded") {
+      this.crewEnded = true;
+      this.shared = undefined;
+      this.notice = "";
+      window.clearInterval(this.timer);
+      if (this.room) storeHostRoom(this.room, true);
+    }
     this.error =
       error instanceof Error ? error.message : "Could not update the voyage.";
     this.changed();
@@ -232,6 +250,7 @@ export class VoyageSession {
     const room = this.room;
     if (
       !room ||
+      this.crewEnded ||
       this.updating ||
       this.busy ||
       document.hidden ||
@@ -329,19 +348,38 @@ export class VoyageSession {
     this.save();
     this.changed();
   }
+  async endCrew() {
+    if (!this.room || !this.hosting || this.busy) return;
+    this.busy = true;
+    this.error = "";
+    this.notice = "";
+    this.changed();
+    try {
+      await (await import("../peer/session.ts")).endVoyage(this.room);
+      storeHostRoom(this.room, true);
+      this.restart();
+    } catch (error) {
+      this.busy = false;
+      this.fail(error);
+    }
+  }
   restart() {
     if (this.practiceActive) {
       this.endPractice();
       return;
     }
     if (this.room) {
-      location.assign(new URL("./", location.href));
+      const harbour = new URL("./", location.href);
+      if (new URLSearchParams(location.search).has("manual"))
+        harbour.searchParams.set("manual", "1");
+      location.replace(harbour);
       return;
     }
     this.run = newRun(this.roster, this.run.challengeId);
     this.state = start(this.run.seed, rulesVersion, this.roster);
     this.setup = true;
     this.error = "";
+    this.notice = "";
     this.save();
     this.changed();
   }
