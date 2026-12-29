@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       - name: Source, unit tests and browser build
         run: npm run check
+      - name: Static project path and offline assets
+        run: npm run build:pages
       - name: Database integration
         run: npm run test:db
         env:

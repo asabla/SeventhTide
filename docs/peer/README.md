@@ -23,3 +23,9 @@ The normal build uses the public EMQX MQTT broker for encrypted WebRTC introduct
 To choose a broker, build with `VITE_SIGNAL_URL=wss://example.org/mqtt mise exec -- npm run build:pages`. To support restricted networks, set `VITE_TURN_URL` to an HTTPS endpoint that accepts a cross-origin POST and returns `{"iceServers":[{"urls":"turns:relay.example.org:443","username":"temporary","credential":"temporary"}]}`. Limit requests and issue short-lived credentials. Keep permanent secrets out of the bundle. Without a relay some networks cannot connect.
 
 Open `?manual=1` before creating a room to avoid the broker, STUN and TURN. Share the private link first. Exchange one guest's offer and the host's answer by copy and paste before connecting the next guest. Stay on a directly reachable network. Repeat the exchange after a disconnection.
+
+## Play offline
+
+Open the static game once while online. Allow the game to finish downloading before going offline. Use the browser's install or add-to-home-screen command if available. Reopen the game at the same address to play solo or read the ledger. The browser may evict cached data when storage is low. Close all game tabs and reopen while online to pick up a new edition.
+
+The offline copy contains only public game files. Saves stay in the current browser profile. Online introductions and relays still need a network. An installed copy can have a separate storage area from a regular tab.

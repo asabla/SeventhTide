@@ -1,0 +1,15 @@
+{
+  "name": "Seventh Tide",
+  "short_name": "Seventh Tide",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#081619",
+  "theme_color": "#081619",
+  "icons": [
+    { "src": "compass-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "compass-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
