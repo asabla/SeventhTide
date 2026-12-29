@@ -9,14 +9,17 @@ import type { Link } from "./channel.ts";
 import { isSnapshot } from "../snapshot.ts";
 
 const storageKey = (id: string) => "seventh-tide-peer-" + id;
+import { get, set, createStore } from "idb-keyval";
+import type { RetryMode } from "../../shared/voyage-retry.ts";
+const store = createStore("seventh-tide-host", "voyages");
 function save(log: Logbook) {
-  sessionStorage.setItem(storageKey(log.room.id), JSON.stringify(log));
+  return set(storageKey(log.room.id), log, store);
 }
-export function host(
+export async function host(
   players: number,
   roster: CrewRoster,
   challenge?: ChallengeId,
-): Room {
+): Promise<Room> {
   const id = "p-" + crypto.randomUUID(),
     token = secret();
   const room = createRoom(
@@ -26,16 +29,16 @@ export function host(
     crypto.getRandomValues(new Uint32Array(1))[0] ?? 0,
     challenge,
   );
-  save({
+  await save({
     room,
     keys: [token, ...Array.from({ length: players - 1 }, () => secret())],
   });
   return { id, token };
 }
-function restored({ id, token }: Room) {
-  const raw = sessionStorage.getItem(storageKey(id));
-  if (!raw) return undefined;
-  const log: unknown = JSON.parse(raw);
+async function restored({ id, token }: Room) {
+  const log = await get<unknown>(storageKey(id), store);
+  if (!log) return undefined;
+
   if (!isLogbook(log)) throw new Error("Cannot restore this crew.");
   return log.keys[0] === token && log.room.id === id ? log : undefined;
 }
@@ -43,8 +46,16 @@ const update = () => window.dispatchEvent(new Event("voyage:update"));
 async function join(room: Room) {
   if (!/^[\w-]{43}$/.test(room.token))
     throw new Error("Open your private invite again.");
-  const log = restored(room);
+  const log = await restored(room);
+  if (log) {
+    await acquire(room.id);
+    if (!log.room.crew_launched) {
+      log.room.joined_mask = 1;
+      log.room.crew_revision++;
+    }
+  }
   const captain = log ? new Captain(log, save, update) : undefined;
+  owner = captain;
   const broker = await discovery(
     typeof import.meta.env.VITE_SIGNAL_URL === "string"
       ? import.meta.env.VITE_SIGNAL_URL
@@ -71,40 +82,59 @@ async function join(room: Room) {
     update();
   }
   const keys = log ? log.keys.slice(1) : [room.token];
+  let closed = false;
   keys.forEach((key, i) => {
-    const seat = i + 1;
-    void introduce(broker, room.id, key, !!captain, [], {
-      connected(link) {
-        if (captain) captain.connect(seat, link);
-        else guest = link;
-      },
-      receive(link, data) {
-        if (captain) captain.receive(seat, link, data);
-        else receive(link, data);
-      },
-      lost() {
-        if (captain) captain.leave(seat);
-        else {
-          guest = undefined;
-          view = undefined;
-          problem ||= "Connection lost. Reopen the invitation.";
+    let stop: (() => void) | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    closes.push(() => {
+      clearTimeout(retry);
+      stop?.();
+    });
+    function dial() {
+      if (closed) return;
+      stop?.();
+      const seat = i + 1;
+      void introduce(broker, room.id, key, !!captain, [], {
+        connected(link) {
+          if (captain) captain.connect(seat, link);
+          else guest = link;
+        },
+        receive(link, data) {
+          if (captain)
+            void captain.receive(seat, link, data).catch(() => link.close());
+          else receive(link, data);
+        },
+        lost() {
+          if (captain) void captain.leave(seat).catch(() => location.reload());
+          else {
+            guest = undefined;
+            view = undefined;
+            for (const resolve of replies.values()) resolve(false);
+            problem ||= "Host disconnected. Reconnecting…";
+            retry = setTimeout(dial, 4000);
+            update();
+          }
+        },
+        error(message) {
+          problem = message;
           update();
-        }
-      },
-      error(message) {
-        problem = message;
-        update();
-      },
-    })
-      .then((stop) => closes.push(stop))
-      .catch(() => {
-        problem = "Cannot connect to the crew.";
-        update();
-      });
+        },
+      })
+        .then((end) => {
+          if (closed) end();
+          else stop = end;
+        })
+        .catch(() => {
+          problem = "Cannot connect to the crew.";
+          update();
+        });
+    }
+    dial();
   });
   window.addEventListener(
     "pagehide",
     () => {
+      closed = true;
       for (const stop of closes) stop();
       broker.close();
     },
@@ -169,4 +199,27 @@ function isLogbook(value: unknown): value is Logbook {
     "id" in row &&
     typeof row.id === "string"
   );
+}
+
+let owner: Captain | undefined;
+export async function rematch(mode?: RetryMode) {
+  if (!owner || !mode)
+    throw new Error("Wait for the host to prepare the next voyage.");
+  return owner.rematch(mode);
+}
+function acquire(id: string) {
+  return new Promise<void>((resolve, reject) => {
+    void navigator.locks
+      .request(storageKey(id), { ifAvailable: true }, async (lock) => {
+        if (!lock) {
+          reject(new Error("This voyage is open in another tab."));
+          return;
+        }
+        resolve();
+        await new Promise<void>((release) =>
+          window.addEventListener("pagehide", () => release(), { once: true }),
+        );
+      })
+      .catch(reject);
+  });
 }

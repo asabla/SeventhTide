@@ -70,11 +70,9 @@ export async function hostRoom(
   challengeId?: ChallengeId,
 ) {
   if (peerMode) {
-    const room = (await import("./peer/session.ts")).host(
-      players,
-      roster,
-      challengeId,
-    );
+    const room = await (
+      await import("./peer/session.ts")
+    ).host(players, roster, challengeId);
     storeHostRoom(room);
     location.assign(roomUrl(room));
     return;
@@ -102,6 +100,8 @@ export async function hostRoom(
 }
 
 export async function prepareRematch(room: Room, mode?: RetryMode) {
+  if (room.id.startsWith("p-"))
+    return (await import("./peer/session.ts")).rematch(mode);
   const response = await fetch(
     `/api/voyages/${encodeURIComponent(room.id)}/rematch`,
     {
