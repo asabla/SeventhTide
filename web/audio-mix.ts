@@ -92,6 +92,25 @@ export function foregroundWindow(
   };
 }
 
+// Some browsers implement scheduled gain changes without cancelAndHoldAtTime.
+export function holdGain(
+  param: {
+    value: number;
+    cancelScheduledValues(time: number): void;
+    setValueAtTime(value: number, time: number): void;
+    cancelAndHoldAtTime?(time: number): void;
+  },
+  time: number,
+) {
+  if (param.cancelAndHoldAtTime) {
+    param.cancelAndHoldAtTime(time);
+  } else {
+    const current = param.value;
+    param.cancelScheduledValues(time);
+    param.setValueAtTime(current, time);
+  }
+}
+
 export function setForeground(
   mixer: Pick<ReturnType<typeof createVoyageMixer>, "seaFocus" | "scoreFocus">,
   now: number,
@@ -104,7 +123,7 @@ export function setForeground(
     [mixer.seaFocus.gain, window.sea],
     [mixer.scoreFocus.gain, window.score],
   ] as const) {
-    param.cancelAndHoldAtTime(start);
+    holdGain(param, start);
     param.setTargetAtTime(gain, start, 0.025);
     param.setTargetAtTime(1, release, 0.32);
   }
