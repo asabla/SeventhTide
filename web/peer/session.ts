@@ -1,3 +1,5 @@
+import { iceServers } from "./ice.ts";
+import { exchange, manualMode } from "./manual.ts";
 import type { RoomSnapshot } from "../../shared/authority.ts";
 import { TurnConflict, type Order } from "../../shared/orders.ts";
 import { createRoom } from "../../shared/room-engine.ts";
@@ -56,11 +58,14 @@ async function join(room: Room) {
   }
   const captain = log ? new Captain(log, save, update) : undefined;
   owner = captain;
-  const broker = await discovery(
-    typeof import.meta.env.VITE_SIGNAL_URL === "string"
-      ? import.meta.env.VITE_SIGNAL_URL
-      : "wss://broker.emqx.io:8084/mqtt",
-  );
+  const manual = manualMode();
+  const broker = manual
+    ? exchange
+    : await discovery(
+        typeof import.meta.env.VITE_SIGNAL_URL === "string"
+          ? import.meta.env.VITE_SIGNAL_URL
+          : "wss://broker.emqx.io:8084/mqtt",
+      );
   const closes: (() => void)[] = [];
   let guest: Link | undefined, view: RoomSnapshot | undefined;
   let problem = "";
@@ -94,7 +99,11 @@ async function join(room: Room) {
       if (closed) return;
       stop?.();
       const seat = i + 1;
-      void introduce(broker, room.id, key, !!captain, [], {
+      const servers = manual
+        ? []
+        : () => iceServers(import.meta.env.VITE_TURN_URL);
+      if (closed) return;
+      void introduce(broker, room.id, key, !!captain, servers, {
         connected(link) {
           if (captain) captain.connect(seat, link);
           else guest = link;

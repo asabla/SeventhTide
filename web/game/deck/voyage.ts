@@ -1,3 +1,4 @@
+import { manualMode } from "../../peer/manual.ts";
 import { boarding } from "../raft/crew.ts";
 import { crossing } from "../raft/course.ts";
 import { plays } from "../raft/hand.ts";
@@ -158,6 +159,35 @@ function render(c: Controller) {
   if (!c.selected && !c.panel) c.director.feedback(v);
   if (c.panel && !payment) book(c);
   if (v.busy) t.modal();
+  if (
+    !c.panel &&
+    !v.busy &&
+    manualMode() &&
+    (v.mode === "join" ||
+      (v.mode === "lobby" && v.me === 0 && v.joinedSeats.length < v.humans))
+  ) {
+    const host = v.mode === "lobby";
+    t.button(
+      "codeFirst",
+      host ? "Paste offer" : "Copy offer",
+      189,
+      410,
+      286,
+      () => void s.exchangeCode(!host),
+      true,
+      86,
+    );
+    t.button(
+      "codeNext",
+      host ? "Copy answer" : "Paste answer",
+      511,
+      410,
+      286,
+      () => void s.exchangeCode(host),
+      false,
+      86,
+    );
+  }
   if (v.error || v.message || v.busy)
     t.add({
       id: "notice",

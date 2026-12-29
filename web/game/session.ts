@@ -1,3 +1,4 @@
+import { exchange } from "../peer/manual.ts";
 import type { RetryMode } from "../../shared/voyage-retry.ts";
 import { orderStamp, type OrderStamp } from "./crew-handoff.ts";
 import {
@@ -483,6 +484,21 @@ export class VoyageSession {
         expectedRevision: s.revision,
       });
     return undefined;
+  }
+  async exchangeCode(copy: boolean) {
+    try {
+      if (copy) await navigator.clipboard.writeText(exchange.code());
+      else exchange.take(await navigator.clipboard.readText());
+      this.notice = copy
+        ? "Code copied. Send it privately."
+        : "Code received. Wait for the connection.";
+    } catch (error) {
+      this.notice =
+        error instanceof Error
+          ? error.message
+          : "Allow clipboard access to exchange codes.";
+    }
+    this.changed();
   }
   async invite(seat: number) {
     const s = this.shared;

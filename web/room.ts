@@ -44,6 +44,8 @@ function record(value: unknown): value is Record<string, unknown> {
 
 export function roomUrl({ id, token }: Room) {
   const url = new URL(location.pathname, location.origin);
+  if (id.startsWith("p-") && new URLSearchParams(location.search).has("manual"))
+    url.searchParams.set("manual", "1");
   url.searchParams.set("room", id);
   url.hash = token;
   return url.href;

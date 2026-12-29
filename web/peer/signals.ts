@@ -110,7 +110,7 @@ export async function introduce(
   id: string,
   token: string,
   host: boolean,
-  servers: RTCIceServer[],
+  servers: RTCIceServer[] | (() => Promise<RTCIceServer[]>),
   events: PeerEvents,
 ) {
   const { topic, seal, open } = await envelope(id, token);
@@ -127,9 +127,11 @@ export async function introduce(
     if (!stopped)
       events.error(e instanceof Error ? e.message : "Cannot reach this crew.");
   };
-  function make() {
+  async function make() {
+    const ice = typeof servers === "function" ? await servers() : servers;
+    if (stopped) throw new Error("Closed connection.");
     const pc: Crossing = new Crossing(
-      servers,
+      ice,
       (link) => {
         if (stopped || pc !== crossing) return link.close();
         live = true;
@@ -166,7 +168,7 @@ export async function introduce(
         if (crossing && nonce === request) return send();
         if (crossing) return;
         nonce = request;
-        pending = await seal(nonce + (await make().answer(desc)));
+        pending = await seal(nonce + (await (await make()).answer(desc)));
         send();
       } else if (crossing && nonce === request) {
         await crossing.accept(desc);
@@ -184,7 +186,7 @@ export async function introduce(
   });
   if (!host) {
     try {
-      pending = await seal(nonce + (await make().offer()));
+      pending = await seal(nonce + (await (await make()).offer()));
       retry = setInterval(send, 3000);
       send();
     } catch (e) {
