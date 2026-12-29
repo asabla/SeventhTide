@@ -76,3 +76,30 @@ await test("the recorded harbour score yields to the voyage and the swell tracks
     assert.equal(harbour, 0);
   }
 });
+
+await test("mute and impact gains also work without cancelAndHoldAtTime", async () => {
+  const { holdGain } = await import("../web/audio-mix.ts");
+  const calls: number[][] = [];
+  const param = {
+    value: 0.6,
+    cancelScheduledValues(time: number) {
+      calls.push([time]);
+      this.value = 1;
+    },
+    setValueAtTime(value: number, time: number) {
+      calls.push([value, time]);
+    },
+  };
+  holdGain(param, 2);
+  assert.deepEqual(calls, [[2], [0.6, 2]]);
+  holdGain(
+    {
+      ...param,
+      cancelAndHoldAtTime(time: number) {
+        calls.push([time]);
+      },
+    },
+    3,
+  );
+  assert.deepEqual(calls, [[2], [0.6, 2], [3]]);
+});

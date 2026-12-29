@@ -4,6 +4,7 @@ import { synthesizeCue, type Cue } from "./audio-foley.ts";
 import {
   createVoyageMixer,
   foregroundWindow,
+  holdGain,
   setForeground,
   type TimedCue,
 } from "./audio-mix.ts";
@@ -98,7 +99,7 @@ function releaseForeground() {
   const now = audio.currentTime;
   foregroundRelease = now;
   for (const { gain } of [mixer.seaFocus, mixer.scoreFocus]) {
-    gain.cancelAndHoldAtTime(now);
+    holdGain(gain, now);
     gain.setTargetAtTime(1, now, 0.08);
   }
 }
