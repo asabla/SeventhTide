@@ -30,7 +30,7 @@ import {
   playWithBots,
   seatMoves,
 } from "@seventh-tide/rules/crew";
-import type { RoomSnapshot } from "../../server/voyages.ts";
+import type { RoomSnapshot } from "../../shared/authority.ts";
 import type { CrewIntent } from "../../shared/crew-signals.ts";
 import { parseSavedRun, repeatSavedRun, type SavedRun } from "../saved-run.ts";
 import {

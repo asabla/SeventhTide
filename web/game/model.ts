@@ -78,7 +78,7 @@ import {
   type BotPlan,
   type BotRoles,
 } from "@seventh-tide/rules/crew";
-import type { RoomSnapshot } from "../../server/voyages.ts";
+import type { RoomSnapshot } from "../../shared/authority.ts";
 import {
   isPlanSignal,
   intentLabel,

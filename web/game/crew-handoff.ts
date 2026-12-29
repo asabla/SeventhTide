@@ -1,5 +1,5 @@
 import type { Voyage } from "@seventh-tide/rules";
-import type { RoomSnapshot } from "../../server/voyages.ts";
+import type { RoomSnapshot } from "../../shared/authority.ts";
 import type { GameView } from "./model.ts";
 
 /** A rendered order belongs to one authoritative decision, not just a move ID. */

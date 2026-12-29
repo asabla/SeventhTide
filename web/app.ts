@@ -61,7 +61,7 @@ import {
   storeHostRoom,
   type RoomAction,
 } from "./room.ts";
-import type { RoomSnapshot } from "../server/voyages.ts";
+import type { RoomSnapshot } from "../shared/authority.ts";
 import type { CrewSignal } from "../shared/crew-signals.ts";
 import { crewSignalStation } from "./crew-signals.ts";
 import { parseSavedRun, repeatSavedRun, type SavedRun } from "./saved-run.ts";

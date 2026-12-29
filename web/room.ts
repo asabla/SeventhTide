@@ -1,3 +1,4 @@
+import { TurnConflict, type Order } from "../shared/orders.ts";
 import { isRetryMode, type RetryMode } from "../shared/voyage-retry.ts";
 import {
   defaultRoster,
@@ -7,15 +8,9 @@ import {
   type ChallengeId,
   isCrewRoster,
   type CrewRoster,
-  type CharacterId,
 } from "@seventh-tide/rules";
-import {
-  isCrewSignal,
-  isCrewIntent,
-  type CrewSignal,
-  type IntentPosition,
-} from "../shared/crew-signals.ts";
-import type { RoomSnapshot } from "../server/voyages.ts";
+import { isCrewSignal, isCrewIntent } from "../shared/crew-signals.ts";
+import type { RoomSnapshot } from "../shared/authority.ts";
 
 export interface Room {
   id: string;
@@ -640,34 +635,10 @@ export async function prepareRematch(room: Room, mode?: RetryMode) {
   return value.id;
 }
 
-export class TurnConflict extends Error {}
-
-export type RoomAction =
-  | { moveId: string; expectedOfferRevision?: number }
-  | { assistSailor: number }
-  | { sailor: number; offer: boolean };
-
+export { TurnConflict, type RoomAction } from "../shared/orders.ts";
 export async function readTurn(
   room: Room,
-  action?:
-    | "seat"
-    | "launch"
-    | "presence"
-    | "helm"
-    | (RoomAction & { expectedRevision: number; expectedHelmSeat?: number })
-    | { seat: number; character: CharacterId; expectedCrewRevision: number }
-    | {
-        tide: number;
-        signal: CrewSignal | null;
-        phase?: "board" | "cards";
-        position?: IntentPosition;
-        target?: number | null;
-      }
-    | {
-        expectedRevision: number;
-        expectedHelmSeat?: number;
-        routeId: string | null;
-      },
+  action?: Order,
 ): Promise<RoomSnapshot> {
   const path = "/api/voyages/" + encodeURIComponent(room.id);
   const move = typeof action === "object" ? action : undefined;
