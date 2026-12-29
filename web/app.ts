@@ -53,6 +53,8 @@ import {
 import {
   hostRoom,
   peerMode,
+  hostSeat,
+  inviteSeat,
   prepareRematch,
   readRoom,
   readTurn,
@@ -406,7 +408,8 @@ function setTurn(next: RoomSnapshot, origin?: CardOrigin) {
     renderInvites(next);
   if (next.crewLaunched && !previous?.crewLaunched) closeRoster();
   const finished = next.phase === "won" || next.phase === "lost";
-  const canPrepare = next.seat === 0 || next.seat === next.helmSeat;
+  const canPrepare =
+    next.seat === hostSeat(next) || next.seat === next.helmSeat;
   rematch.hidden =
     !finished || next.players < 2 || (!canPrepare && !next.rematchId);
   rematch.textContent = next.rematchId
@@ -414,7 +417,7 @@ function setTurn(next: RoomSnapshot, origin?: CardOrigin) {
       ? `Join ${retryModeName(next.rematchMode).toLowerCase()}`
       : "Join the next voyage"
     : "Sail again";
-  if (room && next.seat === 0 && (joined || finished))
+  if (room && next.seat === hostSeat(next) && (joined || finished))
     storeHostRoom(room, finished);
   if (
     previous?.crewLaunched &&
@@ -2122,7 +2125,7 @@ function render(previous?: Voyage | RoomSnapshot, origin?: CardOrigin) {
   if (
     turn &&
     (phase === "won" || phase === "lost") &&
-    turn.seat !== 0 &&
+    turn.seat !== hostSeat(turn) &&
     turn.seat !== turn.helmSeat &&
     !turn.rematchId
   )
@@ -2480,7 +2483,7 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
     : "Assemble your crew";
   const list = select("lobby-seats");
   const copyStatus = select("lobby-copy-status");
-  const host = snapshot.seat === 0;
+  const host = snapshot.seat === hostSeat(snapshot);
   const atHelm = snapshot.seat === snapshot.helmSeat;
   const roster = snapshot.roster ?? defaultRoster;
   const rosterKey = roster.join();
@@ -2505,7 +2508,7 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
         snapshot.rulesVersion >= rosterRulesVersion
       )
         controls.append(changeSailor(sailor.name, () => openRoomRoster(seat)));
-      const field = inviteFields[seat - 1];
+      const field = inviteFields[seat];
       if (host && field) {
         const copy = element("button", "Copy " + sailor.name + "’s link");
         copy.type = "button";
@@ -2527,7 +2530,7 @@ function renderCrewLobby(snapshot: RoomSnapshot) {
     const label = row.querySelector(".lobby-seat-status");
     const joined = snapshot.joinedSeats.includes(seat);
     const text =
-      seat === 0
+      seat === hostSeat(snapshot)
         ? joined
           ? "Host"
           : "Host · Away"
@@ -2617,12 +2620,13 @@ function renderInvites(snapshot: RoomSnapshot) {
   links.replaceChildren();
   inviteFields.length = 0;
   snapshot.invites.forEach((token, i) => {
-    const name = snapshot.crew[i + 1]?.name;
+    const seat = inviteSeat(snapshot, i);
+    const name = snapshot.crew[seat]?.name;
     const label = element("label", name + "’s invite link");
     const field = element("input");
     field.readOnly = true;
     field.value = roomUrl({ id: snapshot.id, token });
-    inviteFields.push(field);
+    inviteFields[seat] = field;
     field.addEventListener("focus", () => field.select());
     label.append(field);
     const copy = element("button", "Copy " + name + "’s link");

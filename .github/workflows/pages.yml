@@ -17,6 +17,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:pages
+        env:
+          VITE_TURN_URL: ${{ vars.VITE_TURN_URL }}
+          VITE_SIGNAL_URL: ${{ vars.VITE_SIGNAL_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

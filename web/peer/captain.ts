@@ -1,6 +1,7 @@
+import type { RetryMode } from "../../shared/voyage-retry.ts";
 import { projectSeat, replay, type Row } from "../../shared/authority.ts";
 import { isOrder, TurnConflict, type Order } from "../../shared/orders.ts";
-import { reduceRoom } from "../../shared/room-engine.ts";
+import { createRoom, reduceRoom } from "../../shared/room-engine.ts";
 import type { Link } from "./channel.ts";
 
 export interface Logbook {
@@ -8,8 +9,6 @@ export interface Logbook {
   keys: string[];
 }
 export type Commit = (next: Logbook) => Promise<void>;
-import type { RetryMode } from "../../shared/voyage-retry.ts";
-import { createRoom } from "../../shared/room-engine.ts";
 
 export class Captain {
   private log: Logbook;
@@ -31,12 +30,74 @@ export class Captain {
     this.save = save;
     this.changed = changed;
   }
-  view(seat = 0) {
+  get seat() {
+    return this.log.room.helm_seat;
+  }
+  private retired = false;
+  private preparing?: { link: Link; ticket: string; ready: () => void };
+  transfer(
+    seat: number,
+    retire: (ticket: string, token: string) => Promise<void>,
+  ) {
+    return this.serialize(async () => {
+      const { room, keys } = this.log;
+      const link = this.guests.get(seat),
+        token = keys[seat];
+      const phase = replay(room).phase;
+      if (
+        this.retired ||
+        !room.crew_launched ||
+        !link ||
+        !token ||
+        phase === "won" ||
+        phase === "lost"
+      )
+        throw new TurnConflict(
+          "This sailor is offline. You still host the voyage.",
+        );
+      const ticket = crypto.randomUUID();
+      const next: Logbook = {
+        keys,
+        room: {
+          ...room,
+          helm_seat: seat,
+          crew_revision: room.crew_revision + 1,
+          route_recommendations: {},
+        },
+      };
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          timeout = setTimeout(
+            () => reject(new Error("No receipt. You still host this voyage.")),
+            12000,
+          );
+          this.preparing = { link, ticket, ready: resolve };
+          link.send({ prepare: ticket, log: next });
+        });
+        await retire(ticket, token);
+        this.retired = true;
+        link.send({ activate: ticket });
+      } finally {
+        clearTimeout(timeout);
+        delete this.preparing;
+      }
+    });
+  }
+  view(seat = this.seat) {
     const { room, keys } = this.log;
-    return projectSeat({ ...room, seat }, replay(room), keys.slice(1));
+    const view = projectSeat({ ...room, seat }, replay(room));
+    if (seat === this.seat) view.invites = keys.filter((_, i) => i !== seat);
+    return view;
   }
   connect(seat: number, link: Link) {
-    if (seat <= 0 || seat > this.log.room.guests || this.guests.has(seat))
+    if (
+      this.retired ||
+      seat < 0 ||
+      seat === this.seat ||
+      seat > this.log.room.guests ||
+      this.guests.has(seat)
+    )
       return link.close();
     this.guests.set(seat, link);
     link.send({ view: this.view(seat) });
@@ -44,6 +105,7 @@ export class Captain {
   leave(seat: number) {
     return this.serialize(async () => {
       this.guests.delete(seat);
+      if (this.retired) return;
       const { room } = this.log;
       if (!room.crew_launched && room.joined_mask & (1 << seat))
         await this.commit({
@@ -54,8 +116,20 @@ export class Captain {
     });
   }
   receive(seat: number, link: Link, msg: unknown) {
+    // A receipt must be able to unblock the serialized transfer itself.
+    if (
+      this.preparing?.link === link &&
+      typeof msg === "object" &&
+      msg &&
+      "prepared" in msg &&
+      msg.prepared === this.preparing.ticket
+    ) {
+      this.preparing.ready();
+      return Promise.resolve();
+    }
     return this.serialize(async () => {
       if (
+        this.retired ||
         this.guests.get(seat) !== link ||
         typeof msg !== "object" ||
         !msg ||
@@ -94,6 +168,7 @@ export class Captain {
   rematch(mode: RetryMode) {
     return this.serialize(async () => {
       const { room, keys } = this.log;
+      if (this.retired) throw new TurnConflict("Hosting has moved.");
       if (room.rematch_id) return room.rematch_id;
       const state = replay(room);
       if (state.phase !== "lost" && state.phase !== "won")
@@ -109,6 +184,8 @@ export class Captain {
         mode === "retry" ? (room.challenge_id ?? undefined) : undefined,
       );
       if (mode === "retry") next.rules_version = room.rules_version;
+      next.helm_seat = this.seat;
+      next.joined_mask = 1 << this.seat;
       next.previous_voyage = room.id;
       next.departure_mode = mode;
       await this.save({ room: next, keys });
@@ -117,6 +194,7 @@ export class Captain {
     });
   }
   private async apply(seat: number, order: Order) {
+    if (this.retired) throw new TurnConflict("Hosting has moved.");
     if (order === "launch" && this.guests.size !== this.log.room.guests)
       throw new TurnConflict("Wait until every sailor is aboard.");
     const next = reduceRoom(this.log.room, seat, order);

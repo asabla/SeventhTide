@@ -9,18 +9,22 @@ import {
   type CrewRoster,
 } from "@seventh-tide/rules";
 import type { Room } from "../room.ts";
-import { Captain, type Logbook } from "./captain.ts";
+import { Captain } from "./captain.ts";
 import { secret, discovery, introduce } from "./signals.ts";
 import type { Link } from "./channel.ts";
 import { isSnapshot } from "../snapshot.ts";
 
-const storageKey = (id: string) => "seventh-tide-peer-" + id;
-import { get, set, createStore } from "idb-keyval";
 import type { RetryMode } from "../../shared/voyage-retry.ts";
-const store = createStore("seventh-tide-host", "voyages");
-function save(log: Logbook) {
-  return set(storageKey(log.room.id), log, store);
-}
+import {
+  save,
+  restore,
+  stage,
+  activate,
+  retire,
+  pending,
+  forget,
+  storageKey,
+} from "./storage.ts";
 export async function host(
   players: number,
   roster: CrewRoster,
@@ -41,22 +45,18 @@ export async function host(
   });
   return { id, token };
 }
-async function restored({ id, token }: Room) {
-  const log = await get<unknown>(storageKey(id), store);
-  if (!log) return undefined;
-
-  if (!isLogbook(log)) throw new Error("Cannot restore this crew.");
-  return log.keys[0] === token && log.room.id === id ? log : undefined;
-}
 const update = () => window.dispatchEvent(new Event("voyage:update"));
 async function join(room: Room) {
   if (!/^[\w-]{43}$/.test(room.token))
     throw new Error("Open your private invite again.");
-  const log = await restored(room);
+  let log = await restore(room);
   if (log) {
     await acquire(room.id);
+    // Another tab can finish a write while this one waits for the lock.
+    log = await restore(room);
+    if (!log) throw new Error("Hosting moved. Reopen this seat.");
     if (!log.room.crew_launched) {
-      log.room.joined_mask = 1;
+      log.room.joined_mask = 1 << log.room.helm_seat;
       log.room.crew_revision++;
     }
   }
@@ -66,7 +66,8 @@ async function join(room: Room) {
   const broker = manual
     ? exchange
     : await discovery(
-        typeof import.meta.env.VITE_SIGNAL_URL === "string"
+        typeof import.meta.env.VITE_SIGNAL_URL === "string" &&
+          import.meta.env.VITE_SIGNAL_URL
           ? import.meta.env.VITE_SIGNAL_URL
           : "wss://broker.emqx.io:8084/mqtt",
       );
@@ -74,7 +75,63 @@ async function join(room: Room) {
   let guest: Link | undefined, view: RoomSnapshot | undefined;
   let problem = "";
   const replies = new Map<string, (ok: boolean) => void>();
+  let delivery: (() => void) | undefined;
+  let closed = false;
+  const servers = manual ? [] : () => iceServers(import.meta.env.VITE_TURN_URL);
+  // After a dropped commit, only the matching staged browser can activate.
+  // This rendezvous carries the receipt alone, never the saved deal.
+  async function recoverTransfer() {
+    const record = await pending(room);
+    if (!record || closed || delivery || manual || captain) return;
+    const { ticket, token, sender } = record;
+    const stop = await introduce(
+      broker,
+      room.id + ticket,
+      token,
+      sender,
+      servers,
+      {
+        connected(link) {
+          if (sender) link.send({ activate: ticket });
+        },
+        receive(link, data) {
+          if (!sender) receive(link, data);
+        },
+        lost() {
+          if (!sender && !closed) location.reload();
+        },
+        error() {
+          problem = "Keep both browsers open to finish passing host.";
+          update();
+        },
+      },
+    );
+    if (closed || view || delivery) stop();
+    else delivery = stop;
+  }
   function receive(link: Link, data: unknown) {
+    if (data && typeof data === "object") {
+      if (
+        "prepare" in data &&
+        typeof data.prepare === "string" &&
+        "log" in data &&
+        view &&
+        guest === link &&
+        !manual
+      ) {
+        const ticket = data.prepare;
+        void stage(room, ticket, data.log, view)
+          .then(() => link.send({ prepared: ticket }))
+          .catch(() => link.close());
+        return;
+      }
+      if ("activate" in data && typeof data.activate === "string") {
+        void activate(room, data.activate)
+          .then(() => location.reload())
+          .catch(() => link.close());
+        return;
+      }
+    }
     if (
       typeof data !== "object" ||
       !data ||
@@ -84,15 +141,23 @@ async function join(room: Room) {
       data.view.invites.length
     )
       return link.close();
+    if (!view) {
+      delivery?.();
+      delivery = undefined;
+      void forget(room).catch(() => {});
+    }
     view = data.view;
     problem = "";
     if ("reply" in data && typeof data.reply === "string")
       replies.get(data.reply)?.(!("conflict" in data));
     update();
   }
-  const keys = log ? log.keys.slice(1) : [room.token];
-  let closed = false;
-  keys.forEach((key, i) => {
+  const keys = log ? log.keys : [room.token];
+  closes.push(() => delivery?.());
+  if (!captain) void recoverTransfer().catch(() => {});
+
+  keys.forEach((key, seat) => {
+    if (captain?.seat === seat) return;
     let stop: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     closes.push(() => {
@@ -102,11 +167,6 @@ async function join(room: Room) {
     function dial() {
       if (closed) return;
       stop?.();
-      const seat = i + 1;
-      const servers = manual
-        ? []
-        : () => iceServers(import.meta.env.VITE_TURN_URL);
-      if (closed) return;
       void introduce(broker, room.id, key, !!captain, servers, {
         connected(link) {
           if (captain) captain.connect(seat, link);
@@ -125,6 +185,7 @@ async function join(room: Room) {
             for (const resolve of replies.values()) resolve(false);
             problem ||= "Host disconnected. Reconnecting…";
             retry = setTimeout(dial, 4000);
+            void recoverTransfer().catch(() => {});
             update();
           }
         },
@@ -144,6 +205,9 @@ async function join(room: Room) {
     }
     dial();
   });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) location.reload();
+  });
   window.addEventListener(
     "pagehide",
     () => {
@@ -155,7 +219,8 @@ async function join(room: Room) {
   );
   return async (action?: Order) => {
     const read = !action || action === "presence" || action === "seat";
-    if (captain) return read ? captain.view() : captain.run(0, action);
+    if (captain)
+      return read ? captain.view() : captain.run(captain.seat, action);
     if (!guest || !view) {
       if (!problem) throw new Joining();
       throw new Error(problem);
@@ -186,35 +251,14 @@ export async function turn(room: Room, action?: Order) {
   active ??= join(room);
   return (await active)(action);
 }
-function isLogbook(value: unknown): value is Logbook {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    !("room" in value) ||
-    !("keys" in value) ||
-    !Array.isArray(value.keys) ||
-    !value.keys.every(
-      (key: unknown) => typeof key === "string" && /^[\w-]{43}$/.test(key),
-    )
-  )
-    return false;
-  const row = value.room;
-  return (
-    !!row &&
-    typeof row === "object" &&
-    "guests" in row &&
-    row.guests === value.keys.length - 1 &&
-    "moves" in row &&
-    Array.isArray(row.moves) &&
-    row.moves.every((m: unknown) => typeof m === "string") &&
-    "revision" in row &&
-    row.revision === row.moves.length &&
-    "id" in row &&
-    typeof row.id === "string"
-  );
-}
-
 let owner: Captain | undefined;
+export async function transfer(seat: number) {
+  if (!owner || manualMode())
+    throw new Error("Only the connected host can pass this voyage.");
+  const view = owner.view();
+  await owner.transfer(seat, (ticket, token) => retire(view.id, ticket, token));
+  location.reload();
+}
 export async function rematch(mode?: RetryMode) {
   if (!owner || !mode)
     throw new Error("Wait for the host to prepare the next voyage.");

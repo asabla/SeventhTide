@@ -1,6 +1,7 @@
-import { rulesVersion } from "@seventh-tide/rules";
+import { fourSailorVersion, rulesVersion } from "@seventh-tide/rules";
 
-export const protocol = "seventh-tide/1/" + rulesVersion;
+export const protocol =
+  "seventh-tide/2/" + rulesVersion + "/" + fourSailorVersion;
 const limit = 60 * 1024;
 export type Description = { type: "offer" | "answer"; sdp: string };
 export type Link = { send: (message: unknown) => void; close: () => void };
@@ -76,7 +77,11 @@ export class Crossing {
           this.close();
           return;
         }
-        channel.send(data);
+        try {
+          channel.send(data);
+        } catch {
+          this.close();
+        }
       },
       close: () => this.close(),
     };

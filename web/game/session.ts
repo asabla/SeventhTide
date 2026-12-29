@@ -36,6 +36,8 @@ import type { CrewIntent } from "../../shared/crew-signals.ts";
 import { parseSavedRun, repeatSavedRun, type SavedRun } from "../saved-run.ts";
 import {
   hostRoom,
+  hostSeat,
+  inviteSeat,
   readRoom,
   readTurn,
   prepareRematch,
@@ -217,7 +219,7 @@ export class VoyageSession {
     if (prior && JSON.stringify(prior) === JSON.stringify(next)) return;
     this.shared = next;
     this.recordEnding();
-    if (this.room && next.seat === 0)
+    if (this.room && next.seat === hostSeat(next))
       storeHostRoom(this.room, next.phase === "won" || next.phase === "lost");
     this.changed();
   }
@@ -501,9 +503,32 @@ export class VoyageSession {
     }
     this.changed();
   }
+  transferStatus = "";
+  async transferHost(seat: number) {
+    if (
+      this.busy ||
+      !this.room ||
+      !this.shared ||
+      this.shared.seat !== this.shared.helmSeat
+    )
+      return;
+    this.busy = true;
+    this.transferStatus = "Waiting for the new host to save the voyage…";
+    this.changed();
+    try {
+      await (await import("../peer/session.ts")).transfer(seat);
+    } catch (error) {
+      this.busy = false;
+      this.transferStatus =
+        error instanceof Error
+          ? error.message
+          : "The transfer failed. You still host this voyage.";
+      this.changed();
+    }
+  }
   async invite(seat: number) {
     const s = this.shared;
-    const token = s?.invites[seat - 1];
+    const token = s?.invites.find((_, i) => inviteSeat(s, i) === seat);
     if (!s || !token) return;
     try {
       await navigator.clipboard.writeText(roomUrl({ id: s.id, token }));

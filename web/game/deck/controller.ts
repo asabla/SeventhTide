@@ -34,6 +34,7 @@ type Panel =
   | "fatal"
   | "watch"
   | "restart"
+  | "handoff"
   | "assist"
   | "rules"
   | "history"
@@ -201,6 +202,7 @@ export class Controller {
         ...this.intent,
         position: this.v.swimmer === this.v.me ? "water" : "raft",
       };
+    if (panel === "handoff") this.s.transferStatus = "";
     this.panel = panel;
     this.seat = seat;
     this.page = panel === "rules" ? manualPage(this.v) : 0;

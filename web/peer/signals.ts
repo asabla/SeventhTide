@@ -121,6 +121,7 @@ export async function introduce(
     busy = false;
   let crossing: Crossing | undefined;
   let retry: ReturnType<typeof setInterval> | undefined;
+  let answered = false;
   let pending = "",
     nonce = secret();
   const fail = (e: unknown) => {
@@ -170,7 +171,8 @@ export async function introduce(
         nonce = request;
         pending = await seal(nonce + (await (await make()).answer(desc)));
         send();
-      } else if (crossing && nonce === request) {
+      } else if (!answered && crossing && nonce === request) {
+        answered = true;
         await crossing.accept(desc);
         clearInterval(retry);
       }

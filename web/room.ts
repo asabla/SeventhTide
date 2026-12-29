@@ -11,6 +11,16 @@ export interface Room {
   token: string;
 }
 
+// Invitations are indexed in seat order with the current host omitted.
+export function hostSeat(s: Pick<RoomSnapshot, "id" | "helmSeat">) {
+  return s.id.startsWith("p-") ? s.helmSeat : 0;
+}
+export function inviteSeat(
+  s: Pick<RoomSnapshot, "id" | "helmSeat">,
+  index: number,
+) {
+  return index < hostSeat(s) ? index : index + 1;
+}
 const hostSave = "seventh-tide-host-room";
 export function savedHostRoom(): Room | null {
   try {

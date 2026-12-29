@@ -1,3 +1,4 @@
+import { hostSeat, inviteSeat } from "../room.ts";
 import { endingPlan } from "./ending-plan.ts";
 import type { RetryMode } from "../../shared/voyage-retry.ts";
 import { manualRulesVersion } from "../playing-guide.ts";
@@ -936,7 +937,7 @@ export function projectGame(input: Projection): GameView {
     helmAway: shared?.helmAway ?? false,
     joinedSeats: shared?.joinedSeats ?? [],
     coveredSeats: shared?.coveredSeats ?? [],
-    invites: shared?.invites.map((_, i) => i + 1) ?? [],
+    invites: shared?.invites.map((_, i) => inviteSeat(shared, i)) ?? [],
     channelScouts:
       shared?.channelScouts ?? (online ? [] : channelScouts(state)),
     log: s.log,
@@ -946,7 +947,7 @@ export function projectGame(input: Projection): GameView {
     rematch: Boolean(
       shared &&
       (shared.rematchId ||
-        shared.seat === 0 ||
+        shared.seat === hostSeat(shared) ||
         shared.seat === shared.helmSeat),
     ),
     rematchPending: Boolean(shared?.rematchId),

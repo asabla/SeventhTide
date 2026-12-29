@@ -790,6 +790,81 @@ export function book(c: Controller) {
         ),
       );
       break;
+    case "handoff": {
+      const successor = v.crew[c.seat];
+      const confirm = c.seat !== v.me && successor;
+      spread(
+        t,
+        ["This voyage", "Pass the helm"],
+        ["New host", confirm ? successor.name : "Choose a friend"],
+        (g) => {
+          vignette(g, port, 300, 355);
+          wrap(
+            g,
+            "The new host can see every hand and the deck. Pass only to a friend you trust.",
+            port,
+            474,
+            column,
+            31,
+            ink,
+            4,
+            "center",
+            "small",
+          );
+          if (confirm)
+            wrap(
+              g,
+              s.transferStatus ||
+                "Everyone reconnects with the same seat. Keep this tab open until the crew returns.",
+              starboard,
+              276,
+              column,
+              32,
+              ink,
+              4,
+              "center",
+              "small",
+            );
+        },
+      );
+      if (confirm) {
+        t.button(
+          "confirmHost",
+          "Pass to " + successor.name,
+          starboard,
+          445,
+          401,
+          () => {
+            void s.transferHost(successor.seat);
+          },
+          true,
+          92,
+        );
+        t.button(
+          "cancelHost",
+          "Choose again",
+          starboard,
+          554,
+          386,
+          () => c.open("handoff", v.me),
+          false,
+          84,
+        );
+      } else
+        v.invites.forEach((seat, i) =>
+          entry(
+            t,
+            "handoff" + seat,
+            starboard,
+            257 + i * 128,
+            112,
+            String(i + 1),
+            v.crew[seat]?.name ?? "Sailor",
+            () => c.open("handoff", seat),
+          ),
+        );
+      break;
+    }
     case "restart":
       spread(
         t,
@@ -799,7 +874,13 @@ export function book(c: Controller) {
           vignette(g, port, 382, 423);
           wrap(
             g,
-            v.online ? "Leave the crew room?" : "Abandon the current voyage?",
+            v.online
+              ? s.room?.id.startsWith("p-") &&
+                v.me === v.helm &&
+                !["lost", "won"].includes(v.mode)
+                ? "Leaving pauses the voyage for everyone."
+                : "Leave the crew room?"
+              : "Abandon the current voyage?",
             starboard,
             281,
             column,
@@ -809,6 +890,24 @@ export function book(c: Controller) {
           );
         },
       );
+      if (
+        s.room?.id.startsWith("p-") &&
+        v.me === v.helm &&
+        s.shared?.crewLaunched &&
+        !["lost", "won"].includes(v.mode) &&
+        !new URLSearchParams(location.search).has("manual")
+      ) {
+        t.button(
+          "passHost",
+          "Pass hosting",
+          port,
+          565,
+          394,
+          () => c.open("handoff", v.me),
+          false,
+          86,
+        );
+      }
       t.button(
         "stay",
         "Stay aboard",

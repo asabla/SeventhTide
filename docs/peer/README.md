@@ -29,3 +29,17 @@ Open `?manual=1` before creating a room to avoid the broker, STUN and TURN. Shar
 Open the static game once while online. Allow the game to finish downloading before going offline. Use the browser's install or add-to-home-screen command if available. Reopen the game at the same address to play solo or read the ledger. The browser may evict cached data when storage is low. Close all game tabs and reopen while online to pick up a new edition.
 
 The offline copy contains only public game files. Saves stay in the current browser profile. Online introductions and relays still need a network. An installed copy can have a separate storage area from a regular tab.
+
+## Change hosts
+
+In an active online voyage, open **Logbook → Return to harbour → Pass hosting**. Select a connected friend and confirm. Only do this with a trusted friend. Their browser receives the deal, all seat links and the full history. The friend takes the helm. Each player keeps their sailor, hand and original link. Keep both tabs open until the table returns. The new host can use crew cover if you leave.
+
+The receiving browser stores an inactive copy first. After it acknowledges that write, the original host replaces its saved game with a receipt and releases the copy. If activation is interrupted, reopen both seats in their original browser profiles. The matching receipt lets those two browsers finish the handoff. If the original host disappears before arranging a transfer, play pauses until that browser returns. Manual connections keep the original host.
+
+For incompatible versions, close every game tab on each device, open the static site online and rejoin with the original links. Do not clear the host's site data. For blocked networks, use a relay or change networks.
+
+## Configure GitHub Pages
+
+Set the optional Actions repository variables `VITE_SIGNAL_URL` and `VITE_TURN_URL` before a Pages build. Both addresses are public. An unset signal address selects the default broker. An unset TURN address permits direct connections only.
+
+For Cloudflare TURN, deploy the [credential Worker](../../relay/worker.ts) separately. Set `GAME_ORIGIN` to the exact origin without a path, for example `https://asabla.github.io`. Bind `LIMIT` to a Worker rate limiter. Configure `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` as Worker secrets. Set the Pages variable `VITE_TURN_URL` to the Worker's HTTPS `/credentials` URL. Apply provider spending limits. Origin checks and IP throttling do not authenticate players.

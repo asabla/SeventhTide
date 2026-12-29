@@ -76,7 +76,7 @@ export function reduceRoom(room: Row, seat: number, action: Order): Row {
   if (action === "presence") return room;
   if (action === "launch") {
     requireOrder(
-      seat === 0 &&
+      seat === room.helm_seat &&
         !room.crew_launched &&
         room.joined_mask === (1 << (room.guests + 1)) - 1,
     );
@@ -93,7 +93,8 @@ export function reduceRoom(room: Row, seat: number, action: Order): Row {
         room.crew_revision === action.expectedCrewRevision &&
         Number.isInteger(action.seat) &&
         action.seat < room.roster.length &&
-        (seat === action.seat || (seat === 0 && action.seat > room.guests)),
+        (seat === action.seat ||
+          (seat === room.helm_seat && action.seat > room.guests)),
     );
     const roster = room.roster.map((c, i) =>
       i === action.seat ? action.character : c,

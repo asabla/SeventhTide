@@ -71,6 +71,7 @@ export function harbour(c: Controller) {
     lobby = v.mode === "lobby";
   port(c);
   const peer = s.room?.id.startsWith("p-");
+  const host = peer ? v.helm : 0;
   const positions = ordersAtSea(v.crew.length);
   v.crew.forEach((p, i) => {
     const pos = positions[i];
@@ -79,7 +80,7 @@ export function harbour(c: Controller) {
     const editable =
       !lobby ||
       (v.departureMode !== "retry" &&
-        (i === v.me || (v.me === 0 && i >= v.humans)));
+        (i === v.me || (v.me === host && i >= v.humans)));
     const role = lobby
       ? i >= v.humans
         ? "BOT"
@@ -136,7 +137,7 @@ export function harbour(c: Controller) {
       );
   });
   if (lobby) {
-    if (peer && v.me !== 0 && !v.joinedSeats.includes(v.me))
+    if (peer && v.me !== host && !v.joinedSeats.includes(v.me))
       t.button(
         "ready",
         "Ready to sail",
@@ -149,7 +150,7 @@ export function harbour(c: Controller) {
       );
     else if (
       (!peer || v.joinedSeats.length >= v.humans) &&
-      (v.me === 0 || v.me === v.helm) &&
+      (v.me === host || v.me === v.helm) &&
       (!v.departureMode || v.joinedSeats.length >= v.humans)
     )
       t.button(
@@ -165,7 +166,7 @@ export function harbour(c: Controller) {
     else
       t.label(
         "waiting",
-        v.me === 0
+        v.me === host
           ? "Waiting for your crew to join"
           : "Waiting for the helm to cast off",
         337,
