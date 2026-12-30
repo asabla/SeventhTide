@@ -12,16 +12,16 @@ import type { GameView } from "./model.ts";
 
 const tradeoffs = {
   "course-wreck": {
-    benefit: "Hulk dive: +2 rations",
-    risk: "Heavy hull pressure",
+    benefit: "Dive for 2 rations",
+    risk: "Risk heavy hull damage",
   },
   "course-refuge": {
-    benefit: "Lee shelter: warm raft crew",
+    benefit: "Shelter warms the raft crew",
     risk: "No supplies in the shallows",
   },
   "course-open": {
     benefit: "Mark the channel early",
-    risk: "Few supplies; heavy squall",
+    risk: "Heavy squall, few supplies",
   },
 } satisfies Record<CourseId, { benefit: string; risk: string }>;
 
@@ -41,8 +41,8 @@ export function bearingReadings(version: number) {
       ...tradeoffs[course.id],
       creature,
       counter: creature
-        ? `${creature.brace} brace or raft ${creature.counterName}`
-        : "1 brace or raft Wreck bell",
+        ? `${creature.brace} brace or play ${creature.counterName} on the raft`
+        : "1 brace or play Wreck bell on the raft",
       preparation: finale?.condition,
       payment,
       relief: cost ? `−${cost.relief} swimmer cold` : undefined,
@@ -58,4 +58,33 @@ export function bearingCharterWarning(
   return charter && selected && selected !== charter.course
     ? `${charter.name} cannot be met on this bearing. Rescue is still possible.`
     : undefined;
+}
+
+/** Open the book at the landmark under inspection, even for an observing seat. */
+export function bearingNotes(
+  version: number,
+  selected: string,
+  course?: CourseId,
+) {
+  return bearingReadings(version)
+    .toSorted((a, b) => Number(b.id === selected) - Number(a.id === selected))
+    .map((b) => ({
+      title: (b.id === course ? "Our course · " : "") + b.name,
+      notes: [
+        b.benefit,
+        b.risk,
+        [
+          b.creature && b.creature.name + " ·",
+          b.creature?.threat,
+          "Use " + b.counter + ".",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        ...(b.preparation && b.payment && b.relief
+          ? [
+              `Prepare at the breakers · ${b.preparation}. Optional crossing · ${b.payment} for ${b.relief}.`,
+            ]
+          : []),
+      ],
+    }));
 }

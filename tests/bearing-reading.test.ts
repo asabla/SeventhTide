@@ -13,6 +13,7 @@ import { seatMoves } from "@seventh-tide/rules/crew";
 import { projectGame } from "../web/game/model.ts";
 import {
   bearingReadings,
+  bearingNotes,
   bearingCharterWarning,
 } from "../web/game/bearing-reading.ts";
 import {
@@ -96,4 +97,21 @@ await test("every bearing is a tentative legal helm order, including a charter m
     assert.equal(bearingCharterWarning(withCharter, undefined), undefined);
   }
   assert.equal(bearingCharterWarning(v, "course-open"), undefined);
+});
+
+await test("bearing notes open on the preview and distinguish pursuit from the optional crossing", () => {
+  for (const { id, name } of courses) {
+    const [page, ...others] = bearingNotes(34, id);
+    assert.equal(page?.title, name);
+    assert.equal(new Set(others.map((p) => p.title)).size, 2);
+    const creature = courseCreature(id);
+    assert.ok(creature && page.notes[2]?.includes(creature.threat));
+    assert.match(page.notes[3] ?? "", /Optional crossing/);
+  }
+  const old = bearingNotes(24, "", "course-open");
+  assert.deepEqual(
+    old.map((p) => p.notes.length),
+    [3, 3, 3],
+  );
+  assert.equal(old[2]?.title, "Our course · The open Atlantic");
 });

@@ -11,8 +11,6 @@ function sceneArt(v: GameView) {
       return "night-harbour.webp";
     case "salvage":
       return "broken-hulk.webp";
-    case "chart":
-      return "abyss-chart.webp";
     default:
       return v.art;
   }

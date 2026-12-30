@@ -22,11 +22,9 @@ export function horizon(
     ? "Drill " + v.practice.step + " / " + v.practice.steps
     : v.mode === "salvage"
       ? "Salvage"
-      : v.mode === "chart"
-        ? "The voyage"
-        : v.tide === 8
-          ? "Final crossing"
-          : tideName(v.tide);
+      : v.tide === 8
+        ? "Final crossing"
+        : tideName(v.tide);
   const reading = [
     tide,
     heading.kicker,

@@ -48,11 +48,21 @@ function prepareScene(v: GameView) {
       preparePicture(name + ".webp");
   }
   if (v.mode === "salvage") {
-    for (const name of ["abyss-chart", "sheltered-shoal", "atlantic-squall"])
+    for (const name of [
+      "watch-raft",
+      "abyss-table",
+      "voyage-chart",
+      ...v.crew.map((s) => s.id + "-badge"),
+      "mast-rules",
+    ])
       preparePicture(name + ".webp");
   }
   if (["chart", "board", "cards", "event"].includes(v.mode))
     preparePicture("marker-close.webp");
+  if (v.mode === "chart") {
+    for (const id of ["choir", "mimic", "maw"])
+      preparePicture("creature-" + id + ".webp");
+  }
   if (v.mode === "event") {
     for (const route of v.routes) preparePicture(coursePicture(v, route));
   }
