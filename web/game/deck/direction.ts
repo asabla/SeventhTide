@@ -1,4 +1,4 @@
-import { atSea } from "../raft/sea.ts";
+import { atSea, raftTable } from "../raft/sea.ts";
 import { newEnding } from "../ending-plan.ts";
 import { creatureReaction, type CreatureReaction } from "../encounter-view.ts";
 import { publicArrivals, newTideResult } from "../motion-plan.ts";
@@ -48,6 +48,7 @@ export class Director {
   world(v: GameView, afloat: boolean) {
     if (afloat)
       return atSea(this.table, v, this.reaction, this.changedAt, this.impact);
+    if (v.mode === "chart") return raftTable(this.table, v);
     scenery(this.table, v);
   }
   feedback(v: GameView) {

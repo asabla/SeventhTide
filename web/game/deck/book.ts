@@ -8,7 +8,7 @@ import { challenges } from "@seventh-tide/rules";
 import { manualVersion, playingGuide } from "../../playing-guide.ts";
 import { journalSections, reportTitle } from "../journal.ts";
 import { watchSections } from "../debrief.ts";
-import { bearingReadings } from "../bearing-reading.ts";
+import { bearingNotes } from "../bearing-reading.ts";
 import { practiceScenarios } from "../practice.ts";
 import {
   crewSignals,
@@ -585,18 +585,7 @@ export function book(c: Controller) {
       notes(c);
       break;
     case "chart":
-      pages(
-        c,
-        bearingReadings(v.rulesVersion).map((b) => ({
-          title: (b.id === v.course ? "Our course · " : "") + b.name,
-          notes: [
-            b.benefit,
-            b.risk,
-            [b.creature?.name, b.counter].filter(Boolean).join(" · "),
-            [b.preparation, b.payment, b.relief].filter(Boolean).join(" · "),
-          ],
-        })),
-      );
+      pages(c, bearingNotes(v.rulesVersion, c.selected, v.course));
       break;
     case "archive":
       pages(c, journalSections(c.seat ? (s.journal[c.seat - 1] ?? v) : v));

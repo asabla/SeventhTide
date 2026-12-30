@@ -92,13 +92,7 @@ function deck(g: Brush, hull: number) {
   g.fillStyle = "#031119";
   g.fillRect(0, 0, 2080, 1160);
 }
-export function atSea(
-  t: Table,
-  v: GameView,
-  reaction: CreatureReaction | undefined,
-  start: number,
-  impact: number | undefined,
-) {
+export function raftTable(t: Table, v: GameView, impact?: number) {
   t.add({
     id: "sea",
     x: 720,
@@ -132,6 +126,15 @@ export function atSea(
       f.opacity = flame(time);
     },
   });
+}
+export function atSea(
+  t: Table,
+  v: GameView,
+  reaction: CreatureReaction | undefined,
+  start: number,
+  impact: number | undefined,
+) {
+  raftTable(t, v, impact);
   const sight = v.sighting;
   if (
     sight?.id !== "maw" &&

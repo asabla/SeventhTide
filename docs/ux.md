@@ -38,7 +38,7 @@ Keep the labelled anchor beside the bell and logbook from lobby to final crossin
 
 ### Decisions on the deck
 
-**Salvage and bearing.** Only the helm can take a supply or set a bearing. Separate immediate supply effects from the two copies added to the shared deck. Give the player one tool to inspect with its raft and water roles. Show public chart choices to every seat. Warn if a bearing conflicts with a charter, and keep it legal. Hide the encounter order.
+**Salvage and bearing.** Only the helm can take a supply or set a bearing. Separate immediate supply effects from the two copies added to the shared deck. Give the player one tool to inspect with its raft and water roles. Lay one chart on the raft. Link each landmark to the rescue cutter and print its benefit and risk below it. Let every seat inspect any route. A second tap clears the preview. Only **Set bearing** commits it. Show the pursuer and counter beside this order. Open **Bearings** at the selected landmark for preparation and optional crossing costs. Warn if a bearing conflicts with a charter, and keep it legal. Hide the encounter order.
 
 **Boarding.** Separate current cold from the baseline after exposure. Show the warmth required to stay below five or the remaining margin. A critical baseline still permits a legal assignment. Keep skills, plans and the local hand available for inspection. Distinguish the sailor’s signature from profession charges, including position, cost and uses left.
 

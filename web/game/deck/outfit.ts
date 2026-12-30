@@ -1,8 +1,6 @@
 import { image, stretch, edge, shade } from "../raft/pieces.ts";
 import { salvagePlaces } from "../deal.ts";
 
-import { bearingReadings, bearingCharterWarning } from "../bearing-reading.ts";
-
 import type { Card } from "../model.ts";
 import { horizon, orderOnSky, waitingSailor } from "./watch.ts";
 import {
@@ -92,112 +90,6 @@ export function confirmOutfit(c: Controller, label: string, act: () => void) {
     return orderOnSky(c, label, act);
   c.t.button("decision", label, 396, 254, 294, act, true, 86);
   c.t.button("clear", "Cancel", 622, 254, 140, () => c.select(""), false, 78);
-}
-
-export function chart(c: Controller) {
-  const { v, t } = c;
-  const bearings = bearingReadings(v.rulesVersion);
-  const bearing = bearings.find((b) => b.id === c.selected);
-  const warning = bearingCharterWarning(v, c.selected);
-  const waiting = !v.moves.length;
-  const helm = v.crew[v.helm]?.name ?? "The helm";
-  horizon(c, {
-    title: bearing?.name ?? (waiting ? "The voyage chart" : "Plot your course"),
-    kicker: helm + " decides",
-    detail:
-      warning ??
-      v.practice?.hint ??
-      (bearing?.preparation
-        ? "At the breakers · " + bearing.preparation
-        : v.forecast),
-    critical: Boolean(warning),
-  });
-  t.back = () => c.select("");
-  const landmarks = {
-    "course-wreck": "broken-hulk.webp",
-    "course-refuge": "sheltered-shoal.webp",
-    "course-open": "atlantic-squall.webp",
-  };
-  bearings.forEach((b, i) => {
-    const active = b === bearing;
-    const w = 298,
-      h = 426;
-    t.add({
-      id: b.id,
-      x: 195 + 322 * i,
-      y: active ? 538 : 562,
-      w,
-      h,
-      depth: true,
-      ...(v.moves.some((m) => m.id === b.id)
-        ? { action: () => c.select(active ? "" : b.id) }
-        : {}),
-      paint(g) {
-        paintedCard(g, landmarks[b.id], w, h, active);
-        text(g, b.bearing.toUpperCase(), w / 2, 51, w - 44, 25, gold, "small");
-        text(g, b.name, w / 2, 258, w - 64, 36, ink);
-        text(g, b.benefit, w / 2, 302, w - 68, 26, ink, "small");
-        text(g, b.risk, w / 2, 341, w - 90, 25, redInk, "small");
-      },
-    });
-  });
-  t.add({
-    id: "annotations",
-    x: 1195,
-    y: 491,
-    w: 350,
-    h: 316,
-    paint(g) {
-      shade(g, 350, 316);
-      if (!bearing) {
-        text(
-          g,
-          waiting ? "Waiting for " + helm : "Choose a landmark",
-          175,
-          110,
-          332,
-          37,
-          gold,
-        );
-        wrap(
-          g,
-          waiting
-            ? helm + " will set the bearing."
-            : "Select a bearing to see what hunts you.",
-          175,
-          182,
-          302,
-          30,
-          ivory,
-          3,
-          "center",
-          "small",
-        );
-        return;
-      }
-      text(g, "IN PURSUIT", 175, 42, 314, 26, teal, "small");
-      text(g, bearing.creature?.name ?? "Pursuer", 175, 86, 328, 36, gold);
-      wrap(g, bearing.counter, 175, 134, 313, 27, ivory, 2, "center", "small");
-      if (bearing.payment) {
-        g.fillStyle = ivory;
-        g.fillRect(60, 179, 230, 2);
-        text(g, "AT THE CROSSING", 175, 214, 318, 26, teal, "small");
-        text(g, bearing.payment, 175, 256, 320, 28, ivory, "small");
-        text(g, bearing.relief ?? "", 175, 289, 320, 28, ivory, "small");
-      }
-    },
-  });
-  t.button(
-    "bearings",
-    "Bearing notes",
-    1195,
-    700,
-    272,
-    () => c.open("chart"),
-    false,
-    78,
-  );
-  if (bearing) confirmOutfit(c, "Set bearing", () => c.act(bearing.id));
 }
 
 // Register the painting between the gilt title strip and the parchment.
