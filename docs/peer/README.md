@@ -9,7 +9,7 @@ mise exec -- npx vite preview web --host 127.0.0.1
 
 Open the printed address. For remote play, serve the contents of `web/dist` over HTTPS. On GitHub, select **Settings → Pages → GitHub Actions**. The [release workflow](../development.md#host-on-github-pages) deploys pushes to `gh-pages`. An address that starts with localhost or 127.0.0.1 only works on that computer.
 
-1. Choose **Invite 3 friends**. Copy each sailor's link to a different friend in a private message. Anyone with that link can use the seat. The room code alone does not grant access.
+1. Choose **Play with friends → Invite 3 friends**. Copy each sailor's link to a different friend in a private message. Anyone with that link can use the seat. The room code alone does not grant access.
 2. Each friend opens their link, chooses a sailor and confirms readiness. The host starts the voyage when everyone is aboard. Keep the host tab open. The browser with the original deal can inspect all hands, so only join a host you trust.
 3. All four sailors can swim, play, signal, and receive supplies. On each watch one swims and three stay aboard. The helm assigns the swimmer and makes shared decisions. Two spare brace are needed for warmth. Cold increases again on tide six. All four must survive.
 4. To reconnect, reopen the same private link. To restore a host, use **Return to crew** in the same browser profile. Clearing site data removes the host's record.
@@ -32,17 +32,19 @@ The offline copy contains only public game files. Saves stay in the current brow
 
 ## Sound and leaving a voyage
 
-Tap **Sound** or the ship’s bell to toggle audio. Press **M** while playing or reading a book. **Menu → Sound & motion** adjusts the mix. **Esc** cancels a selection or closes an open page. With no selection, it opens the menu.
+Tap **Sound** or the ship’s bell to toggle audio. Press **M** while playing or reading a book. **Menu → Sound & motion** adjusts the mix. **Esc** cancels a selection or closes an open page. With no selection during play, it opens the exit confirmation.
 
-- **End solo voyage** discards the current run after confirmation. The crew, charter and journal stay.
+Use the anchor in the top right to leave. **Stay aboard** returns to the current choice.
+
+- **Exit voyage → End voyage** discards the current run after confirmation. The crew, charter and journal stay.
 - **Leave crew** takes a guest back to the harbour. The private link still works while the host has the voyage.
-- The browser host can select **Pause or end voyage**. **Pause and leave** keeps the save for **Return to crew**. **End for everyone** asks for confirmation before removing the save. Connected guests receive an end notice. A disconnected guest cannot receive that notice or rejoin an ended voyage.
+- The browser host can select **Exit voyage**. **Pause and leave** keeps the save for **Return to crew**. **End for everyone** asks for confirmation before removing the save. Connected guests receive an end notice. A disconnected guest cannot receive that notice or rejoin an ended voyage.
 
 [Sound on the raft](voyage-sound.jpg) · [Muted on a landscape phone](voyage-muted.jpg) · [Solo exit confirmation](voyage-exit.jpg)
 
 ## Change hosts
 
-In an active online voyage, open **Menu → Pause or end voyage → Pass hosting**. Select a connected friend and confirm. Only do this with a trusted friend. Their browser receives the deal, all seat links and the full history. The friend takes the helm. Each player keeps their sailor, hand and original link. Keep both tabs open until the table returns. The new host can use crew cover if you leave.
+In an active online voyage, open **Exit voyage → Pass hosting**. Select a connected friend and confirm. Only do this with a trusted friend. Their browser receives the deal, all seat links and the full history. The friend takes the helm. Each player keeps their sailor, hand and original link. Keep both tabs open until the table returns. The new host can use crew cover if you leave.
 
 The receiving browser stores an inactive copy first. After it acknowledges that write, the original host replaces its saved game with a receipt and releases the copy. If activation is interrupted, reopen both seats in their original browser profiles. The matching receipt lets those two browsers finish the handoff. If the original host disappears before arranging a transfer, play pauses until that browser returns. Manual connections keep the original host.
 

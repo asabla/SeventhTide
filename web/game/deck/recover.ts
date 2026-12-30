@@ -1,3 +1,4 @@
+import { image, stretch, edge } from "../raft/pieces.ts";
 import { isRig, rigs } from "@seventh-tide/rules";
 import { decisionPlaces } from "../layout.ts";
 import {
@@ -7,16 +8,7 @@ import {
   type RecoveryReading,
   type RecoveryOrder,
 } from "../recovery-reading.ts";
-import {
-  frame,
-  ink,
-  picture,
-  text,
-  wrap,
-  ivory,
-  redInk,
-  danger,
-} from "./ink.ts";
+import { frame, ink, text, wrap, ivory, redInk, danger } from "./ink.ts";
 import { confirmOutfit, equipment } from "./outfit.ts";
 import { across } from "./table.ts";
 import { horizon, waitingSailor } from "./watch.ts";
@@ -53,8 +45,9 @@ export function fittings(c: Controller) {
         c.select(move.id);
       },
       paint(g) {
-        frame(g, 352, 432, c.selected === move.id, true);
-        picture(g, move.id + ".webp", 14, 14, 324, 200);
+        stretch(g, "abyss-face.webp", 352, 432);
+        edge(g, 352, 432, c.selected === move.id);
+        image(g, move.id + ".webp", 22, 24, 308, 190);
         text(g, move.name, 176, 253, 304, 38, ink);
         g.fillStyle = redInk;
         g.fillRect(44, 287, 264, 3);
@@ -118,7 +111,7 @@ function after(c: Controller, order: RecoveryOrder) {
     h: 302,
     angle: -0.018,
     paint(g) {
-      frame(g, 356, 302, false, true);
+      stretch(g, "abyss-face.webp", 356, 302);
       text(g, "After this choice", 178, 45, 314, 35, ink);
       order.after.forEach((name, i) => {
         text(

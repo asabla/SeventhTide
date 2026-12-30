@@ -2,15 +2,14 @@ import { manualMode } from "../../peer/manual.ts";
 import { boarding } from "../raft/crew.ts";
 import { crossing } from "../raft/course.ts";
 import { plays } from "../raft/hand.ts";
-import { belongings } from "../raft/pieces.ts";
+import { belongings, navigation } from "../raft/pieces.ts";
 import { Controller } from "./controller.ts";
 import { harbour } from "./portraits.ts";
 import { chart, salvage } from "./outfit.ts";
 import { chosen } from "./play.ts";
 import { ending } from "./crossing.ts";
 import { book } from "./book.ts";
-import { audioSettings } from "../../sound.ts";
-import { gold, danger, ink, ivory, text, wrap, redInk } from "./ink.ts";
+import { gold, danger, ivory, text, wrap, teal } from "./ink.ts";
 import { recover } from "./recover.ts";
 
 function render(c: Controller) {
@@ -43,11 +42,11 @@ function render(c: Controller) {
           37,
           600,
           27,
-          redInk,
+          teal,
           "small",
           "left",
         );
-        text(g, title, 0, 91, 606, 66, ink, "title", "left");
+        text(g, title, 0, 91, 606, 66, gold, "title", "left");
         if (practice)
           wrap(
             g,
@@ -56,7 +55,7 @@ function render(c: Controller) {
             159,
             596,
             29,
-            ink,
+            ivory,
             3,
             "left",
             "small",
@@ -124,49 +123,7 @@ function render(c: Controller) {
   else if (v.mode === "salvage") salvage(c);
   else if (v.mode === "recover") recover(c);
   if (afloat) belongings(c, Boolean(payment));
-  else {
-    t.add({
-      id: "logbook",
-      cache: "log",
-      x: 1310,
-      y: 52,
-      w: 208,
-      h: 80,
-      action: () => c.open("log"),
-      paint(g) {
-        g.fillStyle = ink;
-        g.fillRect(8, 5, 193, 70);
-        g.fillStyle = ivory;
-        g.beginPath();
-        g.moveTo(24, 22);
-        g.lineTo(45, 28);
-        g.lineTo(45, 62);
-        g.lineTo(24, 56);
-        g.closePath();
-        g.moveTo(48, 28);
-        g.lineTo(69, 22);
-        g.lineTo(69, 56);
-        g.lineTo(48, 62);
-        g.closePath();
-        g.fill();
-        g.fillStyle = "#c43423";
-        g.fillRect(55, 24, 6, 25);
-        text(g, "Menu", 132, 40, 107, 30, ivory, "small");
-      },
-    });
-    const on = audioSettings().enabled;
-    t.button(
-      "bell",
-      on ? "Sound on" : "Sound off",
-      1310,
-      143,
-      198,
-      () => c.toggleSound(),
-      false,
-      82,
-    );
-  }
-  if (!c.panel && !c.selected && !v.busy) t.back = () => c.open("log");
+  navigation(c, afloat && !payment);
   if (!c.selected && !c.panel) c.director.feedback(v);
   if (c.panel && !payment) book(c);
   if (v.busy) t.modal();

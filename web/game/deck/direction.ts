@@ -3,7 +3,7 @@ import { newEnding } from "../ending-plan.ts";
 import { creatureReaction, type CreatureReaction } from "../encounter-view.ts";
 import { publicArrivals, newTideResult } from "../motion-plan.ts";
 import type { GameView } from "../model.ts";
-import { printWorld } from "../woodcut/world.ts";
+import { scenery } from "./scenery.ts";
 import type { Table } from "./table.ts";
 import { revealPlays, watchResult, type Reveal } from "./feedback.ts";
 
@@ -48,7 +48,7 @@ export class Director {
   world(v: GameView, afloat: boolean) {
     if (afloat)
       return atSea(this.table, v, this.reaction, this.changedAt, this.impact);
-    printWorld(this.table, v, this.reaction, this.changedAt);
+    scenery(this.table, v);
   }
   feedback(v: GameView) {
     if (v.mode === "event" && this.reveal)

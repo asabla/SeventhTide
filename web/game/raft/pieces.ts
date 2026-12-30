@@ -1,3 +1,5 @@
+import { plaque } from "../deck/engraving.ts";
+import { exitPlan } from "../exit-plan.ts";
 import { audioSettings } from "../../sound.ts";
 import { rigs } from "@seventh-tide/rules";
 import type { Controller } from "../deck/controller.ts";
@@ -209,34 +211,7 @@ export function orderButton(
     h,
     action,
     paint(g) {
-      // Preserve the compass roses at both ends. Only the enamel can stretch.
-      const sheet = illustration("watch-order.webp");
-      const cap = Math.min(50, w * 0.15);
-      if (sheet) {
-        const { naturalWidth: sw, naturalHeight: sh } = sheet;
-        const rim = Math.round(sw * 0.12);
-        g.drawImage(sheet, 0, 0, rim, sh, 0, 0, cap, h);
-        g.drawImage(
-          sheet,
-          rim,
-          0,
-          sw - 2 * rim,
-          sh,
-          cap - 1,
-          0,
-          w - 2 * cap + 2,
-          h,
-        );
-        g.drawImage(sheet, sw - rim, 0, rim, sh, w - cap, 0, cap, h);
-      } else {
-        g.fillStyle = "#042223";
-        g.beginPath();
-        g.roundRect(4, 6, w - 8, h - 12, 20);
-        g.fill();
-        g.strokeStyle = gold;
-        g.lineWidth = 2;
-        g.stroke();
-      }
+      const cap = plaque(g, w, h, true);
       if (alert) {
         g.save();
         g.globalCompositeOperation = "source-atop";
@@ -327,6 +302,10 @@ export function prop(
         g.rotate(0.32);
         image(g, key, -14, -32, 54, 74, 4);
         g.restore();
+      } else if (id === "restart") {
+        image(g, "abyss-copper.webp", w / 2 - 32, 7, 64, 64, 32);
+        ring(g, w / 2, 39, 31);
+        image(g, key, w / 2 - 23, 16, 46);
       } else image(g, key, (w - d) / 2, 3, d, d, big ? d / 2 : 0);
       g.shadowColor = "transparent";
       if (big) ring(g, w / 2, d / 2 + 3, d / 2 - 1);
@@ -380,30 +359,68 @@ export function belongings(c: Controller, payment: boolean) {
         text(g, rigs[v.rig].name, 28, 111, 235, 23, gold, "body", "left");
     },
   });
-  // Keep the sound and menu slots fixed when signals appear or disappear.
-  const header = (
-    id: Parameters<Controller["open"]>[0],
-    label: string,
-    art: string,
-    slot: number,
-    action?: () => void,
-  ) => prop(c, id, label, art, 1356 - slot * 118, 80, false, action, 112);
+  if (!payment && (v.assistSeats.length || v.helmAway))
+    prop(c, "assist", "Crew cover", "mast-invites.webp", 386, 84);
+}
+
+export function navigation(c: Controller, showNotes: boolean) {
+  const { v, s, t } = c;
+  const exit = exitPlan(v, s.hosting);
   const on = audioSettings().enabled;
-  header("log", "Menu", "mast-entries.webp", 0);
-  header(
+  // Keep the bell and book stationary as the anchor appears on departure.
+  const menuX = 1230;
+  prop(c, "log", "Menu", "mast-entries.webp", menuX, 76, false, undefined, 92);
+  prop(
+    c,
     "sound",
     on ? "Sound on" : "Sound off",
     on ? "mast-bell.webp" : "mast-bell-muted.webp",
-    1,
+    menuX - 104,
+    76,
+    false,
     () => c.toggleSound(),
+    108,
   );
-  if (payment) return;
-  header("notes", "Watch notes", "mast-rules.webp", 2);
+  if (exit)
+    prop(
+      c,
+      "restart",
+      exit.label,
+      "marker-anchor.webp",
+      1350,
+      76,
+      false,
+      undefined,
+      144,
+    );
+  if (!c.panel && !c.selected && !v.busy)
+    t.back = () => c.open(exit ? "restart" : "log");
+  if (!showNotes) return;
   if (
     v.online &&
     (v.mode === "board" || (v.mode === "cards" && !v.acted.includes(v.me)))
   )
-    header("signals", "Signals", "mast-pennant.webp", 3);
-  if (v.assistSeats.length || v.helmAway)
-    prop(c, "assist", "Crew cover", "mast-invites.webp", 386, 84);
+    prop(
+      c,
+      "signals",
+      "Signals",
+      "mast-pennant.webp",
+      1010,
+      76,
+      false,
+      undefined,
+      116,
+    );
+  else
+    prop(
+      c,
+      "notes",
+      "Notes",
+      "mast-rules.webp",
+      1010,
+      76,
+      false,
+      undefined,
+      116,
+    );
 }

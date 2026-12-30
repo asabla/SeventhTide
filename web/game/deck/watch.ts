@@ -1,17 +1,9 @@
 import { rigs, tideName } from "@seventh-tide/rules";
-import { cut } from "./stock.ts";
+import { image, ring, shade } from "../raft/pieces.ts";
+import { plaque } from "./engraving.ts";
 import type { Player } from "../model.ts";
 import type { Controller } from "./controller.ts";
-import {
-  picture,
-  text,
-  wrap,
-  ivory,
-  gold,
-  ink,
-  redInk,
-  type Brush,
-} from "./ink.ts";
+import { teal, text, wrap, ivory, gold, danger, type Brush } from "./ink.ts";
 
 type Link = [id: string, label: string, action: () => void];
 
@@ -52,8 +44,8 @@ export function horizon(
     w: 620,
     h: 208,
     paint(g) {
-      text(g, reading, 4, 43, 605, 27, redInk, "small", "left");
-      text(g, heading.title, 2, 94, 608, 64, ink, "title", "left");
+      text(g, reading, 4, 43, 605, 27, teal, "small", "left");
+      text(g, heading.title, 2, 94, 608, 64, gold, "title", "left");
       wrap(
         g,
         heading.detail,
@@ -61,7 +53,7 @@ export function horizon(
         161,
         588,
         heading.detail.length > 85 ? 24 : 29,
-        heading.critical ? redInk : ink,
+        heading.critical ? danger : ivory,
         3,
         "left",
         "small",
@@ -101,16 +93,16 @@ export function slip(
   g: Brush,
   w: number,
   h: number,
-  active: boolean,
-  actionable = true,
+  sailor: Player,
+  actionable: boolean,
 ) {
-  cut(g, w, h, ivory);
-  g.lineWidth = active ? 7 : 2;
-  g.strokeStyle = active ? redInk : ink;
-  g.stroke();
+  plaque(g, w, h, false);
+  const r = h * 0.425;
+  image(g, sailor.id + "-badge.webp", 68 - r, h / 2 - r, 2 * r, 2 * r, r);
+  ring(g, 68, h / 2, r);
   if (!actionable) return;
-  g.fillStyle = redInk;
-  const x = w - 31,
+  g.fillStyle = gold;
+  const x = w - 42,
     y = h / 2;
   g.beginPath();
   g.moveTo(x - 7, y - 14);
@@ -127,8 +119,8 @@ export function waitingSailor(c: Controller, sailor: Player, task: string) {
     w: 630,
     h: 344,
     paint: (g) => {
-      cut(g, 630, 344, ink);
-      picture(g, sailor.id + "-badge.webp", 218, 8, 194, 194, 97);
+      shade(g, 630, 344);
+      image(g, sailor.id + "-badge.webp", 218, 8, 194, 194, 97);
       text(g, sailor.name, 315, 244, 560, 44, gold);
       text(g, task, 315, 302, 600, 30);
     },

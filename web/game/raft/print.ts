@@ -99,12 +99,8 @@ export function heading(
     paint(g) {
       shade(g, 1010, 152);
       g.letterSpacing = "2px";
-      // Guest signals and crew cover occupy the inner header slots.
-      const inner =
-        c.v.assistSeats.length ||
-        c.v.helmAway ||
-        (c.v.online && c.v.mode === "board");
-      const span = inner ? 470 : 712;
+      // Leave space for the four fixed navigation props.
+      const span = 470;
       const caps = title.toUpperCase();
       g.font = font(43, "title");
       const compact = g.measureText(caps).width > span * 1.08;

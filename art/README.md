@@ -4,9 +4,13 @@
 
 The [watch artwork](raft/README.md) supplies a shared deck plate, a brass order plate, a sailor frame, three grip course prints and three moving layers for the Iron Maw. Keep the centre of the whirlpool in the water. Anchor the arms on opposite sides and let them reach over the gunwale during a grip. The [raft scene](../web/game/raft/sea.ts) uses the deck during boarding, hand play and the course decision. Overprint the full-colour portraits and equipment with their engraved impressions on the raft. The ledger keeps the original paintings. Keep names and costs as live text. The [UX guide](../docs/ux.md) describes the play area and phone checks.
 
+## Night at sea
+
+The [seascapes](../web/game/deck/scenery.ts) carry the watch palette through the other scenes. Keep the ship and lighthouse visible at the harbour. Use the same brass orders, painted portraits, bell, logbook and anchor throughout. Reserve parchment for physical objects with writing. Check the [card windows](../web/game/deck/outfit.ts) at phone size so the wave engraving clears the last cost.
+
 ## Living woodcut
 
-The harbour, preparations, recovery and voyage endings use a side view through the water. Use coal `#0b2227`, bone `#efdfbb` and vermilion `#bb3121` for the print. Preserve the silhouette when the red ink disappears. A raised edge, a name and a written consequence must still identify the choice. See the [interactive study](../exploration/woodcut/) for the composition and the [UX guide](../docs/ux.md#read-the-table) for the actual game checks.
+The earlier woodcut study uses a side view through the water. Use coal `#0b2227`, bone `#efdfbb` and vermilion `#bb3121` for the print. Preserve the silhouette when the red ink disappears. A raised edge, a name and a written consequence must still identify the choice. See the [interactive study](../exploration/woodcut/) for the composition and the [UX guide](../docs/ux.md#read-the-table) for the actual game checks.
 
 ### Author a print
 
@@ -15,7 +19,7 @@ The harbour, preparations, recovery and voyage endings use a side view through t
 | [World](../web/game/woodcut/world.ts) and [printing tools](../web/game/woodcut/block.ts)                                            | Set the layer order, crop, cache key and pivot. Draw in the shared 1440 × 810 coordinates. Keep the sky clear for orders on the left and the Logbook on the right.                                    |
 | [Sea](../web/game/woodcut/sea.ts) and [landfall](../web/game/woodcut/landfall.ts)                                                   | Draw the waterline near y = 320. Extend both inks through the margins. Show the current hull damage and the assigned swimmer. Reserve the broken raft for zero hull.                                  |
 | [Watches](../web/game/woodcut/watches.ts), [creatures](../web/game/woodcut/creatures.ts) and [Iron Maw](../web/game/woodcut/maw.ts) | Place each threat relative to the swimmer. Draw the moving part separately. Turn the jaw around its hinge, the lure around its stalk and the eye in its socket. Inspect both limits of travel.        |
-| [Tools](../web/game/deck/tool-prints.ts), [tags](../web/game/deck/tag.ts) and [chart](../web/game/deck/landmarks.ts)                | Cut equipment on a 180 × 136 grid. Use the same mark for the raft and water roles. Register supplies separately. Keep the hole, illustration, live name, effect and price clear at the smallest size. |
+| [Tools](../web/game/deck/tool-prints.ts), [tags](../web/game/deck/tag.ts)                                                           | Cut equipment on a 180 × 136 grid. Use the same mark for the raft and water roles. Register supplies separately. Keep the hole, illustration, live name, effect and price clear at the smallest size. |
 
 These paths are the artwork source. Use deterministic cuts. A menu redraw must leave every hatch in the same place. Keep moving pieces independent of the text and input targets. For a new bitmap, keep the full source and its provenance in `art/`. Record the prompt for generated art. Export the smaller game image into `web/assets/` and inspect the crop at play size. The [stock painter](../web/game/deck/stock.ts) limits imported images to 768 pixels wide and caches a tonal print per image. The ledger can still use the original colours.
 
@@ -29,7 +33,7 @@ The [WebGL renderer](../web/game/world/hardware.ts) uses an orthographic Three.j
 
 ### Source archive
 
-The remaining sections record source paintings, original prompts, ledger imagery and earlier studies. Some filenames still identify encounters in the game model. Check the print mapping before changing a bitmap. Check the raft scene and the woodcut before changing a shared asset.
+The remaining sections record source paintings, original prompts, ledger imagery and earlier studies. Some filenames still identify encounters in the game model. Check the print mapping before changing a bitmap. Check both the raft and seascapes before changing a shared asset.
 
 ## The launch and the abyss
 

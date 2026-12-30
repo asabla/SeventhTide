@@ -2,7 +2,6 @@ import { dragGrip, dragPosition } from "../layout.ts";
 import type { Stage } from "../world/stage.ts";
 import type { Face } from "../world/surface.ts";
 import { playCue } from "../../sound.ts";
-import { printTag, tagOutline } from "./tag.ts";
 import { cordTurn, dealPose } from "../deal.ts";
 import { plaque } from "./engraving.ts";
 import { picture, print, text, gold, ivory, type Brush } from "./ink.ts";
@@ -40,25 +39,7 @@ interface Body {
   back: boolean;
 }
 function cardBack(g: Brush, p: Piece) {
-  if (p.playingCard)
-    return picture(g, "abyss-back.webp", 0, 0, p.w, p.h, 10, 0.5, true);
-  printTag(g, p.w, p.h, p.h * 0.36, false, true);
-  g.save();
-  g.translate(p.w / 2, p.h / 2);
-  const r = Math.min(p.w, p.h) * 0.23;
-  g.fillStyle = "#bb3121";
-  g.beginPath();
-  g.arc(0, 0, r, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = ivory;
-  g.lineWidth = 3;
-  for (let i = -3; i <= 3; i++) {
-    g.beginPath();
-    g.moveTo(i * 12 - 6, -r * 0.52);
-    g.lineTo(i * 12 + 5, r * 0.52);
-    g.stroke();
-  }
-  g.restore();
+  picture(g, "abyss-back.webp", 0, 0, p.w, p.h, 10, 0.5, true);
 }
 
 export function across(i: number, n: number, spacing: number, center = 720) {
@@ -248,9 +229,6 @@ export class Table {
     this.events.abort();
     this.bodies.clear();
   }
-  pose(id: string): Readonly<Face> | undefined {
-    return this.bodies.get(this.scope + id)?.face;
-  }
   cancelGrip() {
     this.grip = undefined;
   }
@@ -392,16 +370,16 @@ export class Table {
         action();
       },
       paint: (g) => {
-        plaque(g, w, h, active);
+        const cap = plaque(g, w, h, active);
         text(
           g,
           label,
           w / 2,
           h / 2,
-          w - 30,
+          w - 2 * cap - 8,
           h >= 76 ? 32 : 27,
           active ? ivory : gold,
-          "small",
+          w < 250 ? "small" : "title",
         );
       },
     });
@@ -437,13 +415,8 @@ export class Table {
             p.paint(g);
             if (!outlined) return;
             g.globalAlpha = 1;
-            if (p.deal !== undefined && !p.playingCard) {
-              g.lineJoin = "round";
-              tagOutline(g, p.w, p.h, 7, Math.min(p.w / 221, p.h / 348));
-            } else {
-              g.beginPath();
-              g.roundRect(5, 5, p.w - 10, p.h - 10, 7);
-            }
+            g.beginPath();
+            g.roundRect(5, 5, p.w - 10, p.h - 10, 7);
             g.lineWidth = 9;
             g.strokeStyle = "#071416";
             g.stroke();

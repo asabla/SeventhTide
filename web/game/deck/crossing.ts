@@ -11,7 +11,7 @@ import { endingPlan } from "../ending-plan.ts";
 import { routeDanger } from "../model.ts";
 import { slip } from "./watch.ts";
 
-import { picture, text, wrap, ink, redInk, gold, danger } from "./ink.ts";
+import { text, wrap, ivory, teal, gold, danger } from "./ink.ts";
 import type { Controller } from "./controller.ts";
 
 export function order(c: Controller) {
@@ -95,8 +95,8 @@ export function ending(c: Controller) {
     w: 613,
     h: 218,
     paint(g) {
-      text(g, summary, 5, 39, 605, 27, redInk, "small", "left");
-      text(g, end.title, 2, 94, 608, 66, ink, "title", "left");
+      text(g, summary, 5, 39, 605, 27, teal, "small", "left");
+      text(g, end.title, 2, 94, 608, 66, gold, "title", "left");
       wrap(
         g,
         v.practice && v.mode === "won"
@@ -106,7 +106,7 @@ export function ending(c: Controller) {
         163,
         590,
         28,
-        ink,
+        ivory,
         3,
         "left",
         "small",
@@ -136,9 +136,8 @@ export function ending(c: Controller) {
       w,
       h,
       paint(g) {
-        slip(g, w, h, false, false);
-        picture(g, p.id + "-badge.webp", 11, 10, h - 20, h - 20);
-        text(g, p.name, 139, 42, 197, 42, ink, "title", "left");
+        slip(g, w, h, p, false);
+        text(g, p.name, 139, 42, 197, 42, gold, "title", "left");
         text(
           g,
           fatalCold
@@ -146,11 +145,11 @@ export function ending(c: Controller) {
             : v.mode === "won"
               ? "RESCUED"
               : p.job.toUpperCase(),
-          w - 28,
+          w - 61,
           42,
           208,
           26,
-          fatalCold ? redInk : ink,
+          fatalCold ? danger : teal,
           "small",
           "right",
         );
@@ -164,7 +163,7 @@ export function ending(c: Controller) {
           h * 0.7,
           w - 190,
           30,
-          fatalCold ? redInk : ink,
+          fatalCold ? danger : teal,
           "small",
           "left",
         );
