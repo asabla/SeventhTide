@@ -1,5 +1,11 @@
 # Art direction
 
+## At the Waterline
+
+Use the [Waterline illustrations](waterline/README.md) from the harbour to the last crossing. The [scene gallery](../docs/images/waterline/README.md) shows the placement of portraits, orders and costs at both landscape sizes. Keep names, rules and prices separate from the paintings.
+
+The following sections document earlier compositions.
+
 ## Raft watch
 
 The [watch artwork](raft/README.md) supplies a shared deck plate, a brass order plate, a sailor frame, three grip course prints and three moving layers for the Iron Maw. Keep the centre of the whirlpool in the water. Anchor the arms on opposite sides and let them reach over the gunwale during a grip. The [raft scene](../web/game/raft/sea.ts) uses the deck during boarding, hand play and the course decision. Overprint the full-colour portraits and equipment with their engraved impressions on the raft. The ledger keeps the original paintings. Keep names and costs as live text. The [UX guide](../docs/ux.md) describes the play area and phone checks.

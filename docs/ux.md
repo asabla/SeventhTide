@@ -6,11 +6,11 @@ Design for one player with bots and for friends on separate screens. Each player
 
 Before drawing, identify the sailor who owns the decision, the object in reach, the consequence and the order that commits it. Draw the scene without text. At thumbnail size, point to the threat and the playable object. Restore the labels and check the smallest price at the actual phone size. A new recruit should be able to explain what a second tap will do.
 
-Use the [raft](../art/raft/README.md) for a watch. Carry the [night palette](../art/README.md#night-at-sea) from the harbour through salvage, chart, recovery and landfall. The [sixth tide studies](../exploration/README.md) compare three compositions with the same decision. Use earlier captures to identify problems. For a new direction, compare distinct compositions with the same legal replay.
+Use [At the Waterline](../art/waterline/README.md) throughout the voyage. Compare the [monitor and landscape phone captures](images/waterline/README.md) before changing the layout. The [sixth tide studies](../exploration/README.md) compare three compositions with the same decision. Use earlier captures to identify problems. For a new direction, compare distinct compositions with the same legal replay.
 
-- Keep the centre of the raft clear for the current decision. The water shows the scale of the Iron Maw. Keep the arms on the raft while the crew rigs tools. Only a confirmed release can clear the grip. Put the hull and brace readings near the lantern and the books in the upper right.
-- Keep the sailor portraits on the raft as the hand arrives. Mark the swimmer. Frost on a portrait and split timber show damage. Keep the numbers legible without these effects.
-- Fan the local hand towards the compass. Keep names, effects and prices clear of the gilded corners and adjacent cards. Use the same illustrations for confirmed plays. Leave space for the receipt below the courses.
+- Keep the threat visible behind the choice. Leave hull and brace at the upper left and the books, bell and anchor at the upper right.
+- Keep the crew visible when the hand arrives. Mark the swimmer and show cold and rations beside each portrait.
+- Fan the local hand at the lower left. Keep the price visible when a card lifts. Show its recipient and the consequences of each payment on the right. Use the same illustrations for confirmed plays.
 - Keep cues legible without colour, hover, motion or sound. Check [contrast](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/102) against the brightest part of the art. Preserve [context](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/114) while reading details. Limit [motion](https://learn.microsoft.com/xbox/accessibility/xbox-accessibility-guidelines/117) near stationary text.
 
 ### Decision density
@@ -38,7 +38,7 @@ Keep the labelled anchor beside the bell and logbook from lobby to final crossin
 
 ### Decisions on the deck
 
-**Salvage and bearing.** Only the helm can take a supply or set a bearing. Separate immediate supply effects from the two copies added to the shared deck. Give the player one tool to inspect with its raft and water roles. Lay one chart on the raft. Link each landmark to the rescue cutter and print its benefit and risk below it. Let every seat inspect any route. A second tap clears the preview. Only **Set bearing** commits it. Show the pursuer and counter beside this order. Open **Bearings** at the selected landmark for preparation and optional crossing costs. Warn if a bearing conflicts with a charter, and keep it legal. Hide the encounter order.
+**Salvage and bearing.** Only the helm can take a supply or set a bearing. Separate immediate supply effects from the two copies added to the shared deck. Give the player one tool to inspect with its raft and water roles. Show the three landmarks on one horizon. Print the benefit and risk below each landmark. Let every seat inspect any route. A second tap clears the preview. Only **Set bearing** commits it. Show the pursuer and counter beside this order. Open **Bearings** at the selected landmark for preparation and optional crossing costs. Warn if a bearing conflicts with a charter, and keep it legal. Hide the encounter order.
 
 **Boarding.** Separate current cold from the baseline after exposure. Show the warmth required to stay below five or the remaining margin. A critical baseline still permits a legal assignment. Keep skills, plans and the local hand available for inspection. Distinguish the sailor’s signature from profession charges, including position, cost and uses left.
 
