@@ -67,10 +67,10 @@ export function selectionCue(
   return next ? { cue: "lift", delay: 0 } : undefined;
 }
 
-// Public plays hang on the right while waiting. At course selection their
-// receipts move left. Keep cues centered when no receipt is displayed.
+// Pan each public play to its card or receipt. Centre off-screen cues.
 function playPan(v: GameView, actor: number) {
-  if (showPlayReceipts(v)) return panAt(playReceiptPlace(v.me, actor).x);
+  if (showPlayReceipts(v))
+    return panAt(playReceiptPlace(v.me, actor, v.crew.length).x);
   if (v.mode === "cards" && !v.moves.length) {
     const index = v.plays.findIndex((p) => p.actor === actor);
     return panAt(handPlaces(v.plays.length)[index]?.x);

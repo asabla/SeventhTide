@@ -1,4 +1,5 @@
-import { plaque } from "../deck/engraving.ts";
+import { stroke, dark, cream } from "../waterline/ink.ts";
+import { ink } from "../deck/ink.ts";
 import { exitPlan } from "../exit-plan.ts";
 import { audioSettings } from "../../sound.ts";
 import { rigs } from "@seventh-tide/rules";
@@ -211,30 +212,10 @@ export function orderButton(
     h,
     action,
     paint(g) {
-      const cap = plaque(g, w, h, true);
-      if (alert) {
-        g.save();
-        g.globalCompositeOperation = "source-atop";
-        const stain = g.createLinearGradient(0, 0, w, 0);
-        stain.addColorStop(0, "#430a0100");
-        stain.addColorStop(0.18, "#821707db");
-        stain.addColorStop(0.82, "#821707db");
-        stain.addColorStop(1, "#430a0100");
-        g.fillStyle = stain;
-        g.fillRect(0, h * 0.105, w, h * 0.765);
-        g.restore();
-      }
-      const span = w - 2 * cap - 18;
-      text(
-        g,
-        label,
-        w / 2,
-        sub ? 39 : h * 0.488,
-        span,
-        sub ? 28 : 33,
-        "#fff0c4",
-      );
-      if (sub) text(g, sub, w / 2, 72, span, 25, ivory, "small");
+      stroke(g, w, h, alert ? "#a22f1e" : cream);
+      const color = alert ? cream : ink;
+      text(g, label, w / 2, sub ? 40 : h / 2, w - 48, sub ? 34 : 35, color);
+      if (sub) text(g, sub, w / 2, 77, w - 38, 28, color, "small");
     },
   });
 }
@@ -322,12 +303,12 @@ export function prop(
     },
   });
 }
-export function belongings(c: Controller, payment: boolean) {
+export function belongings(c: Controller) {
   const { v, t } = c;
   t.add({
     id: "condition",
     x: 197,
-    y: 88,
+    y: 71,
     w: 350,
     h: 143,
     paint(g) {
@@ -356,10 +337,10 @@ export function belongings(c: Controller, payment: boolean) {
         );
       }
       if (v.rig)
-        text(g, rigs[v.rig].name, 28, 111, 235, 23, gold, "body", "left");
+        text(g, rigs[v.rig].name, 28, 105, 235, 23, gold, "body", "left");
     },
   });
-  if (!payment && (v.assistSeats.length || v.helmAway))
+  if (v.assistSeats.length || v.helmAway)
     prop(c, "assist", "Crew cover", "mast-invites.webp", 386, 84);
 }
 
@@ -367,32 +348,36 @@ export function navigation(c: Controller, showNotes: boolean) {
   const { v, s, t } = c;
   const exit = exitPlan(v, s.hosting);
   const on = audioSettings().enabled;
-  // Keep the bell and book stationary as the anchor appears on departure.
-  const menuX = 1230;
-  prop(c, "log", "Menu", "mast-entries.webp", menuX, 76, false, undefined, 92);
-  prop(
-    c,
+  function nav(
+    id: "restart" | "log" | "sound" | "notes" | "signals",
+    label: string,
+    icon: string,
+    x: number,
+    w: number,
+  ) {
+    t.add({
+      id,
+      x,
+      y: 55,
+      w,
+      h: 87,
+      action: () => (id === "sound" ? c.toggleSound() : c.open(id)),
+      paint(g) {
+        stroke(g, w, 87, dark);
+        image(g, icon, 15, 20, 47);
+        text(g, label, w / 2 + 21, 44, w - 76, 26, cream, "small");
+      },
+    });
+  }
+  nav(
     "sound",
     on ? "Sound on" : "Sound off",
     on ? "mast-bell.webp" : "mast-bell-muted.webp",
-    menuX - 104,
-    76,
-    false,
-    () => c.toggleSound(),
-    108,
+    1019,
+    167,
   );
-  if (exit)
-    prop(
-      c,
-      "restart",
-      exit.label,
-      "marker-anchor.webp",
-      1350,
-      76,
-      false,
-      undefined,
-      144,
-    );
+  nav("log", "Menu", "mast-entries.webp", 1175, 143);
+  if (exit) nav("restart", exit.label, "marker-anchor.webp", 1335, 184);
   if (!c.panel && !c.selected && !v.busy)
     t.back = () => c.open(exit ? "restart" : "log");
   if (!showNotes) return;
@@ -400,27 +385,6 @@ export function navigation(c: Controller, showNotes: boolean) {
     v.online &&
     (v.mode === "board" || (v.mode === "cards" && !v.acted.includes(v.me)))
   )
-    prop(
-      c,
-      "signals",
-      "Signals",
-      "mast-pennant.webp",
-      1010,
-      76,
-      false,
-      undefined,
-      116,
-    );
-  else
-    prop(
-      c,
-      "notes",
-      "Notes",
-      "mast-rules.webp",
-      1010,
-      76,
-      false,
-      undefined,
-      116,
-    );
+    nav("signals", "Signals", "mast-pennant.webp", 854, 157);
+  else nav("notes", "Notes", "mast-rules.webp", 854, 157);
 }

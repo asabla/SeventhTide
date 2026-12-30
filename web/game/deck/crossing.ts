@@ -9,7 +9,8 @@ import {
 } from "../course-decision.ts";
 import { endingPlan } from "../ending-plan.ts";
 import { routeDanger } from "../model.ts";
-import { slip } from "./watch.ts";
+import { stamp } from "../waterline/stamp.ts";
+import { script } from "../waterline/ink.ts";
 
 import { text, wrap, ivory, teal, gold, danger } from "./ink.ts";
 import type { Controller } from "./controller.ts";
@@ -96,7 +97,15 @@ export function ending(c: Controller) {
     h: 218,
     paint(g) {
       text(g, summary, 5, 39, 605, 27, teal, "small", "left");
-      text(g, end.title, 2, 94, 608, 66, gold, "title", "left");
+      g.font = "italic 700 76px Alegreya";
+      script(
+        g,
+        end.title,
+        4 + Math.min(600, g.measureText(end.title).width) / 2,
+        92,
+        600,
+        76,
+      );
       wrap(
         g,
         v.practice && v.mode === "won"
@@ -113,7 +122,7 @@ export function ending(c: Controller) {
       );
     },
   });
-  ordersAtSea(v.crew.length).forEach(({ x, y, w, h }, i) => {
+  ordersAtSea(v.crew.length).forEach(({ x, y, w, h, angle }, i) => {
     const p = v.crew[i];
     if (!p) return;
     const fatalCold = p.cold >= coldLimit;
@@ -131,41 +140,29 @@ export function ending(c: Controller) {
         face.opacity *= progress;
         face.y += (1 - progress) ** 2 * 24;
       },
+      angle,
+      depth: true,
       x,
       y,
       w,
       h,
       paint(g) {
-        slip(g, w, h, p, false);
-        text(g, p.name, 139, 42, 197, 42, gold, "title", "left");
-        text(
+        const status = fatalCold
+          ? "FATAL COLD"
+          : v.mode === "won"
+            ? "RESCUED"
+            : p.job.toUpperCase();
+        stamp(
           g,
-          fatalCold
-            ? "FATAL COLD"
-            : v.mode === "won"
-              ? "RESCUED"
-              : p.job.toUpperCase(),
-          w - 61,
-          42,
-          208,
-          26,
-          fatalCold ? danger : teal,
-          "small",
-          "right",
-        );
-        text(
-          g,
+          p,
+          w,
+          h,
+          status,
           p.cold +
-            " cold  /  " +
+            " cold · " +
             p.ration +
             (p.ration === 1 ? " ration" : " rations"),
-          139,
-          h * 0.7,
-          w - 190,
-          30,
-          fatalCold ? danger : teal,
-          "small",
-          "left",
+          fatalCold,
         );
       },
     });

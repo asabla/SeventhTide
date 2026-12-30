@@ -215,6 +215,15 @@ await test("an equipment face retains dynamic effects, costs, and target variant
   assert.deepEqual(card.moves, [move]);
 });
 await test("the middle receipt belongs to the viewing sailor and layouts remain inside the scene", () => {
+  for (let me = 0; me < 4; me++) {
+    const receipts = [0, 1, 2, 3]
+      .map((actor) => playReceiptPlace(me, actor, 4))
+      .toSorted((a, b) => a.x - b.x);
+    for (const [i, r] of receipts.entries()) {
+      assert.ok(r.x - r.w / 2 >= 0 && r.x + r.w / 2 <= WIDTH);
+      if (i) assert.ok(r.x - (receipts[i - 1]?.x ?? Infinity) > r.w);
+    }
+  }
   for (let local = 0; local < 3; local++) {
     const seats = [0, 1, 2].map((seat) => playReceiptPlace(local, seat).x);
     assert.equal(seats[local], seats.toSorted((a, b) => a - b)[1]);
@@ -235,8 +244,8 @@ await test("the middle receipt belongs to the viewing sailor and layouts remain 
 });
 await test("the fanned hand clears the portraits, play area and lower edge on lift", () => {
   for (const count of [1, 2, 3]) {
-    const local = sailorPlace("local", count === 3);
-    let right = local.x + (local.w + Math.abs(local.angle) * local.h) / 2;
+    const last = sailorPlace(3, 4);
+    let right = 0;
     for (const place of handPlaces(count)) {
       const angle = Math.abs(place.angle);
       const dx = (place.w * Math.cos(angle) + place.h * Math.sin(angle)) / 2;
@@ -247,24 +256,21 @@ await test("the fanned hand clears the portraits, play area and lower edge on li
       assert.ok(right < WIDTH - (count === 3 ? 300 : 420));
       assert.ok(place.y + dy <= HAND_EDGE - 36);
       const lifted = place.y - (place.h * 1.035) / 2 - HAND_LIFT - 13;
+      assert.ok(lifted > last.y + last.h / 2);
       assert.ok(lifted > TIDE_ROW + TABLEAU_HEIGHT / 2 + 20);
       assert.ok(!insidePlayArea(place.x, place.y - dy - HAND_LIFT));
     }
   }
 });
 
-await test("both payment plates clear the tool and the local portrait on focus", () => {
-  const local = sailorPlace("local", true);
-  const { card, replace, keep, width } = refitPlaces();
+await test("both payment options clear the lifted hand and each other", () => {
+  const { replace, keep, width } = refitPlaces;
   const half = (width * 1.035) / 2;
-  const before = card.x - card.w / 2 - (replace + half);
-  const after = keep - half - (card.x + card.w / 2);
-  assert.ok(before >= 20);
-  assert.equal(before, after);
-  assert.ok(
-    replace - half >
-      local.x + (local.w + Math.abs(local.angle) * local.h) / 2 + 20,
-  );
+  const last = handPlaces(2)[1];
+  assert.ok(last);
+  assert.ok(last.x + last.w * 0.52 + 20 < replace - half);
+  assert.ok(replace + half < keep - half);
+  assert.ok(keep + half < WIDTH);
 });
 
 await test("the salvage and recovery choices stay clear of each other", () => {
@@ -402,7 +408,7 @@ await test("the fanned hand plays one cue per lift, switch or return", () => {
     lift?.pan &&
       swap?.pan &&
       lift.pan < 0 &&
-      swap.pan > 0 &&
+      swap.pan === panAt(handPlaces(2)[1]?.x) &&
       lift.pan < swap.pan &&
       swap.pan < 1,
   );
@@ -664,6 +670,9 @@ await test("food and targeted equipment identify the exact recipient, including 
       assert.equal(moveRecipient(action + "-2-" + seat, crew), sailor);
     }
   }
+  const four = view(start(123, 35, ["mara", "ivo", "nell", "ada"])).crew;
+  assert.equal(moveRecipient("feed-0-3", four)?.name, "Ada");
+  assert.equal(moveRecipient("wrap-3-1", four)?.name, "Ivo");
   for (const id of ["line-0-keep", "hook-1", "feed-1-3", "swim-1", ""]) {
     assert.equal(moveRecipient(id, crew), undefined);
   }

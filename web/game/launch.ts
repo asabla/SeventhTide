@@ -6,6 +6,7 @@ const loading = document.querySelector("#loading");
 if (!root || !loading) throw new Error("The raft needs a game surface.");
 try {
   await Promise.all([
+    document.fonts.load("italic 700 40px Alegreya"),
     document.fonts.load("700 26px Alegreya"),
     document.fonts.load("400 22px Alegreya"),
     document.fonts.load('700 22px "Barlow Condensed"'),

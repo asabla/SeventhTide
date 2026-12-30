@@ -1,14 +1,14 @@
 import { BOARD_CENTER, WATCH_FOOTER_Y, WATCH_STEP } from "./layout.ts";
 
-// Fixed waterline. The widest alternative stays clear of the watch tools
-// even while it springs toward the pointer.
+// Leave the right half of the horizon clear for the cutter or the lost cap.
 export function ordersAtSea(count: number) {
-  const step = Math.min(142, 475 / Math.max(count, 1));
+  const step = Math.min(203, 680 / count);
   return Array.from({ length: count }, (_, i) => ({
-    x: 1098,
-    y: 551 + (i - (count - 1) / 2) * step,
-    w: 590,
-    h: step - 11,
+    x: 382 + (i - (count - 1) / 2) * step,
+    y: 486 + Math.abs(i - (count - 1) / 2) * 9,
+    w: step - 11,
+    h: 249,
+    angle: (i - (count - 1) / 2) * 0.064,
   }));
 }
 

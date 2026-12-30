@@ -1,9 +1,10 @@
+import { script } from "../waterline/ink.ts";
 import { rigs, tideName } from "@seventh-tide/rules";
-import { image, ring, shade } from "../raft/pieces.ts";
-import { plaque } from "./engraving.ts";
+import { image, shade } from "../raft/pieces.ts";
+
 import type { Player } from "../model.ts";
 import type { Controller } from "./controller.ts";
-import { teal, text, wrap, ivory, gold, danger, type Brush } from "./ink.ts";
+import { teal, text, wrap, ivory, gold, danger } from "./ink.ts";
 
 type Link = [id: string, label: string, action: () => void];
 
@@ -43,7 +44,20 @@ export function horizon(
     h: 208,
     paint(g) {
       text(g, reading, 4, 43, 605, 27, teal, "small", "left");
-      text(g, heading.title, 2, 94, 608, 64, gold, "title", "left");
+      g.save();
+      g.shadowColor = "#020512";
+      g.shadowBlur = 9;
+      const title = heading.title;
+      g.font = "italic 700 67px Alegreya";
+      script(
+        g,
+        title,
+        3 + Math.min(608, g.measureText(title).width) / 2,
+        91,
+        608,
+        67,
+      );
+      g.restore();
       wrap(
         g,
         heading.detail,
@@ -87,28 +101,6 @@ export function orderOnSky(
     c.t.button("clear", "Cancel", 504, 253, 184, () => c.select(""), false, 85);
 }
 
-export function slip(
-  g: Brush,
-  w: number,
-  h: number,
-  sailor: Player,
-  actionable: boolean,
-) {
-  plaque(g, w, h, false);
-  const r = h * 0.425;
-  image(g, sailor.id + "-badge.webp", 68 - r, h / 2 - r, 2 * r, 2 * r, r);
-  ring(g, 68, h / 2, r);
-  if (!actionable) return;
-  g.fillStyle = gold;
-  const x = w - 42,
-    y = h / 2;
-  g.beginPath();
-  g.moveTo(x - 7, y - 14);
-  g.lineTo(x + 10, y);
-  g.lineTo(x - 7, y + 14);
-  g.lineTo(x - 2, y);
-  g.fill();
-}
 export function waitingSailor(c: Controller, sailor: Player, task: string) {
   c.t.add({
     id: "waitingSailor",
