@@ -1,4 +1,7 @@
-import { orderButton } from "../raft/pieces.ts";
+import { plaque } from "./engraving.ts";
+import { inviteFriends } from "./harbour.ts";
+import { exitPlan } from "../exit-plan.ts";
+import { image, ring, orderButton } from "../raft/pieces.ts";
 import { courseReadings } from "../../course-reading.ts";
 import { changeText, routeLines } from "../model.ts";
 import { challenges } from "@seventh-tide/rules";
@@ -24,7 +27,7 @@ import { fittings } from "./recover.ts";
 import { equipment } from "./outfit.ts";
 import { fatal, order } from "./crossing.ts";
 import { roster, skills } from "./portraits.ts";
-import { picture, text, wrap, ink, ivory, redInk } from "./ink.ts";
+import { text, wrap, ink, ivory, redInk, gold, danger } from "./ink.ts";
 import {
   port,
   starboard,
@@ -34,7 +37,6 @@ import {
   letterpress,
   vignette,
 } from "./logbook.ts";
-import { printTool, toolPrint } from "./tool-prints.ts";
 import type { Controller } from "./controller.ts";
 
 interface Page {
@@ -135,18 +137,11 @@ function options(c: Controller) {
     ],
   ];
   if (v.mode !== "setup") {
-    if (v.practice) items.push(["Leave practice", () => s.endPractice()]);
-    else if (v.mode === "won" || v.mode === "lost" || v.mode === "join")
-      items.push(["Return to harbour", () => s.restart()]);
-    else
-      items.push([
-        s.hosting
-          ? "Pause or end voyage"
-          : v.online
-            ? "Leave crew"
-            : "End solo voyage",
-        () => c.open("restart"),
-      ]);
+    const exit = exitPlan(v, s.hosting);
+    if (exit) items.push([exit.label, () => c.open("restart")]);
+    else items.push(["Return to harbour", () => s.restart()]);
+    if (v.online && (v.mode === "board" || v.mode === "cards"))
+      items.push(["Watch notes", () => c.open("notes")]);
     if (v.mode !== "join" && v.mode !== "lobby")
       items.push(["Voyage entries", () => c.open("archive")]);
     if (v.course) items.push(["Chart", () => c.open("chart")]);
@@ -276,8 +271,13 @@ function mixer(c: Controller) {
     h: 202,
     action: () => c.toggleSound(),
     paint(g) {
-      const bell = toolPrint("bell-raft.webp");
-      if (bell) printTool(g, bell, 11, 4, 278, 194);
+      image(
+        g,
+        settings.enabled ? "mast-bell.webp" : "mast-bell-muted.webp",
+        50,
+        1,
+        200,
+      );
     },
   });
   t.button(
@@ -533,6 +533,9 @@ export function book(c: Controller) {
     } else c.close();
   };
   switch (c.panel) {
+    case "friends":
+      inviteFriends(c);
+      break;
     case "skills":
       skills(c);
       break;
@@ -691,7 +694,7 @@ export function book(c: Controller) {
           w: 344,
           h: 447,
           depth: true,
-          paint: (g) => equipment(g, card, 344, 447, false, true),
+          paint: (g) => equipment(g, card, 344, 447, false),
         }),
       );
       break;
@@ -759,17 +762,19 @@ export function book(c: Controller) {
           h: 430,
           action: () => s.beginPractice(a.id),
           paint(g) {
-            picture(g, a.art, 0, 9, column, 165);
+            image(g, a.art, 0, 9, column, 165, 6);
             text(g, a.note, 0, 203, column, 26, redInk, "small", "left");
             wrap(g, a.description, 0, 276, column, 29, ink, 3, "left", "small");
-            g.fillStyle = ink;
-            g.fillRect(0, 352, column, 73);
+            g.save();
+            g.translate(0, 344);
+            plaque(g, column, 86, true);
+            g.restore();
             text(
               g,
               "Begin " + a.name.toLowerCase(),
               column / 2,
               388,
-              column - 36,
+              column - 116,
               31,
               ivory,
               "small",
@@ -886,104 +891,74 @@ export function book(c: Controller) {
     }
     case "restart":
     case "endCrew": {
-      const ending = c.panel === "endCrew";
-      const host = s.hosting;
-      const title = ending
-        ? "End for everyone?"
-        : host
-          ? "Leave the helm?"
-          : v.online
-            ? "Leave the crew?"
-            : "End solo voyage?";
+      const exit = exitPlan(v, s.hosting);
+      if (!exit) break;
+      const ending = c.panel === "endCrew" && s.hosting;
+      const host = s.hosting && !ending;
       const detail = ending
-        ? "This deletes the crew’s saved voyage. Nobody can resume with an invite."
-        : host
-          ? "Pause for everyone. Use Return to crew at the harbour to resume."
-          : v.online
-            ? "The crew keeps this voyage. Use your private link to rejoin."
-            : "Your progress on this voyage will be lost. Your crew and journal stay.";
-      spread(
-        t,
-        ["This voyage", "Return to harbour"],
-        ["Orders", title],
-        (g) => {
-          vignette(g, port, 365, 423);
-          wrap(
+        ? "This deletes the saved voyage for the whole crew. Nobody can resume with an invite."
+        : exit.detail;
+      t.add({
+        id: "exitPrompt",
+        x: 720,
+        y: host ? 235 : 284,
+        w: 870,
+        h: 310,
+        paint(g) {
+          image(g, "abyss-copper.webp", 395, 5, 80, 80, 40);
+          ring(g, 435, 45, 39);
+          image(g, "marker-anchor.webp", 406, 16, 58);
+          text(
             g,
-            detail,
-            starboard,
-            258,
-            column,
-            32,
-            ink,
-            4,
-            "center",
-            "small",
+            ending ? "End for everyone?" : exit.title,
+            435,
+            140,
+            820,
+            60,
+            ending ? danger : gold,
           );
+          wrap(g, detail, 435, 234, 757, 33, ivory, 3);
         },
+      });
+      const y = host ? 448 : ending ? 464 : 512;
+      orderButton(c, "stay", "Stay aboard", 526, y, () => c.close(), 352);
+      orderButton(
+        c,
+        "return",
+        ending ? "End for everyone" : exit.confirm,
+        914,
+        y,
+        () => {
+          if (ending) void s.endCrew();
+          else s.restart();
+        },
+        352,
+        ending || (!v.online && !v.practice),
       );
-      t.button(
-        "stay",
-        "Stay aboard",
-        starboard,
-        368,
-        416,
-        () => c.close(),
-        true,
-        84,
-      );
-      if (host && !ending) {
-        t.button(
-          "pause",
-          "Pause and leave",
-          starboard,
-          464,
-          416,
-          () => s.restart(),
-          false,
-          84,
-        );
-        t.button(
-          "endCrew",
-          "End for everyone…",
-          starboard,
-          560,
-          416,
-          () => c.open("endCrew"),
-          false,
-          84,
-        );
-        if (
+      if (host) {
+        const canPass =
           s.shared?.crewLaunched &&
-          !new URLSearchParams(location.search).has("manual")
-        )
+          !new URLSearchParams(location.search).has("manual");
+        if (canPass)
           t.button(
             "passHost",
             "Pass hosting",
-            port,
-            548,
-            394,
+            526,
+            572,
+            352,
             () => c.open("handoff", v.me),
             false,
             86,
           );
-      } else {
         t.button(
-          "return",
-          ending
-            ? "End for everyone"
-            : v.online
-              ? "Leave crew"
-              : "End solo voyage",
-          starboard,
-          470,
-          416,
-          () => {
-            if (ending) void s.endCrew();
-            else s.restart();
-          },
+          "endCrew",
+          "End for everyone…",
+          canPass ? 914 : 720,
+          572,
+          352,
+          () => c.open("endCrew"),
           false,
-          84,
+          86,
         );
       }
       return;

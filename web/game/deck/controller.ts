@@ -1,3 +1,4 @@
+import { defaultRoster } from "@seventh-tide/rules";
 import { coursePicture, gripPrints } from "../raft/course-reading.ts";
 import { preparePicture } from "./ink.ts";
 import { manualPage } from "../../playing-guide.ts";
@@ -20,7 +21,47 @@ import {
 import type { Stage } from "../world/stage.ts";
 import { Table } from "./table.ts";
 
+function prepareRaft(crew: readonly string[]) {
+  for (const name of [
+    ...crew,
+    "watch-raft",
+    "abyss-table",
+    "watch-crew",
+    "marker-cold",
+    "marker-ration",
+    "abyss-back",
+    "abyss-face",
+  ])
+    preparePicture(name + ".webp");
+}
+
+// A deal initially paints only the backs. Start the face artwork before
+// the turn so even a cold cache can use the time spent choosing a crew.
+function prepareScene(v: GameView) {
+  if (["setup", "join", "lobby", "salvage"].includes(v.mode)) {
+    for (const name of [
+      "abyss-back",
+      "storm-card",
+      "storm-salvage",
+      "broken-hulk",
+    ])
+      preparePicture(name + ".webp");
+  }
+  if (v.mode === "salvage") {
+    for (const name of ["abyss-chart", "sheltered-shoal", "atlantic-squall"])
+      preparePicture(name + ".webp");
+  }
+  if (["chart", "board", "cards", "event"].includes(v.mode))
+    preparePicture("marker-close.webp");
+  if (v.mode === "event") {
+    for (const route of v.routes) preparePicture(coursePicture(v, route));
+  }
+  if (v.mode === "chart" || v.mode === "board" || v.mode === "cards")
+    prepareRaft(v.crew.map((sailor) => sailor.id));
+}
+
 type Panel =
+  | "friends"
   | "crew"
   | "skills"
   | "breakdown"
@@ -71,6 +112,17 @@ export class Controller {
     }
     this.s.subscribe(() => this.update());
     this.update();
+    prepareScene(this.v);
+    // Register the shared controls before the player can leave the harbour.
+    for (const name of [
+      "marker-anchor",
+      "abyss-copper",
+      "mast-bell",
+      "mast-bell-muted",
+      "voyage-clasp",
+      "watch-order",
+    ])
+      preparePicture(name + ".webp");
     stage.run((dt) => this.t.tick(dt, this.quiet || this.motion.matches));
   }
   dispose() {
@@ -130,29 +182,7 @@ export class Controller {
       )
         this.panel = undefined;
     }
-    if (!prior || prior.mode !== v.mode) {
-      // Load both halves of a confirmation before the first selection.
-      if (["chart", "board", "cards", "event"].includes(v.mode)) {
-        for (const name of ["watch-order", "marker-close", "abyss-copper"])
-          preparePicture(name + ".webp");
-      }
-      if (v.mode === "event") {
-        for (const route of v.routes) preparePicture(coursePicture(v, route));
-      }
-      // Warm the next watch while the crew prepares to board.
-      if (v.mode === "chart" || v.mode === "board" || v.mode === "cards") {
-        for (const sailor of v.crew) preparePicture(sailor.id + ".webp");
-        for (const name of [
-          "watch-raft",
-          "watch-crew",
-          "marker-cold",
-          "marker-ration",
-          "abyss-back",
-          "abyss-face",
-        ])
-          preparePicture(name + ".webp");
-      }
-    }
+    if (!prior || prior.mode !== v.mode) prepareScene(v);
     if (v.creature === "mimic" && prior?.creature !== "mimic")
       preparePicture("watch-mimic.webp");
     if (
@@ -198,6 +228,8 @@ export class Controller {
     this.draw();
   }
   open(panel: Panel, seat = 0) {
+    // The crossing drill skips the chart and uses the training crew.
+    if (panel === "practice") prepareRaft(defaultRoster);
     if (panel === "signals")
       this.intent = this.v.crew[this.v.me]?.intention ?? {
         position: "either",

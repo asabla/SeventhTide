@@ -6,7 +6,7 @@ Design for one player with bots and for friends on separate screens. Each player
 
 Before drawing, identify the sailor who owns the decision, the object in reach, the consequence and the order that commits it. Draw the scene without text. At thumbnail size, point to the threat and the playable object. Restore the labels and check the smallest price at the actual phone size. A new recruit should be able to explain what a second tap will do.
 
-Use the [raft](../art/raft/README.md) for a watch. The harbour and voyage preparations still use the [living woodcut](../art/README.md#living-woodcut). The [sixth tide studies](../exploration/README.md) compare three compositions with the same decision. Use earlier captures to identify problems. For a new direction, compare distinct compositions with the same legal replay.
+Use the [raft](../art/raft/README.md) for a watch. Carry the [night palette](../art/README.md#night-at-sea) from the harbour through salvage, chart, recovery and landfall. The [sixth tide studies](../exploration/README.md) compare three compositions with the same decision. Use earlier captures to identify problems. For a new direction, compare distinct compositions with the same legal replay.
 
 - Keep the centre of the raft clear for the current decision. The water shows the scale of the Iron Maw. Keep the arms on the raft while the crew rigs tools. Only a confirmed release can clear the grip. Put the hull and brace readings near the lantern and the books in the upper right.
 - Keep the sailor portraits on the raft as the hand arrives. Mark the swimmer. Frost on a portrait and split timber show damage. Keep the numbers legible without these effects.
@@ -33,6 +33,8 @@ Keep the current decision and its irreversible consequences on the table. Use de
 Distinguish a portrait swap from departure. Show how to sail solo and how to invite friends. Keep the roster legible and the selected charter visible in the lobby. Reuse the same faces at boarding. Show the rescue goal, fatal thresholds at watch end and both stages of the finale when applicable.
 
 Practice is optional. The opening drill uses the selected crew. The crossing drill uses a recorded voyage with a fixed crew and rules version. Use real legal choices and show the confirmed settlement. Allow retry and exit without changing the saved voyage, journal or chosen roster. The field manual opens at the current phase and describes the active rules version. The ledger and table share the rule text.
+
+Keep the labelled anchor beside the bell and logbook from lobby to final crossing. Confirm leaving before discarding progress. Preserve a pending choice on cancellation. Distinguish the host’s pause, transfer and permanent end from a guest leaving. Require a second decision to delete a shared save.
 
 ### Decisions on the deck
 
@@ -86,19 +88,19 @@ Use one clock per public transition. A menu, repeated poll, restored voyage or p
 
 | Event                                     | Timing                                                                                                            | Check                                                                                                                       |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [Deal](../web/game/deal.ts)               | 310 ms per tag, 54 ms between starts                                                                              | Turn only a newly dealt tag. Show its face immediately with reduced motion.                                                 |
+| [Deal](../web/game/deal.ts)               | 310 ms per card, 54 ms between starts                                                                             | Turn only a newly dealt card. Show its face immediately with reduced motion.                                                |
 | [Play](../web/game/motion-plan.ts)        | Local contact at 0 ms. First remote order at 210 ms or equipment at 295 ms. Stagger remote arrivals by 160 ms.    | Keep contact separate from the resource impact. Allow 680 ms from the start of resource movement and 65 ms between effects. |
 | [Reaction](../web/game/encounter-view.ts) | A confirmed attack starts after 120 ms and lasts 830 ms. A prepared counter starts after 120 ms and lasts 610 ms. | Check the jaw, lure or singers at rest and at the peak. Keep a missed counter distinct from a confirmed loss.               |
 | [Receipts](../web/game/deck/feedback.ts)  | The play reveal lasts up to 3400 ms. The next watch summary lasts up to 2600 ms.                                  | Protect locked requirements, offers and active targets. Leave the full account available for review.                        |
 
-Deal tags down their own cords. Keep the crew strip clear during the turn. Match a lift or a return to the tag position. A rejected drop gets one rejection sound. A direct drop sounds at the order. The refit and sailor choices have their own page sound. Public effects follow the printed receipt. Centre the cue when a locked course takes that space.
+Use the navy compass back for the deal. Keep the crew strip clear during the turn. Match a lift or a return to the card position. A rejected drop gets one rejection sound. A direct drop sounds at the order. The refit and sailor choices have their own page sound. Public effects follow the printed receipt. Centre the cue when a locked course takes that space.
 
 Keep sound opt-in with local foley, sea and score levels. Confirm the audible bell order matches the printed clue. Separate shelter, blocked swell, exposure, supply gain and spending. Use the same confirmed changes for audio and print. The sea follows the public watch and creature pursuit has a separate cue. With motion reduced, keep the same readings, choice and outcome. Silence must preserve every essential clue.
 
 ## Verify in the running game
 
 1. Capture the initial decision, including the surrounding scene. Use [the same Iron Maw comparison](../exploration/README.md#comparison) to check a redesign. Compare the first frame, rest, selection, cancellation, commitment and result.
-2. Check a monitor and a landscape phone at normal zoom. At 852 × 393 the stage scale is about 0.485. A 221 × 348 tag occupies about 107 × 169 CSS pixels. Check the smallest price, long names, warnings, hover and keyboard focus at this size. No decision should require scrolling. The ledger may scroll.
+2. Check a monitor and a landscape phone at normal zoom. At 852 × 393 the stage scale is about 0.485. A 221 × 348 card occupies about 107 × 169 CSS pixels. Check the smallest price, long names, warnings, hover and keyboard focus at this size. No decision should require scrolling. The ledger may scroll.
 3. Exercise tap, drag, second tap, switching tools, cancellation and keyboard focus return. Cancel active contact on rotation, resize, blur or pointer cancellation. Preserve a valid selection. Test muted and reduced-motion play.
 4. For a rendering change inspect WebGL and Canvas. For room changes test host and guest on separate screens. Check a reconnect and a changed owner. Verify that every visible target still works through the transition.
 5. Correct the defects, recapture the sequence and attach captioned evidence to the PR. Name the seat, viewport, renderer and decision. Distinguish emulation from a physical phone test. Record any path still unchecked.

@@ -165,15 +165,9 @@ export function wrap(
   );
 }
 
-export function frame(
-  g: Brush,
-  w: number,
-  h: number,
-  active = false,
-  paper = false,
-) {
-  cut(g, w, h, paper ? ivory : active ? "#9e3022" : "#0b2227");
-  g.strokeStyle = paper ? ink : active ? ivory : "#b2baa578";
+export function frame(g: Brush, w: number, h: number, active = false) {
+  cut(g, w, h, active ? "#155451" : "#0b2227");
+  g.strokeStyle = active ? gold : "#b2baa578";
   g.lineWidth = active ? 4 : 1.75;
   g.stroke();
 }

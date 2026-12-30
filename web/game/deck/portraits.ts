@@ -1,4 +1,4 @@
-import { image, stretch, shade as shadow } from "../raft/pieces.ts";
+import { image, ring, stretch, shade as shadow } from "../raft/pieces.ts";
 import { port, harbourTools } from "./harbour.ts";
 import { dial } from "./engraving.ts";
 import { ordersAtSea } from "../course-layout.ts";
@@ -9,12 +9,10 @@ import { specialties } from "../harbour.ts";
 import type { Player } from "../model.ts";
 import { across } from "./table.ts";
 import {
-  picture,
   text,
   frame,
   wrap,
   ink,
-  redInk,
   ivory,
   gold,
   teal,
@@ -105,20 +103,18 @@ export function harbour(c: Controller) {
       cache: JSON.stringify([p.id, role, editable, specialtiesLine]),
       ...(editable ? { action: () => c.open("crew", i) } : {}),
       paint(g) {
-        slip(g, w, h, false, editable);
-        const badge = h - 20;
-        picture(g, p.id + "-badge.webp", 11, 10, badge, badge);
-        text(g, p.name, 140, h * 0.29, 195, h * 0.33, ink, "title", "left");
-        text(g, role, w - 59, h * 0.26, 168, 26, redInk, "small", "right");
-        text(g, p.job, 140, h * 0.57, w - 195, 26, ink, "small", "left");
+        slip(g, w, h, p, editable);
+        text(g, p.name, 143, h * 0.29, 200, h * 0.31, gold, "title", "left");
+        text(g, role, w - 68, h * 0.3, 161, 26, teal, "small", "right");
+        text(g, p.job, 143, h * 0.56, w - 210, 26, ivory, "small", "left");
         text(
           g,
           specialtiesLine,
-          140,
-          h * 0.8,
-          w - 195,
+          143,
+          h * 0.76,
+          w - 210,
           24,
-          ink,
+          teal,
           "small",
           "left",
         );
@@ -173,7 +169,7 @@ export function harbour(c: Controller) {
         250,
         578,
         32,
-        ink,
+        ivory,
       );
     return;
   }
@@ -215,7 +211,8 @@ export function roster(c: Controller) {
       paint: (g) => {
         frame(g, 304, 150, selected);
         dial(g, 74, 75, 126);
-        picture(g, id + "-badge.webp", 21, 22, 106, 106, 53);
+        image(g, id + "-badge.webp", 21, 22, 106, 106, 53);
+        ring(g, 74, 75, 53);
         text(g, p.name, 217, 39, 144, 34, selected ? gold : ivory);
         text(g, p.job, 217, 76, 144, 24, ivory, "small");
         text(

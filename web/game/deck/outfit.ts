@@ -1,27 +1,18 @@
-import { image, stretch } from "../raft/pieces.ts";
+import { image, stretch, edge, shade } from "../raft/pieces.ts";
 import { salvagePlaces } from "../deal.ts";
-import { engravedCard } from "./engraving.ts";
+
 import { bearingReadings, bearingCharterWarning } from "../bearing-reading.ts";
 
 import type { Card } from "../model.ts";
 import { horizon, orderOnSky, waitingSailor } from "./watch.ts";
-import { cord } from "./rigging.ts";
 import {
-  chartWidth,
-  chartHeight,
-  bearingWidth,
-  mapInset,
-  foldedChart,
-  landmark,
-} from "./landmarks.ts";
-import {
-  frame,
+  gold,
+  teal,
   text,
   wrap,
   redInk,
   ink,
   ivory,
-  danger,
   type Brush,
 } from "./ink.ts";
 import type { Controller } from "./controller.ts";
@@ -38,24 +29,12 @@ export function equipment(
   w: number,
   h: number,
   active: boolean,
-  inspection = false,
 ) {
-  const bottom = inspection
-    ? h - (card.positions ? 181 : card.pairHint ? 164 : 138)
-    : engravedCard(
-        g,
-        w,
-        h,
-        card.name,
-        card.art,
-        card.positions ? 181 : card.pairHint ? 164 : 138,
-        active,
-      );
-  if (inspection) {
-    stretch(g, "abyss-face.webp", w, h);
-    text(g, card.name, w / 2, 48, w - 48, 36, ink);
-    image(g, card.art, 20, 78, w - 40, bottom - 80, 4);
-  }
+  const bottom = h - (card.positions ? 181 : card.pairHint ? 164 : 138);
+  stretch(g, "abyss-face.webp", w, h);
+  text(g, card.name, w / 2, 45, w - 48, 36, ink);
+  image(g, card.art, 20, 74, w - 40, bottom - 76, 4);
+  edge(g, w, h, active);
   if (card.positions) {
     for (const [offset, role, effect] of [
       [40, "Raft", card.positions.raft],
@@ -124,7 +103,7 @@ export function chart(c: Controller) {
   const helm = v.crew[v.helm]?.name ?? "The helm";
   horizon(c, {
     title: bearing?.name ?? (waiting ? "The voyage chart" : "Plot your course"),
-    kicker: helm + " at helm",
+    kicker: helm + " decides",
     detail:
       warning ??
       v.practice?.hint ??
@@ -134,58 +113,42 @@ export function chart(c: Controller) {
     critical: Boolean(warning),
   });
   t.back = () => c.select("");
-  const left = (1440 - chartWidth) / 2;
-  t.add({
-    id: "chart",
-    x: 720,
-    y: 550,
-    w: chartWidth,
-    h: chartHeight,
-    cache: String(bearing?.id),
-    paint(g) {
-      foldedChart(g, bearing ? bearings.indexOf(bearing) : -1);
-    },
-  });
+  const landmarks = {
+    "course-wreck": "broken-hulk.webp",
+    "course-refuge": "sheltered-shoal.webp",
+    "course-open": "atlantic-squall.webp",
+  };
   bearings.forEach((b, i) => {
     const active = b === bearing;
-    const w = bearingWidth - 16;
+    const w = 298,
+      h = 426;
     t.add({
       id: b.id,
-      x: left + mapInset + (i + 0.5) * bearingWidth,
-      y: 582,
+      x: 195 + 322 * i,
+      y: active ? 538 : 562,
       w,
-      h: 360,
+      h,
+      depth: true,
       ...(v.moves.some((m) => m.id === b.id)
         ? { action: () => c.select(active ? "" : b.id) }
         : {}),
       paint(g) {
-        g.save();
-        g.translate(w / 2 - 145, 26);
-        landmark(g, b.id, active);
-        g.restore();
-        text(
-          g,
-          b.bearing.toUpperCase(),
-          w / 2,
-          229,
-          w - 20,
-          25,
-          redInk,
-          "small",
-        );
-        text(g, b.name, w / 2, 267, w - 15, 34, ink);
-        text(g, b.benefit, w / 2, 307, w - 12, 26, ink, "small");
-        text(g, b.risk, w / 2, 337, w - 12, 26, redInk, "small");
+        paintedCard(g, landmarks[b.id], w, h, active);
+        text(g, b.bearing.toUpperCase(), w / 2, 51, w - 44, 25, gold, "small");
+        text(g, b.name, w / 2, 258, w - 64, 36, ink);
+        text(g, b.benefit, w / 2, 302, w - 68, 26, ink, "small");
+        text(g, b.risk, w / 2, 341, w - 90, 25, redInk, "small");
       },
     });
   });
   t.add({
     id: "annotations",
     x: 1195,
-    y: 503,
+    y: 491,
     w: 350,
     h: 316,
     paint(g) {
+      shade(g, 350, 316);
       if (!bearing) {
         text(
           g,
@@ -194,7 +157,7 @@ export function chart(c: Controller) {
           110,
           332,
           37,
-          ink,
+          gold,
         );
         wrap(
           g,
@@ -205,22 +168,22 @@ export function chart(c: Controller) {
           182,
           302,
           30,
-          ink,
+          ivory,
           3,
           "center",
           "small",
         );
         return;
       }
-      text(g, "IN PURSUIT", 175, 42, 314, 26, redInk, "small");
-      text(g, bearing.creature?.name ?? "Pursuer", 175, 86, 328, 36, ink);
-      wrap(g, bearing.counter, 175, 134, 313, 27, ink, 2, "center", "small");
+      text(g, "IN PURSUIT", 175, 42, 314, 26, teal, "small");
+      text(g, bearing.creature?.name ?? "Pursuer", 175, 86, 328, 36, gold);
+      wrap(g, bearing.counter, 175, 134, 313, 27, ivory, 2, "center", "small");
       if (bearing.payment) {
-        g.fillStyle = ink;
+        g.fillStyle = ivory;
         g.fillRect(60, 179, 230, 2);
-        text(g, "AT THE CROSSING", 175, 214, 318, 26, redInk, "small");
-        text(g, bearing.payment, 175, 256, 320, 28, ink, "small");
-        text(g, bearing.relief ?? "", 175, 289, 320, 28, ink, "small");
+        text(g, "AT THE CROSSING", 175, 214, 318, 26, teal, "small");
+        text(g, bearing.payment, 175, 256, 320, 28, ivory, "small");
+        text(g, bearing.relief ?? "", 175, 289, 320, 28, ivory, "small");
       }
     },
   });
@@ -237,27 +200,40 @@ export function chart(c: Controller) {
   if (bearing) confirmOutfit(c, "Set bearing", () => c.act(bearing.id));
 }
 
-// Supplies show immediate changes. The selected supply reveals the tool
-// added to the crew deck, with both roles on a single impression.
+// Register the painting between the gilt title strip and the parchment.
+function paintedCard(
+  g: Brush,
+  art: string,
+  w: number,
+  h: number,
+  active: boolean,
+) {
+  stretch(g, "storm-card.webp", w, h);
+  image(g, art, w * 0.111, h * 0.163, w * 0.778, h * 0.351, 3);
+  edge(g, w, h, active);
+}
+
 function supply(g: Brush, card: Card, w: number, h: number, active: boolean) {
-  const y = engravedCard(g, w, h, card.name, "supply:" + card.key, 160, active);
+  paintedCard(g, card.art, w, h, active);
+  const y = h - 190;
+  text(g, card.name, w / 2, h * 0.119, w - 64, 26, gold);
   const readings = card.salvageReadings;
   if (!readings) {
     wrap(g, card.effect, w / 2, y + 71, w - 46, 23, ink, 6, "center", "small");
     return;
   }
   readings.forEach((r, i) => {
-    const line = y + 22 + i * 45;
+    const line = y + 26 + i * 39;
     const changed = r.before !== r.after;
     const cost =
       r.resource === "cold" ? r.after > r.before : r.after < r.before;
-    text(g, r.label, 32, line, w - 158, 29, ink, "small", "left");
+    text(g, r.label, 46, line, w - 186, 29, ink, "small", "left");
     text(
       g,
       changed ? r.before + " → " + r.after : String(r.after),
-      w - 32,
+      w - 48,
       line,
-      99,
+      88,
       31,
       cost ? redInk : ink,
       "small",
@@ -274,12 +250,14 @@ export function salvage(c: Controller) {
   const waiting = !v.moves.length && helm;
   horizon(c, {
     title: waiting ? "The ship is sinking" : (selected?.name ?? v.title),
-    kicker: helm ? helm.name + " at helm" : "",
+    kicker: helm ? helm.name + " decides" : "",
     detail: waiting
       ? "The helm can save one supply before the ship goes under."
       : tool
         ? "Add " + tool.name + " ×2 to the crew deck."
-        : (selected?.effect ?? v.practice?.hint ?? v.forecast),
+        : (selected?.effect ??
+          v.practice?.hint ??
+          "Choose one supply. Select a card to preview its tool."),
   });
   if (waiting) {
     waitingSailor(c, waiting, "Choosing supplies for the crew");
@@ -305,7 +283,6 @@ export function salvage(c: Controller) {
       action: () => c.select(active ? "" : move.id),
       paint: (g) => supply(g, card, w, h, active),
     });
-    cord(t, id, center);
   });
   if (!selected) return;
   if (tool) {
@@ -317,13 +294,13 @@ export function salvage(c: Controller) {
       h: 302,
       angle: -0.018,
       paint(g) {
-        frame(g, 563, 302);
+        shade(g, 563, 302);
         text(g, tool.name, 30, 43, 498, 40, ivory, "title", "left");
         for (const [label, effect, y] of [
           ["WHEN PLAYED ON THE RAFT", tool.raft, 97],
           ["WHEN PLAYED IN THE WATER", tool.water, 195],
         ] as const) {
-          text(g, label, 30, y, 490, 24, danger, "small", "left");
+          text(g, label, 30, y, 490, 24, teal, "small", "left");
           wrap(g, effect, 30, y + 47, 493, 26, ivory, 2, "left", "small");
         }
       },

@@ -19,6 +19,8 @@ function deck(g: Brush, hull: number) {
   g.save();
   const raft = illustration("watch-raft.webp");
   if (!raft) {
+    g.fillStyle = "#031119";
+    g.fillRect(0, 0, 2080, 1160);
     g.restore();
     return;
   }
@@ -87,6 +89,8 @@ function deck(g: Brush, hull: number) {
   g.restore();
   g.globalCompositeOperation = "destination-over";
   picture(g, "abyss-table.webp", 0, 0, 2080, 1160, 0, 0.5, true);
+  g.fillStyle = "#031119";
+  g.fillRect(0, 0, 2080, 1160);
 }
 export function atSea(
   t: Table,
@@ -104,6 +108,9 @@ export function atSea(
     cache: String(v.hull),
     paint: (g) => deck(g, v.hull),
     animate(f, time) {
+      // Canvas retains the last frame. Always cover the logbook on entry,
+      // including while the two background paintings are still loading.
+      f.opacity = 1;
       if (!time || impact === undefined) return;
       const age = time - impact;
       if (age >= 0 && age < 460)

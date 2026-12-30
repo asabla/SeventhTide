@@ -1,7 +1,8 @@
 import { peerMode } from "../../room.ts";
 import { challengeInfo } from "@seventh-tide/rules";
 import type { Controller } from "./controller.ts";
-import { text, ink, redInk } from "./ink.ts";
+import { prop } from "../raft/pieces.ts";
+import { text, gold, ivory, teal } from "./ink.ts";
 import { across } from "./table.ts";
 
 export function port({ v, t }: Controller) {
@@ -16,7 +17,7 @@ export function port({ v, t }: Controller) {
     h: 204,
     cache: JSON.stringify([title, charter?.name, v.crew.length]),
     paint(g) {
-      text(g, title, 0, 60, 619, 101, ink, "title", "left");
+      text(g, title, 0, 60, 619, 96, gold, "title", "left");
       text(
         g,
         charter?.name ??
@@ -27,7 +28,7 @@ export function port({ v, t }: Controller) {
         126,
         609,
         30,
-        redInk,
+        ivory,
         "small",
         "left",
       );
@@ -38,7 +39,7 @@ export function port({ v, t }: Controller) {
         165,
         610,
         27,
-        ink,
+        teal,
         "small",
         "left",
       );
@@ -48,68 +49,56 @@ export function port({ v, t }: Controller) {
 
 export function harbourTools(c: Controller) {
   const { v, t, s } = c;
-  t.button("solo", "Solo voyage", 203, 251, 316, () => s.solo(), true, 92);
+  t.button("solo", "Solo voyage", 204, 259, 316, () => s.solo(), true, 92);
   t.button(
-    "practice",
-    "Practice",
-    496,
-    251,
-    217,
-    () => c.open("practice"),
+    "friends",
+    "Play with friends",
+    550,
+    259,
+    332,
+    () => c.open("friends"),
     false,
     86,
   );
-  if (peerMode) {
-    for (let i = 0; i < 3; i++)
-      t.button(
-        "inviteCount" + i,
-        "Invite " + (i + 1) + (i === 0 ? " friend" : " friends"),
-        across(i, 3, 226, 373),
-        626,
-        218,
-        () => void s.host(i + 2),
-        false,
-        88,
-      );
-  } else {
+  if (v.resume)
     t.button(
-      "one",
-      "Invite one friend",
-      204,
-      626,
-      320,
-      () => void s.host(2),
+      "resume",
+      "Return to crew",
+      205,
+      375,
+      318,
+      () => s.resume(),
       false,
-      88,
+      86,
     );
-    t.button(
-      "two",
-      "Invite two friends",
-      541,
-      626,
-      321,
-      () => void s.host(3),
-      false,
-      88,
+  prop(c, "practice", "Practice", "mast-practice.webp", 120, 706);
+  prop(c, "contracts", "Contracts", "mast-invites.webp", 281, 706);
+  prop(c, "history", "Journal", "mast-entries.webp", 442, 706);
+  prop(c, "skills", "Crew skills", "mast-rules.webp", 603, 706);
+}
+
+export function inviteFriends(c: Controller) {
+  const count = peerMode ? 3 : 2;
+  c.t.label("title", "How many friends?", 720, 213, 800, 58, gold);
+  c.t.label(
+    "detail",
+    "Send each friend their own invite after choosing the crew size.",
+    720,
+    300,
+    1000,
+    31,
+    ivory,
+  );
+  for (let i = 0; i < count; i++) {
+    c.t.button(
+      "inviteCount" + i,
+      "Invite " + (i + 1) + (i === 0 ? " friend" : " friends"),
+      across(i, count, 360),
+      443,
+      330,
+      () => void c.s.host(i + 2),
+      true,
+      94,
     );
   }
-  const items: [string, () => void][] = [
-    ["Contracts", () => c.open("contracts")],
-    ["Journal", () => c.open("history")],
-    ["Crew skills", () => c.open("skills")],
-  ];
-  if (v.resume) items.push(["Return to crew", () => s.resume()]);
-  const step = 668 / items.length;
-  items.forEach(([label, action], i) =>
-    t.button(
-      "tool" + i,
-      label,
-      across(i, items.length, step, 373),
-      748,
-      step - 7,
-      action,
-      false,
-      78,
-    ),
-  );
 }
