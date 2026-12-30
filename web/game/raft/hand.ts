@@ -1,4 +1,7 @@
-import { broadside, rule, vermilion, seaGlass } from "./print.ts";
+import { script, stroke, paper, dark } from "../waterline/ink.ts";
+import { rescueLine } from "../deck/scenery.ts";
+import { target } from "../waterline/spray.ts";
+
 import { objective } from "../table-reading.ts";
 import { handReading, rigOrders, tagEffect } from "../hand-reading.ts";
 import {
@@ -13,9 +16,18 @@ import {
 import { type Card, equipmentKey, toolKey, changeText } from "../model.ts";
 import { chosen, choose } from "../deck/play.ts";
 import type { Controller } from "../deck/controller.ts";
-import { wrap, text, ivory, gold, danger, type Brush } from "../deck/ink.ts";
+import {
+  ink,
+  illustration,
+  wrap,
+  text,
+  ivory,
+  gold,
+  danger,
+  type Brush,
+} from "../deck/ink.ts";
 import { sailors } from "./crew.ts";
-import { edge, prop, orderButton, cancel, line, shade } from "./pieces.ts";
+import { overprint, orderButton, shade } from "./pieces.ts";
 
 function tool(
   g: Brush,
@@ -27,144 +39,84 @@ function tool(
   cost: string,
   active = false,
   hint = "",
+  warning = false,
 ) {
-  g.save();
-  g.beginPath();
-  g.roundRect(0, 0, w, h, 9);
-  g.clip();
-  broadside(g, w, h, art);
-  const mid = w / 2;
-  text(g, name, mid, h * 0.536, w - 44, 30, gold);
-  rule(g, mid, h * 0.605, w * 0.8);
-  const dense = hint || effect.length > 42;
+  paper(g, w, h, active);
+  const tile = art.startsWith("net-")
+    ? 0
+    : art.startsWith("line-")
+      ? 1
+      : undefined;
+  const atlas = tile === undefined ? undefined : illustration("prints.webp");
+  const bottom = h * (hint ? 0.49 : 0.56);
+  if (atlas && tile !== undefined) {
+    const d = bottom - h * 0.14;
+    g.drawImage(atlas, tile * 512, 0, 512, 512, (w - d) / 2, h * 0.14, d, d);
+  } else overprint(g, art, 14, h * 0.17, w - 28, bottom - h * 0.17, 0.58, 0.35);
+  script(g, name, w / 2, h * 0.09, w - 34, 36, ink);
   wrap(
     g,
     effect,
-    mid,
-    h * (dense ? 0.68 : 0.7),
-    w - 42,
-    dense ? 22 : 25,
-    ivory,
+    w / 2,
+    bottom + h * 0.109,
+    w - 28,
+    25,
+    ink,
     2,
     "center",
     "small",
   );
-  wrap(
-    g,
-    cost,
-    mid,
-    h * (hint ? 0.816 : 0.862),
-    w - 42,
-    hint ? 21 : 24,
-    vermilion,
-    2,
-    "center",
-    "small",
-  );
-  if (hint) text(g, hint, mid, h * 0.924, w - 42, 21, seaGlass, "small");
-  g.restore();
-  edge(g, w, h, active);
+  if (hint) text(g, hint, w / 2, h * 0.742, w - 27, 22, "#104944", "small");
+  g.translate(10, h * 0.784);
+  stroke(g, w - 20, h * 0.19, warning ? "#a4321d" : "#104540");
+  script(g, cost, w / 2 - 10, h * 0.094, w - 52, 27);
 }
 
 function refit(c: Controller, card: Card) {
-  const { t, v } = c;
-  const r = handReading(v, card);
-  const fatal = r.fatal;
-  line(c, "price", fatal ? r.mark : card.name, 220, r.detail, fatal, 798);
-  if (r.caution) line(c, "risk", r.caution, 299, "", true, 861);
-  const { card: place, keep, replace, width } = refitPlaces();
-  t.add({
-    id: "hand" + card.key,
-    ...place,
-    depth: true,
-    playingCard: true,
-    paint: (g) =>
-      tool(
-        g,
-        place.w,
-        place.h,
-        card.name,
-        card.art,
-        tagEffect(v, card),
-        card.cost,
-        true,
-        card.pairHint,
-      ),
-  });
-  card.moves.forEach((move) => {
+  const { replace, keep, width } = refitPlaces;
+  for (const move of card.moves) {
     const after = move.retain ? card.refit?.rationAfter : card.rationAfter;
     orderButton(
       c,
       move.id,
-      move.retain ? "Keep for 1 more ration" : "Draw replacement",
+      move.retain ? "Play & keep" : "Play & draw",
       move.retain ? keep : replace,
-      place.y,
+      706,
       () => c.act(move.id),
       width,
       false,
-      after === undefined
-        ? "Use tool"
-        : after + (after === 1 ? " ration left" : " rations left"),
+      (move.retain ? "Pay 1 ration · " : "") +
+        (after === undefined
+          ? "Use tool"
+          : after + (after === 1 ? " ration left" : " rations left")),
     );
-  });
+  }
   const reason = card.refit?.reason;
   if (reason)
-    t.add({
+    c.t.add({
       id: "refitReason",
       x: keep,
-      y: place.y,
-      w: 335,
-      h: 105,
+      y: 706,
+      w: width,
+      h: 115,
       paint(g) {
-        shade(g, 335, 105);
-        text(g, "Cannot keep tool", 167, 23, 288, 26, danger);
-        wrap(g, reason, 167, 68, 295, 24, ivory, 2, "center", "small");
+        stroke(g, width, 115, dark);
+        text(g, "Cannot keep tool", width / 2, 30, width - 47, 26, danger);
+        wrap(
+          g,
+          reason,
+          width / 2,
+          74,
+          width - 46,
+          23,
+          ivory,
+          2,
+          "center",
+          "small",
+        );
       },
     });
-  cancel(c, keep, place.y + 139, () => c.close());
 }
-
-// Leave the wood visible through a compass cut into the play surface.
-// The open band through the rose carries the instruction.
-function inlay(g: Brush) {
-  g.save();
-  g.translate(173, 81);
-  g.scale(0.9, 0.9);
-  g.shadowColor = "#090402";
-  g.shadowOffsetY = -2;
-  g.shadowBlur = 2;
-  g.strokeStyle = "#dda357aa";
-  g.fillStyle = "#f6ca7dbb";
-  for (const sign of [-1, 1]) {
-    g.save();
-    g.scale(1, sign);
-    for (const r of [59, 66]) {
-      g.lineWidth = r === 59 ? 2.5 : 1.25;
-      g.beginPath();
-      g.arc(0, 0, r, 0.44, Math.PI - 0.44);
-      g.stroke();
-    }
-    for (let i = -8; i <= 8; i++) {
-      g.save();
-      g.rotate((i * Math.PI) / 24);
-      if (i % 6 === 0) {
-        const tip = i === 0 ? 79 : 68;
-        g.beginPath();
-        g.moveTo(-8, 29);
-        g.lineTo(0, tip);
-        g.lineTo(8, 29);
-        g.stroke();
-        g.lineTo(0, 29);
-        g.lineTo(0, tip);
-        g.fill();
-      } else g.fillRect(-1, 61, 2, i % 2 ? 4 : 9);
-      g.restore();
-    }
-    g.restore();
-  }
-  g.restore();
-}
-
 function playArea(c: Controller, card?: Card) {
   const { v, t } = c;
   const r = handReading(v, card);
@@ -186,78 +138,136 @@ function playArea(c: Controller, card?: Card) {
     v.clue.includes("→");
   const jobs = grip ? rigOrders(v) : bell ? [v.clue] : [];
   const heading = fatal ? r.mark : r.caution;
+
+  const extra = jobs.length ? jobs : !card && r.context ? [r.context] : [];
+  const channel =
+    v.swimmer !== v.me &&
+    card?.moves.some((m) => m.card === "line") &&
+    !v.channelMarked &&
+    v.requirements.some((requirement) => requirement.id === "mark-channel")
+      ? "Only the swimmer can mark the channel."
+      : "";
+  const lines = [heading, caption, channel, ...extra]
+    .filter(Boolean)
+    .flatMap((line) => {
+      if (line.length < 57) return [line];
+      const i = line.lastIndexOf(" ", line.length / 2 + 6);
+      return i > 0 ? [line.slice(0, i), line.slice(i + 1)] : [line];
+    });
+  const h = 94 + lines.length * 35;
+  const waiting = !v.moves.length;
   t.add({
     id: "choice",
-    x: 720,
-    y: jobs.length ? 174 : 194,
-    w: 680,
-    h: 139,
+    x: waiting ? 858 : 1061,
+    y: waiting ? 255 : 630 - h / 2,
+    w: 692,
+    h,
     paint(g) {
-      shade(g, 680, 139);
-      if (jobs.length) {
-        const first = 70 - 15 * (jobs.length + Number(!!heading));
-        const start = first + (heading ? 30 : 0);
-        if (heading) text(g, heading, 340, first, 597, 28, danger, "small");
-        text(g, caption, 340, start, 594, 27, ivory, "small");
-        jobs.forEach((job, i) =>
-          text(g, job, 340, start + 32 + i * 32, 596, 27, gold, "small"),
-        );
-        return;
-      }
-      if (heading) text(g, heading, 340, 41, 597, 28, danger, "small");
-      wrap(
-        g,
-        caption,
-        340,
-        heading ? 86 : 70,
-        594,
-        27,
-        ivory,
-        2,
-        "center",
-        "small",
+      stroke(g, 692, h, dark + "ed");
+      script(g, card?.name ?? (idle ? r.title : title), 346, 39, 631, 42);
+      lines.forEach((s, i) =>
+        text(
+          g,
+          s,
+          346,
+          90 + 35 * i,
+          629,
+          29,
+          heading && i === 0 ? danger : ivory,
+          "small",
+        ),
       );
     },
   });
   if (!card) {
+    if (idle) {
+      t.button(
+        "orders",
+        "Crew actions",
+        1197,
+        708,
+        340,
+        () => c.open("orders"),
+        true,
+        101,
+      );
+      if (v.hand.length)
+        t.add({
+          id: "tap",
+          x: 857,
+          y: 708,
+          w: 322,
+          h: 95,
+          paint(g) {
+            shade(g, 322, 95);
+            text(g, title, 161, 46, 297, 31, gold);
+          },
+        });
+    }
+    return;
+  }
+  if (card.refit && card.moves.length) refit(c, card);
+  else if (r.order)
+    orderButton(
+      c,
+      "play",
+      v.hand.includes(card) ? r.order : card.name,
+      1070,
+      708,
+      () => choose(c, card),
+      367,
+      fatal,
+    );
+  if (card.moves.length && v.hand.includes(card))
     t.add({
-      id: "inlay",
+      id: "drop",
       x: PLAY_X,
       y: TIDE_ROW,
-      w: 346,
-      h: 162,
-      cache: title,
+      w: TABLEAU_WIDTH,
+      h: 92,
       paint(g) {
-        inlay(g);
-        g.translate(0, 51);
-        shade(g, 346, 60);
-        text(g, title, 173, 30, 320, 35, gold);
+        stroke(g, TABLEAU_WIDTH, 92, dark);
+        script(
+          g,
+          card.refit || card.moves.length > 1
+            ? "Drop to review"
+            : "Drop to play",
+          TABLEAU_WIDTH / 2,
+          46,
+          TABLEAU_WIDTH - 46,
+          34,
+        );
       },
-      animate(f, time) {
-        f.opacity *= 0.94 + 0.06 * Math.sin(time * 0.004);
+      animate(f) {
+        f.opacity = t.dragging ? 1 : 0;
       },
     });
-  } else {
-    if (r.order)
-      orderButton(
-        c,
-        "play",
-        !v.hand.includes(card) ? card.name : r.order,
-        PLAY_X,
-        TIDE_ROW,
-        () => choose(c, card),
-        TABLEAU_WIDTH,
-        fatal && !card.refit,
-      );
-    cancel(c, 953, TIDE_ROW);
-  }
+  const lower = () => {
+    c.select("");
+  };
+  t.button(
+    "clear",
+    v.hand.includes(card) ? "Lower card" : "Cancel",
+    1313,
+    172,
+    226,
+    lower,
+    false,
+    88,
+  );
+  t.back = lower;
+  if (
+    v.swimmer !== v.me &&
+    rescueLine(v) &&
+    card.moves.some((m) => m.card === "line")
+  )
+    target(t);
 }
-
 export function plays(c: Controller) {
   const { v, t } = c;
   const selected = chosen(c);
   sailors(c);
-  if (c.panel === "choices" && selected?.refit) return refit(c, selected);
+
   playArea(c, selected);
   if (!v.moves.length) {
     handPlaces(v.plays.length).forEach(({ x, y, w, h, angle }, i) => {
@@ -289,7 +299,7 @@ export function plays(c: Controller) {
     });
     return;
   }
-  prop(c, "orders", "Crew actions", "lash-the-timbers.webp", 1180, 602, true);
+
   handPlaces(v.hand.length).forEach(({ x, y, w, h, angle }, i) => {
     const card = v.hand[i];
     if (!card) return;
@@ -304,9 +314,13 @@ export function plays(c: Controller) {
       h,
       angle: active ? 0 : angle,
       depth: true,
-      action: () => c.select(active ? "" : card.key),
+      action: () => {
+        c.select(active ? "" : card.key);
+      },
       drag: {
-        select: () => c.select(card.key),
+        select: () => {
+          c.select(card.key);
+        },
         drop: (p) => {
           if (insidePlayArea(p.x, p.y) && card.moves.length)
             choose(c, card, true);
@@ -324,8 +338,8 @@ export function plays(c: Controller) {
           card.restriction || card.cost || card.flavor,
           active,
           card.pairHint,
+          Boolean(card.restriction || (card.cost && card.cost !== "Card only")),
         ),
     });
   });
-  t.back = () => c.select("");
 }

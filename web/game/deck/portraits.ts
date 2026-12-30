@@ -1,16 +1,17 @@
-import { image, ring, stretch, shade as shadow } from "../raft/pieces.ts";
+import { image, shade as shadow } from "../raft/pieces.ts";
+import { manualMode } from "../../peer/manual.ts";
 import { port, harbourTools } from "./harbour.ts";
-import { dial } from "./engraving.ts";
-import { ordersAtSea } from "../course-layout.ts";
+import { cream, script, paper } from "../waterline/ink.ts";
+import { stamp } from "../waterline/stamp.ts";
 import { botPlanLabel } from "../crew-planning.ts";
-import { slip } from "./watch.ts";
+
 import { characterIds, characters } from "@seventh-tide/rules";
 import { specialties } from "../harbour.ts";
 import type { Player } from "../model.ts";
 import { across } from "./table.ts";
 import {
   text,
-  frame,
+  greenInk,
   wrap,
   ink,
   ivory,
@@ -22,8 +23,8 @@ import type { Controller } from "./controller.ts";
 
 function portrait(g: Brush, p: Player, w: number, h: number, banner: string) {
   const base = h - 210;
-  stretch(g, "abyss-face.webp", w, h);
-  text(g, p.name, w / 2, 44, w - 48, 36, ink);
+  paper(g, w, h);
+  script(g, p.name, w / 2, 41, w - 48, 40, ink);
   image(g, p.id + ".webp", 23, 72, w - 46, base - 72, 4, 0.12);
   const shade = g.createLinearGradient(0, base - 54, 0, base - 3);
   shade.addColorStop(0, "#03131500");
@@ -70,11 +71,13 @@ export function harbour(c: Controller) {
   port(c);
   const peer = s.room?.id.startsWith("p-");
   const host = peer ? v.helm : 0;
-  const positions = ordersAtSea(v.crew.length);
+
   v.crew.forEach((p, i) => {
-    const pos = positions[i];
-    if (!pos) return;
-    const { x, y, w, h } = pos;
+    const four = v.crew.length === 4;
+    const w = four ? 154 : 195,
+      h = 244,
+      x = across(i, v.crew.length, w + 8, 1073),
+      y = 642 + Math.abs(i - (v.crew.length - 1) / 2) * 10;
     const editable =
       !lobby ||
       (v.departureMode !== "retry" &&
@@ -100,24 +103,13 @@ export function harbour(c: Controller) {
       y,
       w,
       h,
+      angle: (i - (v.crew.length - 1) / 2) * 0.076,
+      depth: true,
+      playingCard: true,
       cache: JSON.stringify([p.id, role, editable, specialtiesLine]),
       ...(editable ? { action: () => c.open("crew", i) } : {}),
       paint(g) {
-        slip(g, w, h, p, editable);
-        text(g, p.name, 143, h * 0.29, 200, h * 0.31, gold, "title", "left");
-        text(g, role, w - 68, h * 0.3, 161, 26, teal, "small", "right");
-        text(g, p.job, 143, h * 0.56, w - 210, 26, ivory, "small", "left");
-        text(
-          g,
-          specialtiesLine,
-          143,
-          h * 0.76,
-          w - 210,
-          24,
-          teal,
-          "small",
-          "left",
-        );
+        stamp(g, p, w, h, role, specialtiesLine);
       },
     });
     if (invite && (!peer || !v.joinedSeats.includes(i)))
@@ -138,7 +130,7 @@ export function harbour(c: Controller) {
         "ready",
         "Ready to sail",
         235,
-        252,
+        377,
         360,
         () => void s.launch(),
         true,
@@ -153,7 +145,7 @@ export function harbour(c: Controller) {
         "launch",
         v.joinedSeats.length >= v.humans ? "Cast off" : "Begin with open seats",
         253,
-        252,
+        377,
         410,
         () => void s.launch(),
         true,
@@ -166,7 +158,7 @@ export function harbour(c: Controller) {
           ? "Waiting for your crew to join"
           : "Waiting for the helm to cast off",
         337,
-        250,
+        peer && v.me === host && manualMode() ? 348 : 370,
         578,
         32,
         ivory,
@@ -209,22 +201,25 @@ export function roster(c: Controller) {
           }
         : {}),
       paint: (g) => {
-        frame(g, 304, 150, selected);
-        dial(g, 74, 75, 126);
-        image(g, id + "-badge.webp", 21, 22, 106, 106, 53);
-        ring(g, 74, 75, 53);
-        text(g, p.name, 217, 39, 144, 34, selected ? gold : ivory);
-        text(g, p.job, 217, 76, 144, 24, ivory, "small");
+        g.fillStyle = selected ? "#ffb360" : cream;
+        g.beginPath();
+        g.roundRect(2, 2, 300, 146, 8);
+        g.fill();
+        image(g, id + ".webp", 10, 10, 110, 130, 4, 0.15);
+        script(g, p.name, 208, 38, 151, 38, ink);
+        text(g, p.job, 208, 78, 156, 25, ink, "small");
         text(
           g,
           locked
             ? "Already aboard"
-            : specialties(id, v.rulesVersion).join(" + "),
-          217,
-          111,
-          144,
-          22,
-          locked ? gold : teal,
+            : selected
+              ? "Aboard"
+              : specialties(id, v.rulesVersion).join(" + "),
+          208,
+          112,
+          154,
+          24,
+          greenInk,
           "small",
         );
       },

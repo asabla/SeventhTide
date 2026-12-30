@@ -257,7 +257,7 @@ export function equipmentCard(
 // Targeted equipment and ration orders both encode the recipient after
 // the actor. A tool retention suffix must never resolve to a sailor.
 export function moveRecipient(id: string, crew: Player[]) {
-  const recipient = /^[^-]+-[0-2]-([0-2])$/.exec(id)?.[1];
+  const recipient = /^[^-]+-[0-3]-([0-3])$/.exec(id)?.[1];
   return recipient === undefined ? undefined : crew[Number(recipient)];
 }
 export function actionCards(moves: Move[]): Card[] {

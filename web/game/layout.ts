@@ -5,70 +5,34 @@ export const PLAY_X = BOARD_CENTER;
 export const TIDE_ROW = 318;
 export const TABLEAU_HEIGHT = 92;
 export const TABLEAU_WIDTH = 304;
-export const HAND_LIFT = 35;
+export const HAND_LIFT = 24;
 export const HAND_EDGE = HEIGHT;
 export const DROP_MARGIN = 10;
 export function landscapePresentation(requested: string | null) {
   return requested === "ledger" ? "ledger" : "game";
 }
 
-const HAND_ROW = 602;
+const HAND_ROW = 605;
 export const WATCH_STEP = 348;
 
-// Pair two visitors to port and keep the order compass free in the centre.
-export function fourSeatPlace(index: number) {
-  return {
-    x: [134, 332, 1180][index] ?? 1180,
-    y: 291,
-    w: 179,
-    h: 249,
-    angle: 0,
-  };
-}
-export function sailorPlace(
-  position: "local" | "left" | "right",
-  compact: boolean,
-) {
-  if (position === "local")
-    return {
-      x: compact ? 155 : 260,
-      y: HAND_ROW,
-      w: compact ? 180 : 201,
-      h: compact ? 250 : 279,
-      angle: -0.07,
-    };
-  const side = position === "left" ? -1 : 1;
-  return {
-    x: BOARD_CENTER + side * 460,
-    y: 291,
-    w: 201,
-    h: 279,
-    angle: side * 0.09,
-  };
+// Status strips stop above the cards, even when a fourth seat joins.
+export function sailorPlace(index: number, count: number) {
+  const h = count > 3 ? 69 : 90;
+  return { x: 201, y: 126 + (index + 0.5) * h, w: 385, h };
 }
 
-// Leave equal clearances from the selected tool to the two payment plates.
-export function refitPlaces() {
-  const card = { x: BOARD_CENTER, y: 552, w: 216, h: 300 };
-  const width = 296;
-  const offset = (card.w + width) / 2 + 28;
-  return { card, width, replace: card.x - offset, keep: card.x + offset };
-}
-
-// Both lower corners must clear the next card at rest. The third slot
-// is used by public plays while waiting for the crew.
+export const refitPlaces = { replace: 906, keep: 1238, width: 314 };
 export function handPlaces(count: number) {
-  const crowded = count > 2;
-  return Array.from({ length: count }, (_, i) => {
-    const offset = i - (count - 1) / 2;
-    return {
-      x: BOARD_CENTER + offset * (crowded ? 252 : 284),
-      y: HAND_ROW,
-      w: crowded ? 210 : 232,
-      h: crowded ? 300 : 322,
-      angle: offset * (crowded ? 0.068 : 0.16),
-    };
-  });
+  const w = count > 2 ? 217 : 256;
+  const step = w + 47;
+  return Array.from({ length: count }, (_, i) => ({
+    x: 206 + i * step,
+    y: HAND_ROW,
+    w,
+    h: count > 2 ? 287 : 318,
+    angle:
+      count === 1 ? -0.06 : (i - (count - 1) / 2) * (count > 2 ? 0.063 : 0.15),
+  }));
 }
 // Keep the illustrated horizon and the order at the right clear, including
 // the lift when a pointer or keyboard selection brings a face forward.
@@ -130,7 +94,12 @@ export const WATCH_RESULT_X = BOARD_CENTER;
 
 // Previous plays use a wider row so they read separately from the courses.
 // Keep the local play centred and retain the same order as the audio cues.
-export function playReceiptPlace(local: number, actor: number) {
+export function playReceiptPlace(local: number, actor: number, count = 3) {
+  if (count === 4) {
+    const lane = actor === local ? 1 : actor < local ? actor : actor - 1;
+    const slot = actor === local ? 1 : lane === 0 ? 0 : lane + 1;
+    return { x: 201 + 346 * slot, y: WATCH_FOOTER_Y, w: 337, h: 112 };
+  }
   const firstRemote = local === 0 ? 1 : 0;
   const lane = actor === local ? 0 : actor === firstRemote ? -1 : 1;
   return {

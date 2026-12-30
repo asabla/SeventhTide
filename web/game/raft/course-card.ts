@@ -1,8 +1,10 @@
-import { broadside, foil, rule, seaGlass, vermilion } from "./print.ts";
+import { paper, script } from "../waterline/ink.ts";
+import { ink, redInk, greenInk, illustration } from "../deck/ink.ts";
+import { overprint } from "./pieces.ts";
 import { coldLimit, type TideRoute } from "@seventh-tide/rules";
 import type { GameView } from "../model.ts";
-import { type Brush, text, wrap, gold, ivory } from "../deck/ink.ts";
-import { edge, image } from "./pieces.ts";
+import { type Brush, text, wrap, ivory } from "../deck/ink.ts";
+import { image } from "./pieces.ts";
 import { courseReading } from "./course-reading.ts";
 
 // A torn red pennant marks a fatal course even when the last line wraps.
@@ -73,13 +75,43 @@ export function courseCard(
 ) {
   const r = courseReading(v, route);
   const mid = w / 2;
-  g.save();
-  g.beginPath();
-  g.roundRect(0, 0, w, h, 7);
-  g.clip();
-  broadside(g, w, h, r.art);
-  text(g, route.name, mid, h * 0.567, w - 44, 33, gold);
-  rule(g, mid, h * 0.63, w * 0.77);
+  paper(g, w, h, active);
+  const tile = ["watch-cut.webp", "watch-pry.webp", "watch-haul.webp"].indexOf(
+    r.art,
+  );
+  const atlas = tile >= 0 ? illustration("prints.webp") : undefined;
+  if (atlas) {
+    const i = tile + 2,
+      d = h * 0.476;
+    g.drawImage(
+      atlas,
+      (i % 3) * 512,
+      Math.floor(i / 3) * 512,
+      512,
+      512,
+      (w - d) / 2,
+      10,
+      d,
+      d,
+    );
+  } else if (r.art.startsWith("watch-")) {
+    const img = illustration(r.art);
+    if (img)
+      g.drawImage(
+        img,
+        img.width * 0.055,
+        img.height * 0.045,
+        img.width * 0.89,
+        img.height * 0.56,
+        13,
+        13,
+        w - 26,
+        h * 0.46,
+      );
+  } else overprint(g, r.art, 13, 13, w - 26, h * 0.46, 0.46);
+  script(g, route.name, mid, h * 0.558, w - 36, 36, ink);
+  g.fillStyle = "#543a2c88";
+  g.fillRect(22, h * 0.62, w - 44, 2);
   if (r.fatal) pennant(g);
   // Fatal outcomes need both lines at the foot of the card. Keep the
   // creature's part of the cost beside the pennant, including in review.
@@ -104,7 +136,7 @@ export function courseCard(
     h * 0.688,
     w - 44,
     26,
-    route.forecast.hull < v.hull ? foil : ivory,
+    route.forecast.hull < v.hull ? redInk : ink,
     "body",
   );
   image(g, "marker-cold.webp", 21, h * 0.775 - 14, 28);
@@ -118,7 +150,7 @@ export function courseCard(
       h * 0.775,
       step - 7,
       24,
-      cold >= coldLimit ? vermilion : ivory,
+      cold >= coldLimit ? redInk : ink,
       "small",
     );
   }
@@ -130,7 +162,7 @@ export function courseCard(
       h * 0.85,
       w - 44,
       24,
-      r.impact ? vermilion : foil,
+      r.impact ? redInk : greenInk,
       "small",
     );
   wrap(
@@ -140,11 +172,9 @@ export function courseCard(
     h * (foot ? 0.915 : 0.88),
     w - 44,
     foot ? 24 : 26,
-    r.fatal ? vermilion : seaGlass,
+    r.fatal ? redInk : greenInk,
     foot ? 1 : 2,
     "center",
     "title",
   );
-  g.restore();
-  edge(g, w, h, active);
 }

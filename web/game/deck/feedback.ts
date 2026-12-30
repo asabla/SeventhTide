@@ -1,3 +1,4 @@
+import { stroke, dark } from "../waterline/ink.ts";
 import { mimicResult } from "../mimic-reading.ts";
 import { playReceiptPlace, WATCH_RESULT_X, WATCH_FOOTER_Y } from "../layout.ts";
 import {
@@ -6,7 +7,7 @@ import {
   showWatchResult,
   type publicArrivals,
 } from "../motion-plan.ts";
-import { image, stretch, shade } from "../raft/pieces.ts";
+import { image } from "../raft/pieces.ts";
 import { equipmentKey, toolKey, changeText, type GameView } from "../model.ts";
 import { type Brush, gold, ivory, text } from "./ink.ts";
 
@@ -19,23 +20,8 @@ export interface Reveal {
 const revealTime = 3400;
 
 function summaryPlate(g: Brush, w: number, h: number) {
-  g.save();
-  g.beginPath();
-  g.roundRect(0, 0, w, h, 12);
-  g.clip();
-  g.fillStyle = "#051317";
-  g.fillRect(0, 0, w, h);
-  stretch(g, "abyss-verdigris.webp", w, h);
-  g.fillStyle = "#041416b8";
-  g.fillRect(0, 0, w, h);
-  g.lineWidth = 2;
-  g.strokeStyle = "#b69153";
-  g.beginPath();
-  g.roundRect(4, 4, w - 8, h - 8, 9);
-  g.stroke();
-  g.restore();
+  stroke(g, w, h, dark);
 }
-
 // The previous watch is always available in the book. Never cover the
 // actual decision or replace the forecast with provisional values.
 export function revealPlays(
@@ -48,13 +34,13 @@ export function revealPlays(
     const actor = v.crew[p.actor];
     if (!actor) continue;
     const timing = arrivals.find((a) => a.play.actor === p.actor)?.timing;
-    const place = playReceiptPlace(v.me, p.actor),
+    const place = playReceiptPlace(v.me, p.actor, v.crew.length),
       { w, h } = place;
     t.add({
       id: "impact" + p.actor,
       ...place,
       paint(g) {
-        shade(g, w, h);
+        summaryPlate(g, w, h);
         image(
           g,
           p.card ? equipmentKey(p.card, v.swimmer === p.actor) : toolKey(p.id),

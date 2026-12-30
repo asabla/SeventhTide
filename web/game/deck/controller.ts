@@ -24,9 +24,9 @@ import { Table } from "./table.ts";
 function prepareRaft(crew: readonly string[]) {
   for (const name of [
     ...crew,
-    "watch-raft",
-    "abyss-table",
-    "watch-crew",
+    "passages",
+    "currents",
+    "prints",
     "marker-cold",
     "marker-ration",
     "abyss-back",
@@ -39,19 +39,12 @@ function prepareRaft(crew: readonly string[]) {
 // the turn so even a cold cache can use the time spent choosing a crew.
 function prepareScene(v: GameView) {
   if (["setup", "join", "lobby", "salvage"].includes(v.mode)) {
-    for (const name of [
-      "abyss-back",
-      "storm-card",
-      "storm-salvage",
-      "broken-hulk",
-    ])
+    for (const name of ["abyss-back", "harbour", "storm-salvage", "passages"])
       preparePicture(name + ".webp");
   }
   if (v.mode === "salvage") {
     for (const name of [
-      "watch-raft",
-      "abyss-table",
-      "voyage-chart",
+      "prints",
       ...v.crew.map((s) => s.id + "-badge"),
       "mast-rules",
     ])
@@ -63,6 +56,10 @@ function prepareScene(v: GameView) {
     for (const id of ["choir", "mimic", "maw"])
       preparePicture("creature-" + id + ".webp");
   }
+  if (v.mode === "board" && v.sighting?.state === "gripping")
+    preparePicture("watch.webp");
+  if (v.mode === "event" || v.mode === "won" || v.mode === "lost")
+    preparePicture("settlement.webp");
   if (v.mode === "event") {
     for (const route of v.routes) preparePicture(coursePicture(v, route));
   }

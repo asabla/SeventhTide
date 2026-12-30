@@ -6,185 +6,66 @@ import {
   prop,
   ring,
   shade,
-  stretch,
   image,
 } from "../raft/pieces.ts";
 import type { Controller } from "./controller.ts";
-import { plaque } from "./engraving.ts";
-import { type Brush, gold, ink, ivory, redInk, teal, text } from "./ink.ts";
+import { gold, ink, ivory, redInk, teal, text } from "./ink.ts";
+import { script, cream, dark, stroke } from "../waterline/ink.ts";
 
-// Registration on voyage-chart.webp. The three illustrations share one
-// coastline, with the rescue cutter above the lighthouse.
-const center = 750;
+const center = 720;
 const landfalls = {
-  "course-wreck": { x: center - 370, angle: -Math.PI / 2 },
-  "course-refuge": { x: center, angle: 0 },
-  "course-open": { x: center + 370, angle: Math.PI / 2 },
-} satisfies Record<CourseId, { x: number; angle: number }>;
+  "course-wreck": 230,
+  "course-refuge": center,
+  "course-open": 1210,
+} satisfies Record<CourseId, number>;
 type Bearing = ReturnType<typeof bearingReadings>[number];
 
-function chartPaper(g: Brush) {
-  g.save();
-  g.beginPath();
-  g.roundRect(4, 4, 1132, 524, 24);
-  g.clip();
-  stretch(g, "voyage-chart.webp", 1140, 532);
-  g.restore();
-  g.globalCompositeOperation = "source-atop";
-  const light = g.createRadialGradient(420, 265, 80, 540, 260, 680);
-  light.addColorStop(0, "#ffca650e");
-  light.addColorStop(0.72, "#41241120");
-  light.addColorStop(1, "#170d09a8");
-  g.fillStyle = light;
-  g.fillRect(0, 0, 1140, 532);
-  for (const { x } of Object.values(landfalls)) {
-    g.save();
-    g.translate(x - center + 570, 415);
-    g.scale(2.58, 1);
-    const wash = g.createRadialGradient(0, 0, 28, 0, 0, 76);
-    wash.addColorStop(0, "#ebd3a6ef");
-    wash.addColorStop(1, "#ebd3a600");
-    g.fillStyle = wash;
-    g.fillRect(-76, -76, 152, 152);
-    g.restore();
-  }
-}
-
-// Trace from the chosen landmark to the cutter. Keep the ink independent
-// of the paper so a preview does not upload the chart texture again.
-function passage(g: Brush, x: number, active: boolean) {
-  const side = Math.sign(x - center);
-  g.beginPath();
-  g.moveTo(x, 152);
-  if (side)
-    g.bezierCurveTo(
-      x + side * 24,
-      47,
-      center + side * 200,
-      8,
-      center + side * 63,
-      43,
-    );
-  else g.quadraticCurveTo(x - 15, 105, x, 75);
-  g.lineCap = "round";
-  g.setLineDash(active ? [11, 9] : [4, 10]);
-  if (active) {
-    g.strokeStyle = "#ffe598";
-    g.lineWidth = 9;
-    g.stroke();
-  }
-  g.lineWidth = active ? 5 : 3;
-  g.strokeStyle = active ? "#8b240e" : "#2d261fc2";
-  g.stroke();
-  g.setLineDash([]);
-  g.beginPath();
-  g.arc(x, 152, active ? 13 : 9, 0, Math.PI * 2);
-  g.fillStyle = active ? "#a02a10" : "#122c2a";
-  g.fill();
-  g.lineWidth = 3;
-  g.strokeStyle = "#ffe19c";
-  g.stroke();
-}
-
-function landmark(g: Brush, b: Bearing, active: boolean) {
-  g.save();
-  g.translate(12, 179);
-  g.shadowBlur = 7;
-  g.shadowColor = "#1c0903";
-  g.shadowOffsetY = 4;
-  plaque(g, 336, 68, active);
-  g.restore();
-  text(g, b.name, 180, 213, 244, 32, active ? ivory : gold);
-  text(g, b.benefit, 180, 269, 332, 30, ink, "small");
-  text(g, b.risk, 180, 304, 332, 29, redInk, "small");
-}
-
-function compass(c: Controller, b: Bearing | undefined) {
-  c.t.add({
-    id: "needle",
-    x: center - 490,
-    y: 222,
-    w: 114,
-    h: 114,
-    cache: "needle",
-    angle: b ? landfalls[b.id].angle : -0.36,
-    paint(g) {
-      g.translate(57, 57);
-      g.scale(0.82, 0.82);
-      g.shadowColor = "#090501";
-      g.shadowBlur = 5;
-      g.shadowOffsetY = 3;
-      for (const color of ["#b02c10", "#143232"]) {
-        g.beginPath();
-        g.moveTo(0, -54);
-        g.lineTo(-10, 0);
-        g.lineTo(10, 0);
-        g.closePath();
-        g.fillStyle = color;
-        g.fill();
-        g.strokeStyle = "#ffe39a";
-        g.lineWidth = 1.5;
-        g.stroke();
-        g.rotate(Math.PI);
-      }
-      ring(g, 0, 0, 9);
-    },
-  });
-}
-
+// Each target includes the landmark itself and the caption on the wave below it.
 function plotBearings(
   c: Controller,
   bearings: Bearing[],
   bearing: Bearing | undefined,
 ) {
-  const { t } = c;
-  t.add({
-    id: "pilotChart",
-    x: center,
-    y: 410,
-    w: 1180,
-    h: 572,
-    cache: "paper",
-    paint(g) {
-      g.translate(20, 20);
-      g.shadowColor = "#000";
-      g.shadowBlur = 19;
-      g.shadowOffsetY = 9;
-      g.fillStyle = "#22140e";
-      g.beginPath();
-      g.roundRect(6, 6, 1128, 520, 24);
-      g.fill();
-      g.shadowColor = "transparent";
-      chartPaper(g);
-    },
-  });
-  compass(c, bearing);
-  t.add({
-    id: "routes",
-    x: 720,
-    y: 303,
-    w: 1440,
-    h: 200,
-    cache: c.selected,
-    paint(g) {
-      for (const b of bearings) passage(g, landfalls[b.id].x, b === bearing);
-    },
-  });
   for (const b of bearings) {
     const active = b === bearing;
-    t.add({
+    c.t.add({
       id: b.id,
-      x: landfalls[b.id].x,
-      y: 444,
-      w: 360,
-      h: 340,
+      x: landfalls[b.id],
+      y: 406,
+      w: 410,
+      h: 440,
       cache: JSON.stringify([active, b.name, b.benefit, b.risk]),
       action: () => c.select(active ? "" : b.id),
-      paint: (g) => landmark(g, b, active),
+      paint(g) {
+        g.translate(0, active ? 239 : 255);
+        g.save();
+        g.shadowColor = "#02070d";
+        g.shadowBlur = 14;
+        stroke(g, 410, 171, active ? cream : dark + "f5");
+        g.restore();
+        const color = active ? ink : cream;
+        script(g, b.name, 205, 41, 354, 44, color);
+        text(g, b.benefit, 205, 94, 355, 32, active ? ink : teal, "small");
+        text(
+          g,
+          b.risk,
+          205,
+          132,
+          355,
+          31,
+          active ? redInk : "#ffae83",
+          "small",
+        );
+        g.beginPath();
+        g.moveTo(187, 9);
+        g.lineTo(205, -16);
+        g.lineTo(223, 9);
+        g.fillStyle = active ? cream : dark;
+        g.fill();
+      },
     });
   }
 }
-
 function previewRoute(c: Controller, bearing: Bearing) {
   const { t } = c;
   const warning = bearingCharterWarning(c.v, bearing.id);
@@ -243,7 +124,7 @@ function previewRoute(c: Controller, bearing: Bearing) {
     t.add({
       id: "charterWarning",
       x: center,
-      y: 629,
+      y: 645,
       w: 1000,
       h: 62,
       paint(g) {
@@ -304,16 +185,13 @@ export function chart(c: Controller) {
         "small",
         "left",
       );
-      text(
+      script(
         g,
         "Reach the rescue cutter",
-        150,
-        99,
-        assist ? 550 : 723,
-        55,
-        gold,
-        "title",
-        "left",
+        152 + (assist ? 258 : 300),
+        98,
+        assist ? 516 : 600,
+        56,
       );
     },
   });
@@ -356,11 +234,11 @@ export function chart(c: Controller) {
     "chart",
     "Bearings",
     "mast-rules.webp",
-    1006,
-    76,
+    852,
+    70,
     false,
     undefined,
     120,
   );
-  if (assist) prop(c, "assist", "Crew cover", "mast-invites.webp", 859, 76);
+  if (assist) prop(c, "assist", "Crew cover", "mast-invites.webp", 712, 70);
 }

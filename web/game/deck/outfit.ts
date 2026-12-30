@@ -1,18 +1,10 @@
-import { image, stretch, edge, shade } from "../raft/pieces.ts";
+import { paper, script, stroke, dark } from "../waterline/ink.ts";
+import { overprint } from "../raft/pieces.ts";
 import { salvagePlaces } from "../deal.ts";
 
 import type { Card } from "../model.ts";
 import { horizon, orderOnSky, waitingSailor } from "./watch.ts";
-import {
-  gold,
-  teal,
-  text,
-  wrap,
-  redInk,
-  ink,
-  ivory,
-  type Brush,
-} from "./ink.ts";
+import { teal, text, wrap, redInk, ink, ivory, type Brush } from "./ink.ts";
 import type { Controller } from "./controller.ts";
 
 export function printedEffect(card: Card) {
@@ -29,10 +21,10 @@ export function equipment(
   active: boolean,
 ) {
   const bottom = h - (card.positions ? 181 : card.pairHint ? 164 : 138);
-  stretch(g, "abyss-face.webp", w, h);
-  text(g, card.name, w / 2, 45, w - 48, 36, ink);
-  image(g, card.art, 20, 74, w - 40, bottom - 76, 4);
-  edge(g, w, h, active);
+  paper(g, w, h, active);
+  script(g, card.name, w / 2, 39, w - 32, 38, ink);
+  overprint(g, card.art, 14, 67, w - 28, bottom - 67, 0.52);
+
   if (card.positions) {
     for (const [offset, role, effect] of [
       [40, "Raft", card.positions.raft],
@@ -92,38 +84,26 @@ export function confirmOutfit(c: Controller, label: string, act: () => void) {
   c.t.button("clear", "Cancel", 622, 254, 140, () => c.select(""), false, 78);
 }
 
-// Register the painting between the gilt title strip and the parchment.
-function paintedCard(
-  g: Brush,
-  art: string,
-  w: number,
-  h: number,
-  active: boolean,
-) {
-  stretch(g, "storm-card.webp", w, h);
-  image(g, art, w * 0.111, h * 0.163, w * 0.778, h * 0.351, 3);
-  edge(g, w, h, active);
-}
-
 function supply(g: Brush, card: Card, w: number, h: number, active: boolean) {
-  paintedCard(g, card.art, w, h, active);
-  const y = h - 190;
-  text(g, card.name, w / 2, h * 0.119, w - 64, 26, gold);
+  paper(g, w, h, active);
+  overprint(g, card.art, 15, 76, w - 30, 158, 0.48);
+  const y = h - 169;
+  script(g, card.name, w / 2, 40, w - 38, 42, ink);
   const readings = card.salvageReadings;
   if (!readings) {
     wrap(g, card.effect, w / 2, y + 71, w - 46, 23, ink, 6, "center", "small");
     return;
   }
   readings.forEach((r, i) => {
-    const line = y + 26 + i * 39;
+    const line = y + 26 + i * 49;
     const changed = r.before !== r.after;
     const cost =
       r.resource === "cold" ? r.after > r.before : r.after < r.before;
-    text(g, r.label, 46, line, w - 186, 29, ink, "small", "left");
+    text(g, r.label, 26, line, w - 149, 29, ink, "small", "left");
     text(
       g,
       changed ? r.before + " → " + r.after : String(r.after),
-      w - 48,
+      w - 26,
       line,
       88,
       31,
@@ -166,11 +146,11 @@ export function salvage(c: Controller) {
     t.add({
       id,
       x: center,
-      y: y + (active ? -10 : 22),
+      y: y + (active ? -66 : -22),
       w,
       h,
       depth: true,
-      angle: active ? 0 : angle * 0.42,
+      angle: active ? 0 : angle,
       deal: i,
       action: () => c.select(active ? "" : move.id),
       paint: (g) => supply(g, card, w, h, active),
@@ -186,8 +166,8 @@ export function salvage(c: Controller) {
       h: 302,
       angle: -0.018,
       paint(g) {
-        shade(g, 563, 302);
-        text(g, tool.name, 30, 43, 498, 40, ivory, "title", "left");
+        stroke(g, 563, 302, dark + "ed");
+        script(g, tool.name, 281, 44, 490, 40);
         for (const [label, effect, y] of [
           ["WHEN PLAYED ON THE RAFT", tool.raft, 97],
           ["WHEN PLAYED IN THE WATER", tool.water, 195],

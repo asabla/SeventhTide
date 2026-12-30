@@ -3,14 +3,95 @@ import { weatherProfile } from "../weather-plan.ts";
 import { image } from "../raft/pieces.ts";
 import type { Table } from "./table.ts";
 
+import { illustration, type Brush } from "./ink.ts";
+// The two settlement images form a column. Other scene sheets have two
+// rows and two columns. Inset the source rectangle to avoid edge bleed.
+function painting(g: Brush, art: string) {
+  const [atlas = "", tile] = art.split("#");
+  if (tile) {
+    const img = illustration(atlas);
+    if (img) {
+      const cols = atlas === "settlement.webp" ? 1 : 2;
+      const w = img.naturalWidth / cols,
+        h = img.naturalHeight / 2,
+        index = Number(tile);
+      g.drawImage(
+        img,
+        (index % cols) * w + 3,
+        Math.floor(index / cols) * h + 3,
+        w - 6,
+        h - 6,
+        261,
+        128,
+        1458,
+        824,
+      );
+    }
+  } else image(g, art, 261, 128, 1458, 824);
+  if (
+    art === "currents.webp#3" ||
+    art === "passages.webp#0" ||
+    art === "passages.webp#3"
+  ) {
+    const sky = g.createLinearGradient(0, 135, 0, 500);
+    sky.addColorStop(0, "#090d1bf5");
+    sky.addColorStop(0.55, "#090d1bac");
+    sky.addColorStop(1, "#090d1b00");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 1980, 500);
+  }
+  const fade = g.createLinearGradient(255, 0, 1725, 0);
+  for (const [x, a] of [
+    [0, "ff"],
+    [0.06, "33"],
+    [0.19, "00"],
+    [0.84, "00"],
+    [0.95, "33"],
+    [1, "ff"],
+  ] as const)
+    fade.addColorStop(x, "#031119" + a);
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 1980, 1080);
+}
+export function rescueLine(v: GameView) {
+  return (
+    v.mode === "cards" &&
+    v.sighting?.id === "maw" &&
+    v.sighting.state === "gripping" &&
+    v.crew.length === 3 &&
+    v.crew[v.swimmer ?? -1]?.id === "ivo" &&
+    ["mara", "nell"].every((id) => v.crew.some((p) => p.id === id))
+  );
+}
 function sceneArt(v: GameView) {
   switch (v.mode) {
     case "setup":
     case "join":
     case "lobby":
-      return "night-harbour.webp";
+      return "harbour.webp";
+    case "cards":
+      if (rescueLine(v)) return "watch.webp";
+      if (v.course === "course-open") return "currents.webp#2";
+      if (v.course === "course-refuge") return "currents.webp#1";
+      return "currents.webp#0";
+    case "recover":
+      return v.moves.some((m) => m.id.startsWith("sever-"))
+        ? "passages.webp#2"
+        : "currents.webp#3";
+    case "event":
+    case "board":
+      return "passages.webp#2";
+    case "chart":
+      return "passages.webp#1";
     case "salvage":
-      return "broken-hulk.webp";
+      return "passages.webp#0";
+    case "won":
+      return v.crew.length === 3 &&
+        ["ivo", "mara", "nell"].every((id) => v.crew.some((p) => p.id === id))
+        ? "settlement.webp#0"
+        : "passages.webp#3";
+    case "lost":
+      return "settlement.webp#1";
     default:
       return v.art;
   }
@@ -18,7 +99,7 @@ function sceneArt(v: GameView) {
 
 // Keep the sky clear behind the order and the instruments. The painting
 // extends beyond the table so the horizon survives a wider phone display.
-export function scenery(t: Table, v: GameView) {
+export function scenery(t: Table, v: GameView, impact?: number) {
   const art = sceneArt(v);
   const weather = weatherProfile(v);
   t.add({
@@ -31,28 +112,15 @@ export function scenery(t: Table, v: GameView) {
     paint(g) {
       g.fillStyle = "#031119";
       g.fillRect(0, 0, 1980, 1080);
-      // Frame the lighthouse between the instruments and the crew.
-      if (art === "night-harbour.webp") image(g, art, 68, 76, 1690, 868);
-      else image(g, art, 0, 0, 1980, 1080, 0, 0.42);
-      const dusk = g.createLinearGradient(0, 0, 0, 1080);
-      dusk.addColorStop(0.075, "#020b11ff");
-      dusk.addColorStop(0.24, "#031016b8");
-      dusk.addColorStop(0.35, "#06141925");
-      dusk.addColorStop(0.68, "#06141952");
-      dusk.addColorStop(0.87, "#010810ff");
-      g.fillStyle = dusk;
-      g.fillRect(0, 0, 1980, 1080);
-      const rim = g.createLinearGradient(0, 0, 1980, 0);
-      rim.addColorStop(0.04, "#020a11ff");
-      rim.addColorStop(0.18, "#03121855");
-      rim.addColorStop(0.5, "#03121800");
-      rim.addColorStop(0.785, "#03121822");
-      rim.addColorStop(0.887, "#020a11ff");
-      g.fillStyle = rim;
-      g.fillRect(0, 0, 1980, 1080);
+      painting(g, art);
     },
     animate(f, time) {
       f.opacity = 1;
+      if (time && impact !== undefined) {
+        const age = time - impact;
+        if (age >= 0 && age < 460)
+          f.y += 10 * Math.sin(age * 0.04) * (1 - age / 460) ** 2;
+      }
       f.y += Math.sin(time * 0.0008) * weather.surge * 5;
     },
   });

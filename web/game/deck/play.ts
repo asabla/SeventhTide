@@ -1,6 +1,7 @@
+import { paper, script } from "../waterline/ink.ts";
 import { playCue } from "../../sound.ts";
 import { panAt } from "../audio-plan.ts";
-import { image, stretch, ring } from "../raft/pieces.ts";
+import { image, ring } from "../raft/pieces.ts";
 import { moveRecipient, changeText, type Card } from "../model.ts";
 import { crewActionPlaces, PLAY_X } from "../layout.ts";
 import { across } from "./table.ts";
@@ -22,9 +23,14 @@ export function chosen(c: Controller) {
 }
 export function choose(c: Controller, card: Card, dragged = false) {
   if (!card.moves.length) return;
-  if (card.moves.length > 1 || card.refit) c.open("choices");
+  // Dropping a reusable tool leaves both payment choices on the table.
+  if (card.refit) {
+    if (dragged) playCue("drop", 0, panAt(PLAY_X));
+    return;
+  }
+  if (card.moves.length > 1) c.open("choices");
   else if (card.moves[0]) {
-    // Buttons already click, and a recipient or refit opens with a page turn.
+    // Buttons already click, and a recipient opens with a page turn.
     if (dragged) playCue("drop", 0, panAt(PLAY_X));
     c.act(card.moves[0].id);
   }
@@ -59,7 +65,7 @@ export function choices(c: Controller) {
       depth: true,
       action: () => c.act(move.id),
       paint: (g) => {
-        stretch(g, "abyss-face.webp", 286, 362);
+        paper(g, 286, 362);
         image(
           g,
           target ? target.id + ".webp" : card.art,
@@ -70,7 +76,7 @@ export function choices(c: Controller) {
           5,
           0.15,
         );
-        text(g, target?.name ?? move.name, 143, 169, 229, 32, ink);
+        script(g, target?.name ?? move.name, 143, 173, 229, 37, ink);
         wrap(
           g,
           detail,

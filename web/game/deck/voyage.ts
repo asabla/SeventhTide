@@ -1,3 +1,4 @@
+import { script } from "../waterline/ink.ts";
 import { manualMode } from "../../peer/manual.ts";
 import { boarding } from "../raft/crew.ts";
 import { crossing } from "../raft/course.ts";
@@ -7,7 +8,7 @@ import { Controller } from "./controller.ts";
 import { harbour } from "./portraits.ts";
 import { chart } from "./chart.ts";
 import { salvage } from "./outfit.ts";
-import { chosen } from "./play.ts";
+
 import { ending } from "./crossing.ts";
 import { book } from "./book.ts";
 import { gold, danger, ivory, text, wrap, teal } from "./ink.ts";
@@ -15,8 +16,7 @@ import { recover } from "./recover.ts";
 
 function render(c: Controller) {
   const { t, v, s } = c;
-  const payment =
-    v.mode === "cards" && c.panel === "choices" && chosen(c)?.refit;
+
   const drill = v.practice?.complete && v.mode !== "won" && v.mode !== "lost";
   const afloat = !drill && ["board", "cards", "event"].includes(v.mode);
   c.director.world(v, afloat);
@@ -47,7 +47,15 @@ function render(c: Controller) {
           "small",
           "left",
         );
-        text(g, title, 0, 91, 606, 66, gold, "title", "left");
+        g.font = "italic 700 66px Alegreya";
+        script(
+          g,
+          title,
+          Math.min(606, g.measureText(title).width) / 2,
+          90,
+          606,
+          66,
+        );
         if (practice)
           wrap(
             g,
@@ -123,10 +131,10 @@ function render(c: Controller) {
   else if (v.mode === "chart") chart(c);
   else if (v.mode === "salvage") salvage(c);
   else if (v.mode === "recover") recover(c);
-  if (afloat) belongings(c, Boolean(payment));
-  navigation(c, afloat && !payment);
+  if (afloat) belongings(c);
+  navigation(c, afloat);
   if (!c.selected && !c.panel) c.director.feedback(v);
-  if (c.panel && !payment) book(c);
+  if (c.panel) book(c);
   if (v.busy) t.modal();
   if (
     !c.panel &&
@@ -141,7 +149,7 @@ function render(c: Controller) {
       "codeFirst",
       host ? "Paste offer" : "Copy offer",
       189,
-      410,
+      host ? 425 : 410,
       286,
       () => void s.exchangeCode(!host),
       true,
@@ -151,7 +159,7 @@ function render(c: Controller) {
       "codeNext",
       host ? "Copy answer" : "Paste answer",
       511,
-      410,
+      host ? 425 : 410,
       286,
       () => void s.exchangeCode(host),
       false,

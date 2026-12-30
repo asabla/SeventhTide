@@ -1,88 +1,24 @@
+import { paper, script, dark, stroke } from "../waterline/ink.ts";
+import { ink, redInk, greenInk } from "../deck/ink.ts";
 import { mimicWarning } from "../mimic-reading.ts";
 import {
-  fourSeatPlace,
   BOARD_CENTER,
   WATCH_STEP,
   WATCH_FOOTER_Y,
   sailorPlace,
 } from "../layout.ts";
 import { decisionPlace } from "../course-layout.ts";
-import { heading, seaGlass, vermilion, rule } from "./print.ts";
+import { heading } from "./print.ts";
 import { finales } from "@seventh-tide/rules";
 import { crossingPayment } from "../../finale-reading.ts";
 import { botPlanLabel } from "../crew-planning.ts";
 import { crewPlayStatus } from "../crew-handoff.ts";
 import { boardingForecast } from "../survival-view.ts";
 import type { Controller } from "../deck/controller.ts";
-import { ivory, text, gold, danger, teal, type Brush } from "../deck/ink.ts";
-import type { Player } from "../model.ts";
-import {
-  cancel,
-  edge,
-  image,
-  line,
-  orderButton,
-  portrait,
-  prop,
-  stretch,
-} from "./pieces.ts";
+import { ivory, text, danger, teal } from "../deck/ink.ts";
 
-function supplies(g: Brush, p: Player, w: number, y: number) {
-  const mid = w / 2;
-  image(g, "marker-cold.webp", mid - 77, y - 17, 34);
-  text(
-    g,
-    p.cold + "/5",
-    mid - 22,
-    y,
-    43,
-    26,
-    p.cold >= 4 ? danger : ivory,
-    "small",
-  );
-  image(g, "marker-ration.webp", mid + 11, y - 17, 34);
-  text(g, String(p.ration), mid + 60, y, 25, 26, ivory, "small");
-}
+import { cancel, image, line, orderButton, portrait, prop } from "./pieces.ts";
 
-// The rope moulding in the portrait frame divides the painted face from
-// its readings. The lower edge of the portrait carries the sailor's name.
-function crewFace(
-  g: Brush,
-  p: Player,
-  w: number,
-  h: number,
-  caption: string,
-  water = false,
-) {
-  g.save();
-  g.beginPath();
-  g.roundRect(0, 0, w, h, w * 0.069);
-  g.clip();
-  stretch(g, "watch-crew.webp", w, h);
-  const x = w * 0.046,
-    top = h * 0.029,
-    bottom = h * 0.524;
-  g.beginPath();
-  g.roundRect(x, top, w - 2 * x, bottom - top, [w * 0.069, w * 0.069, 0, 0]);
-  g.clip();
-  portrait(g, p, x, top, w - 2 * x, bottom - top);
-  const shadow = g.createLinearGradient(0, bottom - 66, 0, bottom);
-  shadow.addColorStop(0, "#03101100");
-  shadow.addColorStop(0.64, "#031011d9");
-  shadow.addColorStop(1, "#031011fa");
-  g.fillStyle = shadow;
-  g.fillRect(0, bottom - 66, w, 66);
-  text(
-    g,
-    caption,
-    w / 2,
-    bottom - (w > 220 ? 29 : 24),
-    w * 0.84,
-    w > 220 ? 33 : 28,
-    water ? "#9feaff" : gold,
-  );
-  g.restore();
-}
 export function boarding(c: Controller) {
   const { v, t, s } = c;
   const cost =
@@ -140,18 +76,35 @@ export function boarding(c: Controller) {
       depth: true,
       ...(allowed ? { action: () => c.select(active ? "" : id) } : {}),
       paint(g) {
-        crewFace(g, p, w, h, p.name + " · " + status);
-        supplies(g, p, w, h * 0.59);
-        rule(g, w / 2, h * 0.65, w * 0.74);
+        paper(g, w, h, active);
+        portrait(g, p, 13, 13, w - 26, 176);
+        g.fillStyle = dark + "e8";
+        g.fillRect(13, 141, w - 26, 49);
+        script(g, p.name + " · " + status, w / 2, 165, w - 39, 33);
+        text(
+          g,
+          p.cold +
+            "/5 cold   ·   " +
+            p.ration +
+            (p.ration === 1 ? " ration" : " rations"),
+          w / 2,
+          219,
+          w - 32,
+          28,
+          ink,
+          "small",
+        );
+        g.fillStyle = "#65382055";
+        g.fillRect(21, 242, w - 42, 2);
         text(
           g,
           "Swim   " + p.cold + " → " + f.projected + " cold",
           w / 2,
-          h * 0.708,
-          w * 0.78,
-          28,
-          f.warmth ? vermilion : ivory,
-          "title",
+          272,
+          w - 30,
+          31,
+          f.warmth ? redInk : ink,
+          "small",
         );
         text(
           g,
@@ -159,23 +112,21 @@ export function boarding(c: Controller) {
             ? "Need " + f.warmth + " warmth"
             : f.margin + " cold to spare",
           w / 2,
-          h * 0.79,
-          w * 0.77,
-          25,
-          f.warmth ? vermilion : ivory,
-          "title",
+          309,
+          w - 31,
+          27,
+          f.warmth ? redInk : ink,
+          "small",
         );
-        text(
+        script(
           g,
           v.channelScouts.includes(p.seat) ? "Mark channel" : plan,
           w / 2,
-          h * 0.875,
-          w * 0.805,
-          24,
-          seaGlass,
-          "small",
+          354,
+          w - 40,
+          29,
+          greenInk,
         );
-        edge(g, w, h, active);
       },
     });
   });
@@ -221,47 +172,64 @@ export function boarding(c: Controller) {
 
 export function sailors(c: Controller) {
   const { v, t } = c;
-  const crew = v.crew.filter((p) => p.seat !== v.me);
-  const comparing = c.panel === "choices";
-  for (const p of v.crew) {
-    const local = p.seat === v.me;
-    const place =
-      v.crew.length === 4 && !local
-        ? fourSeatPlace(crew.indexOf(p))
-        : sailorPlace(
-            local ? "local" : crew.indexOf(p) === 0 ? "left" : "right",
-            comparing || (!v.moves.length && v.plays.length > 2),
-          );
-    const { w, h } = place;
+  const crew = v.crew.toSorted(
+    (a, b) => Number(b.seat === v.me) - Number(a.seat === v.me),
+  );
+
+  crew.forEach((p, i) => {
+    const place = sailorPlace(i, crew.length),
+      step = place.h;
     const plan =
-      v.plays.find((play) => play.actor === p.seat)?.name ?? p.signal;
+      v.plays.find((play) => play.actor === p.seat)?.name ??
+      p.signal.replace(/^Plan · /, "");
+    const status = crewPlayStatus(v, p.seat);
     const water = v.swimmer === p.seat;
     t.add({
-      id: "crew" + p.seat,
+      id: "status" + p.seat,
       ...place,
-      depth: true,
       paint(g) {
-        crewFace(
-          g,
-          p,
-          w,
-          h,
-          p.name + " · " + (water ? "Water" : "Raft"),
-          water,
-        );
-        supplies(g, p, w, h * 0.617);
+        stroke(g, 385, step, dark + "ed");
+        const d = step - 16;
+        image(g, p.id + "-badge.webp", 19, 8, d, d, d / 2);
+        const x = 30 + d;
         text(
           g,
-          crewPlayStatus(v, p.seat),
-          w / 2,
-          h * (plan ? 0.735 : 0.79),
-          w - 29,
-          25,
-          teal,
+          p.name + " · " + (water ? "Water" : "Raft") + " · " + status,
+          x,
+          step * 0.29,
+          340 - d,
+          26,
+          water ? teal : ivory,
           "small",
+          "left",
         );
-        if (plan) text(g, plan, w / 2, h * 0.85, w - 40, 24, ivory, "small");
+        text(
+          g,
+          p.cold +
+            " cold · " +
+            p.ration +
+            (p.ration === 1 ? " ration" : " rations"),
+          x,
+          step * 0.69,
+          plan ? 121 : 182,
+          25,
+          p.cold >= 4 ? danger : ivory,
+          "small",
+          "left",
+        );
+        if (plan)
+          text(
+            g,
+            plan,
+            x + 129,
+            step * 0.69,
+            208 - d,
+            24,
+            teal,
+            "small",
+            "left",
+          );
       },
     });
-  }
+  });
 }

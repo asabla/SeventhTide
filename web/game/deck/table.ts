@@ -3,8 +3,8 @@ import type { Stage } from "../world/stage.ts";
 import type { Face } from "../world/surface.ts";
 import { playCue } from "../../sound.ts";
 import { cordTurn, dealPose } from "../deal.ts";
-import { plaque } from "./engraving.ts";
-import { picture, print, text, gold, ivory, type Brush } from "./ink.ts";
+import { stroke, dark, cream } from "../waterline/ink.ts";
+import { picture, print, text, ink, ivory, type Brush } from "./ink.ts";
 
 interface Point {
   x: number;
@@ -91,6 +91,9 @@ export class Table {
         id: number;
       }
     | undefined;
+  get dragging() {
+    return Boolean(this.grip?.moving);
+  }
   private events = new AbortController();
   back = () => {};
   constructor(stage: Stage, toggleSound: () => void) {
@@ -370,7 +373,8 @@ export class Table {
         action();
       },
       paint: (g) => {
-        const cap = plaque(g, w, h, active);
+        const cap = Math.min(20, w * 0.095);
+        stroke(g, w, h, active ? cream : dark);
         text(
           g,
           label,
@@ -378,7 +382,7 @@ export class Table {
           h / 2,
           w - 2 * cap - 8,
           h >= 76 ? 32 : 27,
-          active ? ivory : gold,
+          active ? ink : cream,
           w < 250 ? "small" : "title",
         );
       },
