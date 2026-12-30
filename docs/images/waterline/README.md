@@ -71,3 +71,9 @@ See the [art sources](../../../art/waterline/README.md) and [interaction guide](
 | Voyage record        | [1440 × 810](voyage-record-monitor.jpg)        | [852 × 393](voyage-record-phone.jpg)        |
 | Sound                | [1440 × 810](sound-monitor.jpg)                | [852 × 393](sound-phone.jpg)                |
 | Exit voyage          | [1440 × 810](exit-voyage-monitor.jpg)          | [852 × 393](exit-voyage-phone.jpg)          |
+
+## Keyboard focus
+
+During the Iron Maw watch, use the arrow keys to focus Drift net. The outline must follow all four edges of the card. Move to Sounding line, press Enter to preview it, then press Escape. Focus must stay on Sounding line and the crew's resources must stay unchanged.
+
+[Monitor](keyboard-focus-monitor.jpg) · [Landscape phone](keyboard-focus-phone.jpg)

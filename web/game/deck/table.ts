@@ -416,9 +416,12 @@ export class Table {
               cardBack(g, p);
               return;
             }
+            if (!outlined) return p.paint(g);
+            // Card art can translate or clip the canvas. Draw focus in the
+            // original piece coordinates, including the print scale.
+            g.save();
             p.paint(g);
-            if (!outlined) return;
-            g.globalAlpha = 1;
+            g.restore();
             g.beginPath();
             g.roundRect(5, 5, p.w - 10, p.h - 10, 7);
             g.lineWidth = 9;
